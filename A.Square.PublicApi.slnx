@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/A.Square.PublicApi.Host/A.Square.PublicApi.Host.csproj" />
+    <Project Path="src/A.Square.PublicApi.Persistence/A.Square.PublicApi.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Departments/">
+    <Project Path="src/Modules/Departments/A.Square.PublicApi.Modules.Departments.Domain/A.Square.PublicApi.Modules.Departments.Domain.csproj" />
+    <Project Path="src/Modules/Departments/A.Square.PublicApi.Modules.Departments.Application/A.Square.PublicApi.Modules.Departments.Application.csproj" />
+    <Project Path="src/Modules/Departments/A.Square.PublicApi.Modules.Departments.Infrastructure/A.Square.PublicApi.Modules.Departments.Infrastructure.csproj" />
+    <Project Path="src/Modules/Departments/A.Square.PublicApi.Modules.Departments.Api/A.Square.PublicApi.Modules.Departments.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/A.Square.PublicApi.FunctionalTests/A.Square.PublicApi.FunctionalTests.csproj" />
+    <Project Path="tests/A.Square.PublicApi.IntegrationTests/A.Square.PublicApi.IntegrationTests.csproj" />
+    <Project Path="tests/A.Square.PublicApi.ArchitectureTests/A.Square.PublicApi.ArchitectureTests.csproj" />
+  </Folder>
+</Solution>

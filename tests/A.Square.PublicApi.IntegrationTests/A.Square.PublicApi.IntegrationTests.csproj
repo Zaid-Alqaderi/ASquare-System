@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\A.Square.PublicApi.Host\A.Square.PublicApi.Host.csproj" />
+    <ProjectReference Include="..\..\src\A.Square.PublicApi.Persistence\A.Square.PublicApi.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Departments\A.Square.PublicApi.Modules.Departments.Application\A.Square.PublicApi.Modules.Departments.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Departments\A.Square.PublicApi.Modules.Departments.Domain\A.Square.PublicApi.Modules.Departments.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Departments\A.Square.PublicApi.Modules.Departments.Infrastructure\A.Square.PublicApi.Modules.Departments.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

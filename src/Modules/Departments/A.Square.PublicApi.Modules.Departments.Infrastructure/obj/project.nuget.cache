@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "dgSpecHash": "izsBvBu7mpQ=",
+  "success": true,
+  "projectFilePath": "/Users/asstorer/Desktop/ASquare-Main-Website/backend/src/Modules/Departments/A.Square.PublicApi.Modules.Departments.Infrastructure/A.Square.PublicApi.Modules.Departments.Infrastructure.csproj",
+  "expectedPackageFiles": [
+    "/Users/asstorer/.nuget/packages/microsoft.entityframeworkcore/10.0.10/microsoft.entityframeworkcore.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.entityframeworkcore.abstractions/10.0.10/microsoft.entityframeworkcore.abstractions.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.entityframeworkcore.analyzers/10.0.10/microsoft.entityframeworkcore.analyzers.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.entityframeworkcore.relational/10.0.10/microsoft.entityframeworkcore.relational.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.caching.abstractions/10.0.10/microsoft.extensions.caching.abstractions.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.caching.memory/10.0.10/microsoft.extensions.caching.memory.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.configuration.abstractions/10.0.10/microsoft.extensions.configuration.abstractions.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.dependencyinjection/10.0.10/microsoft.extensions.dependencyinjection.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.dependencyinjection.abstractions/10.0.10/microsoft.extensions.dependencyinjection.abstractions.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.diagnostics.abstractions/10.0.10/microsoft.extensions.diagnostics.abstractions.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.diagnostics.healthchecks/10.0.10/microsoft.extensions.diagnostics.healthchecks.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.diagnostics.healthchecks.abstractions/10.0.10/microsoft.extensions.diagnostics.healthchecks.abstractions.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.diagnostics.healthchecks.entityframeworkcore/10.0.10/microsoft.extensions.diagnostics.healthchecks.entityframeworkcore.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.fileproviders.abstractions/10.0.10/microsoft.extensions.fileproviders.abstractions.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.hosting.abstractions/10.0.10/microsoft.extensions.hosting.abstractions.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.logging/10.0.10/microsoft.extensions.logging.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.logging.abstractions/10.0.10/microsoft.extensions.logging.abstractions.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.options/10.0.10/microsoft.extensions.options.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/microsoft.extensions.primitives/10.0.10/microsoft.extensions.primitives.10.0.10.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/npgsql/10.0.0/npgsql.10.0.0.nupkg.sha512",
+    "/Users/asstorer/.nuget/packages/npgsql.entityframeworkcore.postgresql/10.0.0/npgsql.entityframeworkcore.postgresql.10.0.0.nupkg.sha512"
+  ],
+  "logs": []
+}
