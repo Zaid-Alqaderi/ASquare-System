@@ -14,6 +14,7 @@ Before changing code:
 4. Check `git status` and preserve unrelated work.
 5. Confirm the work package in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) has its prerequisites.
 6. Identify the applicable abuse cases and required test evidence in [TESTING.md](TESTING.md).
+7. Read the latest relevant entry in [WORK_LOG.md](WORK_LOG.md) so completed work, failed attempts, and blockers are not repeated.
 
 ## Required skill use
 
@@ -40,6 +41,7 @@ Before changing code:
 - Do not weaken submission readiness, quarantine, scan-state, consent, rate-limit, or privacy controls to make a test pass.
 - Do not add packages until the existing framework and package inventory have been shown insufficient and [DECISIONS.md](DECISIONS.md) is updated.
 - Update these documents when a public contract, schema, permission, workflow, or deployment assumption changes.
+- Append an accurate [WORK_LOG.md](WORK_LOG.md) entry before every work-package handoff, including exact verification outcomes and remaining work.
 - Complete [CODE_REVIEW_CHECKLIST.md](CODE_REVIEW_CHECKLIST.md) before handoff.
 
 ## Required implementation shape
@@ -66,6 +68,7 @@ Approved cross-module relationships must be explicit in [ARCHITECTURE.md](ARCHIT
 - OpenAPI reflects the implemented internal endpoints.
 - No accidental public route, package, migration, secret, generated build output, or unrelated change is present.
 - Documentation and examples match the final implementation.
+- [WORK_LOG.md](WORK_LOG.md) records the delivered scope, commits, migrations, verification evidence, decisions, and next step.
 - The work package's unit, architecture, functional, PostgreSQL integration, security-negative, and regression tests pass as applicable.
 
 ## Stop conditions

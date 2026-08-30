@@ -11,6 +11,7 @@ This directory is the implementation handoff for coding agents working on the A 
 5. [ARCHITECTURE.md](ARCHITECTURE.md)
 6. [SECURE_CODING.md](SECURE_CODING.md)
 7. [THREAT_MODEL.md](THREAT_MODEL.md)
+8. [WORK_LOG.md](WORK_LOG.md)
 
 Then read the document for the work package being implemented.
 
@@ -38,6 +39,7 @@ Then read the document for the work package being implemented.
 | [CODE_REVIEW_CHECKLIST.md](CODE_REVIEW_CHECKLIST.md) | Required secure review checklist for every implementation PR |
 | [TESTING.md](TESTING.md) | Required test layers, behavior matrix, and verification commands |
 | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | Ordered work packages and completion gates |
+| [WORK_LOG.md](WORK_LOG.md) | Append-only implementation progress, verification, blockers, and handoffs |
 | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | External inputs still required before production enablement |
 
 ## Source-of-truth order

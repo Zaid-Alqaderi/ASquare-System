@@ -2,7 +2,7 @@
 
 Work packages are ordered. A coding agent may split a package into smaller PRs but must not skip its prerequisites.
 
-Testing is implemented inside each work package. A package is incomplete until its row in [TESTING.md](TESTING.md) passes, relevant upstream regressions pass, and [CODE_REVIEW_CHECKLIST.md](CODE_REVIEW_CHECKLIST.md) is completed.
+Testing is implemented inside each work package. A package is incomplete until its row in [TESTING.md](TESTING.md) passes, relevant upstream regressions pass, [CODE_REVIEW_CHECKLIST.md](CODE_REVIEW_CHECKLIST.md) is completed, and the outcome is recorded in [WORK_LOG.md](WORK_LOG.md).
 
 ## WP0 — Establish canonical backend baseline
 
