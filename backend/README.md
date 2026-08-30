@@ -1,6 +1,14 @@
-# A Square Public API
+# A Square Backend APIs
 
 ASP.NET Core 10 public API. Current checkpoint: PostgreSQL-backed public reads for Departments list, Department Detail with embedded published services (including service `slug`), Services catalog with optional canonical department filter and service `slug`, Company Content site profile, Portfolio catalog, and Careers opportunities (`GET /api/v1/departments`, `GET /api/v1/departments/{slug}`, `GET /api/v1/services`, `GET /api/v1/site`, `GET /api/v1/portfolio`, `GET /api/v1/career-opportunities`, `GET /api/v1/career-opportunities/{slug}`). **WP14D** implemented the D-20 typed content schema, immutable history, and guarded redesigned baseline migrations. **WP14E** projects published revisions and catalogs on those public GET contracts (including typed Home blocks, `publicRouteKey`, features, and catalog order) and the Next.js site consumes them; there is no runtime hardcoded business-content fallback. **WP13** maps public submission acceptance routes fail-closed (`GET /api/v1/submission-settings`, `POST /api/v1/service-requests`, `POST /api/v1/career-opportunities/{slug}/applications`); production enablement switches remain **false**. Scan-result workers, receipt delivery, and the internal inbox remain unimplemented.
+
+WP1 adds a separate `A.Square.InternalApi.Host` composition root. It shares
+persistence and module infrastructure but does not register any Public API
+controller assembly. Every non-health endpoint requires authentication, all
+responses are `no-store`, Development OpenAPI is authenticated, and startup
+fails unless exactly one external authentication adapter configures authenticate
+and challenge schemes. The production provider integration remains intentionally
+unimplemented.
 
 ## Prerequisites
 
@@ -17,6 +25,7 @@ dotnet dev-certs https --trust
 | Project | Purpose |
 | --- | --- |
 | `src/A.Square.PublicApi.Host` | Composition root, middleware, health, Development OpenAPI |
+| `src/A.Square.InternalApi.Host` | Separate internal composition root, fail-closed auth-adapter guard, no-store/security middleware, health, authenticated Development OpenAPI |
 | `src/A.Square.PublicApi.Persistence` | `PublicWebsiteDbContext`, EF model-contributor contract, migration stream (D-PERSIST) |
 | `src/Modules/Departments/...Domain` | Department and Service entities (including per-department Service slug) |
 | `src/Modules/Departments/...Application` | Department and Services DTOs and query ports |
@@ -43,6 +52,8 @@ dotnet dev-certs https --trust
 | `tests/A.Square.PublicApi.FunctionalTests` | In-process health, Problem Details, security-header, forwarded-header, and negative-route evidence |
 | `tests/A.Square.PublicApi.IntegrationTests` | Real PostgreSQL (Testcontainers) fresh/incremental migration, constraints, seed, and endpoint evidence |
 | `tests/A.Square.PublicApi.ArchitectureTests` | Module and Persistence dependency-boundary enforcement |
+| `tests/A.Square.InternalApi.FunctionalTests` | Internal host/auth boundary, Problem Details, headers, health, OpenAPI, and public-route exclusion evidence |
+| `tests/A.Square.InternalApi.ArchitectureTests` | Separate-host references, solution shape, and test-auth exclusion evidence |
 
 Solution file: `A.Square.PublicApi.slnx`
 
@@ -151,6 +162,12 @@ dotnet build backend/A.Square.PublicApi.slnx --configuration Release --no-restor
 dotnet test backend/A.Square.PublicApi.slnx --configuration Release --no-build
 dotnet run --project backend/src/A.Square.PublicApi.Host --launch-profile http
 ```
+
+The Internal Host has no development authentication fallback. It starts only
+when an authentication-owner integration registers one
+`IInternalAuthenticationAdapter` and configures default authenticate/challenge
+schemes. Functional tests supply their adapter exclusively through test-host
+service overrides; the test scheme and header are absent from production source.
 
 Launch profiles set `ASPNETCORE_ENVIRONMENT=Development`, which loads `appsettings.Development.json` for the local PostgreSQL connection string. For a non-Development run, set `ConnectionStrings__PublicWebsite` explicitly.
 

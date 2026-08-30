@@ -32,7 +32,7 @@ The asset and abuse-case analysis for these boundaries is maintained in [THREAT_
 - Content authoring, careers/services management, submission inboxes, mediated Clean-file download, and chat.
 - Must not expose raw Blob URLs, storage keys, or direct database access.
 
-## Proposed solution layout
+## Solution layout
 
 ```text
 backend/
@@ -57,6 +57,12 @@ backend/
 ```
 
 Adding Application/Api layers to Content Governance is allowed when the internal content use cases require them. Preserve its existing Domain/Infrastructure behavior.
+
+WP1 implements the separate Internal Host and its architecture/functional test
+projects. The Host currently composes shared Infrastructure and Persistence only;
+internal feature controller assemblies are added by later work packages. A
+provider-neutral authentication-adapter marker is mandatory at startup, while the
+only concrete test adapter remains in the functional-test assembly.
 
 ## Module ownership
 

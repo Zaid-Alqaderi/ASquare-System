@@ -16,7 +16,7 @@ This is the durable handoff record for implementation work. Git remains the sour
 | Package | Status | Last entry | Notes |
 | --- | --- | --- | --- |
 | WP0 | Complete | 2026-08-30 | Canonical pinned backend imported and verified |
-| WP1 | Pending | — | — |
+| WP1 | Complete | 2026-08-30 | Separate fail-closed Internal API host |
 | WP2 | Pending | — | — |
 | WP3 | Pending | — | — |
 | WP4 | Pending | — | — |
@@ -156,3 +156,57 @@ baseline before internal features.
 ### Remaining work
 
 - Start WP1: add the separate Internal API host and provider-neutral, fail-closed test authentication boundary.
+
+## 2026-08-30 — WP1 — Separate Internal API host and test boundary
+
+- Status: Complete
+- Branch: `ghaith`
+- Commits: WP1 commit containing this entry (see Git history; a commit cannot embed its own SHA)
+- Agent/task: Codex `/root`
+
+### Objective
+
+Create a separate Internal API composition root with provider-neutral,
+fail-closed authentication integration and prove it cannot expose Public API
+controllers or production test identities.
+
+### Changes
+
+- Added `A.Square.InternalApi.Host` with shared module Infrastructure/Persistence
+  composition and no Public API application parts.
+- Added mandatory `IInternalAuthenticationAdapter` startup validation. Exactly one
+  adapter and configured default authenticate/challenge schemes are required;
+  production has no built-in provider or fallback identity.
+- Added authenticated-by-default authorization, RFC-style Problem Details with
+  stable error codes/trace IDs, validation mapping, exception redaction,
+  `Cache-Control: no-store`, security headers, HSTS/HTTPS redirection, liveness,
+  readiness, and authenticated Development OpenAPI.
+- Added functional-test-only authentication in the test assembly plus architecture
+  and functional suites for separation, fail-closed startup, errors, headers,
+  validation, health, and OpenAPI route inventory.
+- Updated the backend runbook and architecture current state.
+- Schema changes and migrations: None.
+
+### Verification
+
+- `dotnet restore backend/A.Square.PublicApi.slnx --locked-mode` — Passed with new tracked project lock files.
+- `dotnet format backend/A.Square.PublicApi.slnx --verify-no-changes --no-restore --exclude backend/src/A.Square.PublicApi.Persistence/Migrations` — Passed.
+- `dotnet build backend/A.Square.PublicApi.slnx --configuration Release --no-restore` — Passed with 0 warnings and 0 errors.
+- `dotnet test backend/tests/A.Square.InternalApi.ArchitectureTests/A.Square.InternalApi.ArchitectureTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 5/5.
+- `dotnet test backend/tests/A.Square.InternalApi.FunctionalTests/A.Square.InternalApi.FunctionalTests.csproj --configuration Release --no-restore --logger "console;verbosity=minimal"` — Passed 10/10, including missing-adapter and unregistered-scheme startup failures.
+- `dotnet test backend/tests/A.Square.PublicApi.ArchitectureTests/A.Square.PublicApi.ArchitectureTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 68/68.
+- `dotnet test backend/tests/A.Square.PublicApi.FunctionalTests/A.Square.PublicApi.FunctionalTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 143/143.
+- `dotnet list backend/A.Square.PublicApi.slnx package --vulnerable --include-transitive --no-restore` — Passed; no vulnerable packages reported.
+
+### Decisions and deviations
+
+- Authentication provider claims, tenant/group identifiers, and production
+  configuration remain owned externally. WP1 supplies only the provider-neutral
+  registration contract and a test-only implementation.
+- Health probes are anonymous for platform probing; every controller and
+  Development OpenAPI endpoint is covered by authenticated fallback policy.
+
+### Remaining work
+
+- Start WP2: provider-neutral current-actor/staff-directory ports, named capability
+  policies, Department scope, and exhaustive fail-closed RBAC/IDOR tests.
