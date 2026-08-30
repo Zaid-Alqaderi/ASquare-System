@@ -15,6 +15,16 @@ Before changing code:
 5. Confirm the work package in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) has its prerequisites.
 6. Identify the applicable abuse cases and required test evidence in [TESTING.md](TESTING.md).
 
+## Required skill use
+
+- At the start of each task, inspect the skills available in the current agent session and identify those whose descriptions directly match the work.
+- Use every user-named skill and the smallest set of additional matching skills needed to complete the task. Do not invoke unrelated skills merely because they are available.
+- Read each selected skill's complete `SKILL.md` before taking task actions, then follow its workflow, referenced instructions, validation steps, and tool preferences.
+- Tell the user which skill is being used and why before the skill causes an action or pause.
+- Apply task-specific skills at the relevant stage. For example, use security-review guidance for authorization, uploads, sensitive data, or chat security work, and browser-testing guidance when an implemented user flow requires browser verification.
+- If a matching skill is unavailable or cannot be read, state that briefly and continue using the repository documentation and established engineering practices.
+- User instructions, repository-level `AGENTS.md` files, and this guide remain authoritative when a skill offers optional or conflicting guidance.
+
 ## Working rules
 
 - Keep the solution a modular monolith. Do not create microservices or a message broker for these features.
