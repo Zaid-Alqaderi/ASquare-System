@@ -56,4 +56,8 @@ Do not silently resolve a conflict in code. Update the applicable decision docum
 
 ## Current state
 
-This repository's current work branch contains documentation only. No feature implementation has started. The canonical public website and the complete WP13/WP14 public backend currently live in the separate `ASquare-Main-Website` repository; see [SOURCE_BASELINE.md](SOURCE_BASELINE.md).
+WP0 is complete on `ghaith`: this repository now contains the canonical public
+backend imported from the pinned `ASquare-Main-Website` snapshot. Public contracts
+and production-disabled submission switches are preserved. Internal feature work
+starts with WP1; see [SOURCE_BASELINE.md](SOURCE_BASELINE.md) and
+[WORK_LOG.md](WORK_LOG.md).

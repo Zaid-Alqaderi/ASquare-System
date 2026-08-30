@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.PublicApi.Modules.Portfolio.Application\A.Square.PublicApi.Modules.Portfolio.Application.csproj" />
+    <ProjectReference Include="..\A.Square.PublicApi.Modules.Portfolio.Domain\A.Square.PublicApi.Modules.Portfolio.Domain.csproj" />
+    <ProjectReference Include="..\..\Departments\A.Square.PublicApi.Modules.Departments.Domain\A.Square.PublicApi.Modules.Departments.Domain.csproj" />
+    <ProjectReference Include="..\..\..\A.Square.PublicApi.Persistence\A.Square.PublicApi.Persistence.csproj" />
+  </ItemGroup>
+</Project>

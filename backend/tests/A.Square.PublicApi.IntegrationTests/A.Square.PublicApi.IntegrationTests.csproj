@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <!-- Security override until Testcontainers requires patched SSH.NET >= 2026.0.0. -->
+    <PackageReference Include="SSH.NET" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\A.Square.PublicApi.Host\A.Square.PublicApi.Host.csproj" />
+    <ProjectReference Include="..\..\src\A.Square.PublicApi.Persistence\A.Square.PublicApi.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\Modules\CompanyContent\A.Square.PublicApi.Modules.CompanyContent.Application\A.Square.PublicApi.Modules.CompanyContent.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\CompanyContent\A.Square.PublicApi.Modules.CompanyContent.Domain\A.Square.PublicApi.Modules.CompanyContent.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\CompanyContent\A.Square.PublicApi.Modules.CompanyContent.Infrastructure\A.Square.PublicApi.Modules.CompanyContent.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Careers\A.Square.PublicApi.Modules.Careers.Domain\A.Square.PublicApi.Modules.Careers.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Departments\A.Square.PublicApi.Modules.Departments.Application\A.Square.PublicApi.Modules.Departments.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Departments\A.Square.PublicApi.Modules.Departments.Domain\A.Square.PublicApi.Modules.Departments.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Departments\A.Square.PublicApi.Modules.Departments.Infrastructure\A.Square.PublicApi.Modules.Departments.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Portfolio\A.Square.PublicApi.Modules.Portfolio.Domain\A.Square.PublicApi.Modules.Portfolio.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Submissions\A.Square.PublicApi.Modules.Submissions.Application\A.Square.PublicApi.Modules.Submissions.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Submissions\A.Square.PublicApi.Modules.Submissions.Domain\A.Square.PublicApi.Modules.Submissions.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Submissions\A.Square.PublicApi.Modules.Submissions.Infrastructure\A.Square.PublicApi.Modules.Submissions.Infrastructure.csproj" />
+    <ProjectReference Include="..\A.Square.PublicApi.SpoolLockChildHelper\A.Square.PublicApi.SpoolLockChildHelper.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+    </ProjectReference>
+  </ItemGroup>
+
+  <Target Name="CopySpoolLockChildHelper" AfterTargets="Build">
+    <PropertyGroup>
+      <_SpoolLockChildOut>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\A.Square.PublicApi.SpoolLockChildHelper\bin\$(Configuration)\net10.0\'))</_SpoolLockChildOut>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SpoolLockChildFiles Include="$(_SpoolLockChildOut)**\*.*" />
+    </ItemGroup>
+    <Copy
+      SourceFiles="@(_SpoolLockChildFiles)"
+      DestinationFolder="$(TargetDir)SpoolLockChildHelper\%(RecursiveDir)"
+      SkipUnchangedFiles="true" />
+  </Target>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.PublicApi.Modules.Careers.Domain\A.Square.PublicApi.Modules.Careers.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.PublicApi.Modules.Submissions.Application\A.Square.PublicApi.Modules.Submissions.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="A.Square.PublicApi.IntegrationTests" />
+  </ItemGroup>
+</Project>

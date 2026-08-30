@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "a.square.publicapi.modules.submissions.application": {
+        "type": "Project",
+        "dependencies": {
+          "A.Square.PublicApi.Modules.Submissions.Domain": "[1.0.0, )",
+          "SixLabors.ImageSharp": "[3.1.12, )"
+        }
+      },
+      "a.square.publicapi.modules.submissions.domain": {
+        "type": "Project"
+      },
+      "SixLabors.ImageSharp": {
+        "type": "CentralTransitive",
+        "requested": "[3.1.12, )",
+        "resolved": "3.1.12",
+        "contentHash": "iAg6zifihXEFS/t7fiHhZBGAdCp3FavsF4i2ZIDp0JfeYeDVzvmlbY1CNhhIKimaIzrzSi5M/NBFcWvZT2rB/A=="
+      }
+    }
+  }
+}

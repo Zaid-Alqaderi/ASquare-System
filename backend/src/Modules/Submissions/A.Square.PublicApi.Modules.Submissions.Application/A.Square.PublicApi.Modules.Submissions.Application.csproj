@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="SixLabors.ImageSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.PublicApi.Modules.Submissions.Domain\A.Square.PublicApi.Modules.Submissions.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="A.Square.PublicApi.IntegrationTests" />
+    <InternalsVisibleTo Include="A.Square.PublicApi.FunctionalTests" />
+  </ItemGroup>
+</Project>

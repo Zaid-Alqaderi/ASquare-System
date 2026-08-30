@@ -7,7 +7,7 @@
 | Internal-system work | `https://github.com/a2mbyd/ASquare-System.git` | `75752ebe461a06a185d9d57d0c28cf1cb6ef86e8` (`Start fresh`) |
 | Public website and canonical public backend | `https://github.com/a2mbyd/ASquare-Main-Website.git` | `4804a393a689a6ddaafc8a872a3aad6d60efdd2b` |
 
-The working branch for this effort is `codex/first-features-chat`.
+The working branch for this effort is `ghaith`.
 
 ## Important baseline rule
 
@@ -15,7 +15,11 @@ The historical local commit `6d48745` contains only an early Departments-only ba
 
 Before coding begins, import or otherwise establish the canonical `backend/` source from the pinned `ASquare-Main-Website` snapshot. Preserve its history where practical. Do not reimplement WP13/WP14 from the old scaffold.
 
-This source-transfer operation is intentionally not performed by this documentation change.
+WP0 imported the pinned `backend/` tree, backend solution/tool manifests, and the
+authoritative architecture/content records directly from Git object
+`4804a393a689a6ddaafc8a872a3aad6d60efdd2b`. The obsolete `ASquare-System`
+backend scaffold was not used. Historical migration files remain byte-for-byte
+guarded by pinned SHA-256 checks in the PostgreSQL regression suite.
 
 ## Existing public backend at the pinned snapshot
 

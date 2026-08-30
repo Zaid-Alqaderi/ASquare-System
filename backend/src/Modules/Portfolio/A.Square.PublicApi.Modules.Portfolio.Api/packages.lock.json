@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "a.square.publicapi.modules.portfolio.application": {
+        "type": "Project",
+        "dependencies": {
+          "A.Square.PublicApi.Modules.Portfolio.Domain": "[1.0.0, )"
+        }
+      },
+      "a.square.publicapi.modules.portfolio.domain": {
+        "type": "Project"
+      }
+    }
+  }
+}

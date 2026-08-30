@@ -15,7 +15,7 @@ This is the durable handoff record for implementation work. Git remains the sour
 
 | Package | Status | Last entry | Notes |
 | --- | --- | --- | --- |
-| WP0 | Pending | — | Canonical backend source-transfer decision required |
+| WP0 | Complete | 2026-08-30 | Canonical pinned backend imported and verified |
 | WP1 | Pending | — | — |
 | WP2 | Pending | — | — |
 | WP3 | Pending | — | — |
@@ -99,3 +99,60 @@ Create the implementation, architecture, security, and testing handoff for featu
 
 - Confirm the WP0 canonical-backend source-transfer method.
 - Start WP0 and update this log at its first handoff.
+
+## 2026-08-30 — WP0 — Canonical backend imported and verified
+
+- Status: Complete
+- Branch: `ghaith`
+- Commits: WP0 commit containing this entry (see Git history; a commit cannot embed its own SHA)
+- Agent/task: Codex `/root`
+
+### Objective
+
+Import the canonical public backend from the user-confirmed pinned
+`ASquare-Main-Website` snapshot and establish a clean, portable regression
+baseline before internal features.
+
+### Changes
+
+- Imported `backend/`, `global.json`, `.config/dotnet-tools.json`, `AGENTS.md`,
+  `docs/RULES.md`, `docs/architecture/`, and
+  `docs/redesigned-content-source-of-truth/` from Git object
+  `4804a393a689a6ddaafc8a872a3aad6d60efdd2b`.
+- Preserved the separate Public API host, its public route contracts, and both
+  production submission enablement switches as `false`.
+- Corrected Linux native `O_DIRECTORY`/`O_NOFOLLOW` values for ARM/ARM64 while
+  retaining x86/x64 values and fail-closed behavior for unverified architectures.
+- Isolated process-wide OFD-lock negative-test hooks, added real Windows-only
+  facts, and made concurrent log-capture reads use snapshots.
+- Replaced a non-portable Git-remote migration comparison with pinned SHA-256
+  byte checks. Existing migrations were not edited.
+- Applied repository whitespace formatting outside the historical migrations.
+- Schema changes and migrations: None.
+
+### Verification
+
+- `git cat-file -e 4804a393a689a6ddaafc8a872a3aad6d60efdd2b^{commit}` — Passed.
+- `dotnet tool restore` — Passed; `dotnet-ef` 10.0.10 restored.
+- `dotnet restore backend/A.Square.PublicApi.slnx --locked-mode` — Passed.
+- `dotnet format backend/A.Square.PublicApi.slnx --verify-no-changes --no-restore --exclude backend/src/A.Square.PublicApi.Persistence/Migrations` — Passed after applying the same formatter exclusion.
+- `dotnet build backend/A.Square.PublicApi.slnx --configuration Release --no-restore` — Passed with 0 warnings and 0 errors.
+- `docker run --rm --platform linux/arm64 ... dotnet test backend/A.Square.PublicApi.slnx --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed: Architecture 68/68, Functional 143/143, Integration 682 passed and 4 Windows-only tests skipped; real PostgreSQL/Testcontainers suite duration 6m42s.
+- `dotnet list backend/A.Square.PublicApi.slnx package --vulnerable --include-transitive --no-restore` — Passed; no vulnerable direct or transitive packages reported.
+- `dotnet ef migrations list --project backend/src/A.Square.PublicApi.Persistence/A.Square.PublicApi.Persistence.csproj --startup-project backend/src/A.Square.PublicApi.Host/A.Square.PublicApi.Host.csproj --configuration Release --no-build` — Passed; all ten migrations listed. Applied status was unavailable because no local `asquare` PostgreSQL role was configured; the real-PostgreSQL suite applied and verified the chain.
+- `dotnet ef migrations has-pending-model-changes --project backend/src/A.Square.PublicApi.Persistence/A.Square.PublicApi.Persistence.csproj --startup-project backend/src/A.Square.PublicApi.Host/A.Square.PublicApi.Host.csproj --configuration Release --no-build` — Passed; no model changes since the last migration.
+- `dotnet test backend/tests/A.Square.PublicApi.IntegrationTests/A.Square.PublicApi.IntegrationTests.csproj --configuration Release --no-restore --filter FullyQualifiedName~Historical_migrations_are_byte_for_byte_unchanged --logger "console;verbosity=minimal"` — Passed 1/1 after replacing the remote-object dependency with portable pinned hashes.
+- `git diff --check` and `git diff --cached --check` — Passed.
+- Codex Security diff scan `28aa7b00-d63a-45e4-80ce-5c9079eee6a6` — Complete coverage of 320 review items; 0 findings. TAC status could not be verified because the advisory connector was not connected.
+
+### Decisions and deviations
+
+- The user confirmed the canonical source repository and pinned snapshot, resolving
+  the WP0 ownership/source-transfer gate.
+- Linux/ARM64 is the executable verification environment because the local host is
+  macOS and the secure spool intentionally supports only Linux and Windows.
+- Historical migrations were excluded from formatting and remain byte-for-byte unchanged.
+
+### Remaining work
+
+- Start WP1: add the separate Internal API host and provider-neutral, fail-closed test authentication boundary.
