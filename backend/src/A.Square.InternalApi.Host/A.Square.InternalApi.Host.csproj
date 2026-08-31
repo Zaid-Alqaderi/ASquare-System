@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\A.Square.InternalApi.Authorization\A.Square.InternalApi.Authorization.csproj" />
     <ProjectReference Include="..\A.Square.PublicApi.Persistence\A.Square.PublicApi.Persistence.csproj" />
     <ProjectReference Include="..\Modules\CompanyContent\A.Square.PublicApi.Modules.CompanyContent.Infrastructure\A.Square.PublicApi.Modules.CompanyContent.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\ContentGovernance\A.Square.PublicApi.Modules.ContentGovernance.Infrastructure\A.Square.PublicApi.Modules.ContentGovernance.Infrastructure.csproj" />

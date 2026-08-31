@@ -524,9 +524,13 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "a.square.internalapi.authorization": {
+        "type": "Project"
+      },
       "a.square.internalapi.host": {
         "type": "Project",
         "dependencies": {
+          "A.Square.InternalApi.Authorization": "[1.0.0, )",
           "A.Square.PublicApi.Modules.Careers.Infrastructure": "[1.0.0, )",
           "A.Square.PublicApi.Modules.CompanyContent.Infrastructure": "[1.0.0, )",
           "A.Square.PublicApi.Modules.ContentGovernance.Infrastructure": "[1.0.0, )",

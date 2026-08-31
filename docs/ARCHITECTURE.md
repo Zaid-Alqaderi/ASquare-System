@@ -38,6 +38,7 @@ The asset and abuse-case analysis for these boundaries is maintained in [THREAT_
 backend/
   A.Square.PublicApi.slnx
   src/
+    A.Square.InternalApi.Authorization/
     A.Square.PublicApi.Host/
     A.Square.InternalApi.Host/
     A.Square.PublicApi.Persistence/
@@ -53,6 +54,7 @@ backend/
     A.Square.PublicApi.FunctionalTests/
     A.Square.PublicApi.IntegrationTests/
     A.Square.InternalApi.FunctionalTests/
+    A.Square.InternalApi.AuthorizationTests/
     A.Square.InternalApi.IntegrationTests/
 ```
 
@@ -60,9 +62,12 @@ Adding Application/Api layers to Content Governance is allowed when the internal
 
 WP1 implements the separate Internal Host and its architecture/functional test
 projects. The Host currently composes shared Infrastructure and Persistence only;
-internal feature controller assemblies are added by later work packages. A
-provider-neutral authentication-adapter marker is mandatory at startup, while the
-only concrete test adapter remains in the functional-test assembly.
+internal feature controller assemblies are added by later work packages. WP2
+implements the provider-neutral normalized actor and staff-directory ports plus
+named business-capability and D-18 workflow tuple policies. The authentication
+adapter is mandatory at startup and is the only production-facing raw-claim and
+group-mapping boundary; the only concrete adapter remains in the functional-test
+assembly.
 
 ## Module ownership
 
@@ -87,6 +92,7 @@ Persistence -> EF Core/Npgsql only
 *.Api -> its Application
 PublicApi.Host -> public Api/Infrastructure registrations + Persistence
 InternalApi.Host -> internal Api/Infrastructure registrations + Persistence + auth adapter
+InternalApi.Authorization -> ASP.NET Core authorization abstractions only
 ```
 
 Approved existing cross-module Infrastructure edges remain:

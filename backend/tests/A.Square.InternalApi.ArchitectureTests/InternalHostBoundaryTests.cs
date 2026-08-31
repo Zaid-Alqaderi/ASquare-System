@@ -11,6 +11,7 @@ public sealed class InternalHostBoundaryTests
         var references = ProjectReferences(project);
 
         Assert.Contains(references, reference => reference.EndsWith("A.Square.PublicApi.Persistence.csproj", StringComparison.Ordinal));
+        Assert.Contains(references, reference => reference.EndsWith("A.Square.InternalApi.Authorization.csproj", StringComparison.Ordinal));
         Assert.Equal(6, references.Count(reference => reference.Contains(".Infrastructure", StringComparison.Ordinal)));
         Assert.DoesNotContain(references, reference => reference.Contains(".Api.csproj", StringComparison.Ordinal));
         Assert.DoesNotContain(references, reference => reference.Contains("PublicApi.Host", StringComparison.Ordinal));
@@ -43,8 +44,10 @@ public sealed class InternalHostBoundaryTests
 
         Assert.Contains("src/A.Square.PublicApi.Host/A.Square.PublicApi.Host.csproj", solution, StringComparison.Ordinal);
         Assert.Contains("src/A.Square.InternalApi.Host/A.Square.InternalApi.Host.csproj", solution, StringComparison.Ordinal);
+        Assert.Contains("src/A.Square.InternalApi.Authorization/A.Square.InternalApi.Authorization.csproj", solution, StringComparison.Ordinal);
         Assert.Contains("tests/A.Square.InternalApi.FunctionalTests/A.Square.InternalApi.FunctionalTests.csproj", solution, StringComparison.Ordinal);
         Assert.Contains("tests/A.Square.InternalApi.ArchitectureTests/A.Square.InternalApi.ArchitectureTests.csproj", solution, StringComparison.Ordinal);
+        Assert.Contains("tests/A.Square.InternalApi.AuthorizationTests/A.Square.InternalApi.AuthorizationTests.csproj", solution, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -58,6 +61,26 @@ public sealed class InternalHostBoundaryTests
         Assert.DoesNotContain("InternalFunctionalTest", productionText, StringComparison.Ordinal);
         Assert.DoesNotContain("X-ASquare-Test-Identity", productionText, StringComparison.Ordinal);
         Assert.DoesNotContain("functional-test-only", productionText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Authorization_contract_is_provider_neutral_and_has_no_data_or_module_dependency()
+    {
+        var project = LoadProject(
+            "src/A.Square.InternalApi.Authorization/A.Square.InternalApi.Authorization.csproj");
+        var references = ProjectReferences(project);
+        var sourceDirectory = Path.Combine(
+            BackendRoot(),
+            "src",
+            "A.Square.InternalApi.Authorization");
+        var source = string.Join('\n', Directory.EnumerateFiles(sourceDirectory, "*.cs")
+            .Select(File.ReadAllText));
+
+        Assert.Empty(references);
+        Assert.DoesNotContain("ClaimsPrincipal", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Microsoft.Identity", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("EntityFrameworkCore", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("PublicApi.Modules", source, StringComparison.Ordinal);
     }
 
     private static XDocument LoadProject(string relativePath) =>

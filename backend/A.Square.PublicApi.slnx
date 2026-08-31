@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/A.Square.InternalApi.Authorization/A.Square.InternalApi.Authorization.csproj" />
     <Project Path="src/A.Square.InternalApi.Host/A.Square.InternalApi.Host.csproj" />
     <Project Path="src/A.Square.PublicApi.Host/A.Square.PublicApi.Host.csproj" />
     <Project Path="src/A.Square.PublicApi.Persistence/A.Square.PublicApi.Persistence.csproj" />
@@ -40,6 +41,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/A.Square.InternalApi.ArchitectureTests/A.Square.InternalApi.ArchitectureTests.csproj" />
+    <Project Path="tests/A.Square.InternalApi.AuthorizationTests/A.Square.InternalApi.AuthorizationTests.csproj" />
     <Project Path="tests/A.Square.InternalApi.FunctionalTests/A.Square.InternalApi.FunctionalTests.csproj" />
     <Project Path="tests/A.Square.PublicApi.FunctionalTests/A.Square.PublicApi.FunctionalTests.csproj" />
     <Project Path="tests/A.Square.PublicApi.IntegrationTests/A.Square.PublicApi.IntegrationTests.csproj" />

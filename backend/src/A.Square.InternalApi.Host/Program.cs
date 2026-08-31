@@ -1,4 +1,5 @@
 using A.Square.InternalApi.Host;
+using A.Square.InternalApi.Authorization;
 using A.Square.PublicApi.Modules.Careers.Infrastructure;
 using A.Square.PublicApi.Modules.CompanyContent.Infrastructure;
 using A.Square.PublicApi.Modules.ContentGovernance.Infrastructure;
@@ -30,8 +31,11 @@ builder.Services.AddProblemDetails(options =>
 builder.Services.AddExceptionHandler<InternalApiExceptionHandler>();
 builder.Services.AddHealthChecks();
 builder.Services.AddAuthentication();
+builder.Services.AddInternalAuthorization();
 builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(
     new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentActorAccessor, HttpContextCurrentActorAccessor>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddCompanyContentInfrastructure();

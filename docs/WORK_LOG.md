@@ -17,7 +17,7 @@ This is the durable handoff record for implementation work. Git remains the sour
 | --- | --- | --- | --- |
 | WP0 | Complete | 2026-08-30 | Canonical pinned backend imported and verified |
 | WP1 | Complete | 2026-08-30 | Separate fail-closed Internal API host |
-| WP2 | Pending | — | — |
+| WP2 | Complete | 2026-08-31 | Provider-neutral actors, RBAC, Department scope, and D-18 tuple policies |
 | WP3 | Pending | — | — |
 | WP4 | Pending | — | — |
 | WP5 | Pending | — | — |
@@ -210,3 +210,76 @@ controllers or production test identities.
 
 - Start WP2: provider-neutral current-actor/staff-directory ports, named capability
   policies, Department scope, and exhaustive fail-closed RBAC/IDOR tests.
+
+## 2026-08-31 — WP2 — Actor and authorization abstractions
+
+- Status: Complete
+- Branch: `ghaith`
+- Commits: WP2 commit containing this entry (see Git history; a commit cannot embed its own SHA)
+- Agent/task: Codex `/root`
+
+### Objective
+
+Implement the provider-neutral trusted-actor and staff-directory boundary, the
+approved business-role capability matrix, exact Department-resource checks, and
+D-18 workflow-role tuples without inventing production identity configuration.
+
+### Changes
+
+- Added `A.Square.InternalApi.Authorization`, containing validated immutable
+  actor/staff-directory models, current-actor and directory ports, the seven named
+  business capabilities, and resource-based Department authorization.
+- Added all six locked D-18 workflow roles as exact
+  `(applicationRole, departmentId, scopeGroupId)` tuples. Decision-manager
+  inheritance is limited to its matching reviewer role and the same Department;
+  tuples are never expanded by combining independent role/group/Department sets.
+- Extended the mandatory Host authentication adapter to normalize raw provider
+  identity into an `InternalActor`. Missing, malformed, overage, unknown, or
+  unmapped provider data returns no actor and fails authorization.
+- Registered named policies in the Internal Host only. Public Host composition and
+  routes remain unchanged; no production provider SDK, claim name, tenant, group,
+  domain, or secret was added.
+- Added exhaustive functional coverage for the Employee, Head, Administration,
+  and CEO matrix; allowed/wrong Department behavior; cross-resource existence
+  hiding; missing/malformed actor fields; group overage; and D-18 tuple scope and
+  inheritance. Added unit and architecture tests for validation and provider
+  neutrality.
+- Updated the backend runbook and architecture current state.
+- Schema changes and migrations: None. Real-PostgreSQL behavior is unaffected by
+  WP2; the WP0 682-test PostgreSQL baseline remains the latest full database run.
+
+### Verification
+
+Commands below ran in `mcr.microsoft.com/dotnet/sdk:10.0.302` with the repository
+mounted at `/workspace` and a persistent NuGet cache volume.
+
+- `dotnet restore backend/A.Square.PublicApi.slnx --locked-mode` — Passed for all 33 projects.
+- `dotnet format backend/A.Square.PublicApi.slnx --verify-no-changes --no-restore --exclude backend/src/A.Square.PublicApi.Persistence/Migrations --verbosity minimal` — Passed.
+- `dotnet build backend/A.Square.PublicApi.slnx --configuration Release --no-restore` — Passed with 0 warnings and 0 errors.
+- `dotnet test backend/tests/A.Square.InternalApi.AuthorizationTests/A.Square.InternalApi.AuthorizationTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 14/14.
+- `dotnet test backend/tests/A.Square.InternalApi.ArchitectureTests/A.Square.InternalApi.ArchitectureTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 6/6.
+- `dotnet test backend/tests/A.Square.InternalApi.FunctionalTests/A.Square.InternalApi.FunctionalTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 59/59.
+- `dotnet test backend/tests/A.Square.PublicApi.ArchitectureTests/A.Square.PublicApi.ArchitectureTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 68/68.
+- `dotnet test backend/tests/A.Square.PublicApi.FunctionalTests/A.Square.PublicApi.FunctionalTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 143/143.
+- `dotnet list backend/A.Square.PublicApi.slnx package --vulnerable --include-transitive --no-restore` — Passed; no vulnerable direct or transitive packages reported.
+- `dotnet tool run dotnet-ef migrations list --project backend/src/A.Square.PublicApi.Persistence/A.Square.PublicApi.Persistence.csproj --startup-project backend/src/A.Square.PublicApi.Host/A.Square.PublicApi.Host.csproj --context PublicWebsiteDbContext --configuration Release --no-build` — Passed; all ten migrations listed. Applied status was unavailable because the isolated SDK container had no local database.
+- `dotnet tool run dotnet-ef migrations has-pending-model-changes --project backend/src/A.Square.PublicApi.Persistence/A.Square.PublicApi.Persistence.csproj --startup-project backend/src/A.Square.PublicApi.Host/A.Square.PublicApi.Host.csproj --context PublicWebsiteDbContext --configuration Release --no-build` — Passed; no model changes since the last migration.
+- `git diff --check` — Passed.
+- Codex Security diff scan `df495a9d-e1ad-474d-948d-285c515760d8` — Complete coverage of 16 production review items; 0 findings. TAC status could not be verified because the advisory connector was not connected.
+
+### Decisions and deviations
+
+- Business-role feature access and D-18 workflow authority remain separate.
+  Administration/CEO do not become workflow super-roles, and a workflow tuple
+  never grants an unrelated Department.
+- The authentication owner still must implement and deployment-review the
+  production claim/group-to-actor mapping. Production remains fail closed without
+  that adapter; deterministic identities exist only in the functional-test assembly.
+- PostgreSQL integration tests were not rerun because WP2 adds no persistence,
+  model, query, or migration behavior. EF model consistency and all affected Host,
+  authorization, architecture, and public regression suites were rerun.
+
+### Remaining work
+
+- Start WP3: typed internal Content Governance read/draft/publish/unpublish/restore
+  and catalog operations over the existing D-20 immutable revision model.

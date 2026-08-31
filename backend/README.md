@@ -8,7 +8,11 @@ controller assembly. Every non-health endpoint requires authentication, all
 responses are `no-store`, Development OpenAPI is authenticated, and startup
 fails unless exactly one external authentication adapter configures authenticate
 and challenge schemes. The production provider integration remains intentionally
-unimplemented.
+unimplemented. WP2 adds provider-neutral actor/staff-directory contracts, the
+complete named business-capability matrix, exact Department-resource checks, and
+separate D-18 workflow-role/Department tuple policies. Production claim and group
+mapping remains the authentication owner's adapter responsibility and fails
+closed when no valid normalized actor is returned.
 
 ## Prerequisites
 
@@ -25,6 +29,7 @@ dotnet dev-certs https --trust
 | Project | Purpose |
 | --- | --- |
 | `src/A.Square.PublicApi.Host` | Composition root, middleware, health, Development OpenAPI |
+| `src/A.Square.InternalApi.Authorization` | Provider-neutral actor/directory ports and named business/workflow resource policies |
 | `src/A.Square.InternalApi.Host` | Separate internal composition root, fail-closed auth-adapter guard, no-store/security middleware, health, authenticated Development OpenAPI |
 | `src/A.Square.PublicApi.Persistence` | `PublicWebsiteDbContext`, EF model-contributor contract, migration stream (D-PERSIST) |
 | `src/Modules/Departments/...Domain` | Department and Service entities (including per-department Service slug) |
@@ -54,6 +59,7 @@ dotnet dev-certs https --trust
 | `tests/A.Square.PublicApi.ArchitectureTests` | Module and Persistence dependency-boundary enforcement |
 | `tests/A.Square.InternalApi.FunctionalTests` | Internal host/auth boundary, Problem Details, headers, health, OpenAPI, and public-route exclusion evidence |
 | `tests/A.Square.InternalApi.ArchitectureTests` | Separate-host references, solution shape, and test-auth exclusion evidence |
+| `tests/A.Square.InternalApi.AuthorizationTests` | Trusted-actor validation and business/workflow capability matrix tests |
 
 Solution file: `A.Square.PublicApi.slnx`
 
@@ -82,6 +88,8 @@ Portfolio.Api → Application
 Careers.Api → Application
 Submissions.Api → Application
 Host → Api, Infrastructure, Persistence
+InternalApi.Authorization → ASP.NET Core authorization abstractions only
+InternalApi.Host → InternalApi.Authorization
 ```
 
 Approved cross-module edges:
@@ -166,8 +174,11 @@ dotnet run --project backend/src/A.Square.PublicApi.Host --launch-profile http
 The Internal Host has no development authentication fallback. It starts only
 when an authentication-owner integration registers one
 `IInternalAuthenticationAdapter` and configures default authenticate/challenge
-schemes. Functional tests supply their adapter exclusively through test-host
-service overrides; the test scheme and header are absent from production source.
+schemes. The same adapter must normalize provider claims into `InternalActor`;
+missing/malformed claims, group overage, unknown groups, and unmapped tuples return
+no actor and therefore fail authorization. Functional tests supply their adapter
+exclusively through test-host service overrides; the test scheme and headers are
+absent from production source.
 
 Launch profiles set `ASPNETCORE_ENVIRONMENT=Development`, which loads `appsettings.Development.json` for the local PostgreSQL connection string. For a non-Development run, set `ConnectionStrings__PublicWebsite` explicitly.
 
