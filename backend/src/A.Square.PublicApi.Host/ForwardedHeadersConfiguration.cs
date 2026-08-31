@@ -27,7 +27,7 @@ internal static class ForwardedHeadersConfiguration
             | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
         options.ForwardLimit = 1;
         options.KnownProxies.Clear();
-        options.KnownIPNetworks.Clear();
+        options.KnownNetworks.Clear();
 
         AddKnownProxies(options, configuration.GetSection($"{SectionName}:KnownProxies"));
         AddKnownNetworks(options, configuration.GetSection($"{SectionName}:KnownNetworks"));
@@ -121,11 +121,11 @@ internal static class ForwardedHeadersConfiguration
                     $"Configuration '{child.Path}' must specify the canonical network address for its prefix.");
             }
 
-            options.KnownIPNetworks.Add(new System.Net.IPNetwork(address, prefixLength));
+            options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(address, prefixLength));
             if (address.AddressFamily == AddressFamily.InterNetwork)
             {
-                options.KnownIPNetworks.Add(
-                    new System.Net.IPNetwork(address.MapToIPv6(), prefixLength + 96));
+                options.KnownNetworks.Add(
+                    new Microsoft.AspNetCore.HttpOverrides.IPNetwork(address.MapToIPv6(), prefixLength + 96));
             }
         }
     }

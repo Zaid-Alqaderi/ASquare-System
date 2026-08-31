@@ -75,8 +75,7 @@ var app = builder.Build();
 var forwardedHeadersOptions = app.Services
     .GetRequiredService<Microsoft.Extensions.Options.IOptions<ForwardedHeadersOptions>>()
     .Value;
-if (forwardedHeadersOptions.KnownProxies.Count > 0
-    || forwardedHeadersOptions.KnownIPNetworks.Count > 0)
+if (forwardedHeadersOptions.KnownProxies.Count > 0 || forwardedHeadersOptions.KnownNetworks.Count > 0)
 {
     app.UseForwardedHeaders();
 }

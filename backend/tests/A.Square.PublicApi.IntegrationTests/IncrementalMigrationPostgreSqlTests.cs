@@ -103,6 +103,7 @@ public sealed class IncrementalMigrationPostgreSqlTests
                 SubmissionFoundationMigration,
                 "20260826194735_AddContentSourceOfTruthFoundation",
                 "20260826200109_ApplyRedesignedContentBaseline",
+                "20260831024024_AddCareerOpportunityAudit",
             },
             await ReadMigrationHistoryAsync(dbContext));
 

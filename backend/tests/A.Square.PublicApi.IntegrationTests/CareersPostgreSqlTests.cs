@@ -115,6 +115,7 @@ public sealed class CareersPostgreSqlTests
                 "career_application_status_history",
                 "career_applications",
                 "career_opportunities",
+                "career_opportunity_audit",
                 "opportunity_skills",
             ],
             tables);

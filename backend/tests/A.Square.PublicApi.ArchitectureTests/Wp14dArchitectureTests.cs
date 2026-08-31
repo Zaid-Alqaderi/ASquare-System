@@ -72,6 +72,7 @@ public sealed class Wp14dArchitectureTests
                 [
                     "20260826194735_AddContentSourceOfTruthFoundation",
                     "20260826200109_ApplyRedesignedContentBaseline",
+                    "20260831024024_AddCareerOpportunityAudit",
                 ])
                 .Select(id => id + ".cs")
                 .ToArray(),

@@ -32,7 +32,7 @@ public sealed class ForwardedHeadersTests : IClassFixture<IsolatedWebApplication
             .GetRequiredService<IOptions<ForwardedHeadersOptions>>()
             .Value;
         Assert.Empty(options.KnownProxies);
-        Assert.Empty(options.KnownIPNetworks);
+        Assert.Empty(options.KnownNetworks);
 
         var context = await SendForwardedHttpsRequest(factory, "10.20.30.40");
 

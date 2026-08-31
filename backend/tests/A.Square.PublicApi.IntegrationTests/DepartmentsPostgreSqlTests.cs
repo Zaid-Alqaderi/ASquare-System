@@ -100,7 +100,7 @@ public sealed class DepartmentsPostgreSqlTests
         Assert.Contains("contact_catalogs", tables);
         Assert.Contains("content_baseline_applications", tables);
         Assert.Contains("company_profile_publication_events", tables);
-        Assert.Equal(42, tables.Count);
+        Assert.Equal(43, tables.Count);
     }
 
     [Fact]

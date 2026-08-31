@@ -88,6 +88,12 @@ namespace A.Square.PublicApi.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DepartmentId")
@@ -109,6 +115,60 @@ namespace A.Square.PublicApi.Persistence.Migrations
                             t.HasCheckConstraint("ck_career_opportunities_slug_kebab", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
 
                             t.HasCheckConstraint("ck_career_opportunities_status", "status IN ('Draft', 'Open', 'Closed', 'Archived')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.PublicApi.Modules.Careers.Domain.CareerOpportunityAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("action");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("actor_name");
+
+                    b.Property<string>("ActorSubject")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("actor_subject");
+
+                    b.Property<Guid>("CareerOpportunityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("career_opportunity_id");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("SnapshotPayload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot_payload");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CareerOpportunityId")
+                        .HasDatabaseName("ix_career_opportunity_audit_career_opportunity_id");
+
+                    b.ToTable("career_opportunity_audit", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_career_opportunity_audit_action", "action IN ('Create', 'Update', 'Open', 'Close', 'Archive')");
                         });
                 });
 
@@ -844,7 +904,7 @@ namespace A.Square.PublicApi.Persistence.Migrations
 
                     b.ToTable("company_profile_publication_events", null, t =>
                         {
-                            t.HasCheckConstraint("ck_company_profile_publication_events_actor", "(\r\n  (\r\n    actor_kind = 'Human'\r\n    AND entra_tenant_id IS NOT NULL\r\n    AND actor_object_id IS NOT NULL\r\n    AND system_actor_code IS NULL\r\n    AND baseline_id IS NULL\r\n    AND baseline_payload_sha256 IS NULL\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n  OR\r\n  (\r\n    actor_kind = 'SystemBaseline'\r\n    AND entra_tenant_id IS NULL\r\n    AND actor_object_id IS NULL\r\n    AND system_actor_code = 'wp14-baseline-migration'\r\n    AND baseline_id IS NOT NULL\r\n    AND baseline_payload_sha256 IS NOT NULL\r\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n)");
+                            t.HasCheckConstraint("ck_company_profile_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
 
                             t.HasCheckConstraint("ck_company_profile_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
 
@@ -916,7 +976,7 @@ namespace A.Square.PublicApi.Persistence.Migrations
 
                     b.ToTable("contact_catalog_publication_events", null, t =>
                         {
-                            t.HasCheckConstraint("ck_contact_catalog_publication_events_actor", "(\r\n  (\r\n    actor_kind = 'Human'\r\n    AND entra_tenant_id IS NOT NULL\r\n    AND actor_object_id IS NOT NULL\r\n    AND system_actor_code IS NULL\r\n    AND baseline_id IS NULL\r\n    AND baseline_payload_sha256 IS NULL\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n  OR\r\n  (\r\n    actor_kind = 'SystemBaseline'\r\n    AND entra_tenant_id IS NULL\r\n    AND actor_object_id IS NULL\r\n    AND system_actor_code = 'wp14-baseline-migration'\r\n    AND baseline_id IS NOT NULL\r\n    AND baseline_payload_sha256 IS NOT NULL\r\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n)");
+                            t.HasCheckConstraint("ck_contact_catalog_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
 
                             t.HasCheckConstraint("ck_contact_catalog_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
 
@@ -988,7 +1048,7 @@ namespace A.Square.PublicApi.Persistence.Migrations
 
                     b.ToTable("contact_channel_publication_events", null, t =>
                         {
-                            t.HasCheckConstraint("ck_contact_channel_publication_events_actor", "(\r\n  (\r\n    actor_kind = 'Human'\r\n    AND entra_tenant_id IS NOT NULL\r\n    AND actor_object_id IS NOT NULL\r\n    AND system_actor_code IS NULL\r\n    AND baseline_id IS NULL\r\n    AND baseline_payload_sha256 IS NULL\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n  OR\r\n  (\r\n    actor_kind = 'SystemBaseline'\r\n    AND entra_tenant_id IS NULL\r\n    AND actor_object_id IS NULL\r\n    AND system_actor_code = 'wp14-baseline-migration'\r\n    AND baseline_id IS NOT NULL\r\n    AND baseline_payload_sha256 IS NOT NULL\r\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n)");
+                            t.HasCheckConstraint("ck_contact_channel_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
 
                             t.HasCheckConstraint("ck_contact_channel_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
 
@@ -1122,7 +1182,7 @@ namespace A.Square.PublicApi.Persistence.Migrations
 
                     b.ToTable("department_catalog_publication_events", null, t =>
                         {
-                            t.HasCheckConstraint("ck_department_catalog_publication_events_actor", "(\r\n  (\r\n    actor_kind = 'Human'\r\n    AND entra_tenant_id IS NOT NULL\r\n    AND actor_object_id IS NOT NULL\r\n    AND system_actor_code IS NULL\r\n    AND baseline_id IS NULL\r\n    AND baseline_payload_sha256 IS NULL\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n  OR\r\n  (\r\n    actor_kind = 'SystemBaseline'\r\n    AND entra_tenant_id IS NULL\r\n    AND actor_object_id IS NULL\r\n    AND system_actor_code = 'wp14-baseline-migration'\r\n    AND baseline_id IS NOT NULL\r\n    AND baseline_payload_sha256 IS NOT NULL\r\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n)");
+                            t.HasCheckConstraint("ck_department_catalog_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
 
                             t.HasCheckConstraint("ck_department_catalog_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
 
@@ -1194,7 +1254,7 @@ namespace A.Square.PublicApi.Persistence.Migrations
 
                     b.ToTable("department_publication_events", null, t =>
                         {
-                            t.HasCheckConstraint("ck_department_publication_events_actor", "(\r\n  (\r\n    actor_kind = 'Human'\r\n    AND entra_tenant_id IS NOT NULL\r\n    AND actor_object_id IS NOT NULL\r\n    AND system_actor_code IS NULL\r\n    AND baseline_id IS NULL\r\n    AND baseline_payload_sha256 IS NULL\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n  OR\r\n  (\r\n    actor_kind = 'SystemBaseline'\r\n    AND entra_tenant_id IS NULL\r\n    AND actor_object_id IS NULL\r\n    AND system_actor_code = 'wp14-baseline-migration'\r\n    AND baseline_id IS NOT NULL\r\n    AND baseline_payload_sha256 IS NOT NULL\r\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n)");
+                            t.HasCheckConstraint("ck_department_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
 
                             t.HasCheckConstraint("ck_department_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
 
@@ -1354,7 +1414,7 @@ namespace A.Square.PublicApi.Persistence.Migrations
 
                     b.ToTable("service_catalog_publication_events", null, t =>
                         {
-                            t.HasCheckConstraint("ck_service_catalog_publication_events_actor", "(\r\n  (\r\n    actor_kind = 'Human'\r\n    AND entra_tenant_id IS NOT NULL\r\n    AND actor_object_id IS NOT NULL\r\n    AND system_actor_code IS NULL\r\n    AND baseline_id IS NULL\r\n    AND baseline_payload_sha256 IS NULL\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n  OR\r\n  (\r\n    actor_kind = 'SystemBaseline'\r\n    AND entra_tenant_id IS NULL\r\n    AND actor_object_id IS NULL\r\n    AND system_actor_code = 'wp14-baseline-migration'\r\n    AND baseline_id IS NOT NULL\r\n    AND baseline_payload_sha256 IS NOT NULL\r\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n)");
+                            t.HasCheckConstraint("ck_service_catalog_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
 
                             t.HasCheckConstraint("ck_service_catalog_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
 
@@ -1426,7 +1486,7 @@ namespace A.Square.PublicApi.Persistence.Migrations
 
                     b.ToTable("service_publication_events", null, t =>
                         {
-                            t.HasCheckConstraint("ck_service_publication_events_actor", "(\r\n  (\r\n    actor_kind = 'Human'\r\n    AND entra_tenant_id IS NOT NULL\r\n    AND actor_object_id IS NOT NULL\r\n    AND system_actor_code IS NULL\r\n    AND baseline_id IS NULL\r\n    AND baseline_payload_sha256 IS NULL\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n  OR\r\n  (\r\n    actor_kind = 'SystemBaseline'\r\n    AND entra_tenant_id IS NULL\r\n    AND actor_object_id IS NULL\r\n    AND system_actor_code = 'wp14-baseline-migration'\r\n    AND baseline_id IS NOT NULL\r\n    AND baseline_payload_sha256 IS NOT NULL\r\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\r\n    AND correlation_id IS NOT NULL\r\n  )\r\n)");
+                            t.HasCheckConstraint("ck_service_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
 
                             t.HasCheckConstraint("ck_service_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
 
@@ -2813,6 +2873,15 @@ namespace A.Square.PublicApi.Persistence.Migrations
                     b.HasOne("A.Square.PublicApi.Modules.Departments.Domain.Department", null)
                         .WithMany()
                         .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.PublicApi.Modules.Careers.Domain.CareerOpportunityAudit", b =>
+                {
+                    b.HasOne("A.Square.PublicApi.Modules.Careers.Domain.CareerOpportunity", null)
+                        .WithMany()
+                        .HasForeignKey("CareerOpportunityId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

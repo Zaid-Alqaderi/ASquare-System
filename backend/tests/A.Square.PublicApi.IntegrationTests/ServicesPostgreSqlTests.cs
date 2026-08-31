@@ -53,6 +53,7 @@ public sealed class ServicesPostgreSqlTests
                     "20260815221658_AddSubmissionFoundation",
                     "20260826194735_AddContentSourceOfTruthFoundation",
                     "20260826200109_ApplyRedesignedContentBaseline",
+                    "20260831024024_AddCareerOpportunityAudit",
                 ],
                 migrationIds);
         }

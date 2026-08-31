@@ -10,6 +10,9 @@ using A.Square.PublicApi.Modules.ContentGovernance.Infrastructure;
 using A.Square.PublicApi.Modules.Departments.Infrastructure;
 using A.Square.PublicApi.Modules.Portfolio.Infrastructure;
 using A.Square.PublicApi.Modules.Submissions.Infrastructure;
+using A.Square.InternalApi.Modules.Careers.Api;
+using A.Square.InternalApi.Modules.Careers.Application;
+using A.Square.InternalApi.Modules.Departments.Application;
 using A.Square.PublicApi.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -48,6 +51,8 @@ builder.Services.AddContentGovernanceInfrastructure();
 builder.Services.AddContentGovernanceManagement();
 builder.Services.AddPortfolioInfrastructure();
 builder.Services.AddCareersInfrastructure();
+builder.Services.AddInternalCareersApplication();
+builder.Services.AddInternalDepartmentsApplication();
 builder.Services.AddSubmissionsInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddPersistence(builder.Configuration);
 
@@ -58,6 +63,7 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
     })
     .AddContentGovernanceInternalApi()
+    .AddInternalCareersApi()
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = InternalApiProblemDetails.InvalidModelState);
 builder.Services.AddOpenApi();

@@ -329,7 +329,7 @@ public sealed class LinuxSpoolOfdLockTests : IDisposable
     public void Unexpected_errno_fails_readiness()
     {
         using var fixture = LedgerFixture.CreateUnready("ofd-err");
-        SpoolByteRangeLock.LinuxFcntlOverride = (_, _, ref _) =>
+        SpoolByteRangeLock.LinuxFcntlOverride = (int descriptor, int command, ref SpoolByteRangeLock.Flock record) =>
         {
             Marshal.SetLastPInvokeError(999);
             return -1;
@@ -343,7 +343,7 @@ public sealed class LinuxSpoolOfdLockTests : IDisposable
     public void Einval_errno_fails_readiness()
     {
         using var fixture = LedgerFixture.CreateUnready("ofd-einval");
-        SpoolByteRangeLock.LinuxFcntlOverride = (_, _, ref _) =>
+        SpoolByteRangeLock.LinuxFcntlOverride = (int descriptor, int command, ref SpoolByteRangeLock.Flock record) =>
         {
             Marshal.SetLastPInvokeError(22);
             return -1;

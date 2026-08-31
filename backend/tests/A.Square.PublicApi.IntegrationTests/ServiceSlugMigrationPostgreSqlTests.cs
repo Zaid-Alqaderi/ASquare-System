@@ -30,6 +30,7 @@ public sealed class ServiceSlugMigrationPostgreSqlTests
         SubmissionFoundationMigration,
         "20260826194735_AddContentSourceOfTruthFoundation",
         "20260826200109_ApplyRedesignedContentBaseline",
+        "20260831024024_AddCareerOpportunityAudit",
     ];
 
     private static readonly (Guid Id, Guid DepartmentId, string Title, string Slug)[] ExpectedSeededServices =
@@ -136,6 +137,9 @@ public sealed class ServiceSlugMigrationPostgreSqlTests
             await ReadMigrationHistoryAsync(dbContext));
         Assert.Contains(
             "20260826200109_ApplyRedesignedContentBaseline",
+            await dbContext.Database.GetPendingMigrationsAsync(CancellationToken.None));
+        Assert.Contains(
+            "20260831024024_AddCareerOpportunityAudit",
             await dbContext.Database.GetPendingMigrationsAsync(CancellationToken.None));
 
         var expectedLegacySlug = $"legacy-{LegacyServiceId:N}".ToLowerInvariant();

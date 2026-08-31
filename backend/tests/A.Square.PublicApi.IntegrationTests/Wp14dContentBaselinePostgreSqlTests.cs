@@ -60,7 +60,7 @@ public sealed class Wp14dContentBaselinePostgreSqlTests
     }
 
     [Fact]
-    public async Task Fresh_database_applies_ten_migrations_with_no_pending_model()
+    public async Task Fresh_database_applies_eleven_migrations_with_no_pending_model()
     {
         await using var factory = new PostgresWebApplicationFactory(_fixture.ConnectionString);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -68,7 +68,7 @@ public sealed class Wp14dContentBaselinePostgreSqlTests
         await ResetSchemaAsync(dbContext);
         await dbContext.Database.MigrateAsync();
 
-        Assert.Equal(HistoricalMigrations.Concat([MigrationA, MigrationB]), await ReadHistoryAsync(dbContext));
+        Assert.Equal(HistoricalMigrations.Concat([MigrationA, MigrationB, "20260831024024_AddCareerOpportunityAudit"]), await ReadHistoryAsync(dbContext));
         Assert.Empty(await dbContext.Database.GetPendingMigrationsAsync());
         Assert.False(dbContext.Database.HasPendingModelChanges());
         Assert.Equal(7, await CountNewRootsAsync(dbContext));

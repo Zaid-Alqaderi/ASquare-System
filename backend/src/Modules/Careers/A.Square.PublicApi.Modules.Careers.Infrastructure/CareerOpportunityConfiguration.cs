@@ -69,6 +69,11 @@ internal sealed class CareerOpportunityConfiguration : IEntityTypeConfiguration<
             .HasColumnName("updated_at")
             .IsRequired();
 
+        builder.Property(opportunity => opportunity.Version)
+            .IsRowVersion()
+            .HasColumnName("xmin")
+            .HasColumnType("xid");
+
         builder.HasOne<Department>()
             .WithMany()
             .HasForeignKey(opportunity => opportunity.DepartmentId)
