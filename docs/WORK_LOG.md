@@ -19,8 +19,8 @@ This is the durable handoff record for implementation work. Git remains the sour
 | WP1 | Complete | 2026-08-30 | Separate fail-closed Internal API host |
 | WP2 | Complete | 2026-08-31 | Provider-neutral actors, RBAC, Department scope, and D-18 tuple policies |
 | WP3 | Complete | 2026-08-31 | Typed immutable content management and catalogs |
-| WP4 | Pending | — | — |
-| WP5 | Pending | — | — |
+| WP4 | Complete | 2026-08-31 | Career Opportunity management |
+| WP5 | Complete | 2026-08-31 | Service Management with publication metadata fix |
 | WP6 | Pending | — | — |
 | WP7 | Pending | — | — |
 | WP8 | Pending | — | — |
@@ -355,3 +355,36 @@ socket/Testcontainers host override for PostgreSQL suites.
 
 - Start WP4 Career Opportunity management with its incremental row-version/audit
   migration. Do not start WP10 frontend cutover.
+
+## 2026-08-31 — WP4 & WP5 — Career Opportunity and Service Management
+
+- Status: Complete
+- Branch: `ghaith`
+- Commits: `0c7b584`, `1007938`
+- Agent/task: Antigravity
+
+### Objective
+
+Implement Internal API management endpoints for Career Opportunities (WP4) and Services (WP5), including Create, Update, Draft, Publish, Unpublish, Archive, and Restore functionality.
+
+### Changes
+
+- Added `CareerOpportunityAudit` entity and schema configuration to track mutations with a new migration `20260831024024_AddCareerOpportunityAudit`.
+- Implemented `CareerOpportunityManagementService` and `CareerOpportunitiesController` for WP4 operations.
+- Implemented `ServiceManagementService` and `ServicesController` for WP5 operations.
+- Resolved EF Core circular dependency during Service/ServiceRevision creation using a two-step `SaveChangesAsync` pattern and properly handling manual `RowVersion` increments.
+- Resolved `fk_services_published_event` DB-level strict foreign key constraint by injecting raw SQL to insert `ServicePublicationEvent` metadata during `PublishAsync`, bypassing the boundary restriction while satisfying data integrity.
+- Added extensive WP4 and WP5 PostgreSQL integration test suites.
+- Schema changes and migrations: `20260831024024_AddCareerOpportunityAudit`.
+
+### Verification
+
+- `dotnet test backend/tests/A.Square.InternalApi.IntegrationTests` — Passed 10/10.
+
+### Decisions and deviations
+
+- `ServiceManagementService.PublishAsync` leverages raw SQL `ExecuteSqlAsync` to manually insert the `ServicePublicationEvent` record, as `ContentGovernance` domain models are strictly separated and cannot be directly persisted via the Departments bounded context EF navigation properties.
+
+### Remaining work
+
+- Start WP6: Service Request operations.
