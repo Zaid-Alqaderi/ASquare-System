@@ -27,16 +27,22 @@ All endpoint implementations must satisfy the overposting, resource-authorizatio
 | `GET /api/v1/content/site` | `Content.ReadInternal` | Stable root, active draft, published revision, row version |
 | `GET /api/v1/content/site/history` | `Content.ReadInternal` | Paginated revision/publication metadata |
 | `POST /api/v1/content/site/drafts` | `Content.Manage` | Insert immutable draft and move active pointer |
+| `POST /api/v1/content/site/restores` | `Content.Manage` | Copy a historical revision into a new immutable draft |
 | `POST /api/v1/content/site/publish` | `Content.Manage` | Publish selected draft with expected version |
 | `POST /api/v1/content/site/unpublish` | `Content.Manage` | Clear published pointer pair |
 | `GET /api/v1/content/departments/{id}` | `Content.ReadInternal` | Department root/draft/published detail |
 | `POST /api/v1/content/departments/{id}/drafts` | `Content.Manage` | Save new typed Department draft |
+| `POST /api/v1/content/departments/{id}/restores` | `Content.Manage` | Copy owned history into a new Department draft |
 | `POST /api/v1/content/departments/{id}/publish` | `Content.Manage` | Publish Department draft |
+| `POST /api/v1/content/departments/{id}/unpublish` | `Content.Manage` | Clear the Department published pointer pair |
 | `GET /api/v1/content/catalogs/{catalogType}` | `Content.ReadInternal` | Current draft/published catalog |
 | `POST /api/v1/content/catalogs/{catalogType}/drafts` | `Content.Manage` | Save reordered immutable catalog draft |
 | `POST /api/v1/content/catalogs/{catalogType}/publish` | `Content.Manage` | Publish selected catalog draft |
 
-`catalogType` is an exact allowlist backed by typed handlers; never route arbitrary table/entity names.
+`catalogType` is the exact allowlist `departments` or `contacts`, backed by typed
+handlers; never route arbitrary table/entity names. Their approved published
+orders remain IT → Marketing → Events and Email → Instagram. Saving a draft does
+not expose it publicly; publish revalidates the locked order.
 
 Draft command shape:
 
@@ -57,6 +63,11 @@ Publish command shape:
 ```
 
 Typed `content` payloads must be documented in OpenAPI from concrete DTOs. Do not use `JsonDocument`, dictionary payloads, or a generic CMS command.
+
+Content mutations also require the provider-neutral audit-readiness adapter. The
+default production registration is unavailable and returns `503`; the
+authentication/infrastructure owner must provide the reviewed Entra audit
+ingestion integration before production writes can succeed.
 
 ## Career opportunity management
 

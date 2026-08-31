@@ -30,6 +30,9 @@
     <Project Path="src/Modules/Careers/A.Square.PublicApi.Modules.Careers.Api/A.Square.PublicApi.Modules.Careers.Api.csproj" />
   </Folder>
   <Folder Name="/src/Modules/ContentGovernance/">
+    <Project Path="src/Modules/ContentGovernance/A.Square.InternalApi.Modules.ContentGovernance.Application/A.Square.InternalApi.Modules.ContentGovernance.Application.csproj" />
+    <Project Path="src/Modules/ContentGovernance/A.Square.InternalApi.Modules.ContentGovernance.Infrastructure/A.Square.InternalApi.Modules.ContentGovernance.Infrastructure.csproj" />
+    <Project Path="src/Modules/ContentGovernance/A.Square.InternalApi.Modules.ContentGovernance.Api/A.Square.InternalApi.Modules.ContentGovernance.Api.csproj" />
     <Project Path="src/Modules/ContentGovernance/A.Square.PublicApi.Modules.ContentGovernance.Domain/A.Square.PublicApi.Modules.ContentGovernance.Domain.csproj" />
     <Project Path="src/Modules/ContentGovernance/A.Square.PublicApi.Modules.ContentGovernance.Infrastructure/A.Square.PublicApi.Modules.ContentGovernance.Infrastructure.csproj" />
   </Folder>
@@ -42,7 +45,9 @@
   <Folder Name="/tests/">
     <Project Path="tests/A.Square.InternalApi.ArchitectureTests/A.Square.InternalApi.ArchitectureTests.csproj" />
     <Project Path="tests/A.Square.InternalApi.AuthorizationTests/A.Square.InternalApi.AuthorizationTests.csproj" />
+    <Project Path="tests/A.Square.InternalApi.ContentGovernance.Tests/A.Square.InternalApi.ContentGovernance.Tests.csproj" />
     <Project Path="tests/A.Square.InternalApi.FunctionalTests/A.Square.InternalApi.FunctionalTests.csproj" />
+    <Project Path="tests/A.Square.InternalApi.IntegrationTests/A.Square.InternalApi.IntegrationTests.csproj" />
     <Project Path="tests/A.Square.PublicApi.FunctionalTests/A.Square.PublicApi.FunctionalTests.csproj" />
     <Project Path="tests/A.Square.PublicApi.IntegrationTests/A.Square.PublicApi.IntegrationTests.csproj" />
     <Project Path="tests/A.Square.PublicApi.ArchitectureTests/A.Square.PublicApi.ArchitectureTests.csproj" />

@@ -293,6 +293,27 @@
       "a.square.internalapi.authorization": {
         "type": "Project"
       },
+      "a.square.internalapi.modules.contentgovernance.api": {
+        "type": "Project",
+        "dependencies": {
+          "A.Square.InternalApi.Authorization": "[1.0.0, )",
+          "A.Square.InternalApi.Modules.ContentGovernance.Application": "[1.0.0, )"
+        }
+      },
+      "a.square.internalapi.modules.contentgovernance.application": {
+        "type": "Project"
+      },
+      "a.square.internalapi.modules.contentgovernance.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "A.Square.InternalApi.Modules.ContentGovernance.Application": "[1.0.0, )",
+          "A.Square.PublicApi.Modules.CompanyContent.Domain": "[1.0.0, )",
+          "A.Square.PublicApi.Modules.ContentGovernance.Domain": "[1.0.0, )",
+          "A.Square.PublicApi.Modules.Departments.Domain": "[1.0.0, )",
+          "A.Square.PublicApi.Persistence": "[1.0.0, )",
+          "Microsoft.EntityFrameworkCore": "[10.0.10, )"
+        }
+      },
       "a.square.publicapi.modules.careers.application": {
         "type": "Project",
         "dependencies": {

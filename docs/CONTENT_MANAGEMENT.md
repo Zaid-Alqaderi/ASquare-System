@@ -4,6 +4,12 @@
 
 Only Administration and CEO may access or mutate website content. Required capability: `Content.Manage`.
 
+Internal reads use `Content.ReadInternal`; the approved role matrix currently
+grants both capabilities to Administration and CEO only. Mutations additionally
+fail closed unless an `IContentMutationReadiness` adapter confirms the external
+Entra audit-ingestion dependency is ready. Tests provide a deterministic adapter;
+production does not contain a fallback.
+
 ## Existing source of truth
 
 The pinned upstream backend already implements D-20 typed, append-only content persistence for:
@@ -85,4 +91,5 @@ Contact, Department, and per-Department Service order is owned by typed catalogs
 - Every publish is attributable to the authenticated actor and correlation ID.
 - Historical revisions/publication events reject UPDATE and DELETE in PostgreSQL tests.
 - Employee and Head receive no content-management access.
+- Production content writes return `503` until the authentication/infrastructure owner registers the reviewed audit-readiness adapter.
 - Stored-XSS, unsafe URL, mass-assignment, stale-write, draft-cache-leak, and immutable-history negative tests pass as specified in [TESTING.md](TESTING.md).

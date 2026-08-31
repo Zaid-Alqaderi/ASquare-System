@@ -180,6 +180,15 @@ no actor and therefore fail authorization. Functional tests supply their adapter
 exclusively through test-host service overrides; the test scheme and headers are
 absent from production source.
 
+WP3 adds typed Content Governance endpoints to the Internal Host for Company/Home
+and Department read, draft, restore, publish, and unpublish operations plus the
+Department and Contact catalogs. They reuse the D-20 immutable revision/event
+model and expected-version concurrency; no migration was required. All responses
+are `no-store`, unknown JSON members are rejected, and stored markup remains plain
+JSON text with the default safe encoder. Content mutations additionally return
+`503` until an authentication/infrastructure-owned `IContentMutationReadiness`
+adapter confirms the external Entra audit-ingestion dependency is available.
+
 Launch profiles set `ASPNETCORE_ENVIRONMENT=Development`, which loads `appsettings.Development.json` for the local PostgreSQL connection string. For a non-Development run, set `ConnectionStrings__PublicWebsite` explicitly.
 
 NuGet lock files are tracked for executable and test entry projects (and package-bearing libraries that restore with lock files). Locked restore is enabled automatically when `ContinuousIntegrationBuild` is `true`; use `--locked-mode` locally to verify the committed dependency graph without changing it. Do not delete or routinely regenerate lock files.

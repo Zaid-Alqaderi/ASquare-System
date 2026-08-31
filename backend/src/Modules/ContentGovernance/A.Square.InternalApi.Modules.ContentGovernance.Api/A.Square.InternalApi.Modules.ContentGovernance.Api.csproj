@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.InternalApi.Modules.ContentGovernance.Application\A.Square.InternalApi.Modules.ContentGovernance.Application.csproj" />
+    <ProjectReference Include="..\..\..\A.Square.InternalApi.Authorization\A.Square.InternalApi.Authorization.csproj" />
+  </ItemGroup>
+</Project>

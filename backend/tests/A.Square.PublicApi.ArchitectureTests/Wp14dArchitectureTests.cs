@@ -145,16 +145,34 @@ public sealed class Wp14dArchitectureTests
     }
 
     [Fact]
-    public void Frontend_api_integration_and_content_commands_are_still_absent()
+    public void Content_commands_and_controllers_are_isolated_to_internal_projects()
     {
         var backendSrc = Path.Combine(FindBackendDirectory(), "src");
-        var commandFiles = Directory.GetFiles(backendSrc, "*Content*Command*.cs", SearchOption.AllDirectories);
-        Assert.Empty(commandFiles);
+        var commandFiles = Directory.GetFiles(
+            backendSrc,
+            "ContentManagementContracts.cs",
+            SearchOption.AllDirectories);
+        var commandFile = Assert.Single(commandFiles);
+        Assert.Contains("A.Square.InternalApi", commandFile, StringComparison.Ordinal);
+        var commandContracts = File.ReadAllText(commandFile);
+        Assert.Contains("record SaveSiteDraftCommand", commandContracts, StringComparison.Ordinal);
+        Assert.Contains("record PublishContentCommand", commandContracts, StringComparison.Ordinal);
         var hostControllers = Directory.GetFiles(
             Path.Combine(backendSrc, "Modules"),
             "*Content*Controller*.cs",
             SearchOption.AllDirectories);
-        Assert.Empty(hostControllers);
+        Assert.NotEmpty(hostControllers);
+        Assert.All(hostControllers, path =>
+            Assert.Contains("A.Square.InternalApi", path, StringComparison.Ordinal));
+
+        var publicHostProject = File.ReadAllText(Path.Combine(
+            backendSrc,
+            "A.Square.PublicApi.Host",
+            "A.Square.PublicApi.Host.csproj"));
+        Assert.DoesNotContain(
+            "A.Square.InternalApi.Modules.ContentGovernance",
+            publicHostProject,
+            StringComparison.Ordinal);
     }
 
     [Fact]

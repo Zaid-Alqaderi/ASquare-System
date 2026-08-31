@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="A.Square.InternalApi.ContentGovernance.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.InternalApi.Modules.ContentGovernance.Application\A.Square.InternalApi.Modules.ContentGovernance.Application.csproj" />
+    <ProjectReference Include="..\A.Square.PublicApi.Modules.ContentGovernance.Domain\A.Square.PublicApi.Modules.ContentGovernance.Domain.csproj" />
+    <ProjectReference Include="..\..\CompanyContent\A.Square.PublicApi.Modules.CompanyContent.Domain\A.Square.PublicApi.Modules.CompanyContent.Domain.csproj" />
+    <ProjectReference Include="..\..\Departments\A.Square.PublicApi.Modules.Departments.Domain\A.Square.PublicApi.Modules.Departments.Domain.csproj" />
+    <ProjectReference Include="..\..\..\A.Square.PublicApi.Persistence\A.Square.PublicApi.Persistence.csproj" />
+  </ItemGroup>
+</Project>

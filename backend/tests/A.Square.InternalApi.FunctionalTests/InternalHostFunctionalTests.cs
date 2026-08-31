@@ -100,6 +100,7 @@ public sealed class InternalHostFunctionalTests : IClassFixture<InternalApiWebAp
         using var document = JsonDocument.Parse(await authenticated.Content.ReadAsStringAsync());
         var paths = document.RootElement.GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/v1/wp1-probe", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/content/site", out _));
         Assert.False(paths.TryGetProperty("/api/v1/departments", out _));
         Assert.False(paths.TryGetProperty("/api/v1/service-requests", out _));
     }

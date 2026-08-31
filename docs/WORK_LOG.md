@@ -18,7 +18,7 @@ This is the durable handoff record for implementation work. Git remains the sour
 | WP0 | Complete | 2026-08-30 | Canonical pinned backend imported and verified |
 | WP1 | Complete | 2026-08-30 | Separate fail-closed Internal API host |
 | WP2 | Complete | 2026-08-31 | Provider-neutral actors, RBAC, Department scope, and D-18 tuple policies |
-| WP3 | Pending | — | — |
+| WP3 | Complete | 2026-08-31 | Typed immutable content management and catalogs |
 | WP4 | Pending | — | — |
 | WP5 | Pending | — | — |
 | WP6 | Pending | — | — |
@@ -283,3 +283,75 @@ mounted at `/workspace` and a persistent NuGet cache volume.
 
 - Start WP3: typed internal Content Governance read/draft/publish/unpublish/restore
   and catalog operations over the existing D-20 immutable revision model.
+
+## 2026-08-31 — WP3 — Typed website content management completed
+
+- Status: Complete
+- Branch: `ghaith`
+- Commits: WP3 commit containing this entry (see Git history; a commit cannot embed its own SHA)
+- Agent/task: Codex `/root`
+
+### Objective
+
+Implement Administration/CEO-only typed internal website authoring over the
+existing D-20 immutable content model without changing public API contracts or
+exposing drafts through the Public Host.
+
+### Changes
+
+- Added Content Governance Application, Infrastructure, and Internal API projects
+  for Company/Home and Department read, draft, restore, publish, and unpublish
+  operations plus typed Department and Contact catalog read/draft/publish.
+- Reused the existing stable roots, immutable revisions/children, typed Human
+  publication events, paired publication pointers, and `row_version` concurrency.
+  Restore copies history into a new draft; it never mutates or repoints history.
+- Added server-derived actor attribution and append-only authorization audit rows.
+  Production mutations fail closed with `503` until an external
+  `IContentMutationReadiness` adapter confirms Entra audit-ingestion readiness.
+- Added exact catalog allowlists and preserved the locked Department and Contact
+  orders, stable Department slugs, and public route keys.
+- Added typed validation, collection and pagination bounds, unknown-member
+  rejection, safe JSON encoding, stable Problem Details, and `no-store` behavior.
+- Added internal history metadata for author and publication actor/event tuples.
+- Added validation unit tests, Internal Host functional/architecture tests,
+  real-PostgreSQL integration tests, and Public Host route/contract regressions.
+- Schema changes and migrations: None; WP3 reuses the existing D-20 schema.
+
+### Verification
+
+Commands ran in `mcr.microsoft.com/dotnet/sdk:10.0.302` with the repository
+mounted at `/workspace`, persistent NuGet/tool cache volumes, and the Docker
+socket/Testcontainers host override for PostgreSQL suites.
+
+- `dotnet restore backend/A.Square.PublicApi.slnx --locked-mode` — Passed for all 38 projects.
+- `dotnet format backend/A.Square.PublicApi.slnx --verify-no-changes --no-restore --exclude backend/src/A.Square.PublicApi.Persistence/Migrations --verbosity minimal` — Passed.
+- `dotnet build backend/A.Square.PublicApi.slnx --configuration Release --no-restore` — Passed with 0 warnings and 0 errors.
+- `dotnet test backend/tests/A.Square.InternalApi.ContentGovernance.Tests/A.Square.InternalApi.ContentGovernance.Tests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 4/4.
+- `dotnet test backend/tests/A.Square.InternalApi.ArchitectureTests/A.Square.InternalApi.ArchitectureTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 6/6.
+- `dotnet test backend/tests/A.Square.InternalApi.FunctionalTests/A.Square.InternalApi.FunctionalTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 74/74.
+- `dotnet test backend/tests/A.Square.InternalApi.IntegrationTests/A.Square.InternalApi.IntegrationTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 6/6 against PostgreSQL 18 Testcontainers.
+- `dotnet test backend/tests/A.Square.PublicApi.ArchitectureTests/A.Square.PublicApi.ArchitectureTests.csproj --configuration Release --no-restore --logger "console;verbosity=minimal"` — Passed 68/68.
+- `dotnet test backend/tests/A.Square.PublicApi.FunctionalTests/A.Square.PublicApi.FunctionalTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 146/146.
+- `dotnet test backend/tests/A.Square.PublicApi.IntegrationTests/A.Square.PublicApi.IntegrationTests.csproj --configuration Release --no-build --logger "console;verbosity=minimal"` — Passed 682, skipped 4 platform-specific Windows cases, failed 0.
+- `dotnet list backend/A.Square.PublicApi.slnx package --vulnerable --include-transitive --no-restore` — Passed; no vulnerable direct or transitive packages reported.
+- `dotnet tool run dotnet-ef migrations list --project backend/src/A.Square.PublicApi.Persistence/A.Square.PublicApi.Persistence.csproj --startup-project backend/src/A.Square.PublicApi.Host/A.Square.PublicApi.Host.csproj --context PublicWebsiteDbContext --configuration Release --no-build` — Passed; all ten migrations listed. Applied status was unavailable because the isolated container had no local database.
+- `dotnet tool run dotnet-ef migrations has-pending-model-changes --project backend/src/A.Square.PublicApi.Persistence/A.Square.PublicApi.Persistence.csproj --startup-project backend/src/A.Square.PublicApi.Host/A.Square.PublicApi.Host.csproj --context PublicWebsiteDbContext --configuration Release --no-build` — Passed; no model changes since the last migration.
+- `git diff --check` — Passed.
+- Codex Security diff scan `2e804865-4343-4deb-aa71-8c735d2b1aa8` — Complete coverage of 15 production review items; 0 findings. TAC status could not be verified because the advisory connector was not connected.
+
+### Decisions and deviations
+
+- Catalog publishing revalidates the current D-20 locked Department and Contact
+  order. A future approved ordering decision must update documentation and code
+  together rather than silently accepting an arbitrary order.
+- Content values remain normalized plain text. Stored markup is retained as text
+  and safely JSON-encoded; WP3 adds no HTML authoring or raw rendering path.
+- The production authentication owner still must supply the actor adapter. The
+  authentication/infrastructure owner must also supply and deployment-review the
+  content mutation readiness adapter; production reads remain available but writes
+  fail closed until both dependencies are ready.
+
+### Remaining work
+
+- Start WP4 Career Opportunity management with its incremental row-version/audit
+  migration. Do not start WP10 frontend cutover.

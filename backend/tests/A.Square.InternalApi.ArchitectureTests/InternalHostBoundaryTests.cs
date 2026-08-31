@@ -5,15 +5,17 @@ namespace A.Square.InternalApi.ArchitectureTests;
 public sealed class InternalHostBoundaryTests
 {
     [Fact]
-    public void Internal_host_references_persistence_and_infrastructure_but_no_public_api_project()
+    public void Internal_host_references_persistence_internal_api_and_infrastructure_without_public_api_projects()
     {
         var project = LoadProject("src/A.Square.InternalApi.Host/A.Square.InternalApi.Host.csproj");
         var references = ProjectReferences(project);
 
         Assert.Contains(references, reference => reference.EndsWith("A.Square.PublicApi.Persistence.csproj", StringComparison.Ordinal));
         Assert.Contains(references, reference => reference.EndsWith("A.Square.InternalApi.Authorization.csproj", StringComparison.Ordinal));
-        Assert.Equal(6, references.Count(reference => reference.Contains(".Infrastructure", StringComparison.Ordinal)));
-        Assert.DoesNotContain(references, reference => reference.Contains(".Api.csproj", StringComparison.Ordinal));
+        Assert.Equal(7, references.Count(reference => reference.Contains(".Infrastructure", StringComparison.Ordinal)));
+        Assert.Single(references, reference => reference.Contains("InternalApi.Modules.ContentGovernance.Api", StringComparison.Ordinal));
+        Assert.DoesNotContain(references, reference => reference.Contains("PublicApi.Modules", StringComparison.Ordinal)
+            && reference.EndsWith(".Api.csproj", StringComparison.Ordinal));
         Assert.DoesNotContain(references, reference => reference.Contains("PublicApi.Host", StringComparison.Ordinal));
     }
 

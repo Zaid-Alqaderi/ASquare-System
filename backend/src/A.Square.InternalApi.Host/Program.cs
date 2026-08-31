@@ -1,5 +1,9 @@
-using A.Square.InternalApi.Host;
+using System.Text.Encodings.Web;
+using System.Text.Json.Serialization;
 using A.Square.InternalApi.Authorization;
+using A.Square.InternalApi.Host;
+using A.Square.InternalApi.Modules.ContentGovernance.Api;
+using A.Square.InternalApi.Modules.ContentGovernance.Infrastructure;
 using A.Square.PublicApi.Modules.Careers.Infrastructure;
 using A.Square.PublicApi.Modules.CompanyContent.Infrastructure;
 using A.Square.PublicApi.Modules.ContentGovernance.Infrastructure;
@@ -41,13 +45,21 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddCompanyContentInfrastructure();
 builder.Services.AddDepartmentsInfrastructure();
 builder.Services.AddContentGovernanceInfrastructure();
+builder.Services.AddContentGovernanceManagement();
 builder.Services.AddPortfolioInfrastructure();
 builder.Services.AddCareersInfrastructure();
 builder.Services.AddSubmissionsInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddPersistence(builder.Configuration);
 
-builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
-    options.InvalidModelStateResponseFactory = InternalApiProblemDetails.InvalidModelState);
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Encoder = JavaScriptEncoder.Default;
+        options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+    })
+    .AddContentGovernanceInternalApi()
+    .ConfigureApiBehaviorOptions(options =>
+        options.InvalidModelStateResponseFactory = InternalApiProblemDetails.InvalidModelState);
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
