@@ -24,7 +24,8 @@ public sealed record ContentActorContext(
     Guid CorrelationId,
     string? BusinessRole = null,
     IReadOnlyCollection<Guid>? DepartmentIds = null,
-    bool IsAdministrationCommitteeMember = false);
+    bool IsAdministrationCommitteeMember = false,
+    string? DisplayName = null);
 
 public sealed record ContentRevisionMetadataDto(
     Guid RevisionId,
@@ -154,27 +155,6 @@ public sealed record ContentCatalogDto(
     CatalogRevisionDto? Published);
 
 public sealed record SaveCatalogDraftCommand(long ExpectedVersion, IReadOnlyList<Guid> SubjectIds);
-
-public sealed class UnavailableContentManagementService : IContentManagementService
-{
-    public Task<ContentOperationResult<SiteContentDto>> GetSiteAsync(ContentActorContext actor, CancellationToken cancellationToken) => Failure<SiteContentDto>();
-    public Task<ContentOperationResult<ContentHistoryPageDto>> GetSiteHistoryAsync(int page, int pageSize, ContentActorContext actor, CancellationToken cancellationToken) => Failure<ContentHistoryPageDto>();
-    public Task<ContentOperationResult<SiteContentDto>> SaveSiteDraftAsync(SaveSiteDraftCommand command, ContentActorContext actor, CancellationToken cancellationToken) => Failure<SiteContentDto>();
-    public Task<ContentOperationResult<SiteContentDto>> RestoreSiteDraftAsync(RestoreContentCommand command, ContentActorContext actor, CancellationToken cancellationToken) => Failure<SiteContentDto>();
-    public Task<ContentOperationResult<SiteContentDto>> PublishSiteAsync(PublishContentCommand command, ContentActorContext actor, CancellationToken cancellationToken) => Failure<SiteContentDto>();
-    public Task<ContentOperationResult<SiteContentDto>> UnpublishSiteAsync(UnpublishContentCommand command, ContentActorContext actor, CancellationToken cancellationToken) => Failure<SiteContentDto>();
-    public Task<ContentOperationResult<DepartmentContentDto>> GetDepartmentAsync(Guid departmentId, ContentActorContext actor, CancellationToken cancellationToken) => Failure<DepartmentContentDto>();
-    public Task<ContentOperationResult<DepartmentContentDto>> SaveDepartmentDraftAsync(Guid departmentId, SaveDepartmentDraftCommand command, ContentActorContext actor, CancellationToken cancellationToken) => Failure<DepartmentContentDto>();
-    public Task<ContentOperationResult<DepartmentContentDto>> RestoreDepartmentDraftAsync(Guid departmentId, RestoreContentCommand command, ContentActorContext actor, CancellationToken cancellationToken) => Failure<DepartmentContentDto>();
-    public Task<ContentOperationResult<DepartmentContentDto>> PublishDepartmentAsync(Guid departmentId, PublishContentCommand command, ContentActorContext actor, CancellationToken cancellationToken) => Failure<DepartmentContentDto>();
-    public Task<ContentOperationResult<DepartmentContentDto>> UnpublishDepartmentAsync(Guid departmentId, UnpublishContentCommand command, ContentActorContext actor, CancellationToken cancellationToken) => Failure<DepartmentContentDto>();
-    public Task<ContentOperationResult<ContentCatalogDto>> GetCatalogAsync(ContentCatalogKind kind, ContentActorContext actor, CancellationToken cancellationToken) => Failure<ContentCatalogDto>();
-    public Task<ContentOperationResult<ContentCatalogDto>> SaveCatalogDraftAsync(ContentCatalogKind kind, SaveCatalogDraftCommand command, ContentActorContext actor, CancellationToken cancellationToken) => Failure<ContentCatalogDto>();
-    public Task<ContentOperationResult<ContentCatalogDto>> PublishCatalogAsync(ContentCatalogKind kind, PublishContentCommand command, ContentActorContext actor, CancellationToken cancellationToken) => Failure<ContentCatalogDto>();
-
-    private static Task<ContentOperationResult<T>> Failure<T>() =>
-        Task.FromResult(ContentOperationResult<T>.Failure(ContentOperationError.DependencyUnavailable, "ASQ-WEBSITE-CONTENT-MANAGEMENT-UNAVAILABLE"));
-}
 
 public interface IContentMutationReadiness
 {

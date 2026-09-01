@@ -74,7 +74,7 @@ Rejected-submission notifications remain deferred. Do not edit `AddSubmissionFou
 
 ### 4. Production enablement remains gated
 
-Production submission switches remain **false** until both Clean authorities, scan-result/result processing, and Clean-gated internal access are operational. WP13 implements public acceptance adapters fail-closed; Defender processing, the isolated structural/policy validator, email workers, and the internal inbox remain **target but not yet implemented**.
+Production submission switches remain **false** until both Clean authorities, scan-result/result processing, and Clean-gated internal access are operational. WP13 implements public acceptance adapters fail-closed; Defender processing, the isolated structural/policy validator, and email workers remain target. The protected Website inbox and Internal proxy are implemented but launch-gated by those Clean authorities.
 
 ## Consequences
 

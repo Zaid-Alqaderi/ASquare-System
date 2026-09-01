@@ -12,7 +12,7 @@ checkpoint: 12A
 
 Locked architecture for Checkpoint 12A. Bot defense, `X-ASQ-Turnstile-Token` transport, acceptance **order**, rate-limiting **shape**, multipart envelope **method**, idempotency interaction with Siteverify, timeout/retry **classes**, and telemetry **rules** are locked. Exact windows, permits, caps, timeouts, retry counts, and alert thresholds are **staging-finalized numerical tuning**.
 
-**WP13 additive implementation status:** public-acceptance runtime adapters (Siteverify client, in-process limiters, streaming multipart, quarantine Blob staging) are implemented with production enablement switches remaining **false**. Scan-result processing, receipt/email workers, internal inbox, D-18 migration, frontend forms, and production evidence remain unimplemented. Adapters do not mean providers are live.
+**WP13 additive implementation status:** public-acceptance runtime adapters (Siteverify client, in-process limiters, streaming multipart, quarantine Blob staging) are implemented with production enablement switches remaining **false**. The protected Website inbox/workflow API, additive D-18 migrations, and Internal proxy are implemented. Scan-result processing, receipt/email workers, isolated structural/policy validation, frontend forms, and production evidence remain gated. Adapters do not mean providers are live.
 
 Historical **D-09** retains its exact status (“IT/management approval and telemetry tuning”). D-09’s provisional `5 MiB` résumé figure remains superseded for the submission target by the locked decimal constants in [`SUBMISSION_REQUIREMENTS.md`](../SUBMISSION_REQUIREMENTS.md) §6. D-09 rate/cache defaults are this record’s staging-finalized class.
 
@@ -207,7 +207,7 @@ Rate windows and permits; upload concurrency; multipart envelope/overhead; heade
 | Numeric windows, permits, envelopes, timeouts, retries, alert thresholds, Defender cap, maximum `PendingScan` age | Staging-finalized numerical tuning |
 | Phone format policy, budget-range allowlist, Enterprise Turnstile / WAF / Bot Management / ephemeral IDs | Deferred feature requiring a future owner decision |
 | WP13 public-acceptance adapters (Siteverify client, in-process limiters, streaming multipart, quarantine staging) with production switches false | Implemented; not production-enabled |
-| Scan-result processing, receipt/email workers, internal inbox, D-18 migration, frontend forms, production evidence | Target but not yet implemented |
+| Scan-result processing, receipt/email workers, isolated structural/policy validation, frontend forms, production evidence | Target/deployment gate |
 
 ## Related
 

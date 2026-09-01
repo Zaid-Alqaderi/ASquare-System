@@ -10,7 +10,7 @@ source: "A_Square_Public_Website_Full_System_Design_v1.0.docx"
 
 ASP.NET Core modular-monolith structure, module ownership, use cases, request pipeline, persistence, design patterns, and dependency rules.
 
-> **Scope:** Public website and public ASP.NET Core API. Submissions module structure and foundation persistence exist under **D-12**; **WP13** implements public submission acceptance use cases with fail-closed production enablement. Scan-result processing, receipt/email workers, and internal inbox remain **target but not yet implemented**. Provider **products** are locked by **D-16** and **D-17**. The internal review Host is **D-13**/**D-16**/**D-18** and is not implemented. Authoritative submission rules: [`SUBMISSION_REQUIREMENTS.md`](SUBMISSION_REQUIREMENTS.md).
+> **Scope:** Independent Internal ASP.NET Core API. The Website Backend owns Submissions persistence and public acceptance; this backend implements the authenticated typed proxy for Website management and submission inbox/workflow routes. Scan-result processing, receipt/email workers, live Entra values, and production enablement remain Website/platform gates. Authoritative submission rules: [`SUBMISSION_REQUIREMENTS.md`](SUBMISSION_REQUIREMENTS.md).
 
 ## 6. Backend Design & Implementation
 
@@ -24,9 +24,16 @@ flowchart TB
     S -.->|framework-free primitives| D
 ```
 
-**Current implemented modules:** CompanyContent, Departments, Portfolio, Careers (public-read), Submissions (four-layer structure + foundation persistence + **WP13 public acceptance backend**), and Content Governance/Audit (Domain + Infrastructure persistence for typed publication events and audit; no public HTTP).
+**Current implemented modules:** Internal facade modules for Content Governance,
+Careers, Departments/Services, and Submissions, backed by typed Website HTTPS
+clients and shared workload authentication. The Internal backend owns no Website
+entities, migrations, submission aggregates, or audit history.
 
-**Submissions module (**D-12** + WP13):** owns `CareerApplication` and `ServiceRequest` aggregates, file metadata, status history, and notification outbox schema. **WP13** adds public POST acceptance commands, settings query, Turnstile/Blob/limiter adapters, and quarantine staging. Scan-result processing, receipt/email workers, and internal inbox remain **target but not yet implemented**. Service is **optional** on service requests. Azure Blob topology, Defender for Storage, ACS Email, and Turnstile are selected (**D-16**, **D-17**). Older mentions of separate launch-time `ServiceRequests` / `Notifications` projects are superseded by **D-12**.
+**Submissions integration:** The Website owns `CareerApplication` and `ServiceRequest`
+aggregates, file metadata, status history, and notification outbox. The Internal
+module exposes the existing facade routes and proxies list/detail/history,
+CEO-only transitions, and mediated clean-file streams over authenticated HTTPS.
+No Website persistence or storage details are duplicated locally.
 
 SharedKernel remains deferred. Dependency direction points inward; controllers and infrastructure adapters do not own business rules.
 
@@ -39,7 +46,7 @@ SharedKernel remains deferred. Dependency direction points inward; controllers a
 | Content Governance | typed `*_publication_events`, content authorization audit, Entra role-assignment audit ingestion tables                                                                        | No public HTTP in WP14D; persistence only                                                                             |
 | Portfolio          | portfolio_items, portfolio_media                                                                                                                                               | List published portfolio items with optional department/featured filters and paging                                   |
 | Careers            | career_opportunities, opportunity_skills                                                                                                                                       | List/get publicly visible opportunities                                                                               |
-| Submissions        | career applications, service requests, CV/attachment metadata, `career_application_status_history`, `service_request_status_history`, notification_outbox (foundation present) | **WP13:** settings GET; career/service POST acceptance (fail-closed); internal inbox queries/commands remain deferred |
+| Submissions integration | Website-owned career applications, service requests, clean-file metadata/streams, workflow history | Internal list/detail/transition/download facades; typed Website proxy; no local persistence |
 | Shared/Host        | none                                                                                                                                                                           | ProblemDetails, clock, IDs, configuration, middleware, OpenAPI, health, composition                                   |
 
 ### 6.2 Solution structure
@@ -70,7 +77,7 @@ SharedKernel remains deferred. Dependency direction points inward; controllers a
 | Apply              | AcceptCareerApplication (WP13)                         | `POST /api/v1/career-opportunities/{slug}/applications`                           |
 | Send notifications | ProcessOutboxBatchCommand (target)                     | Target worker under Submissions                                                   |
 | Reconcile files    | ReconcileFileScan / CleanupOrphanUploads (target)      | Target with Submissions                                                           |
-| Internal inbox     | Internal queries/status commands (target)              | Separate internal Host only (**D-13**)                                            |
+| Internal inbox     | Website-backed queries/status commands (implemented)   | Separate Internal Host consumes protected Website routes (**D-13**, **D-22**)    |
 
 ### 6.4 Request pipeline order
 
@@ -112,7 +119,7 @@ Completion logging and metrics omit form bodies, filenames, `X-ASQ-Turnstile-Tok
 
 - Seed the company profile, three departments, initial services, and any approved portfolio/opportunity content through reviewed data scripts **until** the **D-20** guarded baseline. **WP14D** implements Migration A (`AddContentSourceOfTruthFoundation`) and Migration B (`ApplyRedesignedContentBaseline`): Migration A leaves the four new root tables empty and removes mutable `HasData` from the current model; Migration B runs global legacy fingerprint preflight, inserts exactly seven new stable roots (manifest UUIDs) plus immutable revisions and typed `SystemBaseline` publication events, then records `content_baseline_applications`. After Migration B, runtime edits flow through the authenticated internal revision model; startup must not seed or overwrite. The first published privacy-policy version (`privacy-YYYY-MM-DD-vN`) is a **D-15** live publication gate, not a value to invent in seed scripts.
 
-- **D-20 module ownership (implemented in WP14D):** CompanyContent owns company profile/Home/values/contact channels, **contact catalog**, and baseline-application records; Departments owns departments, features, services, **department catalogs**, and **service catalogs**; Careers owns opportunities/skills (public-read; CMS outside initial WP14); a dedicated Content Governance/Audit module owns append-only **typed** `*_publication_events` tables plus authorization/Entra assignment audit (`Human` vs `SystemBaseline` actors; paired root `published_event_id`). Portfolio remains independent with zero rows; Portfolio UI/media is not a WP14 launch gate. Service `slug` remains existing `varchar(100)`. **WP14E** implemented public-read projection and frontend cutover. Public HTTP content commands remain deferred.
+- **Website boundary (D-22):** Content Governance, Careers, Departments/Services, and Submissions persistence remain Website-owned. The Internal backend consumes protected Website management/inbox/workflow APIs over authenticated HTTPS; it does not create a second content/submission store. Public HTTP content commands and submission acceptance remain Website concerns; Internal facades are implemented.
 
 - The current public-read closure migration (`HardenPublicReadBackend`) leaves exactly the approved `it-solutions`, `event-coordination`, and `marketing` Departments; it adds canonical Department-slug and stored public URL-scheme constraints without changing D-PERSIST or public DTOs/routes.
 
@@ -140,7 +147,7 @@ Completion logging and metrics omit form bodies, filenames, `X-ASQ-Turnstile-Tok
 - Careers must not reference Portfolio or CompanyContent.
 - SharedKernel remains deferred; this edge does not justify introducing SharedKernel.
 - Public Careers endpoints in this slice are exactly `GET /api/v1/career-opportunities` and `GET /api/v1/career-opportunities/{slug}`.
-- **WP13** implements Application/CV and service-request acceptance routes with private Blob quarantine staging, Turnstile, limiters, and acceptance outbox rows. Scan-result processing, receipt/email workers, and internal inbox remain deferred. Foundation tables exist via `AddSubmissionFoundation`. There is no spontaneous/general application workflow. Service is **optional** on service requests.
+- **WP13** implements Website Application/CV and service-request acceptance routes with private Blob quarantine staging, Turnstile, limiters, and acceptance outbox rows. The Internal backend consumes the protected Website inbox/workflow contract; scan-result processing, receipt/email workers, and live provider identity remain Website/platform gates. There is no spontaneous/general application workflow. Service is **optional** on service requests.
 - The initial production seed contains zero career opportunities and zero opportunity skills.
 
 ### 6.8 Submissions module and edges (foundation + WP13 public acceptance)

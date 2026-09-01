@@ -29,11 +29,11 @@ Agents may use abstractions and test identities before these arrive. Production 
 
 ## Submission workflow integration
 
-The committed Website API exposes public acceptance and submission settings, but
-does not expose an internal inbox, workflow transitions, or mediated file reads.
-Those Internal routes remain fail-closed 503 boundaries. Do not create Website
-backend routes or local copies; the Website team must publish and version that
-management contract first.
+The Website API now exposes the protected inbox, workflow-transition, and
+mediated clean-file contract. The Internal routes proxy it and remain fail
+closed when the Website, workload identity, or clean-file provider is
+unavailable. Remaining questions are production tenant/provider evidence and
+staging verification; do not create local Website data copies.
 
 ## Chat decisions before WP8/WP9 completion
 

@@ -19,11 +19,11 @@ This is the durable handoff record for implementation work. Git remains the sour
 | WP0 | Complete | 2026-09-01 | External Website API baseline recorded; no Website backend source remains in this repository |
 | WP1 | Complete | 2026-08-30 | Separate fail-closed Internal API host |
 | WP2 | Complete | 2026-08-31 | Provider-neutral actors, RBAC, Department scope, and D-18 tuple policies |
-| WP3 | Blocked | 2026-09-01 | Website management contract is not published; Internal public reads are implemented and mutations remain 503 |
-| WP4 | Blocked | 2026-09-01 | Website career-management contract is not published |
-| WP5 | Blocked | 2026-09-01 | Website service-management contract is not published |
-| WP6 | Blocked | 2026-09-01 | Website reviewer-inbox/file contract is not published; Internal boundary remains fail-closed |
-| WP7 | Blocked | 2026-09-01 | Website workflow/audit contract is not published; no local submission copy is permitted |
+| WP3 | Complete | 2026-09-02 | Website content management is exposed through the Website API and consumed by the authenticated Internal proxy |
+| WP4 | Complete | 2026-09-02 | Website career management is exposed through the Website API and consumed by the authenticated Internal proxy |
+| WP5 | Complete | 2026-09-02 | Website service/catalog management is exposed through the Website API and consumed by the authenticated Internal proxy |
+| WP6 | Complete | 2026-09-02 | Website submission inbox/read contract and Internal Clean-only proxy are implemented; production scan/storage gates remain disabled |
+| WP7 | Complete | 2026-09-02 | Website CEO-only workflow/audit contract and Internal proxy are implemented; production identity/provider gates remain disabled |
 | WP8 | In progress | 2026-09-01 | Internal Chat persistence/REST and migrations implemented; realtime and attachment providers remain fail closed |
 | WP9 | In progress | 2026-09-01 | SignalR hub and optional Redis backplane wiring implemented; multi-instance config remains a gate |
 | WP10 | In progress | 2026-09-01 | Website frontend cutover exists; provider, identity, and launch evidence remain gates |
@@ -89,6 +89,221 @@ database and migration history.
 - Supply production Entra/workload identity and staff synchronization, configure
   canonical API/Redis values, and wait for the Website management/inbox contract
   plus provider/staging evidence before enabling production workflows.
+
+## 2026-09-02 — WP3/WP4/WP5 — Website management API contract published locally
+
+- Status: In progress (Website implementation verified; Internal proxy wiring and production identity remain)
+- Branches: Website `codex/website-management-api`; Internal `ghaith`
+- Commits: Uncommitted in both working trees; nothing pushed
+- Agent/task: `/root`
+
+### Objective
+
+Provide the missing Website-owned editing API without sharing the Website
+backend or database with the Internal System.
+
+### Changes
+
+- Added protected Website routes under `/api/internal-integration/v1` for typed
+  site/department content, catalogs, career opportunities, services, and service
+  catalogs.
+- Added fail-closed Entra workload JWT validation (issuer, audience, workload,
+  and scope), trusted actor-context headers, role/Department checks, mutation
+  gate, optimistic concurrency, immutable revisions, and audit/history records.
+- Added EF Core migration `20260901205225_AddCareerOpportunityManagementAudit`
+  for career opportunity versioning and audit history. The migration is code-first
+  and must be applied through the Website migration stream.
+- Updated the Website API/architecture documents and this Internal handoff to
+  identify the protected contract. Submission inbox/workflow/file routes and
+  Chat remain separate capabilities.
+
+### Verification
+
+- Website `dotnet build backend/A.Square.PublicApi.slnx --no-restore` — Passed, 0 warnings/0 errors.
+- Website functional tests — Passed, 146/146.
+- Website architecture tests — Passed, 68/68.
+- Website management route security tests — Passed, 3/3.
+- Website `git diff --check` — Passed.
+- Website full IntegrationTests — Not rerun successfully in this environment;
+  Docker/Testcontainers is unavailable and the local PostgreSQL `asquare` role
+  does not exist, so migration application status cannot be observed locally.
+
+### Decisions and deviations
+
+- Website management routes are owned and authorized by the Website Backend;
+  the Internal Backend must call them over HTTPS and must not copy EF entities,
+  migrations, database connections, or storage credentials.
+- Production authority, issuer, audience, workload IDs, scopes, and mutation
+  enablement remain deployment-owner gates and are not committed.
+
+### Remaining work
+
+- Add typed Internal HTTPS proxy/client calls for the published content,
+  careers, and services routes (WP3–WP5), with contract tests in both repos.
+- Commit/push the coordinated branches only after review and CI approval.
+- Keep WP6/WP7 blocked until the separate Website submission inbox/workflow
+  contract is implemented; Chat remains Internal-owned.
+
+## 2026-09-02 — WP3–WP7 — Website contract and Internal proxy completion
+
+- Status: Complete for implementation and automated verification; production
+  enablement remains gated by external identity/provider evidence.
+- Branches: Website `codex/website-management-api`; Internal `ghaith`
+- Commits: Uncommitted in both working trees; nothing pushed.
+- Agent/task: Codex `/root`
+
+### Changes
+
+- Replaced Internal content, career, and service unavailable implementations with
+  typed authenticated Website API clients using the existing workload transport,
+  actor headers, correlation IDs, and error mapping.
+- Added the protected Website submission inbox/workflow contract under
+  `/api/internal-integration/v1/submissions`, including Clean-only list/detail,
+  mediated CV/attachment streaming, CEO-only transitions, reason validation,
+  idempotency, optimistic concurrency, and append-only audit history.
+- Added additive code-first EF migration
+  `20260901214943_AddSubmissionWorkflowManagement`, workflow versions, audit
+  metadata, operation uniqueness, and history immutability triggers.
+- Added the private clean-container storage abstraction with a fail-closed
+  unconfigured implementation. No Website data or storage credentials were
+  copied into the Internal database.
+- Added D-22 integration-contract documentation in both repositories and updated
+  the current work-package statuses.
+
+### Verification
+
+- Website build — Passed, 0 warnings/errors.
+- Website functional tests — Passed, 157/157.
+- Website architecture tests — Passed, 68/68.
+- Internal build — Passed, 0 warnings/errors.
+- Internal functional tests — Passed, 98/98.
+- Internal architecture tests — Passed, 7/7.
+- Internal WebsiteIntegration tests — Passed, 5/5.
+- EF `migrations has-pending-model-changes` — Passed; no pending model changes.
+- `git diff --check` — Passed in both repositories.
+- Docker/PostgreSQL integration suites were not run locally because the
+  configured Docker/Testcontainers runtime and PostgreSQL role are unavailable.
+
+### Remaining external gates
+
+- Supply real Entra workload identity/claims, enable mutation/submission switches
+  only after approval, configure the clean Blob container and Defender scan
+  pipeline, and complete staging evidence. These are deployment gates, not
+  reasons to duplicate Website persistence in the Internal system.
+
+## 2026-09-02 — WP3–WP7 — Verification and audit-contract follow-up
+
+- Status: Complete for implementation and automated verification; production
+  enablement remains gated by external identity/provider evidence.
+- Branches: Website `codex/website-management-api`; Internal `ghaith`
+- Commits: Uncommitted in both working trees; nothing pushed.
+
+### Changes
+
+- Corrected Website workflow history rows to use `actor_type = User` and keep
+  the authenticated business role in `actor_application_role`.
+- Added additive `20260901222211_AddSubmissionWorkflowAuditChecks` migration
+  with actor-type and user-identity database checks; the existing submission
+  foundation migration remains unchanged.
+- Made Website forbidden Problem Details carry the stable
+  `ASQ-SUBMISSIONS-FORBIDDEN` code and taught the Internal transport to read
+  Problem Details titles as a safe error-code fallback.
+- Updated Internal and Website architecture, API, security, data-model,
+  product-scope, and work-log documentation to distinguish package completion
+  from production/provider gates.
+
+### Verification
+
+- Website build — Passed, 0 warnings/errors.
+- Website functional tests — Passed, 158/158.
+- Website architecture tests — Passed, 68/68.
+- Website EF `migrations has-pending-model-changes` — Passed; no pending model
+  changes.
+- Internal build — Passed, 0 warnings/errors.
+- Internal functional tests — Passed, 98/98.
+- Internal architecture tests — Passed, 7/7.
+- Internal WebsiteIntegration tests — Passed, 6/6.
+- `git diff --check` — Passed in both repositories.
+- Website full PostgreSQL/Testcontainers integration run remains unavailable on
+  this macOS host: Docker is not running and spool tests require Linux/Windows;
+  CI or a Docker-capable Linux/Windows environment is still required for that
+  release gate.
+
+## 2026-09-02 — WP3–WP7 — Final contract and migration consistency audit
+
+- Status: Complete for implementation and automated verification; production
+  enablement remains gated by external identity/provider evidence.
+- Branches: Website `codex/website-management-api`; Internal `ghaith`
+- Commits: Uncommitted in both working trees; nothing pushed.
+
+### Final corrections
+
+- Enforced RFC UUIDv4 operation IDs and expanded workflow-note rejection for
+  credential, sensitive, discriminatory, and file-content data; added regression
+  coverage.
+- Synchronized the migration designer/model snapshot with the additive audit
+  checks so EF reports a clean code-first migration stream.
+- Removed stale documentation statements that described the Website inbox or
+  Internal management proxy as unavailable; portal UI, provider workers, and
+  live identity remain explicitly gated.
+
+### Final verification
+
+- Website build — Passed, 0 warnings/errors; functional tests 158/158;
+  architecture tests 68/68; EF pending-model check passed with no changes.
+- Internal build — Passed, 0 warnings/errors; functional tests 98/98;
+  architecture tests 7/7; WebsiteIntegration tests 6/6.
+- `git diff --check` — Passed in both repositories.
+- Website full PostgreSQL/Testcontainers integration remains environment-gated
+  on this macOS host (Docker unavailable; spool tests require Linux/Windows).
+
+### Correlation propagation follow-up
+
+- Internal career, service, and submission controllers now forward a valid
+  non-empty GUID correlation ID (preserving an incoming `X-Correlation-ID` or
+  generating one) required by the Website actor contract; Website rejects empty
+  correlation IDs.
+- Rebuilt both solutions and reran the Internal/Website functional and
+  architecture suites plus WebsiteIntegration: Internal 98/98 functional,
+  7/7 architecture, 6/6 WebsiteIntegration; Website 158/158 functional,
+  68/68 architecture. All passed.
+- A fresh Chat PostgreSQL integration attempt was environment-gated: all 4
+  Testcontainers cases could not start because Docker/Colima is unavailable;
+  this does not affect the WP3–WP7 package tests.
+
+## 2026-09-02 — Docker/Testcontainers verification follow-up
+
+- Status: Blocked for coordinated push; implementation changes remain uncommitted.
+- Branches: Website `codex/website-management-api`; Internal `ghaith`
+- Commits: `Uncommitted` in both working trees; nothing pushed.
+
+### Verification
+
+- Restarted the local Colima Docker runtime successfully (Docker 29.2.1;
+  daemon healthy).
+- Internal Chat PostgreSQL/Testcontainers integration — Passed, 4/4.
+- Website PostgreSQL migration/content subset — Passed, 53/53 after updating
+  migration-history assertions for the six additive WP3–WP7 migrations.
+- Website full PostgreSQL/Testcontainers integration — Not passed on this Mac:
+  submission acceptance returns the intentional fail-closed 503 because the
+  temp spool supports Windows/Linux only, and the platform spool contract tests
+  cannot run on macOS. A Linux-container attempt also hit the host/container
+  filesystem syscall contract, so CI or a native Linux/Windows runner remains
+  required for the full release gate.
+
+### Delivery gate
+
+- No repository was committed or pushed because the full Website integration
+  gate did not pass. Production identity, Blob/Defender, ACS Email, and launch
+  switches remain unchanged and disabled.
+
+### Push-plan verification follow-up (2026-09-02)
+
+- Re-ran Website build (0 errors), Functional 158/158, and Architecture 68/68
+  after restoring the host SDK assets; all passed.
+- The Website PostgreSQL migration/content subset remains 53/53, while the
+  full submission integration gate remains red for the documented native
+  filesystem limitation. The coordinated push is therefore still held.
 
 ## Entry template
 

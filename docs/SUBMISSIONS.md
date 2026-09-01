@@ -2,10 +2,9 @@
 
 This document covers behavior shared by Career Applications and Service
 Requests. The Website Backend owns intake, storage, scanning state, canonical
-business status, and public submission contracts. The Internal Backend reserves
-the employee-facing read/command façade and authorization orchestration. The
-committed Website API does not yet publish the inbox, transition, or mediated
-file routes needed to implement it.
+business status, and public submission contracts. The Internal Backend owns the
+employee-facing façade and authorization orchestration while proxying the
+protected Website inbox, transition, and mediated-file routes.
 
 ## Security state versus business state
 
@@ -28,18 +27,18 @@ The Internal Backend must not bypass those controls or write the Website
 Backend database directly. Production switches remain disabled until the
 Website Backend's scan, notification, and launch gates are verified.
 
-## Internal read authority (awaiting Website inbox contract)
+## Internal read authority (Website integration contract implemented)
 
-The intended authority is CEO and Administration Committee members only. Until
-the Website inbox contract is published, all Internal submission list/detail/
-file routes fail closed and no submission data is copied locally.
+The intended authority is CEO and Administration Committee members only. The
+Website integration contract is implemented and Internal submission routes fail
+closed whenever Website authentication, storage, or clean-file readiness is
+unavailable; no submission data is copied locally.
 
-## CEO-only mutation authority (awaiting Website workflow contract)
+## CEO-only mutation authority (Website workflow contract implemented)
 
 Only the CEO may change status, approve/reject/progress, assign, or add an
-internal note. These operations remain reserved until the Website Backend
-publishes the canonical versioned contract; the Internal Backend must not invent
-a second state machine.
+internal note. The Internal Backend forwards these commands to the Website's
+canonical versioned workflow contract and must not invent a second state machine.
 
 The upstream D-18 reviewer/decision-manager model remains preserved in its
 historical decision file for provenance, but it is superseded for this project
@@ -53,7 +52,7 @@ internal routes.
 | Career Application | Exactly one `.pdf` or `.docx` CV | 10,000,000 bytes |
 | Service Request | Optional `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.png`, `.jpg`, `.jpeg` | Five files, 20,000,000 bytes each, 50,000,000 total |
 
-When the Website contract exists, the Internal Backend will mediate Clean-file
+The Internal Backend mediates Clean-file
 downloads with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and
 safe attachment disposition. It will never return a Blob URL, SAS token, storage
 key, applicant email, or raw upload header.

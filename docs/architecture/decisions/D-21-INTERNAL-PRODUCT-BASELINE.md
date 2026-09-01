@@ -30,9 +30,10 @@ not copied into new Internal API routes.
 
 Website content, careers, services, submissions, publication/workflow state, and
 files remain Website Backend-owned. The Internal Backend uses the committed
-Website public HTTPS API for reads and never connects to or duplicates Website
-tables. Future management/inbox integration requires a versioned Website-team
-contract and remains fail-closed until then.
+Website public HTTPS API for reads and the protected Website integration
+contract for management and submissions. It never connects to or duplicates
+Website tables. Calls remain fail-closed when the Website, workload identity, or
+clean-file provider is unavailable.
 
 ## Chat
 
@@ -57,6 +58,7 @@ The Internal Backend has its own PostgreSQL migration stream and post-commit
 SignalR publisher. The independent `/internal` portal uses Internal APIs only.
 Website management endpoints, workload identity, committee synchronization,
 production token claims, and live attachment/email providers remain external
-deployment gates. The Internal side provides typed public-read clients,
-migration-backed staff projection, and an explicit unavailable management
-boundary.
+deployment gates. The Internal side provides typed public-read and
+management/submission proxy clients plus a migration-backed staff projection.
+Management remains fail closed until the Website and workload identity are
+available.

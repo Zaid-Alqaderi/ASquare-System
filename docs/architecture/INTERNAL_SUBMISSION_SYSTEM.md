@@ -1,7 +1,7 @@
 ---
 title: "Internal Submission System"
 version: "12A"
-status: "Website inbox API not yet published; independent Internal boundary and portal remain fail-closed"
+status: "Website inbox/workflow API and Internal proxy implemented; identity/provider gates remain fail-closed"
 scope: "Separate authenticated internal submission inbox and internal API"
 authority: "Authoritative for the internal submission trust boundary; public rules remain in SUBMISSION_REQUIREMENTS.md; launch roles and transitions in D-18"
 ---
@@ -22,11 +22,11 @@ authority: "Authoritative for the internal submission trust boundary; public rul
 > The D-18 text below is retained as upstream provenance and must not be copied
 > into new Internal API routes.
 
-Target architecture for the separate authenticated internal portal and API that review career applications and service requests. The committed Website API currently exposes public acceptance/settings only; the independent Internal Backend reserves the inbox boundary and consumes Website data over HTTPS when the Website team publishes a versioned management contract.
+Target architecture for the separate authenticated internal portal and API that review career applications and service requests. The Website API now exposes the protected versioned inbox/workflow contract; the independent Internal Backend consumes Website-owned data over authenticated HTTPS and keeps no local submission copy.
 
-> **Current status.** The Website-side protected inbox routes are not present in the committed Website contract. Internal inbox list/detail, Clean-file delivery, and audited transitions therefore remain explicit fail-closed capabilities; the separate `/internal` portal is available for Chat and Website public reads.
+> **Current status.** The Website working branch exposes protected management routes for content, careers, services, and submissions. The Internal Backend proxies those routes with typed workload-authenticated clients; submission reads remain Clean-only and transitions are CEO-only. The separate `/internal` portal is available for Chat and Website public reads, while Entra/provider production evidence remains gated.
 >
-> **Public submissions remain disabled** until the minimum secure internal inbox described here exists. That requirement is non-waivable ([`SUBMISSION_REQUIREMENTS.md`](SUBMISSION_REQUIREMENTS.md) §14). The inbox must include authorized status transitions, immutable reviewer identity, append-only history, and audit (**D-13**, **D-18**). A list-only inbox is not sufficient.
+> **Public submissions remain disabled** until staging proves the implemented minimum secure internal inbox and the remaining non-waivable provider/identity/privacy gates ([`SUBMISSION_REQUIREMENTS.md`](SUBMISSION_REQUIREMENTS.md) §14). The inbox includes authorized status transitions, immutable reviewer identity, append-only history, Clean-only access, and audit (**D-13**, **D-18**). A list-only inbox is not sufficient.
 >
 > Public submission rules: [`SUBMISSION_REQUIREMENTS.md`](SUBMISSION_REQUIREMENTS.md).
 > Boundary decision: [`decisions/D-13-INTERNAL-BOUNDARY.md`](decisions/D-13-INTERNAL-BOUNDARY.md).
@@ -177,7 +177,7 @@ Use concrete tables only:
 - `career_application_status_history`
 - `service_request_status_history`
 
-Each has a concrete FK to its aggregate. No polymorphic aggregate type/ID pair. Append-only. No cascade that silently destroys required audit history. Security-scan state is distinct. Initial `Submitted` transition is system-authored after Clean; later transitions identify the authenticated actor through the **D-18** target columns (`actor_type`, tenant/object/role/scope-group/department IDs, `reason_code`, `reason_note`, `operation_id`, `version_before`/`version_after`). Aggregate concurrency uses `workflow_version` / `expectedVersion`. The incremental migration is mandatory before inbox enablement; do not rewrite `AddSubmissionFoundation`.
+Each has a concrete FK to its aggregate. No polymorphic aggregate type/ID pair. Append-only. No cascade that silently destroys required audit history. Security-scan state is distinct. Initial `Submitted` transition is system-authored after Clean; later transitions identify the authenticated actor through the **D-18** columns (`actor_type`, tenant/object/role/scope-group/department IDs, `actor_display_name_snapshot`, `reason_code`, `reason_note`, `operation_id`, `version_before`/`version_after`). Aggregate concurrency uses `workflow_version` / `expectedVersion`. The additive Website workflow migrations supply these fields; do not rewrite `AddSubmissionFoundation`.
 
 Mailbox `NeedsInformation` communication is not imported and cannot reset **D-15** retention clocks or the Service Request 30-day inactivity-alert clock. Career Applications remaining non-terminal 30 calendar days after `submittedAt` alert `CareerDecisionManager` without changing status or the 12-month deletion clock. Service Requests alert `ServiceRequestDecisionManager` after 30 calendar days without a persisted business-status transition; that transition resets only the inactivity-alert clock, not the deletion deadline.
 

@@ -10,15 +10,21 @@ employees cannot manage opportunities. Commands require
 The Website Backend remains the source of truth for the existing
 `CareerOpportunity` root, slug, status, deadline, ordered skills, publication
 state, and public read projection. The Internal Backend calls the committed
-public GET API and does not duplicate the table or expose mutation routes.
-Authoring remains unavailable until the Website team publishes a versioned
-management contract.
+public GET API and does not duplicate the table or expose Website-owned
+mutation routes. The Website working branch now publishes the protected
+career-management contract under
+`/api/internal-integration/v1/career-opportunities`.
+The Website working branch now publishes the versioned management contract under
+`/api/internal-integration/v1/career-opportunities`. Internal proxy wiring uses
+the shared authenticated Website transport; no local career-opportunity copy is
+allowed.
 
-The reserved Internal authoring operations are list, create Draft, edit with
-optimistic concurrency, open/publish, close, reopen, archive, and restore.
-They must not be implemented against a local copy or an invented Website route.
+The Internal proxy authoring operations are list, create Draft, edit with
+optimistic concurrency, open/publish, close, archive, and history. They call the
+published Website contract rather than a local copy or an invented Website
+route; typed proxy wiring and contract tests are complete.
 
-## Career application inbox (awaiting Website inbox contract)
+## Career application inbox (Website inbox contract implemented)
 
 CEO and the five Administration Committee members may view submitted
 applications. A Head, Global Administrator who is not a committee member, and
@@ -27,9 +33,9 @@ the application's owning Department policy, and submission security state
 `Clean`; `PendingScan`, `SecurityRejected`, and `ScanFailed` records stay out of
 the business inbox.
 
-The committed Website API does not expose an internal inbox or CV download
-route. The Internal boundary therefore fails closed until that contract is
-published; it never copies submissions or Blob state locally.
+The protected Website API exposes the inbox and mediated CV route under
+`/api/internal-integration/v1/submissions/career-applications`. The Internal
+facade proxies it and never copies submissions or Blob state locally.
 
 ## CEO-only workflow
 

@@ -84,7 +84,7 @@ Reliability, observability, health, alerts, backup and recovery, email policy, t
 
 ### 13.2 Release-blocking scenarios
 
-The submission/upload scenarios below are release gates for production enablement. **WP13** implements the public acceptance routes fail-closed; production switches remain false. Scan-result workers, receipt/email delivery, internal inbox, D-18 migration, and frontend forms remain unimplemented. These bullets are not a claim that providers or workers are live.
+The submission/upload scenarios below are release gates for production enablement. **WP13** implements the public acceptance routes fail-closed; production switches remain false. Scan-result workers, receipt/email delivery, isolated structural validation, and frontend forms remain gated. The protected Website inbox/workflow API and Internal proxy are implemented. These bullets are not a claim that providers or workers are live.
 
 - Concurrent identical POSTs with the same `Idempotency-Key` and fingerprint create exactly one submission and replay the stored `201` representation; no duplicate receipt or staff notification jobs.
 

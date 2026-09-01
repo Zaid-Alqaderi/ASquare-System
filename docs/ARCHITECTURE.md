@@ -80,7 +80,7 @@ assembly.
 
 | Module | Owns | May consume |
 | --- | --- | --- |
-| WebsiteIntegration | Typed clients for Website public reads and an explicit unavailable boundary for future management APIs | Internal application contracts, HTTP |
+| WebsiteIntegration | Typed clients for Website public reads plus the protected management and submission inbox/workflow contracts | Internal application contracts, HTTP |
 | Internal Submissions API | Employee-facing boundary until Website publishes an inbox contract; no submission-owned persistence | Authorization, WebsiteIntegration |
 | Chat | Conversations, memberships, messages, read cursors | Auth actor/directory abstraction; Department IDs only |
 

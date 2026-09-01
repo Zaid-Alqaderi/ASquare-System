@@ -7,6 +7,7 @@ public enum SubmissionOperationError
     Validation = 2,
     Conflict = 3,
     DependencyUnavailable = 4,
+    Forbidden = 5,
 }
 
 public sealed record SubmissionOperationResult<T>(
@@ -42,11 +43,16 @@ public sealed record SubmissionListQuery(
     int PageSize = 25,
     Guid? DepartmentId = null,
     string? Status = null,
-    string? ReferenceCode = null);
+    string? ReferenceCode = null,
+    Guid? OpportunityId = null,
+    Guid? ServiceId = null,
+    DateTimeOffset? CreatedFrom = null,
+    DateTimeOffset? CreatedTo = null);
 
 public sealed record CareerApplicationListItemDto(
     Guid Id,
     Guid DepartmentId,
+    Guid OpportunityId,
     string ReferenceCode,
     string CandidateName,
     string Status,
@@ -62,9 +68,12 @@ public sealed record CareerApplicationPageDto(
 public sealed record CareerApplicationDetailDto(
     Guid Id,
     Guid DepartmentId,
+    Guid OpportunityId,
     string ReferenceCode,
     string CandidateName,
     string CandidateEmail,
+    string? CandidatePhone,
+    string? CoverNote,
     string Status,
     DateTimeOffset SubmittedAt,
     long Version,
@@ -74,6 +83,7 @@ public sealed record CareerApplicationDetailDto(
 public sealed record ServiceRequestListItemDto(
     Guid Id,
     Guid DepartmentId,
+    Guid? ServiceId,
     string ReferenceCode,
     string RequesterName,
     string Status,
@@ -89,9 +99,16 @@ public sealed record ServiceRequestPageDto(
 public sealed record ServiceRequestDetailDto(
     Guid Id,
     Guid DepartmentId,
+    Guid? ServiceId,
     string ReferenceCode,
     string RequesterName,
     string RequesterEmail,
+    string? RequesterPhone,
+    string? Organization,
+    string RequestTitle,
+    string DetailedDescription,
+    string? PreferredTimeline,
+    string? BudgetRange,
     string Status,
     DateTimeOffset SubmittedAt,
     long Version,
@@ -100,10 +117,17 @@ public sealed record ServiceRequestDetailDto(
 
 public sealed record SubmissionHistoryItemDto(
     Guid Id,
-    string FromStatus,
+    string? FromStatus,
     string ToStatus,
     DateTimeOffset ChangedAt,
-    string? Note);
+    string? Note,
+    string? ReasonCode,
+    Guid OperationId,
+    long VersionBefore,
+    long VersionAfter,
+    string ActorType,
+    string ActorDisplayName,
+    string? CorrelationId);
 
 public sealed record CleanFileMetadataDto(
     Guid Id,
@@ -164,21 +188,4 @@ public interface ISubmissionManagementService
         Guid attachmentId,
         SubmissionActorContext actor,
         CancellationToken cancellationToken);
-}
-
-public sealed class UnavailableSubmissionManagementService : ISubmissionManagementService
-{
-    public Task<SubmissionOperationResult<CareerApplicationPageDto>> ListCareerApplicationsAsync(SubmissionListQuery query, SubmissionActorContext actor, CancellationToken cancellationToken) => Failure<CareerApplicationPageDto>();
-    public Task<SubmissionOperationResult<CareerApplicationDetailDto>> GetCareerApplicationAsync(Guid id, SubmissionActorContext actor, CancellationToken cancellationToken) => Failure<CareerApplicationDetailDto>();
-    public Task<SubmissionOperationResult<CareerApplicationDetailDto>> TransitionCareerApplicationAsync(Guid id, SubmissionTransitionCommand command, SubmissionActorContext actor, CancellationToken cancellationToken) => Failure<CareerApplicationDetailDto>();
-    public Task<SubmissionOperationResult<ServiceRequestPageDto>> ListServiceRequestsAsync(SubmissionListQuery query, SubmissionActorContext actor, CancellationToken cancellationToken) => Failure<ServiceRequestPageDto>();
-    public Task<SubmissionOperationResult<ServiceRequestDetailDto>> GetServiceRequestAsync(Guid id, SubmissionActorContext actor, CancellationToken cancellationToken) => Failure<ServiceRequestDetailDto>();
-    public Task<SubmissionOperationResult<ServiceRequestDetailDto>> TransitionServiceRequestAsync(Guid id, SubmissionTransitionCommand command, SubmissionActorContext actor, CancellationToken cancellationToken) => Failure<ServiceRequestDetailDto>();
-    public Task<SubmissionOperationResult<SubmissionFileDownload>> OpenCareerCvAsync(Guid id, SubmissionActorContext actor, CancellationToken cancellationToken) => Failure<SubmissionFileDownload>();
-    public Task<SubmissionOperationResult<SubmissionFileDownload>> OpenServiceAttachmentAsync(Guid id, Guid attachmentId, SubmissionActorContext actor, CancellationToken cancellationToken) => Failure<SubmissionFileDownload>();
-
-    private static Task<SubmissionOperationResult<T>> Failure<T>() =>
-        Task.FromResult(SubmissionOperationResult<T>.Failure(
-            SubmissionOperationError.DependencyUnavailable,
-            "ASQ-WEBSITE-SUBMISSIONS-UNAVAILABLE"));
 }

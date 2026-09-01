@@ -46,9 +46,12 @@ public sealed class InternalSubmissionsController(
         var actor = await ActorAsync(cancellationToken);
         if (actor is null) return Unauthorized();
         var result = await service.OpenCareerCvAsync(id, actor, cancellationToken);
-        return result.Error == SubmissionOperationError.None
-            ? File(result.Value!.Content, result.Value.ContentType, result.Value.FileName, enableRangeProcessing: false)
-            : Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
+        if (result.Error != SubmissionOperationError.None)
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.Pragma = "no-cache";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(result.Value!.Content, result.Value.ContentType, Path.GetFileName(result.Value.FileName), enableRangeProcessing: false);
     }
 
     [HttpPost("career-applications/{id:guid}/transitions")]
@@ -103,9 +106,12 @@ public sealed class InternalSubmissionsController(
         var actor = await ActorAsync(cancellationToken);
         if (actor is null) return Unauthorized();
         var result = await service.OpenServiceAttachmentAsync(id, attachmentId, actor, cancellationToken);
-        return result.Error == SubmissionOperationError.None
-            ? File(result.Value!.Content, result.Value.ContentType, result.Value.FileName, enableRangeProcessing: false)
-            : Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
+        if (result.Error != SubmissionOperationError.None)
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.Pragma = "no-cache";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(result.Value!.Content, result.Value.ContentType, Path.GetFileName(result.Value.FileName), enableRangeProcessing: false);
     }
 
     [HttpPost("service-requests/{id:guid}/transitions")]
@@ -132,7 +138,7 @@ public sealed class InternalSubmissionsController(
                 actor.TenantId,
                 actor.ObjectId,
                 actor.DisplayNameSnapshot ?? "Internal user",
-                HttpContext.TraceIdentifier,
+                CorrelationId(),
                 actor.BusinessRole.ToString(),
                 actor.DepartmentIds,
                 actor.IsAdministrationCommitteeMember,
@@ -148,10 +154,17 @@ public sealed class InternalSubmissionsController(
         && (query.Status is null || query.Status.Length <= 64)
         && (query.ReferenceCode is null || query.ReferenceCode.Length <= 64);
 
+    private string CorrelationId() =>
+        Guid.TryParse(Request.Headers["X-Correlation-ID"].FirstOrDefault(), out var correlationId)
+            && correlationId != Guid.Empty
+            ? correlationId.ToString("D")
+            : Guid.NewGuid().ToString("D");
+
     private static int StatusFor(SubmissionOperationError error) => error switch
     {
         SubmissionOperationError.NotFound => StatusCodes.Status404NotFound,
         SubmissionOperationError.Conflict => StatusCodes.Status409Conflict,
+        SubmissionOperationError.Forbidden => StatusCodes.Status403Forbidden,
         SubmissionOperationError.DependencyUnavailable => StatusCodes.Status503ServiceUnavailable,
         _ => StatusCodes.Status400BadRequest,
     };

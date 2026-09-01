@@ -239,7 +239,7 @@ public sealed class ServicesController : ControllerBase
         return new ServiceActorContext(
             currentActor?.TenantId ?? Guid.Empty,
             currentActor?.ObjectId ?? Guid.Empty,
-            Guid.TryParse(HttpContext.TraceIdentifier, out var correlationId) ? correlationId : Guid.Empty,
+            CorrelationId(),
             currentActor?.BusinessRole.ToString(),
             currentActor?.DepartmentIds);
     }
@@ -266,13 +266,19 @@ public sealed class ServicesController : ControllerBase
             && actor.DepartmentIds.Contains(existing.Value.DepartmentId);
     }
 
-    private static ServiceActorContext ToActorContext(InternalActor actor) =>
+    private ServiceActorContext ToActorContext(InternalActor actor) =>
         new(
             actor.TenantId,
             actor.ObjectId,
-            Guid.Empty,
+            CorrelationId(),
             actor.BusinessRole.ToString(),
             actor.DepartmentIds);
+
+    private Guid CorrelationId() =>
+        Guid.TryParse(Request.Headers["X-Correlation-ID"].FirstOrDefault(), out var correlationId)
+            && correlationId != Guid.Empty
+            ? correlationId
+            : Guid.NewGuid();
 
     private static int StatusFor(ServiceOperationError error) => error switch
     {

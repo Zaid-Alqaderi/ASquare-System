@@ -10,7 +10,7 @@ source: "A_Square_Public_Website_Full_System_Design_v1.0.docx"
 
 System purpose, requirements, trust boundaries, technology baseline, deployment model, decisions, and references.
 
-> **Scope:** Public website and public ASP.NET Core API. The private operations portal remains a separate product. Checkpoint 10A documents the **target** internal submission inbox separately in [`INTERNAL_SUBMISSION_SYSTEM.md`](INTERNAL_SUBMISSION_SYSTEM.md); that system is not implemented in the current public-read baseline.
+> **Scope:** Public website and public ASP.NET Core API plus the separate Internal API integration boundary. The private operations portal UI remains a separate target product; the Website protected inbox/workflow contract and Internal proxy are implemented.
 
 ## 1. Purpose, Scope & Decisions
 
@@ -41,10 +41,10 @@ This document is the single technical reference for implementing A Square's firs
 | Outbox email confirmations and team notifications (acceptance outbox rows implemented; workers **target**)                                  | AI chatbot/RAG, payments, booking, live chat, customer accounts                                 |
 | English-only content                                                                                                                        | Full CMS/operations product beyond the minimum internal submission inbox                        |
 
-| **Separate internal product (target; not implemented)**              | **Notes**                                                                                |
+| **Separate internal product (portal UI target)**                      | **Notes**                                                                                |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Authenticated internal portal + internal API for submission review   | See [`INTERNAL_SUBMISSION_SYSTEM.md`](INTERNAL_SUBMISSION_SYSTEM.md) and **D-13**        |
-| Careers/service-request inboxes, clean-file download, status history | Required before public submission enablement                                             |
+| Authenticated internal portal + Internal API for submission review   | Internal API proxy is implemented; portal UI and live identity evidence remain gated (**D-13**) |
+| Careers/service-request inboxes, clean-file download, status history | Website contract and Internal proxy implemented; Clean/provider gates remain               |
 | Employee authentication and reviewer roles                           | Selected Entra product in **D-16**; live tenant evidence gated; launch roles in **D-18** |
 
 Authoritative submission field/route/lifecycle rules: [`SUBMISSION_REQUIREMENTS.md`](SUBMISSION_REQUIREMENTS.md).
@@ -146,7 +146,10 @@ flowchart TB
     end
 ```
 
-The public website and API are separate from the future private operations system. Checkpoint 10A elaborates the **minimum internal submission inbox** as that separate product’s first required slice; it is not implemented yet.
+The public website and API are separate from the independent private operations
+system. The Website-side protected integration contract and Internal proxy
+implement the minimum submission inbox slice; the portal UI and live identity
+configuration remain deployment gates.
 
 ### 3.1 Actors and systems
 
@@ -236,7 +239,7 @@ flowchart TB
 | D-09   | PDF/DOCX, 5 MiB and rate/cache defaults                                                 | IT/management approval and telemetry tuning       |
 | D-10   | Retention, privacy wording, deletion, incident and backup policy                        | Management/privacy approval required              |
 | D-11   | Nginx retained only where self-hosted Next.js proxy behavior is needed                  | Deployment decision before container finalization |
-| D-12   | Submissions module owns CareerApplication and ServiceRequest aggregates; approved Infrastructure edges to Careers.Domain and Departments.Domain only                      | Locked target architecture — module + foundation persistence started; WP13 implements public acceptance routes fail-closed; workers/inbox remain unimplemented        |
+| D-12   | Submissions module owns CareerApplication and ServiceRequest aggregates; approved Infrastructure edges to Careers.Domain and Departments.Domain only                      | Locked target architecture — Website foundation, protected inbox/workflow contract, and Internal proxy implemented; workers/providers remain gated        |
 | D-13   | Separate internal portal/API Host for submission review; public enablement gated on minimum inbox and non-waivable controls                                               | Locked target architecture — identity product selected in D-16; live tenant evidence gated; control non-waivable                                                      |
 | D-14   | Add stable public Service slugs via incremental migration; uniqueness scoped per Department; composite service/department FK                                              | Locked target architecture — Service slug column, seed, DTOs, alternate key, and composite FK implemented; WP13 Service Request acceptance is implemented fail-closed |
 | D-15   | Privacy consent copy/version, retention, DSR, incident/backup, cross-border transfer gate                                                                                 | Locked architecture — tooling unimplemented; first published privacy version is a live gate                                                                           |
@@ -249,7 +252,7 @@ flowchart TB
 #### Additive clarifications (do not rewrite historical D-01–D-11 wording above)
 
 - **D-03** continues to apply to the **public** deployment. Employee auth and reviewer tools belong only to the separate internal system (**D-13**). Launch application roles are **D-18**.
-- **D-05** recorded the original v1.0 logical public-system target of eleven domain tables plus the notification outbox. It was **not** a statement of the current public-read physical PostgreSQL schema. That original logical target already included submission-related concepts such as Service Requests, Career Applications, and résumé files. **D-12** supersedes and expands the submission portion of that logical target without retroactively altering the historical D-05 row. The authoritative current physical schema remains the actual EF Core migration history and model snapshot. Submission foundation tables exist via `AddSubmissionFoundation`. **WP13** implements public acceptance endpoints fail-closed; scan-result workers and the internal inbox remain **target but not yet implemented**. Treat [`SUBMISSION_REQUIREMENTS.md`](SUBMISSION_REQUIREMENTS.md) and [`DATA_MODEL.md`](DATA_MODEL.md) as authoritative for that expansion.
+- **D-05** recorded the original v1.0 logical public-system target of eleven domain tables plus the notification outbox. It was **not** a statement of the current public-read physical PostgreSQL schema. That original logical target already included submission-related concepts such as Service Requests, Career Applications, and résumé files. **D-12** supersedes and expands the submission portion of that logical target without retroactively altering the historical D-05 row. The authoritative current physical schema remains the actual EF Core migration history and model snapshot. Submission foundation tables and the protected Website inbox/workflow contract exist via additive migrations. **WP13** implements public acceptance endpoints fail-closed; scan-result workers, portal UI, and production identity remain gated. Treat [`SUBMISSION_REQUIREMENTS.md`](SUBMISSION_REQUIREMENTS.md) and [`DATA_MODEL.md`](DATA_MODEL.md) as authoritative for that expansion.
 - **D-08** historical status remains “Provider test/approval required”. Checkpoint 12A **D-16** is the additive production selection: Azure Communication Services Email with Microsoft Entra/managed-identity authentication. GoDaddy/Microsoft 365 may remain the human-mailbox and DNS platform. GoDaddy mailbox SMTP/Basic Auth is not the production automation path.
 - **D-09** provisional `5 MiB` résumé figure is superseded for the submission **target** by locked decimal constants `10,000,000` / `20,000,000` / `50,000,000` bytes in [`SUBMISSION_REQUIREMENTS.md`](SUBMISSION_REQUIREMENTS.md). D-09 rate/cache defaults remain **D-17** staging-finalized numerical tuning. Historical D-09 status is unchanged.
 - **D-10** historical status remains “Management/privacy approval required”. Checkpoint 12A **D-15** records the locked consent copy, `/privacy` publication contents, versioning scheme, retention table (including non-terminal clocks, withdrawal, and the absolute 30-day malicious-byte ceiling that legal hold cannot extend), 30-day Career/Service inactivity alerts that do not reset deletion clocks, DSR process, Blob versioning-disabled + 7-day soft delete, incident/backup windows, and cross-border transfer gate. The first published privacy-policy version that satisfies D-15 §2, DPO evidence when Article 11 applies, owner-approved RPO/RTO, and Azure-region adequacy remain live verification gates.

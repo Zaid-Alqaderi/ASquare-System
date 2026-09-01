@@ -284,7 +284,8 @@ public sealed class ContentManagementController(
                 Guid.NewGuid(),
                 actor.BusinessRole.ToString(),
                 actor.DepartmentIds,
-                actor.IsAdministrationCommitteeMember);
+                actor.IsAdministrationCommitteeMember,
+                actor.DisplayNameSnapshot);
     }
 
     private IActionResult ToActionResult<T>(ContentOperationResult<T> result) => result.Error switch

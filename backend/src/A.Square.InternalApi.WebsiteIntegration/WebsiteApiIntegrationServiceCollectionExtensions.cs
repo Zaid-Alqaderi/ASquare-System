@@ -39,10 +39,10 @@ public static class WebsiteApiIntegrationServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
         });
         services.AddScoped<IWebsitePublicReadClient, WebsitePublicReadClient>();
-        services.TryAddSingleton<IContentManagementService, UnavailableContentManagementService>();
-        services.TryAddSingleton<ICareerOpportunityManagementService, UnavailableCareerOpportunityManagementService>();
-        services.TryAddSingleton<IServiceManagementService, UnavailableServiceManagementService>();
-        services.TryAddSingleton<ISubmissionManagementService, UnavailableSubmissionManagementService>();
+        services.AddScoped<IContentManagementService, WebsiteContentManagementService>();
+        services.AddScoped<ICareerOpportunityManagementService, WebsiteCareerOpportunityManagementService>();
+        services.AddScoped<IServiceManagementService, WebsiteServiceManagementService>();
+        services.AddScoped<ISubmissionManagementService, WebsiteSubmissionManagementService>();
         return services;
     }
 }

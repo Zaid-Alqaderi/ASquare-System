@@ -9,13 +9,14 @@ add them to the Public Host or expose them under the public website origin.
 
 Existing public routes in [SOURCE_BASELINE.md](SOURCE_BASELINE.md) remain unchanged.
 
-The only Website routes currently callable by the Internal Backend are the
-committed public GET routes listed in [WEBSITE_BACKEND_INTEGRATION.md](WEBSITE_BACKEND_INTEGRATION.md),
-plus the Website's public submission acceptance routes (which remain Website
-frontend operations). Internal management/inbox routes described below are
-reserved contracts and return a fail-closed dependency response until the
-Website team publishes a matching API. They must not be implemented in the
-Website repository from this codebase.
+The Website public GET routes and the protected Website management routes listed
+in [WEBSITE_BACKEND_INTEGRATION.md](WEBSITE_BACKEND_INTEGRATION.md) are the only
+Website integration surfaces. The Internal Host exposes its own `/api/internal/v1`
+facade and must call the Website management routes under
+`/api/internal-integration/v1` for content, careers, and services; it must not
+copy Website entities or write a local substitute. Submission inbox/file and
+workflow routes remain reserved until the Website publishes that separate
+contract.
 
 ## Common protocol rules
 
@@ -31,7 +32,7 @@ All endpoint implementations must satisfy the overposting, resource-authorizatio
 - Retriable commands include UUIDv4 `operationId` or `clientMessageId`.
 - Server derives actor identity, role/capability, Department scope, timestamps, and audit fields. Clients cannot submit them.
 
-## Content management (reserved until Website management API exists)
+## Content management (Website contract published; Internal proxy complete)
 
 | Method and route | Capability | Behavior |
 | --- | --- | --- |
@@ -80,7 +81,7 @@ default production registration is unavailable and returns `503`; the
 authentication/infrastructure owner must provide the reviewed Entra audit
 ingestion integration before production writes can succeed.
 
-## Career opportunity management (reserved until Website management API exists)
+## Career opportunity management (Website contract published; Internal proxy complete)
 
 The CEO may use every operation. A Head may use an operation only when the
 opportunity's Department is in the actor's trusted Department set; Global
@@ -98,7 +99,7 @@ Administrators are denied.
 
 No internal physical DELETE route.
 
-## Service management
+## Service management (Website contract published; Internal proxy complete)
 
 The CEO may use every operation. A Head may use an operation only for a
 Department in the actor's trusted Department set; Global Administrators are

@@ -39,15 +39,25 @@ available to this repository:
 GET routes. Public reads are anonymous by contract; the client still enforces a
 configured HTTPS (or loopback HTTP for local development) base URL, bounded
 timeouts, cancellation, response-size-safe error mapping, and no-store internal
-facade responses. A workload identity can be enabled for a future authenticated
-Website route through configuration, but no token or audience is invented here.
+facade responses.
+
+The Website working branch now also publishes a protected management contract
+under `/api/internal-integration/v1/...` for content, careers, services, and
+catalog lifecycle operations. Those calls require an Entra workload JWT with
+the configured issuer, audience, approved workload ID, and `scp` scope, plus
+validated actor-context headers. Mutation calls remain disabled until the
+Website deployment owner supplies real identity values and enables the gate.
+The Internal client/proxy wiring for these routes is implemented through the
+shared authenticated Website transport; no Website database or EF model is
+copied here.
 
 The Internal portal exposes those reads through
 `/api/internal/v1/website/*`, where normal Internal authorization still applies.
-Website-owned submission inboxes, workflow transitions, Blob/Defender scanning,
-email delivery, and launch switches are not implemented in this repository;
-until the Website team publishes a matching contract they remain explicit
-503/unavailable capabilities rather than local copies.
+Website-owned submission inboxes and workflow transitions are exposed through
+the protected `/api/internal-integration/v1/submissions` contract and proxied by
+the Internal portal. Blob/Defender scanning, clean-container configuration,
+email delivery, and launch switches remain external launch prerequisites rather
+than local copies.
 
 ## Persistence boundary
 

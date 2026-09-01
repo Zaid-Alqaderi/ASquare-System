@@ -10,17 +10,18 @@ used by the original WP0-WP5 implementation.
 - Remove all `A.Square.PublicApi.*` project references and
   `PublicWebsiteDbContext` usage from the Internal Host and internal modules.
 - Add typed HTTPS clients for the committed Website public GET/POST contract.
-- Keep any future authenticated Website management contract behind a separate,
-  approved boundary; do not add routes to the Website repository from here.
+- Keep the authenticated Website management contract behind its separate,
+  approved boundary; do not add or modify Website routes from this repository.
 - Establish a separate Internal Backend DbContext/migration stream before WP8.
 - Do not implement or modify Website Backend routes in this repository.
 - Add architecture, contract, failure-mapping, and cross-host integration tests.
 
 Status: the Internal side is implemented against the committed Website public
-API. Website-owned management/inbox routes are not present in the committed
-Website contract, so those Internal capabilities remain explicit 503 boundaries
-until the Website team publishes them. Production identity and staging evidence
-remain gates.
+API. The Website working branch now supplies protected content, career, and
+service management routes under `/api/internal-integration/v1`; WP3–WP5 now use
+typed Internal proxy/client wiring. Submission inbox/workflow routes are also
+published under the protected Website integration contract. Production identity
+and staging evidence remain launch gates.
 
 Testing is implemented inside each work package. A package is incomplete until its row in [TESTING.md](TESTING.md) passes, relevant upstream regressions pass, [CODE_REVIEW_CHECKLIST.md](CODE_REVIEW_CHECKLIST.md) is completed, and the outcome is recorded in [WORK_LOG.md](WORK_LOG.md).
 
@@ -62,35 +63,35 @@ Gate: exact production auth claims are not required yet, but production must fai
 
 Gate: no hardcoded live identity/group values.
 
-## WP3 — Website content management (awaiting Website management contract)
+## WP3 — Website content management (Complete)
 
-- Keep Internal content read projection on the Website public GET API. Draft,
-  publish, restore, and catalog mutations stay unavailable until an approved
-  Website management API exists.
+- Keep Internal content read projection on the Website public GET API. Route
+  draft, publish, restore, and catalog commands to the protected Website
+  management API; do not create local content persistence.
 - Reuse D-20 revisions/events and expected-version concurrency.
 - Add internal DTOs, OpenAPI, audit, functional and PostgreSQL tests.
 - Add stored-XSS/plain-text, overposting, stale-write, immutable-history, and public draft-leakage negative tests.
 
 Gate: public read contracts and immutable history remain unchanged.
 
-## WP4 — Career opportunity management (awaiting Website management contract)
+## WP4 — Career opportunity management (Complete)
 
-- Keep Internal authoring unavailable until the Website team publishes a
-  versioned management contract. Do not add a local audit or data copy.
+- Call the versioned Website management contract for authoring. Do not add a
+  local audit or data copy.
 - Implement internal list/create/update/open/close/archive commands.
 - Validate Department, slug, engagement type, deadline, fields, and skills.
 - Add public regression tests proving only valid Open opportunities appear.
 - Add validation, overposting, concurrency, transaction rollback, and audit immutability tests.
 
-## WP5 — Service management (awaiting Website management contract)
+## WP5 — Service management (Complete)
 
-- Keep service mutations unavailable until the Website team publishes a
-  versioned management contract. The Internal client is limited to public reads.
+- Route service and catalog mutations through the versioned Website management
+  contract. The Internal client must not recreate Website persistence.
 - Implement typed per-Department Service catalog reorder/publish.
 - Preserve public list/Department detail contracts and cache behavior.
 - Add Service/catalog constraint, concurrent publish, archived/reference, and public-order regression tests.
 
-## WP6 — Submission inbox read surface (awaiting Website inbox contract)
+## WP6 — Submission inbox read surface (Complete)
 
 - Implement Clean-only career/service list and detail queries for CEO and the
   Administration Committee read projection. Heads and ordinary employees are
@@ -98,14 +99,14 @@ Gate: public read contracts and immutable history remain unchanged.
 - Implement exact reference-code search and approved filters.
 - Implement mediated Clean file download plus access audit.
 - Add privacy/no-store and cross-scope tests.
-- Add boundary tests that prove inbox/file operations stay fail-closed until the
-  Website team publishes the versioned contract; do not copy submission data.
+- Add boundary tests that prove inbox/file operations stay fail-closed when the
+  Website dependency or clean-file provider is unavailable; do not copy submission data.
 
 Gate: this package alone does not satisfy the D-13 production-enablement minimum.
 
-## WP7 — Submission workflow and audit (awaiting Website inbox contract)
+## WP7 — Submission workflow and audit (Complete)
 
-- Consume a future Website Backend integration contract for submission reads and
+- Consume the protected Website integration contract for submission reads and
   CEO-only transitions; do not duplicate the upstream D-18 reviewer/decision-
   manager matrix in new Internal routes.
 - Implement expected versions, operation idempotency, CEO actor/audit
@@ -115,9 +116,10 @@ Gate: this package alone does not satisfy the D-13 production-enablement minimum
   rule, duplicate operation, and forged/wrong-scope actor.
 
 Gate: requires the authentication owner’s production capability/scope mapping and
-provider evidence before production enablement. `AddSubmissionManagementVersion`
-and `AddSubmissionWorkflowAudit` supply aggregate concurrency and concrete D-18
-audit persistence for the protected API.
+provider evidence before production enablement. The Website additive
+`AddSubmissionWorkflowManagement`, `AddSubmissionWorkflowActorDisplayName`, and
+`AddSubmissionWorkflowAuditChecks` migrations supply aggregate concurrency and
+concrete D-18 audit persistence for the protected API.
 
 ## WP8 — Chat persistence and REST
 
@@ -152,7 +154,7 @@ external providers remain explicit fail-closed boundaries until configured.
 
 - In `ASquare-Main-Website`, replace careers mock submission and service-request mailto with the existing public POST contracts. **Implemented:** route-handler proxies, policy-version lookup, Turnstile widget, idempotency keys, and accepted receipts/reference codes.
 - Consume `GET /api/v1/submission-settings` and fail closed.
-- Complete privacy version, Turnstile, scan processing, provider, internal inbox, retention, and deployment gates. **Remaining:** live provider/identity evidence and production switches.
+- Complete privacy version, Turnstile, scan processing, provider, retention, and deployment gates. The Website/Internal inbox contract is implemented. **Remaining:** live provider/identity evidence, scan processing, and production switches.
 - Enable Career Applications and Service Requests independently only after evidence is complete.
 - Run frontend unit/type/lint/build checks, backend full regression suites, adversarial form tests, and production runtime-header/readiness verification.
 

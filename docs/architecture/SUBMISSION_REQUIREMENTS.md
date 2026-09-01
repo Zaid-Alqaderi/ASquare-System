@@ -10,7 +10,7 @@ authority: "Authoritative for submission target requirements; cross-reference on
 
 Authoritative target architecture for opportunity-specific career applications, structured service requests, private file handling, transactional notifications, and later frontend integration.
 
-> **Current baseline:** Public-read content endpoints are shipped. Service slugs (**D-14**) are implemented on catalog/detail contracts. The Submissions four-layer module and foundation persistence tables exist via `AddSubmissionFoundation`. **WP13** implements public submission acceptance backend routes (`GET /api/v1/submission-settings`, `POST /api/v1/service-requests`, `POST /api/v1/career-opportunities/{slug}/applications`) with fail-closed production enablement. Scan-result processing, receipt/email workers, storage-account live evidence, internal inbox, and frontend forms remain **target but not yet implemented**. Service is optional on service requests.
+> **Current baseline:** Public-read content endpoints are shipped. Service slugs (**D-14**) are implemented on catalog/detail contracts. The Website owns the Submissions four-layer module and foundation persistence tables via `AddSubmissionFoundation`. **WP13** implements public submission acceptance routes with fail-closed production enablement. The Website protected inbox/workflow contract and Internal typed proxy are implemented; scan-result processing, receipt/email workers, storage-account live evidence, portal UI, and frontend forms remain **target or gated**. Service is optional on service requests.
 >
 > **This document:** Locked target architecture. Checkpoint 10A locked module/lifecycle/idempotency/limits. Checkpoint 12A locks privacy (**D-15**), selected providers/identity/network (**D-16**), runtime-control types (**D-17**), and launch workflow (**D-18**). Remaining items are live verification and staging-finalized numbers, not architecture incompleteness.
 >
@@ -20,15 +20,15 @@ Authoritative target architecture for opportunity-specific career applications, 
 
 | Layer | Meaning |
 | ----- | ------- |
-| Current implemented baseline | Public-read API, Service slugs, and Submissions foundation persistence already shipped |
+| Current implemented baseline | Public-read API, Service slugs, Website Submissions foundation, protected Website inbox/workflow contract, and Internal proxy |
 | Locked target architecture | Owner-approved behavior to implement in later slices, including Checkpoint 12A policies and selected providers |
-| Future implementation work | Scan-result processing, receipt/email workers, live storage-account evidence, internal portal, D-18 migration, and frontend forms |
+| Future implementation work | Scan-result processing, receipt/email workers, live storage-account evidence, portal UI, and frontend forms |
 | Non-waivable production prerequisite | Control that cannot be removed or waived before applicable enablement |
 | Live tenant/domain/provider verification gate | Selected architecture awaiting production evidence (domain, tenant, licenses, region, DNS) |
 | Staging-finalized numerical tuning | Control type locked; exact numbers recorded from staging |
 | Deferred feature requiring a future owner decision | Explicitly out of launch (phone, budget, assignment, reopen, correction, portal deletion) |
 
-Do not describe workers, portals, live storage-account evidence, or frontend forms as implemented. Public acceptance routes are implemented in WP13 with production enablement switches false.
+Do not describe workers, portal UI, live storage-account evidence, or frontend forms as implemented. The protected Website inbox/workflow contract and Internal proxy are implemented. Public acceptance routes remain fail-closed with production enablement switches false.
 
 ## 2. Current implemented baseline
 
@@ -71,15 +71,13 @@ Ledger packages: `Microsoft.Data.Sqlite` (MIT), `SQLitePCLRaw` (Apache-2.0), and
 - scan-result processing
 - clean promotion
 - email worker/delivery
-- internal inbox
-- D-18 authenticated workflow
 - general retention/DSR tooling
 - frontend forms
 - Production enablement
 
 Explicitly **not** implemented:
 
-- Blob scan-result processing, receipt/email workers, and internal portal/API (**D-16**/**D-18** selected; not implemented)
+- Blob scan-result processing, receipt/email workers, and portal UI (**D-16**/**D-18** selected; API contract and Internal proxy implemented)
 - Frontend wiring of `/careers/[slug]/apply` or `/start-project` to a live API
 
 **WP13 implemented (backend; production enablement switches remain false):**
@@ -420,7 +418,7 @@ Separate append-only tables (no polymorphic owner):
 
 Each row: own PK; concrete FK to owning aggregate; previous business status (nullable for initial transition); new business status; UTC timestamp; correlation/trace metadata where appropriate.
 
-Foundation columns `reviewer_subject` and `reviewer_display_snapshot` exist via `AddSubmissionFoundation` (**already implemented foundation**) and are **not** sufficient for launch. A **mandatory incremental migration** must add the **D-18** target actor, reason, `operation_id`, and version fields, plus aggregate `workflow_version`, before the minimum inbox can be enabled. Never rewrite `AddSubmissionFoundation`.
+Foundation columns `reviewer_subject` and `reviewer_display_snapshot` exist via `AddSubmissionFoundation` (**already implemented foundation**) and are **not** sufficient for launch. The additive Website migrations `AddSubmissionWorkflowManagement`, `AddSubmissionWorkflowActorDisplayName`, and `AddSubmissionWorkflowAuditChecks` add the **D-18** target actor, reason, `operation_id`, version, and aggregate `workflow_version` fields. Never rewrite `AddSubmissionFoundation`.
 
 Launch audit authority is Entra tenant ID, object ID, authorizing application role, scope-group ID, and Department ID (**D-16**, **D-18**). Display name/email are snapshots only. Concurrency uses `expectedVersion` / `workflow_version`, not HTTP ETag.
 
@@ -641,7 +639,7 @@ Non-waivable before applicable enablement:
 20. Separate public/internal deployment boundary
 21. Recorded provider cost/suitability approval (**D-16**)
 
-Career Applications and Service Requests have **separate** production enablement switches. Public submissions remain disabled until the minimum secure internal inbox exists ([`INTERNAL_SUBMISSION_SYSTEM.md`](INTERNAL_SUBMISSION_SYSTEM.md), **D-13**, **D-18**). Residual-risk waivers of these controls are not permitted.
+Career Applications and Service Requests have **separate** production enablement switches. The minimum secure inbox contract exists; public submissions remain disabled until the remaining provider, identity, privacy, storage, and operational gates are evidenced ([`INTERNAL_SUBMISSION_SYSTEM.md`](INTERNAL_SUBMISSION_SYSTEM.md), **D-13**, **D-18**). Residual-risk waivers of these controls are not permitted.
 
 Architecture for items 1–2 is **D-15**. Storage/scanner/email/identity/network/cost for items 3–4, 6, 9–10, 13, 20, and 21 is **D-16**. Rate limiting, `X-ASQ-Turnstile-Token`, body limits, and telemetry for items 14–15 and 17–18 is **D-17**. Inbox transitions, RBAC tuples, audit fields, and concurrency for items 8–11 are **D-18**.
 

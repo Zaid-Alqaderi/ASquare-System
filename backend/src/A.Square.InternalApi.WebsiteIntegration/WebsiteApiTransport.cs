@@ -229,6 +229,13 @@ internal sealed class WebsiteApiTransport(
             {
                 return errorCode.GetString() ?? "ASQ-WEBSITE-API-ERROR";
             }
+
+            if (document.RootElement.TryGetProperty("title", out var title) &&
+                title.ValueKind == JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(title.GetString()))
+            {
+                return title.GetString()!;
+            }
         }
         catch (JsonException)
         {

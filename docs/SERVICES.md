@@ -13,20 +13,21 @@ committed public GET API and does not recreate or connect to those tables.
 Existing public `GET /api/v1/services` and Department-detail contracts remain
 unchanged. Physical deletion and cross-Department moves are excluded.
 
-The reserved Internal authoring operations are list, create a draft,
-edit/publish/unpublish/archive, restore, and catalog reorder. They remain
-unavailable until the Website team publishes a versioned management contract.
+The Website working branch now publishes the versioned management contract under
+`/api/internal-integration/v1/departments/...` for service and catalog lifecycle
+operations. Internal proxy wiring uses the shared authenticated Website
+transport; no local service copy is allowed.
 
-## Service-request inbox (awaiting Website inbox contract)
+## Service-request inbox (Website inbox contract implemented)
 
 CEO and the five Administration Committee members may view submitted requests.
 A Head, Global Administrator who is not a committee member, and ordinary
 Employee may not. Only `Clean` requests with a non-null business status enter
 the inbox. A Department-only request legitimately has a null `ServiceId`.
 
-The committed Website API does not expose an internal inbox or attachment
-download route. The Internal boundary fails closed until that contract exists;
-Blob/Defender state stays Website-owned.
+The protected Website API exposes the inbox and mediated attachment route under
+`/api/internal-integration/v1/submissions/service-requests`. The Internal facade
+proxies it; Blob/Defender state stays Website-owned.
 
 ## CEO-only workflow
 

@@ -5,20 +5,21 @@
 Deliver the internal-system capabilities needed for website content, careers,
 career submissions, services, service requests, and employee chat. The Internal
 Backend is a separate application and database from the Website Backend. It
-uses the committed Website public HTTP API for Website-owned reads; it does not
-recreate or connect to website-owned tables. Website management/inbox routes are
-an external prerequisite and remain fail-closed until published by the Website
-team.
+uses the committed Website HTTP APIs for Website-owned reads and management; it
+does not recreate or connect to website-owned tables. The Website protected
+management/inbox contract is the source of truth, and the Internal proxy
+remains fail-closed when that dependency or its production providers is
+unavailable.
 
 ## In-scope features
 
 | ID | Product feature | Backend interpretation |
 | --- | --- | --- |
-| 1 | Website content | Consume published Website content; management waits for the Website management API |
-| 2 | Careers | Consume published/open opportunities; authoring waits for the Website management API |
-| 3 | Career submissions | Reserve the internal inbox boundary; Website inbox contract required |
-| 4 | Services | Consume published services; authoring waits for the Website management API |
-| 5 | Service requests | Reserve the internal inbox boundary; Website inbox contract required |
+| 1 | Website content | Consume published Website content; proxy management through the Website management API |
+| 2 | Careers | Consume published/open opportunities; proxy authoring through the Website management API |
+| 3 | Career submissions | Read Clean submissions and proxy CEO-only workflow through the Website inbox API |
+| 4 | Services | Consume published services; proxy authoring through the Website management API |
+| 5 | Service requests | Read Clean requests and proxy CEO-only workflow through the Website inbox API |
 | 14 | Chat | Direct messages and user-created group conversations with membership, history, unread state, and optional attachments |
 
 ## Users and authority
@@ -45,8 +46,8 @@ the trusted actor projection and enforces resource authorization.
 
 1. Internal users read published career opportunities or services through the
    Website public API.
-2. Authoring is deferred until the Website team publishes a versioned management
-   endpoint; no local duplicate is permitted.
+2. Authorized users author through the protected Website management API via the
+   Internal proxy; no local duplicate is permitted.
 
 ### Submission review
 

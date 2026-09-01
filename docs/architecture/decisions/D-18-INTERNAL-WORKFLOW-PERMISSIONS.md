@@ -1,6 +1,6 @@
 ---
 title: "D-18 — Internal workflow, roles, permissions, and audit"
-status: "Locked architecture — launch workflow and roles locked; assignment/reopen/correction/portal deletion deferred; implementation not started"
+status: "Implemented contract — Website-owned workflow and Internal proxy complete; identity/provider/portal production gates remain"
 id: D-18
 date: 2026-08-17
 checkpoint: 12A
@@ -10,7 +10,12 @@ checkpoint: 12A
 
 ## Status
 
-Locked architecture for Checkpoint 12A. Launch application roles, Department-scope mapping, the allowed transition matrix, reason-code allowlists, minimum inbox capabilities, actor-audit fields, and `workflow_version` concurrency are locked. The internal portal, Internal API, and the **mandatory incremental history/concurrency migration** remain **target but not yet implemented**.
+Locked architecture for Checkpoint 12A. The Website-owned submission management API, additive audit/concurrency migrations, and Internal proxy are implemented. Launch application roles, Department-scope mapping, the allowed transition matrix, reason-code allowlists, minimum inbox capabilities, actor-audit fields, and `workflow_version` concurrency remain the governing contract. The Internal portal surface and live identity/provider evidence remain deployment gates.
+
+INT-19 narrows mutation authority for this Internal product to CEO actors.
+Website and Internal boundaries both enforce CEO-only transitions; the historical
+D-18 reviewer/decision-manager tuples remain role vocabulary and future direct
+portal provenance, not additional authority through the current proxy.
 
 Assignment, reopen, administrative correction, portal deletion, bulk actions, and several search/export features are **deferred features requiring a future owner decision**. They are not launch features.
 
@@ -20,7 +25,7 @@ Historical **D-13** remains authoritative for the separate Host/deployment/auth 
 
 D-13 requires a minimum authenticated inbox before public enablement, including status changes, reviewer identity, and audit. Checkpoint 10A left per-transition permissions, reasons, reopen, terminal behaviour, assignment, correction, and deletion as owner gates ([`SUBMISSION_REQUIREMENTS.md`](../SUBMISSION_REQUIREMENTS.md) §15.4). This record locks the launch matrix.
 
-Foundation tables `career_application_status_history` and `service_request_status_history` already exist via `AddSubmissionFoundation`, including `reviewer_subject` and `reviewer_display_snapshot`. Those foundation columns are **not** sufficient for launch audit. A **mandatory future incremental migration** must add the target fields in §8 before the minimum inbox can be enabled. Never edit `20260815221658_AddSubmissionFoundation` or another historical migration. Reviewer commands, handlers, endpoints, and the portal remain unimplemented.
+Foundation tables `career_application_status_history` and `service_request_status_history` already exist via `AddSubmissionFoundation`, including `reviewer_subject` and `reviewer_display_snapshot`. The additive `AddSubmissionWorkflowManagement`, `AddSubmissionWorkflowActorDisplayName`, and `AddSubmissionWorkflowAuditChecks` migrations add the launch audit/concurrency fields without rewriting the foundation migration. Website handlers and protected endpoints plus Internal proxy routes are implemented; the portal UI and live identity/provider gates remain outside this package-complete slice.
 
 ## Decision
 
@@ -204,7 +209,7 @@ Only submissions with submission-level `Clean` and a non-null `business_status` 
 
 ### 8. Mandatory incremental audit and concurrency schema (locked target)
 
-A future incremental migration is **mandatory** before the minimum internal inbox can be enabled. Never edit `20260815221658_AddSubmissionFoundation`.
+The additive workflow migrations are applied before the minimum internal inbox can be enabled. Never edit `20260815221658_AddSubmissionFoundation`.
 
 Both aggregates require:
 
@@ -232,9 +237,15 @@ Both concrete history tables require these **target** fields (in addition to exi
 | `version_before` | `workflow_version` before the transition |
 | `version_after` | `workflow_version` after the transition |
 
-User transitions require tenant ID, object ID, authorizing role, scope-group ID, and Department ID. System transitions use the documented system identity and cannot impersonate a user. Existing correlation-ID semantics remain intact. Foundation `reviewer_subject` / `reviewer_display_snapshot` may be retained for already-persisted system rows; launch writes use the target columns.
+User transitions require tenant ID, object ID, authorizing role, and Department
+ID. A scope-group ID is recorded when supplied by the authenticated workload;
+INT-19's globally authorized CEO path does not invent a Department grant.
+System transitions use the documented system identity and cannot impersonate a
+user. Existing correlation-ID semantics remain intact. Foundation
+`reviewer_subject` / `reviewer_display_snapshot` may be retained for
+already-persisted system rows; launch writes use the target columns.
 
-The migration, handlers, endpoints, and portal are **target but not yet implemented**.
+The migrations, handlers, protected Website endpoints, and Internal proxy are implemented. Portal UI, live Entra mappings, and provider evidence remain release gates.
 
 ### 9. Explicit launch exclusions (deferred)
 
@@ -258,7 +269,7 @@ The acceptance receipt remains the only automatic requester email. `NeedsInforma
 | Item | Classification |
 | ---- | -------------- |
 | Six application roles, mapping tuple, launch transition matrix, reason codes, inbox + audit fields + `workflow_version` / `expectedVersion` / `operation_id` | Locked architecture requirement and non-waivable production prerequisite (minimum inbox) |
-| Incremental history/concurrency migration, Internal portal/API, Entra group mapping values, CA | Target but not yet implemented; identity product locked in **D-16** |
+| Incremental history/concurrency migration, protected Website/Internal API, Entra group mapping values, CA | API and migration implemented; live identity values/CA and portal UI remain gated by **D-16** |
 | Assignment, reopen, correction, portal deletion, bulk, search/export, auto status email | Deferred feature requiring a future owner decision |
 | Status-history tables and CHECK allowlists including reserved `Assigned`; foundation `reviewer_subject` | Already implemented foundation; insufficient for launch without §8 |
 

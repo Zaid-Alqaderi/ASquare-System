@@ -89,19 +89,14 @@ public sealed record InternalCareerOpportunityPageDto(
     int PageSize,
     int TotalCount);
 
-public sealed class UnavailableCareerOpportunityManagementService : ICareerOpportunityManagementService
-{
-    public Task<CareerOpportunityOperationResult<InternalCareerOpportunityPageDto>> ListAsync(int page, int pageSize, Guid? departmentId, CareerOpportunityActorContext actor, CancellationToken cancellationToken) => Failure<InternalCareerOpportunityPageDto>();
-    public Task<CareerOpportunityOperationResult<InternalCareerOpportunityDetailDto>> GetAsync(Guid opportunityId, CareerOpportunityActorContext actor, CancellationToken cancellationToken) => Failure<InternalCareerOpportunityDetailDto>();
-    public Task<CareerOpportunityOperationResult<InternalCareerOpportunityDetailDto>> CreateAsync(CreateCareerOpportunityCommand command, CareerOpportunityActorContext actor, CancellationToken cancellationToken) => Failure<InternalCareerOpportunityDetailDto>();
-    public Task<CareerOpportunityOperationResult<InternalCareerOpportunityDetailDto>> UpdateAsync(Guid opportunityId, UpdateCareerOpportunityCommand command, CareerOpportunityActorContext actor, CancellationToken cancellationToken) => Failure<InternalCareerOpportunityDetailDto>();
-    public Task<CareerOpportunityOperationResult<InternalCareerOpportunityDetailDto>> OpenAsync(Guid opportunityId, OpenCareerOpportunityCommand command, CareerOpportunityActorContext actor, CancellationToken cancellationToken) => Failure<InternalCareerOpportunityDetailDto>();
-    public Task<CareerOpportunityOperationResult<InternalCareerOpportunityDetailDto>> CloseAsync(Guid opportunityId, CloseCareerOpportunityCommand command, CareerOpportunityActorContext actor, CancellationToken cancellationToken) => Failure<InternalCareerOpportunityDetailDto>();
-    public Task<CareerOpportunityOperationResult<InternalCareerOpportunityDetailDto>> ArchiveAsync(Guid opportunityId, ArchiveCareerOpportunityCommand command, CareerOpportunityActorContext actor, CancellationToken cancellationToken) => Failure<InternalCareerOpportunityDetailDto>();
-
-    private static Task<CareerOpportunityOperationResult<T>> Failure<T>() =>
-        Task.FromResult(CareerOpportunityOperationResult<T>.Failure(CareerOpportunityOperationError.DependencyUnavailable, "ASQ-WEBSITE-CAREERS-MANAGEMENT-UNAVAILABLE"));
-}
+public sealed record InternalCareerOpportunityAuditDto(
+    Guid Id,
+    string Action,
+    string ActorSubject,
+    string ActorName,
+    string SnapshotPayload,
+    DateTimeOffset OccurredAt,
+    string? CorrelationId);
 
 public interface ICareerOpportunityManagementService
 {
@@ -113,6 +108,11 @@ public interface ICareerOpportunityManagementService
         CancellationToken cancellationToken);
 
     Task<CareerOpportunityOperationResult<InternalCareerOpportunityDetailDto>> GetAsync(
+        Guid opportunityId,
+        CareerOpportunityActorContext actor,
+        CancellationToken cancellationToken);
+
+    Task<CareerOpportunityOperationResult<IReadOnlyList<InternalCareerOpportunityAuditDto>>> HistoryAsync(
         Guid opportunityId,
         CareerOpportunityActorContext actor,
         CancellationToken cancellationToken);

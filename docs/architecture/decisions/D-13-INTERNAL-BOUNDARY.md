@@ -1,6 +1,6 @@
 ---
 title: "D-13 — Separate public and internal submission boundary"
-status: "Locked target architecture — identity product and network shape locked by D-16; live tenant/domain evidence remains gated; implementation not started"
+status: "Implemented Website/Internal boundary — live tenant/domain evidence remains gated"
 id: D-13
 ---
 
@@ -8,7 +8,7 @@ id: D-13
 
 ## Status
 
-Locked target architecture for Checkpoint 10A documentation. Implementation has not started. Checkpoint 12A selects the identity product and initial network shape in [`D-16-SUBMISSION-PROVIDERS-IDENTITY-NETWORK.md`](D-16-SUBMISSION-PROVIDERS-IDENTITY-NETWORK.md) and the launch roles/transitions in [`D-18-INTERNAL-WORKFLOW-PERMISSIONS.md`](D-18-INTERNAL-WORKFLOW-PERMISSIONS.md). Live tenant, domain, license, and private-endpoint evidence remain **live verification gates**. The internal authentication/authorization **control** is non-waivable before public submission enablement.
+Locked boundary for Checkpoint 10A/12A. The Website protected integration routes and independent Internal API proxy are implemented. Checkpoint 12A selects the identity product and initial network shape in [`D-16-SUBMISSION-PROVIDERS-IDENTITY-NETWORK.md`](D-16-SUBMISSION-PROVIDERS-IDENTITY-NETWORK.md) and the launch roles/transitions in [`D-18-INTERNAL-WORKFLOW-PERMISSIONS.md`](D-18-INTERNAL-WORKFLOW-PERMISSIONS.md). Live tenant, domain, license, and private-endpoint evidence remain **live verification gates**. The internal authentication/authorization **control** is non-waivable before public submission enablement.
 
 ## Context
 

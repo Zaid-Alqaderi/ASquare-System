@@ -63,6 +63,21 @@ public sealed class CareerOpportunitiesController : ControllerBase
         return Ok(result.Value);
     }
 
+    [HttpGet("{id:guid}/history")]
+    [ProducesResponseType(typeof(IReadOnlyList<InternalCareerOpportunityAuditDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<InternalCareerOpportunityAuditDto>>> HistoryAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var currentActor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (currentActor is null || !await CanManageOpportunityAsync(id, currentActor, cancellationToken)) return NotFound();
+        var result = await _service.HistoryAsync(id, ToActorContext(currentActor), cancellationToken);
+        if (result.Error == CareerOpportunityOperationError.NotFound) return NotFound();
+        if (result.Error != CareerOpportunityOperationError.None)
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
+        return Ok(result.Value);
+    }
+
     [HttpPost]
     [ProducesResponseType(typeof(InternalCareerOpportunityDetailDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -169,7 +184,7 @@ public sealed class CareerOpportunitiesController : ControllerBase
             currentActor?.TenantId ?? Guid.Empty,
             currentActor?.ObjectId ?? Guid.Empty,
             currentActor?.DisplayNameSnapshot ?? "System",
-            HttpContext.TraceIdentifier,
+            CorrelationId(),
             currentActor?.BusinessRole.ToString(),
             currentActor?.DepartmentIds);
     }
@@ -192,7 +207,7 @@ public sealed class CareerOpportunitiesController : ControllerBase
             actor.TenantId,
             actor.ObjectId,
             actor.DisplayNameSnapshot ?? "Internal user",
-            HttpContext.TraceIdentifier,
+            CorrelationId(),
             actor.BusinessRole.ToString(),
             actor.DepartmentIds);
 
@@ -202,6 +217,12 @@ public sealed class CareerOpportunitiesController : ControllerBase
             || (actor.BusinessRole == BusinessRole.Head
                 && departmentId is not null
                 && actor.DepartmentIds.Contains(departmentId.Value)));
+
+    private string CorrelationId() =>
+        Guid.TryParse(Request.Headers["X-Correlation-ID"].FirstOrDefault(), out var correlationId)
+            && correlationId != Guid.Empty
+            ? correlationId.ToString("D")
+            : Guid.NewGuid().ToString("D");
 
     private static int StatusFor(CareerOpportunityOperationError error) => error switch
     {

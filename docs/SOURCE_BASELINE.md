@@ -86,9 +86,9 @@ backend routes are added from this repository:
 - Production employee authentication integration.
 - Typed Internal clients and an authorized Internal facade for the Website
   public GET routes.
-- Website content/career/service authoring and submission inbox endpoints are
-  not part of the committed Website API and remain explicit unavailable
-  capabilities in the Internal host.
+- Website content/career/service authoring and submission inbox/workflow routes
+  are present on the Website working branch as protected integration APIs;
+  Internal clients proxy them without copying Website persistence.
 - Scan-result state processing and receipt/outbox worker loops (live scanner/email providers and production submission enablement remain gates).
 - Chat domain, persistence, APIs, post-commit SignalR delivery, staged private
   attachments, migration-backed staff-directory persistence, and source-driven
