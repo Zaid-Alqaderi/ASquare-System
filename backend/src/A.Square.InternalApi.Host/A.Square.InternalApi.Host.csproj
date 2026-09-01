@@ -1,10 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.OpenApi" />
   </ItemGroup>
 
@@ -14,16 +17,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\A.Square.InternalApi.Authorization\A.Square.InternalApi.Authorization.csproj" />
+    <ProjectReference Include="..\A.Square.InternalApi.Persistence\A.Square.InternalApi.Persistence.csproj" />
+    <ProjectReference Include="..\A.Square.InternalApi.WebsiteIntegration\A.Square.InternalApi.WebsiteIntegration.csproj" />
     <ProjectReference Include="..\Modules\ContentGovernance\A.Square.InternalApi.Modules.ContentGovernance.Api\A.Square.InternalApi.Modules.ContentGovernance.Api.csproj" />
-    <ProjectReference Include="..\Modules\ContentGovernance\A.Square.InternalApi.Modules.ContentGovernance.Infrastructure\A.Square.InternalApi.Modules.ContentGovernance.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Careers\A.Square.InternalApi.Modules.Careers.Api\A.Square.InternalApi.Modules.Careers.Api.csproj" />
     <ProjectReference Include="..\Modules\Departments\A.Square.InternalApi.Modules.Departments.Api\A.Square.InternalApi.Modules.Departments.Api.csproj" />
-    <ProjectReference Include="..\A.Square.PublicApi.Persistence\A.Square.PublicApi.Persistence.csproj" />
-    <ProjectReference Include="..\Modules\CompanyContent\A.Square.PublicApi.Modules.CompanyContent.Infrastructure\A.Square.PublicApi.Modules.CompanyContent.Infrastructure.csproj" />
-    <ProjectReference Include="..\Modules\ContentGovernance\A.Square.PublicApi.Modules.ContentGovernance.Infrastructure\A.Square.PublicApi.Modules.ContentGovernance.Infrastructure.csproj" />
-    <ProjectReference Include="..\Modules\Careers\A.Square.PublicApi.Modules.Careers.Infrastructure\A.Square.PublicApi.Modules.Careers.Infrastructure.csproj" />
-    <ProjectReference Include="..\Modules\Departments\A.Square.PublicApi.Modules.Departments.Infrastructure\A.Square.PublicApi.Modules.Departments.Infrastructure.csproj" />
-    <ProjectReference Include="..\Modules\Portfolio\A.Square.PublicApi.Modules.Portfolio.Infrastructure\A.Square.PublicApi.Modules.Portfolio.Infrastructure.csproj" />
-    <ProjectReference Include="..\Modules\Submissions\A.Square.PublicApi.Modules.Submissions.Infrastructure\A.Square.PublicApi.Modules.Submissions.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Chat\A.Square.InternalApi.Modules.Chat.Api\A.Square.InternalApi.Modules.Chat.Api.csproj" />
+    <ProjectReference Include="..\Modules\Chat\A.Square.InternalApi.Modules.Chat.Infrastructure\A.Square.InternalApi.Modules.Chat.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Submissions\A.Square.InternalApi.Modules.Submissions.Api\A.Square.InternalApi.Modules.Submissions.Api.csproj" />
   </ItemGroup>
 </Project>

@@ -4,6 +4,6 @@ public enum BusinessRole
 {
     Employee = 1,
     Head = 2,
-    Administration = 3,
+    GlobalAdministrator = 3,
     ChiefExecutiveOfficer = 4,
 }

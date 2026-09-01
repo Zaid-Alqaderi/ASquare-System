@@ -18,8 +18,9 @@ Identify what must be protected, who may attack it, where trust changes, and whi
 - Anonymous internet attacker targeting public submission routes.
 - Malicious submitter uploading hostile or resource-exhausting files.
 - Authenticated Employee attempting access outside chat or assigned scope.
-- Authenticated Head attempting another Department's data.
-- Privileged insider abusing broad content/submission/chat access.
+- Authenticated Head attempting another Department's career/service data.
+- Global Administrator attempting career/service or submission mutation.
+- Privileged insider abusing committee read access or CEO workflow authority.
 - Compromised employee browser/session.
 - Attacker with a leaked URL, message ID, Blob key, or stale SignalR connection.
 - Accidental developer/operator misconfiguration or insecure deployment.

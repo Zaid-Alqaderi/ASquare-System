@@ -1,95 +1,50 @@
 # Features 4–5 — Services and Service Requests
 
-## Feature 4: service management
+## Service management
 
-Administration and CEO may manage Services. Required capability: `Service.Manage`.
+The CEO may manage every Service. A Head of Department may manage only
+Department-owned Services. Global Administrators and other employees cannot
+manage Services. Commands require `Service.Manage` and a server-side Department
+resource check.
 
-### Existing model
+The Website Backend owns Service roots, slugs, immutable revisions, catalog
+ordering, publication state, and public reads. The Internal Backend uses the
+committed public GET API and does not recreate or connect to those tables.
+Existing public `GET /api/v1/services` and Department-detail contracts remain
+unchanged. Physical deletion and cross-Department moves are excluded.
 
-A Service belongs to one Department and already has:
+The reserved Internal authoring operations are list, create a draft,
+edit/publish/unpublish/archive, restore, and catalog reorder. They remain
+unavailable until the Website team publishes a versioned management contract.
 
-- Stable `Id` and `DepartmentId`
-- Per-Department unique lowercase kebab-case `Slug`
-- Typed append-only Service revisions
-- Active draft and paired published revision/event pointers
-- Archive state and `row_version`
-- Department-owned published Service catalog ordering
+## Service-request inbox (awaiting Website inbox contract)
 
-The public API exposes services through `GET /api/v1/services` and embedded Department detail services.
+CEO and the five Administration Committee members may view submitted requests.
+A Head, Global Administrator who is not a committee member, and ordinary
+Employee may not. Only `Clean` requests with a non-null business status enter
+the inbox. A Department-only request legitimately has a null `ServiceId`.
 
-### Internal operations
+The committed Website API does not expose an internal inbox or attachment
+download route. The Internal boundary fails closed until that contract exists;
+Blob/Defender state stays Website-owned.
 
-- List all services for a Department, including draft/unpublished/archived roots.
-- Create a stable root plus first immutable draft revision.
-- Save a new immutable draft revision.
-- Publish/unpublish/archive using expected-version concurrency.
-- Restore a historical revision by creating a new draft.
-- Reorder through a new Service catalog revision.
-- Never move a Service to another Department in MVP; create a new root if the business later approves that behavior.
-- Never physically delete a Service referenced by a request or publication history.
+## CEO-only workflow
 
-### Validation
+Only the CEO may change service-request status, approve/reject/progress, assign,
+or add an internal note. The operation records previous/new status, CEO
+identity, UTC timestamp, optional note, expected version, and idempotent
+operation ID atomically. Notifications are sent only when explicitly selected
+by the CEO.
 
-- Department must exist and not be archived.
-- Slug is 1–100 characters, lowercase kebab-case, unique within Department.
-- Title/description use existing D-20 limits and plain-text rules.
-- A published Service must have a complete revision and be present in the published catalog to appear in public ordered results.
-- Public route keys and canonical Department slugs remain unchanged.
-
-## Feature 5: service request inbox
-
-Head, Administration, and CEO may access the feature, subject to Department scope. Base capability: `ServiceRequest.Read`.
-
-### Existing request model
-
-The public acceptance flow already captures:
-
-- Department ID and optional Service ID
-- Public reference code
-- Requester name, normalized email, optional organization
-- Request title, detailed description, optional preferred timeline
-- Privacy consent timestamp and version
-- Submission security state and optional business status
-- Zero to five attachment metadata rows
-- Idempotency/fingerprint data and status history foundation
-
-A Department-only request is valid and persists a null Service ID. Internal DTOs must represent this without inventing an “Other” Service database row.
-
-### Visibility and attachments
-
-- Only submission-level `Clean` requests with non-null business status enter the business inbox.
-- Department scope is mandatory.
-- Exact reference-code search is allowed; name/email/free-text search and mass export are excluded.
-- Allowed attachment extensions: `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.png`, `.jpg`, `.jpeg`.
-- Maximum: five attachments, 20,000,000 bytes each, 50,000,000 bytes total.
-- Every download rechecks Clean status and scope, is streamed through the Internal API, uses `no-store`, and is audited.
-
-### Workflow
-
-Preserve upstream D-18 service-request behavior:
-
-```text
-Submitted -> InReview -> Accepted -> Closed
-              |   ^
-              v   |
-        NeedsInformation
-
-Submitted/InReview/NeedsInformation -> Rejected
-```
-
-- Persisted `Assigned` remains reserved and unreachable at launch.
-- `Rejected` and `Closed` are terminal.
-- Only `Accepted -> Closed` is a closure path.
-- Reviewer and Decision Manager capabilities are Department-scoped.
-- Required reason codes/notes follow D-18.
-- `expectedVersion` and `operationId` are mandatory for transitions.
+The historical D-18 reviewer/decision-manager roles and transition vocabulary
+remain upstream history only; this project follows the CEO-only mutation rule
+recorded in [DECISIONS.md](DECISIONS.md). The Internal Backend must call the
+Website Backend's canonical workflow API rather than inventing a second state
+machine.
 
 ## Acceptance criteria
 
-- Publishing a Service updates existing public Service/Department read contracts without draft leakage.
-- A Department-only request renders correctly in the inbox.
-- Cross-Department list/detail/download attempts fail closed.
-- Non-Clean attachments never become downloadable.
-- Attachment count, individual size, total size, extension/content agreement, and structural boundaries remain enforced by existing public intake.
-- Status and history updates are atomic and concurrency-safe.
-- Cross-scope IDOR, overposting, malicious-file boundary, non-Clean download, draft leakage, and unbounded-query negative tests pass as specified in [TESTING.md](TESTING.md).
+- Heads can manage only Services in their own Department.
+- Committee members and CEO can read Clean requests; all other roles are denied.
+- Only CEO transition/approval commands succeed.
+- Department-only requests, attachment limits, Clean-only access, duplicate operations, stale versions, and cross-scope IDOR cases are covered by tests.

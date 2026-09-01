@@ -2,9 +2,20 @@
 
 ## Boundary and base path
 
-These routes belong to the separate Internal API Host. Within that Host, use `/api/v1/...`. Do not add them to the Public Host or expose them under the public website origin.
+These routes belong to the separate Internal API Host. The Host currently
+mounts them under `/api/internal/v1/...`; examples below that use `/api/v1/...`
+are relative contract paths and receive the Host prefix at deployment. Do not
+add them to the Public Host or expose them under the public website origin.
 
 Existing public routes in [SOURCE_BASELINE.md](SOURCE_BASELINE.md) remain unchanged.
+
+The only Website routes currently callable by the Internal Backend are the
+committed public GET routes listed in [WEBSITE_BACKEND_INTEGRATION.md](WEBSITE_BACKEND_INTEGRATION.md),
+plus the Website's public submission acceptance routes (which remain Website
+frontend operations). Internal management/inbox routes described below are
+reserved contracts and return a fail-closed dependency response until the
+Website team publishes a matching API. They must not be implemented in the
+Website repository from this codebase.
 
 ## Common protocol rules
 
@@ -20,7 +31,7 @@ All endpoint implementations must satisfy the overposting, resource-authorizatio
 - Retriable commands include UUIDv4 `operationId` or `clientMessageId`.
 - Server derives actor identity, role/capability, Department scope, timestamps, and audit fields. Clients cannot submit them.
 
-## Content management
+## Content management (reserved until Website management API exists)
 
 | Method and route | Capability | Behavior |
 | --- | --- | --- |
@@ -69,7 +80,11 @@ default production registration is unavailable and returns `503`; the
 authentication/infrastructure owner must provide the reviewed Entra audit
 ingestion integration before production writes can succeed.
 
-## Career opportunity management
+## Career opportunity management (reserved until Website management API exists)
+
+The CEO may use every operation. A Head may use an operation only when the
+opportunity's Department is in the actor's trusted Department set; Global
+Administrators are denied.
 
 | Method and route | Capability | Behavior |
 | --- | --- | --- |
@@ -85,6 +100,10 @@ No internal physical DELETE route.
 
 ## Service management
 
+The CEO may use every operation. A Head may use an operation only for a
+Department in the actor's trusted Department set; Global Administrators are
+denied.
+
 | Method and route | Capability | Behavior |
 | --- | --- | --- |
 | `GET /api/v1/services` | `Service.Manage` | Internal list by Department/status |
@@ -99,12 +118,15 @@ Service order is changed through the typed Service catalog endpoints, not by a s
 
 ## Career application inbox
 
+Read routes require a CEO or Administration Committee actor. Transition routes
+require `CareerApplication.Manage` and therefore CEO only.
+
 | Method and route | Capability | Behavior |
 | --- | --- | --- |
-| `GET /api/v1/career-applications` | `CareerApplication.Read` + Department scope | Page/filter Clean applications |
+| `GET /api/v1/career-applications` | `CareerApplication.Read` (CEO/Committee) | Page/filter Clean applications across Departments |
 | `GET /api/v1/career-applications/{id}` | Same | Normalized detail, history, Clean CV metadata |
 | `GET /api/v1/career-applications/{id}/cv` | Same + download authority | Audited mediated Clean CV stream |
-| `POST /api/v1/career-applications/{id}/transitions` | D-18 transition capability | Atomic status/history transition |
+| `POST /api/internal/v1/career-applications/{id}/transitions` | `CareerApplication.Manage` (CEO only) | Proxies the canonical Website Backend status/history transition |
 
 Transition shape:
 
@@ -118,26 +140,35 @@ Transition shape:
 }
 ```
 
-## Service request inbox
+## Service request inbox (reserved until Website inbox API exists)
+
+Read routes require a CEO or Administration Committee actor. Transition routes
+require `ServiceRequest.Manage` and therefore CEO only.
 
 | Method and route | Capability | Behavior |
 | --- | --- | --- |
-| `GET /api/v1/service-requests` | `ServiceRequest.Read` + Department scope | Page/filter Clean requests |
+| `GET /api/v1/service-requests` | `ServiceRequest.Read` (CEO/Committee) | Page/filter Clean requests across Departments |
 | `GET /api/v1/service-requests/{id}` | Same | Normalized detail, history, attachment metadata |
 | `GET /api/v1/service-requests/{id}/attachments/{attachmentId}` | Same + download authority | Audited mediated Clean stream |
-| `POST /api/v1/service-requests/{id}/transitions` | D-18 transition capability | Atomic status/history transition |
+| `POST /api/internal/v1/service-requests/{id}/transitions` | `ServiceRequest.Manage` (CEO only) | Proxies the canonical Website Backend status/history transition |
 
 ## Chat REST API
 
 | Method and route | Capability | Behavior |
 | --- | --- | --- |
-| `GET /api/v1/chat/conversations` | `Chat.Use` | Member conversations with last message/unread count |
-| `POST /api/v1/chat/direct-conversations` | `Chat.Use` | Get-or-create direct conversation with one active user |
-| `GET /api/v1/chat/conversations/{id}/messages` | `Chat.Use` + member | History before optional sequence, bounded page size |
-| `POST /api/v1/chat/conversations/{id}/messages` | `Chat.Use` + member | Persist text message idempotently |
-| `PUT /api/v1/chat/conversations/{id}/messages/{messageId}` | `Chat.Use` + author | Edit within allowed window/version |
-| `DELETE /api/v1/chat/conversations/{id}/messages/{messageId}` | `Chat.Use` + author | Soft-delete within allowed window/version |
-| `PUT /api/v1/chat/conversations/{id}/read` | `Chat.Use` + member | Move last-read sequence forward |
+| `GET /api/internal/v1/chat/conversations` | `Chat.Use` | Member conversations with last message/unread count |
+| `POST /api/internal/v1/chat/direct-conversations` | `Chat.Use` | Get-or-create direct conversation with one active user |
+| `POST /api/internal/v1/chat/group-conversations` | `Chat.Use` | Create a custom Group; creator becomes owner |
+| `POST /api/internal/v1/chat/conversations/{id}/members` | `Chat.Use` + Group owner/admin | Add an active member |
+| `DELETE /api/internal/v1/chat/conversations/{id}/members/{tenantId}/{objectId}` | `Chat.Use` + Group owner/admin | Remove a member; Direct is immutable |
+| `POST /api/internal/v1/chat/conversations/{id}/ownership` | `Chat.Use` + Group owner | Transfer Group ownership |
+| `GET /api/internal/v1/chat/conversations/{id}/messages` | `Chat.Use` + member | History before optional sequence, bounded page size |
+| `POST /api/internal/v1/chat/conversations/{id}/messages` | `Chat.Use` + member | Persist text or attachment-only message idempotently |
+| `PUT /api/internal/v1/chat/conversations/{id}/messages/{messageId}` | `Chat.Use` + author | Edit within 15-minute window/version |
+| `DELETE /api/internal/v1/chat/conversations/{id}/messages/{messageId}` | `Chat.Use` + author | Soft-delete within 15-minute window/version |
+| `PUT /api/internal/v1/chat/conversations/{id}/read` | `Chat.Use` + member | Move last-read sequence forward |
+| `POST /api/internal/v1/chat/conversations/{id}/attachments` | `Chat.Use` + member | Validate/store a File Repository attachment |
+| `GET /api/internal/v1/chat/conversations/{id}/attachments/{attachmentId}` | `Chat.Use` + member | Mediated attachment stream |
 
 Send shape:
 

@@ -1,106 +1,53 @@
 # Features 2–3 — Careers and Career Applications
 
-## Feature 2: career opportunity management
+## Career opportunity management
 
-Administration and CEO may manage opportunities. Required capability: `CareerOpportunity.Manage`.
+The CEO may manage every opportunity. A Head of Department may manage only
+opportunities owned by that Head's Department. Global Administrators and other
+employees cannot manage opportunities. Commands require
+`CareerOpportunity.Manage` and a server-side Department resource check.
 
-### Existing public model
+The Website Backend remains the source of truth for the existing
+`CareerOpportunity` root, slug, status, deadline, ordered skills, publication
+state, and public read projection. The Internal Backend calls the committed
+public GET API and does not duplicate the table or expose mutation routes.
+Authoring remains unavailable until the Website team publishes a versioned
+management contract.
 
-`CareerOpportunity` already contains:
+The reserved Internal authoring operations are list, create Draft, edit with
+optimistic concurrency, open/publish, close, reopen, archive, and restore.
+They must not be implemented against a local copy or an invented Website route.
 
-- `Id`, `DepartmentId`
-- `Title`, globally unique kebab-case `Slug`
-- `Summary`, `Description`
-- `EngagementType`: `internship`, `full-time`, `part-time`, or `contract`
-- `Status`: `Draft`, `Open`, `Closed`, or `Archived`
-- `PublishedAt`, optional `Deadline`, `DisplayOrder`
-- Ordered `OpportunitySkill` rows
-- `CreatedAt`, `UpdatedAt`
+## Career application inbox (awaiting Website inbox contract)
 
-Public list/detail endpoints return only published/open and deadline-valid opportunities according to the existing query behavior.
+CEO and the five Administration Committee members may view submitted
+applications. A Head, Global Administrator who is not a committee member, and
+ordinary Employee may not. Visibility requires a trusted committee/CEO actor,
+the application's owning Department policy, and submission security state
+`Clean`; `PendingScan`, `SecurityRejected`, and `ScanFailed` records stay out of
+the business inbox.
 
-### Internal management operations
+The committed Website API does not expose an internal inbox or CV download
+route. The Internal boundary therefore fails closed until that contract is
+published; it never copies submissions or Blob state locally.
 
-- List all opportunities, including Draft/Closed/Archived.
-- Create Draft under an existing non-archived Department.
-- Edit fields and replace the ordered skill list using optimistic concurrency.
-- Open/publish a complete Draft.
-- Close an Open opportunity without deleting applications.
-- Reopen a Closed opportunity only when its deadline is future or null.
-- Archive a non-Open opportunity.
-- Never physically delete an opportunity with submission references.
+## CEO-only workflow
 
-### Validation defaults
+Only the CEO may change application status, approve/reject/progress, assign, or
+add an internal note. Every successful transition atomically records previous
+status, new status, CEO tenant/object identity, UTC timestamp, optional note,
+expected version, and an idempotent operation ID. Notifications are sent only
+when the CEO explicitly selects them.
 
-- `title`: required, normalized, 1–160 characters.
-- `slug`: required, lowercase kebab-case, 1–100 characters, globally unique.
-- `summary`: required, maximum 500 characters.
-- `description`: required normalized plain text; lock an application maximum before implementation rather than leaving the public write unbounded.
-- `engagementType`: exact existing allowlist.
-- `deadline`: UTC instant, future when opening.
-- `displayOrder`: nonnegative.
-- Skills: normalized nonempty strings, no duplicates after case-insensitive normalization, deterministic order.
-
-Add `row_version bigint NOT NULL DEFAULT 0` and append-only opportunity audit events in an incremental migration before enabling concurrent authoring. The audit event records actor tenant/object IDs, operation, version before/after, timestamp, and correlation ID. Do not rewrite the existing migration.
-
-## Feature 3: career application inbox
-
-Head, Administration, and CEO may access the feature, subject to Department scope. Base capability: `CareerApplication.Read`.
-
-### Existing submission fields
-
-The public acceptance flow already captures:
-
-- Opportunity and Department IDs
-- Public reference code
-- Applicant full name and normalized email
-- Optional cover note
-- Privacy consent timestamp and immutable policy version
-- Submission security status and optional business status
-- Submitted/created timestamps
-- Exactly one CV metadata row and private quarantine storage key
-- Idempotency/fingerprint data and status history foundation
-
-### Visibility rules
-
-- Only submission-level `Clean` records with non-null business status enter the business inbox.
-- `PendingScan`, `SecurityRejected`, and `ScanFailed` records are not visible to ordinary business reviewers.
-- Department scope is derived from trusted actor mappings, never a client-supplied unrestricted filter.
-- Exact reference-code search is allowed. Name/email/free-text search and mass export are excluded from MVP.
-
-### CV access
-
-- Exactly one CV is required by the public endpoint.
-- Allowed types: `.pdf` and `.docx`.
-- Maximum size: 10,000,000 bytes.
-- Only a Clean CV may be downloaded.
-- Internal API rechecks scope and security state, streams with safe attachment disposition and `no-store`, and writes an audit event.
-- Never return a Blob URL, SAS, account/container name, or storage key.
-
-### Workflow
-
-Preserve upstream D-18 career statuses and transitions:
-
-```text
-Submitted -> UnderReview -> Shortlisted -> Accepted
-     |            |             |
-     +----------> Rejected <-----+
-```
-
-- `Accepted` and `Rejected` are terminal at launch.
-- Final accept/reject requires `CareerDecisionManager` in the exact Department scope.
-- Reviewer transitions require `CareerReviewer` or matching Decision Manager.
-- Rejection uses the D-18 reason-code allowlist.
-- Every transition requires `expectedVersion` and `operationId`, atomically increments `workflow_version`, and appends history.
-
-Feature visibility alone does not grant transition authority; see [RBAC.md](RBAC.md).
+The exact status vocabulary and security gates remain owned by the Website
+Backend's submission contract; the Internal Backend must not invent a second
+state machine. The historical D-18 reviewer/decision-manager roles are retained
+as upstream history only and are superseded for this project by the CEO-only
+mutation rule recorded in [DECISIONS.md](DECISIONS.md).
 
 ## Acceptance criteria
 
-- Published opportunities appear through the unchanged public contract.
-- Draft/Closed/Archived opportunities do not appear publicly.
-- Slug/status/deadline and Department constraints are database-backed where practical.
-- Scoped users can page/filter inbox records without cross-Department leakage.
-- Non-Clean CVs cannot be listed as downloadable or streamed.
-- Stale and duplicate transitions do not create partial or duplicate history.
-- Overposting, stored-XSS/plain-text, IDOR, unsafe file access, enumeration, and resource-exhaustion negative tests pass as specified in [TESTING.md](TESTING.md).
+- Heads can author only within their own Department.
+- Committee members and CEO can read Clean applications; all other roles are denied.
+- Only CEO transition/approval commands succeed; forged role, Department, status, actor, note, or version fields are ignored/rejected.
+- Cross-Department access, non-Clean CV access, duplicate operations, stale versions, and public-route leakage fail closed.

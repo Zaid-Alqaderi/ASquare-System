@@ -67,17 +67,17 @@ This is preventative implementation guidance, not a claim that the current code 
 
 - Production fails closed on missing/unknown/malformed identity and scope data.
 - Use immutable tenant/object/group identifiers, not names.
-- Validate the exact capability/Department tuple.
+- Validate the exact capability/Department or committee/CEO rule for the resource.
 - Guard test auth with environment and service-registration tests proving it cannot load in Production.
 - Never invent fallback tenant/group IDs.
 
 ### SEC-03 — Role checks without resource scope
 
-**Typical mistake:** `IsInRole("Administration")` becomes universal access to all submissions or conversations.
+**Typical mistake:** `IsInRole("GlobalAdministrator")` becomes universal access to careers, submissions, or conversations.
 
 **Impact:** broad unauthorized PII and message access.
 
-**Avoidance:** treat business roles as feature gates only. Use resource-based authorization for Department submissions, content roots, files, and conversations. Administration/CEO chat membership does not imply submission access.
+**Avoidance:** treat business roles as feature gates only. Use resource-based authorization for Department careers/services, content roots, files, and conversations. Global Administrator/CEO chat membership does not imply submission access; committee membership is a separate read-only submission attribute.
 
 ### SEC-04 — Mass assignment/overposting
 

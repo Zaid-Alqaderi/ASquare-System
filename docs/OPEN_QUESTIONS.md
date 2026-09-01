@@ -6,12 +6,11 @@ These items do not invalidate the product/architecture pack. They identify where
 
 ### Backend source ownership
 
-Confirm how the canonical `backend/` at `ASquare-Main-Website` snapshot `4804a393a689a6ddaafc8a872a3aad6d60efdd2b` should move into this repository:
-
-- History-preserving subtree/filter move, or
-- Reviewed copy followed by removal from the website repository.
-
-Do not restore the obsolete local `6d48745` scaffold as the final baseline.
+Resolved for the current product scope: the Website repository remains the
+owner of public content, careers, services, and submission data. The Internal
+repository owns only Internal data (Chat plus the staff-directory projection)
+and consumes Website-owned data through the committed public HTTPS API. Do not copy Website entities, EF
+migrations, connection strings, or storage credentials into this repository.
 
 ## Required before production auth wiring
 
@@ -21,39 +20,37 @@ Owned by the authentication contributor:
 - Token audience/issuer.
 - Exact tenant/object/business-role/Department/group claim names.
 - How Department memberships and active staff are synchronized.
-- Exact mapping from business roles to D-18 capability tuples.
+- Exact mapping from business roles to Internal capabilities and the committee
+  membership projection.
 - Offboarding/session-revocation behavior.
 - Production internal portal origin and CORS configuration.
 
 Agents may use abstractions and test identities before these arrive. Production must fail closed.
 
-## Submission workflow clarification
+## Submission workflow integration
 
-The user-approved feature matrix grants inbox access but does not by itself assign D-18 reviewer/decision transitions. Confirm which business-role/group mappings receive:
-
-- `CareerReviewer`
-- `CareerDecisionManager`
-- `ServiceRequestReviewer`
-- `ServiceRequestDecisionManager`
-- `SubmissionAuditor`
-- `PrivacyOperator`
-
-Do not infer that CEO or Administration has universal Department scope; use explicit mapped Departments.
+The committed Website API exposes public acceptance and submission settings, but
+does not expose an internal inbox, workflow transitions, or mediated file reads.
+Those Internal routes remain fail-closed 503 boundaries. Do not create Website
+backend routes or local copies; the Website team must publish and version that
+management contract first.
 
 ## Chat decisions before WP8/WP9 completion
 
 - Final message edit/delete window; current default is 15 minutes.
 - Final chat retention and legal-hold/export process.
-- Whether Administration includes one or multiple users and whether all are in every Department conversation (current approved interpretation: yes).
-- Source and cadence for staff/Department membership synchronization.
+- The identities and synchronization source for the five Administration Committee members.
+- Source and cadence for staff/Department membership synchronization (the
+  Internal persistence and synchronizer port are implemented).
 - Expected Internal Host production instance count.
-- Realtime scale-out provider if instance count exceeds one.
+- Redis SignalR endpoint/credentials if instance count exceeds one; wiring and a
+  fail-closed startup switch are implemented.
 
 ## Content/career decisions before production
 
 - Maximum career opportunity description length for internal writes.
 - Whether Closed opportunities may be reopened in MVP (current provisional rule: yes when deadline is future/null).
-- Whether content publication needs two-person approval; current scope allows Administration or CEO to publish independently.
+- Whether content publication needs two-person approval; current scope allows Global Administrator or CEO to publish independently.
 - Cache invalidation beyond existing TTLs, if immediate global propagation is required.
 
 ## Infrastructure and compliance gates

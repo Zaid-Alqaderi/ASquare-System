@@ -78,40 +78,33 @@ src/
       types/
 ```
 
-Backend sibling (Departments list-read slice current):
+Internal backend (current implementation):
 
 ```
 backend/
-  A.Square.PublicApi.slnx
+  A.Square.InternalApi.slnx
   Directory.Build.props
   Directory.Packages.props
   README.md
-  src/A.Square.PublicApi.Host/
-  src/A.Square.PublicApi.Persistence/
-  src/Modules/Departments/
-  tests/A.Square.PublicApi.FunctionalTests/
-  tests/A.Square.PublicApi.IntegrationTests/
-  tests/A.Square.PublicApi.ArchitectureTests/
+  src/A.Square.InternalApi.Host/
+  src/A.Square.InternalApi.Persistence/
+  src/A.Square.InternalApi.Authorization/
+  src/A.Square.InternalApi.WebsiteIntegration/
+  src/A.Square.InternalApi.Modules/Chat/
+  tests/A.Square.InternalApi.FunctionalTests/
+  tests/A.Square.InternalApi.IntegrationTests/
+  tests/A.Square.InternalApi.ArchitectureTests/
 ```
 
 Backend checkpoint status:
 
-- Runnable Host with health endpoints, ProblemDetails, Development OpenAPI, ports 5080/7080.
-- Business modules: Departments, CompanyContent, Portfolio, Careers, and Submissions (`Modules/{Departments,CompanyContent,Portfolio,Careers,Submissions}/{Domain,Application,Infrastructure,Api}`).
-- `GET /api/v1/departments`, `GET /api/v1/departments/{slug}`, and `GET /api/v1/services` are PostgreSQL-backed. Department Detail embeds published services including service `slug`; Services supports optional canonical department filtering and exposes service `slug`; missing and unpublished departments use the safe not-found behavior.
-- `GET /api/v1/site` is PostgreSQL-backed and returns the single published Company Profile with ordered values and published contact channels; missing and unpublished profiles use the safe not-found behavior.
-- Company Content persistence exists through `20260814025043_AddCompanyContent`. The deterministic production seed contains one published `A Square` profile, six ordered values, and zero contact-channel rows.
-- `GET /api/v1/portfolio` is PostgreSQL-backed and returns a paged published Portfolio catalog with optional exact department and featured filters. Portfolio persistence exists through `AddPortfolio` (`portfolio_items`, `portfolio_media`). The initial production seed contains zero Portfolio items and zero Portfolio media rows. Media is not exposed by the public DTO in this slice.
-- The only approved Portfolio cross-module edge is `Portfolio.Infrastructure → Departments.Domain` (**D-PORTFOLIO-DEPT**).
-- `GET /api/v1/career-opportunities` and `GET /api/v1/career-opportunities/{slug}` are PostgreSQL-backed. Careers persistence exists through `AddCareers` (`career_opportunities`, `opportunity_skills`). The initial production seed contains zero opportunities and zero skills. There is no spontaneous/general application workflow in this slice.
-- The only approved Careers cross-module edge is `Careers.Infrastructure → Departments.Domain` (**D-CAREERS-DEPT**).
-- Submissions foundation exists via `AddSubmissionFoundation` with approved edges `Submissions.Infrastructure → Careers.Domain` and `Submissions.Infrastructure → Departments.Domain` (**D-12**). **WP13** implements public submission acceptance backend routes (`GET /api/v1/submission-settings`, `POST /api/v1/service-requests`, `POST /api/v1/career-opportunities/{slug}/applications`) with fail-closed readiness, Turnstile, limiters, streaming multipart, Blob quarantine staging, idempotency, and acceptance outbox rows. Production enablement switches remain **false**; scan-result processing, receipt delivery, internal inbox, and workers remain **target but not yet implemented**. Service is **optional** on service requests; `ServiceId` is nullable for department-scoped requests. PDF intake is bounded to the **D-19** envelope checks; quarantine plus `PendingScan` is not a structural-safety or Clean claim. Checkpoint 12A locks **D-15**–**D-18**, and **D-19** is the additive WP13 intake-boundary correction ([`docs/architecture/SUBMISSION_REQUIREMENTS.md`](architecture/SUBMISSION_REQUIREMENTS.md)).
-- Service slugs exist via `AddServiceSlugs` (**D-14**): per-department unique `(department_id, slug)`, kebab CHECK, and `ak_services_id_department_id`.
-- The Persistence migration stream continues after `20260815130000_HardenPublicReadBackend` with `20260815221617_AddServiceSlugs` and `20260815221658_AddSubmissionFoundation`. `HardenPublicReadBackend` removes the historical test-only Department, leaving exactly the three approved production Departments, and adds database checks for canonical Department slugs and safe stored public URL schemes.
+- The Internal Host owns authenticated portal APIs, Chat, staff-directory projection, and SignalR composition. Website content, departments, services, careers, portfolio, and public submission acceptance remain in the separate Website repository.
+- The Internal migration stream is code-first and owned by `InternalSystemDbContext`; it currently contains Chat persistence and `20260901044011_AddStaffDirectory`. No Website EF entities, migrations, or database context are copied into this repository.
+- Typed HTTPS Website clients call only the committed public GET routes. Internal management/inbox operations that have no Website contract remain explicit fail-closed/unavailable responses.
+- SignalR is registered with an optional Redis backplane; setting `SignalR:Required=true` fails startup unless a supported provider and connection are configured.
 - Forwarded headers trust no broad private network by default; deployment must explicitly configure known proxy IPs or narrow CIDRs. The Host owns API security headers (`nosniff`, frame denial, no-referrer, restrictive Permissions Policy), while CSP remains a frontend/edge integration responsibility.
-- CORS remains later work. **WP14E** implemented public-read frontend API integration.
-- Departments and Services persistence exists through `20260812040934_AddServices`.
-- `PublicWebsiteDbContext` lives in `A.Square.PublicApi.Persistence` (see **D-PERSIST**).
+- CORS remains later work. The Website frontend owns its public read and submission forms; the Internal portal consumes the Internal facade.
+- The Website repository's `PublicWebsiteDbContext` and D-PERSIST migration stream are external to this repository.
 - Architecture tests enforce exact internal project-reference whitelists for every production project in addition to the existing module/Persistence/Host dependency boundaries.
 - SharedKernel remains deferred until a genuine cross-module primitive is required.
 - Domain unit tests remain deferred until genuine domain behavior exists.
@@ -263,16 +256,16 @@ Additional lint/format rules: TBD
 | R-API-ORDER | Departments & Services first; keep other mocks until their slices ship | Resolved | Owner |
 | R-NEXT-ENV | `next-env.d.ts` generated, gitignored, included by tsconfig | Resolved | Owner |
 | R-CURSOR | Scoped `.cursor/rules/*.mdc` introduced during foundation work | Resolved | Owner |
-| D-PERSIST | `PublicWebsiteDbContext` in Persistence; module EF contributors; incremental schema; SharedKernel deferred | Approved | Owner |
+| D-PERSIST | Website-owned `PublicWebsiteDbContext` in its Persistence project; module EF contributors; incremental schema; SharedKernel deferred | Approved (external Website baseline) | Owner |
 | D-PORTFOLIO-DEPT | Portfolio independent module; only `Portfolio.Infrastructure → Departments.Domain` cross-module edge; zero Portfolio seed | Approved | Owner |
 | D-CAREERS-DEPT | Careers independent module; only `Careers.Infrastructure → Departments.Domain` cross-module edge; zero Careers seed; applications deferred | Approved | Owner |
-| D-12 | Submissions module with separate CareerApplication and ServiceRequest aggregates; Infrastructure edges to Careers.Domain and Departments.Domain only | Locked target — module + foundation persistence started; WP13 implements public acceptance routes fail-closed; workers/inbox remain unimplemented | Owner |
+| D-12 | Submissions module with separate CareerApplication and ServiceRequest aggregates; Infrastructure edges to Careers.Domain and Departments.Domain only | Locked target — Website public acceptance remains fail-closed; Internal inbox awaits a versioned Website contract | Owner |
 | D-13 | Separate internal portal/API for submission review; public enablement gated on minimum inbox and non-waivable controls | Locked target — identity product selected in D-16; live tenant evidence gated; control non-waivable | Owner |
 | D-14 | Service slug column + public exposure; uniqueness per Department; composite service/department FK | Locked target — slug schema, seed, DTOs, alternate key, and composite FK implemented; service-request acceptance remains gated; slug implementation is not a remaining production gate | Owner |
 | D-15 | Privacy consent copy/version, retention, DSR, incident/backup, cross-border transfer gate | Locked architecture — implementation/tooling unimplemented; first published privacy version is a live gate | Owner |
 | D-16 | Blob topology, Defender for Storage, ACS Email, Entra P1/Business Premium, internal network shape | Locked architecture — selected providers; WP13 quarantine adapter implemented fail-closed; live Azure/scanner/email/Entra evidence gated | Owner |
 | D-17 | Turnstile, rate-limit/multipart control types, timeout classes, omitted phone/budget at launch | Locked architecture — numbers staging-finalized; WP13 implements public-acceptance adapters fail-closed; providers are not live | Owner |
-| D-18 | Launch internal roles, transition matrix, inbox/audit; assignment/reopen/correction/portal deletion deferred | Locked architecture — implementation not started | Owner |
+| D-18 | Launch internal roles, transition matrix, inbox/audit; assignment/reopen/correction/portal deletion deferred | Locked architecture — inbox/workflow API is an external Website prerequisite; no local duplicate permitted | Owner |
 | D-19        | WP13 PDF intake boundary: minimal bounded envelope only; custom structural parser removed; Clean requires Defender plus isolated post-upload structural/policy validation | Locked architecture — additive WP13 correction; intake implemented; isolated validator not implemented | Owner |
 | D-20        | Redesigned content source of truth: PostgreSQL runtime, Migration A/B preflight, immutable revisions, Entra role assignment, dynamic fetch/cache, typed Home blocks | Locked architecture — WP14C documentation; persistence/schema/baseline implemented in WP14D; public-read APIs and frontend source-of-truth cutover implemented in WP14E; internal content-management remaining | Owner |
 
@@ -298,7 +291,7 @@ Statuses are preserved exactly from [`docs/architecture/SYSTEM_DESIGN.md`](archi
 | D-09 | PDF/DOCX, 5 MiB and rate/cache defaults                                                 | IT/management approval and telemetry tuning       |
 | D-10 | Retention, privacy wording, deletion, incident and backup policy                        | Management/privacy approval required              |
 | D-11 | Nginx retained only where self-hosted Next.js proxy behavior is needed                  | Deployment decision before container finalization |
-| D-12 | Submissions module ownership and Careers/Departments Infrastructure edges               | Locked target architecture — module + foundation persistence started; WP13 implements public acceptance routes fail-closed; workers/inbox remain unimplemented |
+| D-12 | Submissions module ownership and Careers/Departments Infrastructure edges               | Locked target architecture — module + foundation persistence and protected Website inbox contract implemented; public acceptance remains fail-closed; workers/portal remain gated |
 | D-13 | Separate internal submission portal/API boundary                                        | Locked target architecture — identity product selected in D-16; live tenant evidence gated; control non-waivable |
 | D-14 | Stable public Service slugs via incremental migration; uniqueness per Department        | Locked target architecture — Service slug column, seed, DTOs, alternate key, and composite FK implemented; service-request acceptance remains gated; slug implementation is not a remaining production gate |
 | D-15 | Privacy consent copy/version, retention, DSR, incident/backup, cross-border transfer gate | Locked architecture — tooling unimplemented; first published privacy version is a live gate |

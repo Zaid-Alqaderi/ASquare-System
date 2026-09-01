@@ -28,10 +28,13 @@ public sealed class ServicesController : ControllerBase
         Guid departmentId,
         CancellationToken cancellationToken = default)
     {
-        var result = await _service.ListByDepartmentAsync(departmentId, cancellationToken);
+        if (!await CanManageDepartmentAsync(departmentId, cancellationToken)) return Forbid();
+        var actor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null) return Forbid();
+        var result = await _service.ListByDepartmentAsync(departmentId, ToActorContext(actor), cancellationToken);
         if (result.Error != ServiceOperationError.None)
         {
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
         }
 
         return Ok(result.Value);
@@ -44,7 +47,9 @@ public sealed class ServicesController : ControllerBase
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        var result = await _service.GetAsync(id, cancellationToken);
+        var actor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null || !await CanManageServiceAsync(id, cancellationToken)) return NotFound();
+        var result = await _service.GetAsync(id, ToActorContext(actor), cancellationToken);
         if (result.Error == ServiceOperationError.NotFound)
         {
             return NotFound();
@@ -66,12 +71,14 @@ public sealed class ServicesController : ControllerBase
             return BadRequest();
         }
 
+        if (!await CanManageDepartmentAsync(departmentId, cancellationToken)) return Forbid();
+
         var actor = await GetActorContextAsync(cancellationToken);
         var result = await _service.CreateRootAsync(command, actor, cancellationToken);
 
         if (result.Error != ServiceOperationError.None)
         {
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
         }
 
         return CreatedAtRoute("GetInternalService", new { id = result.Value!.Id }, result.Value);
@@ -86,12 +93,13 @@ public sealed class ServicesController : ControllerBase
         [FromBody] SaveServiceDraftCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (!await CanManageServiceAsync(id, cancellationToken)) return NotFound();
         var actor = await GetActorContextAsync(cancellationToken);
         var result = await _service.SaveDraftAsync(id, command, actor, cancellationToken);
 
         if (result.Error == ServiceOperationError.NotFound) return NotFound();
         if (result.Error != ServiceOperationError.None)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
 
         return Ok(result.Value);
     }
@@ -103,12 +111,13 @@ public sealed class ServicesController : ControllerBase
         [FromBody] PublishServiceCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (!await CanManageServiceAsync(id, cancellationToken)) return NotFound();
         var actor = await GetActorContextAsync(cancellationToken);
         var result = await _service.PublishAsync(id, command, actor, cancellationToken);
 
         if (result.Error == ServiceOperationError.NotFound) return NotFound();
         if (result.Error != ServiceOperationError.None)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
 
         return Ok(result.Value);
     }
@@ -120,12 +129,13 @@ public sealed class ServicesController : ControllerBase
         [FromBody] UnpublishServiceCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (!await CanManageServiceAsync(id, cancellationToken)) return NotFound();
         var actor = await GetActorContextAsync(cancellationToken);
         var result = await _service.UnpublishAsync(id, command, actor, cancellationToken);
 
         if (result.Error == ServiceOperationError.NotFound) return NotFound();
         if (result.Error != ServiceOperationError.None)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
 
         return Ok(result.Value);
     }
@@ -137,12 +147,13 @@ public sealed class ServicesController : ControllerBase
         [FromBody] ArchiveServiceCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (!await CanManageServiceAsync(id, cancellationToken)) return NotFound();
         var actor = await GetActorContextAsync(cancellationToken);
         var result = await _service.ArchiveAsync(id, command, actor, cancellationToken);
 
         if (result.Error == ServiceOperationError.NotFound) return NotFound();
         if (result.Error != ServiceOperationError.None)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
 
         return Ok(result.Value);
     }
@@ -154,12 +165,13 @@ public sealed class ServicesController : ControllerBase
         [FromBody] RestoreServiceCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (!await CanManageServiceAsync(id, cancellationToken)) return NotFound();
         var actor = await GetActorContextAsync(cancellationToken);
         var result = await _service.RestoreDraftAsync(id, command, actor, cancellationToken);
 
         if (result.Error == ServiceOperationError.NotFound) return NotFound();
         if (result.Error != ServiceOperationError.None)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
 
         return Ok(result.Value);
     }
@@ -171,7 +183,10 @@ public sealed class ServicesController : ControllerBase
         Guid departmentId,
         CancellationToken cancellationToken = default)
     {
-        var result = await _service.GetCatalogAsync(departmentId, cancellationToken);
+        if (!await CanManageDepartmentAsync(departmentId, cancellationToken)) return Forbid();
+        var actor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null) return Forbid();
+        var result = await _service.GetCatalogAsync(departmentId, ToActorContext(actor), cancellationToken);
         if (result.Error == ServiceOperationError.NotFound)
         {
             return NotFound();
@@ -189,12 +204,13 @@ public sealed class ServicesController : ControllerBase
         [FromBody] SaveServiceCatalogDraftCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (!await CanManageDepartmentAsync(departmentId, cancellationToken)) return Forbid();
         var actor = await GetActorContextAsync(cancellationToken);
         var result = await _service.SaveCatalogDraftAsync(departmentId, command, actor, cancellationToken);
 
         if (result.Error == ServiceOperationError.NotFound) return NotFound();
         if (result.Error != ServiceOperationError.None)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
 
         return Ok(result.Value);
     }
@@ -206,12 +222,13 @@ public sealed class ServicesController : ControllerBase
         [FromBody] PublishServiceCatalogCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (!await CanManageDepartmentAsync(departmentId, cancellationToken)) return Forbid();
         var actor = await GetActorContextAsync(cancellationToken);
         var result = await _service.PublishCatalogAsync(departmentId, command, actor, cancellationToken);
 
         if (result.Error == ServiceOperationError.NotFound) return NotFound();
         if (result.Error != ServiceOperationError.None)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
 
         return Ok(result.Value);
     }
@@ -222,6 +239,46 @@ public sealed class ServicesController : ControllerBase
         return new ServiceActorContext(
             currentActor?.TenantId ?? Guid.Empty,
             currentActor?.ObjectId ?? Guid.Empty,
-            Guid.TryParse(HttpContext.TraceIdentifier, out var correlationId) ? correlationId : Guid.Empty);
+            Guid.TryParse(HttpContext.TraceIdentifier, out var correlationId) ? correlationId : Guid.Empty,
+            currentActor?.BusinessRole.ToString(),
+            currentActor?.DepartmentIds);
     }
+
+    private async Task<bool> CanManageDepartmentAsync(Guid departmentId, CancellationToken cancellationToken)
+    {
+        var actor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        return actor is not null
+            && (actor.BusinessRole == BusinessRole.ChiefExecutiveOfficer
+                || (actor.BusinessRole == BusinessRole.Head
+                    && actor.DepartmentIds.Contains(departmentId)));
+    }
+
+    private async Task<bool> CanManageServiceAsync(Guid serviceId, CancellationToken cancellationToken)
+    {
+        var actor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (actor is null) return false;
+        if (actor.BusinessRole == BusinessRole.ChiefExecutiveOfficer) return true;
+
+        var existing = await _service.GetAsync(serviceId, ToActorContext(actor), cancellationToken);
+        return existing.Error == ServiceOperationError.None
+            && existing.Value is not null
+            && actor.BusinessRole == BusinessRole.Head
+            && actor.DepartmentIds.Contains(existing.Value.DepartmentId);
+    }
+
+    private static ServiceActorContext ToActorContext(InternalActor actor) =>
+        new(
+            actor.TenantId,
+            actor.ObjectId,
+            Guid.Empty,
+            actor.BusinessRole.ToString(),
+            actor.DepartmentIds);
+
+    private static int StatusFor(ServiceOperationError error) => error switch
+    {
+        ServiceOperationError.NotFound => StatusCodes.Status404NotFound,
+        ServiceOperationError.Conflict => StatusCodes.Status409Conflict,
+        ServiceOperationError.DependencyUnavailable => StatusCodes.Status503ServiceUnavailable,
+        _ => StatusCodes.Status400BadRequest,
+    };
 }

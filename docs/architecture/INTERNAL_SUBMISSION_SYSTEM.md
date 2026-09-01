@@ -1,16 +1,30 @@
 ---
 title: "Internal Submission System"
 version: "12A"
-status: "Target architecture locked — identity product selected in D-16; live tenant/domain evidence gated; implementation not started"
+status: "Website inbox API not yet published; independent Internal boundary and portal remain fail-closed"
 scope: "Separate authenticated internal submission inbox and internal API"
 authority: "Authoritative for the internal submission trust boundary; public rules remain in SUBMISSION_REQUIREMENTS.md; launch roles and transitions in D-18"
 ---
 
 # Internal Submission System
 
-Target architecture for the separate authenticated internal portal and internal API that review career applications and service requests.
+> **Superseded integration shape:** The historical text below permitted shared
+> modules and PostgreSQL. Owner decision **INT-03/INT-18** now requires independent
+> backends and databases connected only through authenticated HTTPS APIs. Use
+> [`../WEBSITE_BACKEND_INTEGRATION.md`](../WEBSITE_BACKEND_INTEGRATION.md) for new
+> internal-system implementation work. Historical public submission controls in
+> this document remain applicable to the Website Backend.
 
-> **Not implemented.** No internal Host, portal, employee authentication, reviewer role, inbox UI, or internal API route exists in the current public-read baseline (**target but not yet implemented**).
+> **Current product-role baseline (INT-19):** The supplied 2026-09-01
+> requirements supersede the D-18 reviewer/decision-manager launch matrix for
+> this project. CEO and the five Administration Committee members may read
+> submissions; only the CEO may mutate status/approval, assign, or add notes.
+> The D-18 text below is retained as upstream provenance and must not be copied
+> into new Internal API routes.
+
+Target architecture for the separate authenticated internal portal and API that review career applications and service requests. The committed Website API currently exposes public acceptance/settings only; the independent Internal Backend reserves the inbox boundary and consumes Website data over HTTPS when the Website team publishes a versioned management contract.
+
+> **Current status.** The Website-side protected inbox routes are not present in the committed Website contract. Internal inbox list/detail, Clean-file delivery, and audited transitions therefore remain explicit fail-closed capabilities; the separate `/internal` portal is available for Chat and Website public reads.
 >
 > **Public submissions remain disabled** until the minimum secure internal inbox described here exists. That requirement is non-waivable ([`SUBMISSION_REQUIREMENTS.md`](SUBMISSION_REQUIREMENTS.md) §14). The inbox must include authorized status transitions, immutable reviewer identity, append-only history, and audit (**D-13**, **D-18**). A list-only inbox is not sufficient.
 >
@@ -52,20 +66,23 @@ flowchart TB
         IW
         IA
     end
-    subgraph DataPlane["Private data plane"]
-        P[("PostgreSQL")]
-        B["Private Blob containers"]
+    subgraph WebsiteData["Website private data plane"]
+        WP[("Website PostgreSQL")]
+        WB["Website private Blob containers"]
     end
-    PA --> P
-    PA --> B
-    IA --> P
-    IA --> B
+    subgraph InternalData["Internal private data plane"]
+        IP[("Internal PostgreSQL")]
+    end
+    PA --> WP
+    PA --> WB
+    IA -->|protected Website API| PA
+    IA --> IP
 ```
 
 Rules:
 
 - Public API and internal API are separate Hosts, deployments, authentication boundaries, origins, and authorization surfaces.
-- They may share application/domain projects and the same PostgreSQL database.
+- They do not share source projects, EF entities, migrations, connection strings, or databases. Website-owned records remain authoritative in the Website Backend.
 - They must not share the public anonymous auth posture.
 - Browser clients never talk directly to PostgreSQL or Blob Storage.
 - Clean-file download is mediated by the internal API after authorization and submission-level `Clean` checks.
@@ -94,11 +111,9 @@ Exact transition permissions, reason codes, and launch exclusions: [`D-18-INTERN
 
 ## 5. Shared code vs separate Host
 
-Permitted sharing:
-
-- `Modules/Submissions/{Domain,Application,Infrastructure}` projects
-- Related Domain references already approved for Submissions edges
-- PostgreSQL schema and private Blob account/containers under least-privilege identities
+Permitted sharing is limited to the versioned HTTPS contract and stable scalar
+identifiers. No Website application/domain/infrastructure project, EF entity,
+migration, PostgreSQL schema, connection string, or Blob storage key is shared.
 
 Required separation:
 
@@ -108,7 +123,10 @@ Required separation:
 - Distinct public hostname/origin
 - Distinct configuration and managed identities as needed
 
-The public Host must continue to exclude employee auth, RBAC, admin/reviewer endpoints, and submission lookup (D-03 remains intact for the public product).
+The public Host must continue to exclude employee auth and browser-facing
+reviewer routes. Any future Website management endpoints are a Website-team
+contract and must be service-to-service only; the public anonymous surface
+remains unchanged (D-03).
 
 ## 6. Authentication (selected product; live tenant verification)
 

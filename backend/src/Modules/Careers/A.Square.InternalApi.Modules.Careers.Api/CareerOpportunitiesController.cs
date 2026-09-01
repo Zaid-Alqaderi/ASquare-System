@@ -27,12 +27,19 @@ public sealed class CareerOpportunitiesController : ControllerBase
     public async Task<ActionResult<InternalCareerOpportunityPageDto>> ListAsync(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] Guid? departmentId = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _service.ListAsync(page, pageSize, cancellationToken);
+        var actor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (!CanManageDepartment(actor, departmentId))
+        {
+            return Forbid();
+        }
+
+        var result = await _service.ListAsync(page, pageSize, departmentId, ToActorContext(actor!), cancellationToken);
         if (result.Error != CareerOpportunityOperationError.None)
         {
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
         }
 
         return Ok(result.Value);
@@ -45,7 +52,9 @@ public sealed class CareerOpportunitiesController : ControllerBase
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        var result = await _service.GetAsync(id, cancellationToken);
+        var currentActor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (currentActor is null || !await CanManageOpportunityAsync(id, currentActor, cancellationToken)) return NotFound();
+        var result = await _service.GetAsync(id, ToActorContext(currentActor), cancellationToken);
         if (result.Error == CareerOpportunityOperationError.NotFound)
         {
             return NotFound();
@@ -61,12 +70,14 @@ public sealed class CareerOpportunitiesController : ControllerBase
         [FromBody] CreateCareerOpportunityCommand command,
         CancellationToken cancellationToken = default)
     {
-        var actor = await GetActorContextAsync(cancellationToken);
-        var result = await _service.CreateAsync(command, actor, cancellationToken);
+        var actor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (!CanManageDepartment(actor, command.DepartmentId)) return Forbid();
+        var actorContext = await GetActorContextAsync(cancellationToken);
+        var result = await _service.CreateAsync(command, actorContext, cancellationToken);
 
         if (result.Error != CareerOpportunityOperationError.None)
         {
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
         }
 
         return CreatedAtRoute("GetInternalCareerOpportunity", new { id = result.Value!.Id }, result.Value);
@@ -81,12 +92,15 @@ public sealed class CareerOpportunitiesController : ControllerBase
         [FromBody] UpdateCareerOpportunityCommand command,
         CancellationToken cancellationToken = default)
     {
-        var actor = await GetActorContextAsync(cancellationToken);
-        var result = await _service.UpdateAsync(id, command, actor, cancellationToken);
+        var currentActor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (currentActor is null || !await CanManageOpportunityAsync(id, currentActor, cancellationToken)) return NotFound();
+        if (!CanManageDepartment(currentActor, command.DepartmentId)) return Forbid();
+        var actorContext = await GetActorContextAsync(cancellationToken);
+        var result = await _service.UpdateAsync(id, command, actorContext, cancellationToken);
 
         if (result.Error == CareerOpportunityOperationError.NotFound) return NotFound();
         if (result.Error != CareerOpportunityOperationError.None)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
 
         return Ok(result.Value);
     }
@@ -98,12 +112,14 @@ public sealed class CareerOpportunitiesController : ControllerBase
         [FromBody] OpenCareerOpportunityCommand command,
         CancellationToken cancellationToken = default)
     {
+        var currentActor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (currentActor is null || !await CanManageOpportunityAsync(id, currentActor, cancellationToken)) return NotFound();
         var actor = await GetActorContextAsync(cancellationToken);
         var result = await _service.OpenAsync(id, command, actor, cancellationToken);
 
         if (result.Error == CareerOpportunityOperationError.NotFound) return NotFound();
         if (result.Error != CareerOpportunityOperationError.None)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
 
         return Ok(result.Value);
     }
@@ -115,12 +131,14 @@ public sealed class CareerOpportunitiesController : ControllerBase
         [FromBody] CloseCareerOpportunityCommand command,
         CancellationToken cancellationToken = default)
     {
+        var currentActor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (currentActor is null || !await CanManageOpportunityAsync(id, currentActor, cancellationToken)) return NotFound();
         var actor = await GetActorContextAsync(cancellationToken);
         var result = await _service.CloseAsync(id, command, actor, cancellationToken);
 
         if (result.Error == CareerOpportunityOperationError.NotFound) return NotFound();
         if (result.Error != CareerOpportunityOperationError.None)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
 
         return Ok(result.Value);
     }
@@ -132,12 +150,14 @@ public sealed class CareerOpportunitiesController : ControllerBase
         [FromBody] ArchiveCareerOpportunityCommand command,
         CancellationToken cancellationToken = default)
     {
+        var currentActor = await _actorAccessor.GetCurrentAsync(cancellationToken);
+        if (currentActor is null || !await CanManageOpportunityAsync(id, currentActor, cancellationToken)) return NotFound();
         var actor = await GetActorContextAsync(cancellationToken);
         var result = await _service.ArchiveAsync(id, command, actor, cancellationToken);
 
         if (result.Error == CareerOpportunityOperationError.NotFound) return NotFound();
         if (result.Error != CareerOpportunityOperationError.None)
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: result.ErrorCode);
+            return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
 
         return Ok(result.Value);
     }
@@ -146,8 +166,48 @@ public sealed class CareerOpportunitiesController : ControllerBase
     {
         var currentActor = await _actorAccessor.GetCurrentAsync(cancellationToken);
         return new CareerOpportunityActorContext(
-            currentActor?.ObjectId.ToString() ?? "system",
+            currentActor?.TenantId ?? Guid.Empty,
+            currentActor?.ObjectId ?? Guid.Empty,
             currentActor?.DisplayNameSnapshot ?? "System",
-            HttpContext.TraceIdentifier);
+            HttpContext.TraceIdentifier,
+            currentActor?.BusinessRole.ToString(),
+            currentActor?.DepartmentIds);
     }
+
+    private async Task<bool> CanManageOpportunityAsync(Guid id, InternalActor actor, CancellationToken cancellationToken)
+    {
+        if (actor.BusinessRole == BusinessRole.ChiefExecutiveOfficer)
+        {
+            return true;
+        }
+
+        var existing = await _service.GetAsync(id, ToActorContext(actor), cancellationToken);
+        return existing.Error == CareerOpportunityOperationError.None
+            && existing.Value is not null
+            && actor.DepartmentIds.Contains(existing.Value.DepartmentId);
+    }
+
+    private CareerOpportunityActorContext ToActorContext(InternalActor actor) =>
+        new(
+            actor.TenantId,
+            actor.ObjectId,
+            actor.DisplayNameSnapshot ?? "Internal user",
+            HttpContext.TraceIdentifier,
+            actor.BusinessRole.ToString(),
+            actor.DepartmentIds);
+
+    private static bool CanManageDepartment(InternalActor? actor, Guid? departmentId) =>
+        actor is not null
+        && (actor.BusinessRole == BusinessRole.ChiefExecutiveOfficer
+            || (actor.BusinessRole == BusinessRole.Head
+                && departmentId is not null
+                && actor.DepartmentIds.Contains(departmentId.Value)));
+
+    private static int StatusFor(CareerOpportunityOperationError error) => error switch
+    {
+        CareerOpportunityOperationError.NotFound => StatusCodes.Status404NotFound,
+        CareerOpportunityOperationError.Conflict => StatusCodes.Status409Conflict,
+        CareerOpportunityOperationError.DependencyUnavailable => StatusCodes.Status503ServiceUnavailable,
+        _ => StatusCodes.Status400BadRequest,
+    };
 }

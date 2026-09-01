@@ -21,7 +21,8 @@ public sealed class Wp2AuthorizationTests(InternalApiWebApplicationFactory facto
             foreach (var capability in InternalCapabilities.All)
             {
                 var expected = BusinessCapabilityMatrix.Allows(role, capability)
-                    && !IsDepartmentScoped(capability)
+                    && (!IsDepartmentScoped(capability)
+                        || role == BusinessRole.ChiefExecutiveOfficer)
                     ? HttpStatusCode.OK
                     : HttpStatusCode.Forbidden;
                 data.Add(role, capability, expected);
@@ -72,7 +73,10 @@ public sealed class Wp2AuthorizationTests(InternalApiWebApplicationFactory facto
             ? HttpStatusCode.OK
             : HttpStatusCode.NotFound;
         Assert.Equal(expectedAllowed, allowed.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, crossDepartment.StatusCode);
+        var expectedCrossDepartment = role == BusinessRole.ChiefExecutiveOfficer
+            ? HttpStatusCode.OK
+            : HttpStatusCode.NotFound;
+        Assert.Equal(expectedCrossDepartment, crossDepartment.StatusCode);
     }
 
     [Theory]
@@ -110,6 +114,18 @@ public sealed class Wp2AuthorizationTests(InternalApiWebApplicationFactory facto
             $"/api/v1/wp2-authorization-probe/capabilities/{InternalCapabilities.ContentManage}");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Committee_members_can_read_submissions_without_global_business_role()
+    {
+        using var client = CreateActorClient(BusinessRole.GlobalAdministrator, AllowedDepartmentId);
+        client.DefaultRequestHeaders.Add(TestInternalAuthenticationHandler.CommitteeHeader, "true");
+
+        using var response = await client.GetAsync(
+            $"/api/v1/wp2-authorization-probe/capabilities/{InternalCapabilities.CareerApplicationRead}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]

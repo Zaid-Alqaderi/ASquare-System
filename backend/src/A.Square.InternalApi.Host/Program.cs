@@ -2,18 +2,14 @@ using System.Text.Encodings.Web;
 using System.Text.Json.Serialization;
 using A.Square.InternalApi.Authorization;
 using A.Square.InternalApi.Host;
+using A.Square.InternalApi.Persistence;
+using A.Square.InternalApi.WebsiteIntegration;
 using A.Square.InternalApi.Modules.ContentGovernance.Api;
-using A.Square.InternalApi.Modules.ContentGovernance.Infrastructure;
-using A.Square.PublicApi.Modules.Careers.Infrastructure;
-using A.Square.PublicApi.Modules.CompanyContent.Infrastructure;
-using A.Square.PublicApi.Modules.ContentGovernance.Infrastructure;
-using A.Square.PublicApi.Modules.Departments.Infrastructure;
-using A.Square.PublicApi.Modules.Portfolio.Infrastructure;
-using A.Square.PublicApi.Modules.Submissions.Infrastructure;
 using A.Square.InternalApi.Modules.Careers.Api;
-using A.Square.InternalApi.Modules.Careers.Application;
-using A.Square.InternalApi.Modules.Departments.Application;
-using A.Square.PublicApi.Persistence;
+using A.Square.InternalApi.Modules.Chat.Api;
+using A.Square.InternalApi.Modules.Chat.Application;
+using A.Square.InternalApi.Modules.Chat.Infrastructure;
+using A.Square.InternalApi.Modules.Submissions.Api;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
@@ -38,6 +34,7 @@ builder.Services.AddProblemDetails(options =>
 builder.Services.AddExceptionHandler<InternalApiExceptionHandler>();
 builder.Services.AddHealthChecks();
 builder.Services.AddAuthentication();
+builder.Services.AddConfiguredEntraAuthentication(builder.Configuration);
 builder.Services.AddInternalAuthorization();
 builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(
     new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
@@ -45,16 +42,24 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActorAccessor, HttpContextCurrentActorAccessor>();
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddCompanyContentInfrastructure();
-builder.Services.AddDepartmentsInfrastructure();
-builder.Services.AddContentGovernanceInfrastructure();
-builder.Services.AddContentGovernanceManagement();
-builder.Services.AddPortfolioInfrastructure();
-builder.Services.AddCareersInfrastructure();
-builder.Services.AddInternalCareersApplication();
-builder.Services.AddInternalDepartmentsApplication();
-builder.Services.AddSubmissionsInfrastructure(builder.Configuration, builder.Environment);
-builder.Services.AddPersistence(builder.Configuration);
+builder.Services.AddWebsiteApiIntegration(builder.Configuration);
+builder.Services.AddConfiguredSignalRBackplane(builder.Configuration);
+var internalPersistenceConfigured = builder.Services.AddInternalPersistence(builder.Configuration);
+if (internalPersistenceConfigured)
+{
+    builder.Services
+        .AddHealthChecks()
+        .AddDbContextCheck<InternalSystemDbContext>(
+            name: "internal-postgresql",
+            tags: ["ready"]);
+    builder.Services.AddInternalChatInfrastructure(builder.Configuration);
+}
+else
+{
+    builder.Services.AddSingleton<IChatRepository, UnavailableChatRepository>();
+    builder.Services.AddSingleton<IChatAttachmentService, UnavailableChatAttachmentService>();
+    builder.Services.AddSingleton<IChatRealtimeMembership, UnavailableChatRealtimeMembership>();
+}
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -64,12 +69,15 @@ builder.Services.AddControllers()
     })
     .AddContentGovernanceInternalApi()
     .AddInternalCareersApi()
+    .AddInternalChatApi()
+    .AddInternalSubmissionsApi()
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = InternalApiProblemDetails.InvalidModelState);
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 await InternalAuthenticationConfigurationGuard.ThrowIfMissingAsync(app.Services);
+SignalRBackplaneConfigurationGuard.ThrowIfRequired(app.Services);
 
 app.UseMiddleware<InternalSecurityHeadersMiddleware>();
 if (!app.Environment.IsDevelopment())
@@ -80,6 +88,7 @@ if (!app.Environment.IsDevelopment())
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHttpsRedirection();
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -94,6 +103,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapControllers();
+app.MapGet("/internal", () => Results.Redirect("/internal/index.html"))
+    .RequireAuthorization();
+app.MapHub<ChatHub>("/hubs/chat").RequireAuthorization(InternalCapabilities.ChatUse);
 app.Run();
 
 public partial class Program;

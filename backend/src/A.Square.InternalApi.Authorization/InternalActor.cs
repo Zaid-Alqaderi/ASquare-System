@@ -8,7 +8,8 @@ public sealed class InternalActor
         string? displayNameSnapshot,
         BusinessRole businessRole,
         IReadOnlySet<Guid> departmentIds,
-        IReadOnlyList<WorkflowCapabilityScope> workflowScopes)
+        IReadOnlyList<WorkflowCapabilityScope> workflowScopes,
+        bool isAdministrationCommitteeMember)
     {
         TenantId = tenantId;
         ObjectId = objectId;
@@ -16,6 +17,7 @@ public sealed class InternalActor
         BusinessRole = businessRole;
         DepartmentIds = departmentIds;
         WorkflowScopes = workflowScopes;
+        IsAdministrationCommitteeMember = isAdministrationCommitteeMember;
     }
 
     public Guid TenantId { get; }
@@ -30,6 +32,8 @@ public sealed class InternalActor
 
     public IReadOnlyList<WorkflowCapabilityScope> WorkflowScopes { get; }
 
+    public bool IsAdministrationCommitteeMember { get; }
+
     public static bool TryCreate(
         Guid tenantId,
         Guid objectId,
@@ -37,7 +41,8 @@ public sealed class InternalActor
         BusinessRole businessRole,
         IEnumerable<Guid> departmentIds,
         IEnumerable<WorkflowCapabilityScope> workflowScopes,
-        out InternalActor? actor)
+        out InternalActor? actor,
+        bool isAdministrationCommitteeMember = false)
     {
         ArgumentNullException.ThrowIfNull(departmentIds);
         ArgumentNullException.ThrowIfNull(workflowScopes);
@@ -64,7 +69,8 @@ public sealed class InternalActor
                 displayNameSnapshot,
                 businessRole,
                 departments,
-                scopes)
+                scopes,
+                isAdministrationCommitteeMember)
             : null;
         return valid;
     }

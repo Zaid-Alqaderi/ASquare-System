@@ -13,7 +13,7 @@ public sealed class Wp3ContentAuthorizationTests(InternalApiWebApplicationFactor
     [Theory]
     [InlineData(BusinessRole.Employee, HttpStatusCode.Forbidden)]
     [InlineData(BusinessRole.Head, HttpStatusCode.Forbidden)]
-    [InlineData(BusinessRole.Administration, HttpStatusCode.OK)]
+    [InlineData(BusinessRole.GlobalAdministrator, HttpStatusCode.OK)]
     [InlineData(BusinessRole.ChiefExecutiveOfficer, HttpStatusCode.OK)]
     public async Task Site_read_enforces_content_role_matrix(
         BusinessRole role,
@@ -30,7 +30,7 @@ public sealed class Wp3ContentAuthorizationTests(InternalApiWebApplicationFactor
     [Theory]
     [InlineData(BusinessRole.Employee, HttpStatusCode.Forbidden)]
     [InlineData(BusinessRole.Head, HttpStatusCode.Forbidden)]
-    [InlineData(BusinessRole.Administration, HttpStatusCode.OK)]
+    [InlineData(BusinessRole.GlobalAdministrator, HttpStatusCode.OK)]
     [InlineData(BusinessRole.ChiefExecutiveOfficer, HttpStatusCode.OK)]
     public async Task Site_mutation_enforces_content_role_matrix(
         BusinessRole role,
@@ -56,7 +56,7 @@ public sealed class Wp3ContentAuthorizationTests(InternalApiWebApplicationFactor
     [Fact]
     public async Task Unknown_json_members_are_rejected_as_overposting()
     {
-        using var client = CreateActorClient(BusinessRole.Administration);
+        using var client = CreateActorClient(BusinessRole.GlobalAdministrator);
 
         using var response = await client.PostAsJsonAsync(
             "/api/v1/content/site/unpublish",
@@ -68,7 +68,7 @@ public sealed class Wp3ContentAuthorizationTests(InternalApiWebApplicationFactor
     [Fact]
     public async Task Null_draft_content_is_validation_failure_not_authorization_failure()
     {
-        using var client = CreateActorClient(BusinessRole.Administration);
+        using var client = CreateActorClient(BusinessRole.GlobalAdministrator);
         using var content = JsonContent.Create(new { expectedVersion = 0, content = (object?)null });
 
         using var response = await client.PostAsync("/api/v1/content/site/drafts", content);
@@ -83,7 +83,7 @@ public sealed class Wp3ContentAuthorizationTests(InternalApiWebApplicationFactor
     [InlineData("../../company_profile")]
     public async Task Catalog_type_is_an_exact_allowlist(string catalogType)
     {
-        using var client = CreateActorClient(BusinessRole.Administration);
+        using var client = CreateActorClient(BusinessRole.GlobalAdministrator);
 
         using var response = await client.GetAsync($"/api/v1/content/catalogs/{catalogType}");
 

@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\A.Square.PublicApi.Modules.CompanyContent.Application\A.Square.PublicApi.Modules.CompanyContent.Application.csproj" />
-  </ItemGroup>
-</Project>

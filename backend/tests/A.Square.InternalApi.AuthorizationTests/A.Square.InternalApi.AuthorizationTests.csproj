@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\A.Square.InternalApi.Authorization\A.Square.InternalApi.Authorization.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Chat\A.Square.InternalApi.Modules.Chat.Domain\A.Square.InternalApi.Modules.Chat.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>

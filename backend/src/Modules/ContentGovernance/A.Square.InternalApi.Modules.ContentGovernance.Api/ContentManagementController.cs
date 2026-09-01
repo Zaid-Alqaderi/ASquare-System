@@ -13,8 +13,13 @@ public sealed class ContentManagementController(
 {
     [HttpGet("site")]
     [Authorize(Policy = InternalCapabilities.ContentReadInternal)]
-    public async Task<IActionResult> GetSite(CancellationToken cancellationToken) =>
-        ToActionResult(await contentManagement.GetSiteAsync(cancellationToken));
+    public async Task<IActionResult> GetSite(CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        return actor is null
+            ? Forbid()
+            : ToActionResult(await contentManagement.GetSiteAsync(actor, cancellationToken));
+    }
 
     [HttpGet("site/history")]
     [Authorize(Policy = InternalCapabilities.ContentReadInternal)]
@@ -28,8 +33,11 @@ public sealed class ContentManagementController(
             return ProblemResult(400, "ASQ-CONTENT-VALIDATION");
         }
 
-        return ToActionResult(
-            await contentManagement.GetSiteHistoryAsync(page, pageSize, cancellationToken));
+        var actor = await ActorAsync(cancellationToken);
+        return actor is null
+            ? Forbid()
+            : ToActionResult(
+                await contentManagement.GetSiteHistoryAsync(page, pageSize, actor, cancellationToken));
     }
 
     [HttpPost("site/drafts")]
@@ -106,8 +114,13 @@ public sealed class ContentManagementController(
     [Authorize(Policy = InternalCapabilities.ContentReadInternal)]
     public async Task<IActionResult> GetDepartment(
         Guid departmentId,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await contentManagement.GetDepartmentAsync(departmentId, cancellationToken));
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        return actor is null
+            ? Forbid()
+            : ToActionResult(await contentManagement.GetDepartmentAsync(departmentId, actor, cancellationToken));
+    }
 
     [HttpPost("departments/{departmentId:guid}/drafts")]
     [Authorize(Policy = InternalCapabilities.ContentManage)]
@@ -205,9 +218,14 @@ public sealed class ContentManagementController(
     [Authorize(Policy = InternalCapabilities.ContentReadInternal)]
     public async Task<IActionResult> GetCatalog(
         string catalogType,
-        CancellationToken cancellationToken) => TryParseCatalog(catalogType, out var kind)
-        ? ToActionResult(await contentManagement.GetCatalogAsync(kind, cancellationToken))
-        : NotFound();
+        CancellationToken cancellationToken)
+    {
+        if (!TryParseCatalog(catalogType, out var kind)) return NotFound();
+        var actor = await ActorAsync(cancellationToken);
+        return actor is null
+            ? Forbid()
+            : ToActionResult(await contentManagement.GetCatalogAsync(kind, actor, cancellationToken));
+    }
 
     [HttpPost("catalogs/{catalogType}/drafts")]
     [Authorize(Policy = InternalCapabilities.ContentManage)]
@@ -260,7 +278,13 @@ public sealed class ContentManagementController(
         var actor = await currentActor.GetCurrentAsync(cancellationToken);
         return actor is null
             ? null
-            : new ContentActorContext(actor.TenantId, actor.ObjectId, Guid.NewGuid());
+            : new ContentActorContext(
+                actor.TenantId,
+                actor.ObjectId,
+                Guid.NewGuid(),
+                actor.BusinessRole.ToString(),
+                actor.DepartmentIds,
+                actor.IsAdministrationCommitteeMember);
     }
 
     private IActionResult ToActionResult<T>(ContentOperationResult<T> result) => result.Error switch

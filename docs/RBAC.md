@@ -2,62 +2,59 @@
 
 ## Ownership boundary
 
-Authentication is external. The authentication owner proves identity and supplies trusted actor data. This backend decides whether that actor may perform a specific operation on a specific resource.
-
-Never authorize from UI visibility alone.
-
-The primary implementation risks are broken object-level authorization, fail-open claim handling, and role-only checks without Department/conversation scope. Required avoidance patterns are in [SECURE_CODING.md](SECURE_CODING.md); the complete role/resource negative-test matrix is in [TESTING.md](TESTING.md).
+Authentication and staff provisioning are external. The authentication owner
+proves identity and supplies a trusted actor projection. The Internal Backend
+decides whether that actor may perform an operation on a specific resource.
+Never authorize from UI visibility or client-supplied role/Department fields.
 
 ## Business-role matrix
 
-| Feature | Employee | Head | Administration | CEO |
+| Feature | Employee | Head of Department | Global Administrator | CEO |
 | --- | ---: | ---: | ---: | ---: |
-| 1. Website content management | No | No | Yes | Yes |
-| 2. Career opportunity management | No | No | Yes | Yes |
-| 3. Career application inbox | No | Yes | Yes | Yes |
-| 4. Service management | No | No | Yes | Yes |
-| 5. Service request inbox | No | Yes | Yes | Yes |
-| 14. Internal chat | Yes | Yes | Yes | Yes |
+| Website content management | No | No | Yes | Yes |
+| Career opportunity management | No | Own Department | No | Yes |
+| Career submission inbox | No | No | Read all | Read all |
+| Career submission status/approval | No | No | No | Yes |
+| Service management | No | Own Department | No | Yes |
+| Service-request inbox | No | No | Read all | Read all |
+| Service-request status/approval | No | No | No | Yes |
+| Internal chat | Yes | Yes | Yes | Yes |
 
-## Named application capabilities
+Administration Committee membership is orthogonal to the business-role matrix:
+any of the five committee members may view all career applications and service
+requests, but committee membership grants no mutation authority.
 
-Business-role checks should be translated once into named policies/capabilities rather than repeated as role-string conditionals in controllers.
+## Named capabilities
 
-| Capability | Employee | Head | Administration | CEO |
+| Capability | Employee | Head | Global Administrator | CEO |
 | --- | ---: | ---: | ---: | ---: |
 | `Content.ReadInternal` | No | No | Yes | Yes |
 | `Content.Manage` | No | No | Yes | Yes |
-| `CareerOpportunity.Manage` | No | No | Yes | Yes |
-| `CareerApplication.Read` | No | Own Department | Explicit mapped scope | Explicit mapped scope |
-| `Service.Manage` | No | No | Yes | Yes |
-| `ServiceRequest.Read` | No | Own Department | Explicit mapped scope | Explicit mapped scope |
+| `CareerOpportunity.Manage` | No | Own Department | No | Yes |
+| `CareerApplication.Read` | No | No | Committee/read projection | Committee/read projection |
+| `CareerApplication.Manage` | No | No | No | Yes |
+| `Service.Manage` | No | Own Department | No | Yes |
+| `ServiceRequest.Read` | No | No | Committee/read projection | Committee/read projection |
+| `ServiceRequest.Manage` | No | No | No | Yes |
 | `Chat.Use` | Yes | Yes | Yes | Yes |
 
-“Own Department” and “explicit mapped scope” are server-side resource checks. No wildcard Department ID should be persisted or accepted from clients.
+“Own Department” is a server-side resource check against the authenticated
+actor's immutable Department mapping. Global Administrator and CEO content
+access is global. Committee/read access is determined from the trusted
+committee projection, never from a request body or query string.
 
-## Submission workflow capabilities
+## Resource and operation rules
 
-Existing upstream D-18 defines finer-grained workflow roles:
-
-- `CareerReviewer`
-- `CareerDecisionManager`
-- `ServiceRequestReviewer`
-- `ServiceRequestDecisionManager`
-- `SubmissionAuditor`
-- `PrivacyOperator`
-
-These do not get replaced by the four business roles. The authentication/authorization integration must provide exact Department-scoped capability tuples. A user's business role may make an inbox visible, but a transition endpoint still requires the applicable D-18 capability.
-
-Until the authentication owner supplies the production mapping:
-
-- Implement authorization behind abstractions and named policies.
-- Use deterministic fake identities only in tests.
-- Do not enable production transition routes or public submission switches.
-- Do not assume Head, Administration, or CEO automatically has every workflow transition.
+- Default deny. Return `403` for an authenticated actor lacking authority; use `404` when cross-scope existence must be hidden.
+- Heads may manage only career opportunities and services owned by a Department in their actor projection.
+- Global Administrators cannot manage careers/services and cannot change any submission status or approval.
+- The CEO is the only actor permitted to transition, approve/reject/progress, assign, or add an internal note to a submission.
+- Employee, Head, and Global Administrator cannot elevate themselves by submitting a different role, committee flag, Department, status, sender, or audit value.
+- All successful privileged operations write an append-only audit record without message bodies or unnecessary PII.
 
 ## Required actor contract
 
-The Internal Host must make a trusted actor available to Application code with at least:
+Application code consumes a provider-neutral actor abstraction with at least:
 
 ```text
 tenantId
@@ -65,41 +62,26 @@ objectId
 displayNameSnapshot (optional)
 businessRole
 departmentIds
-capability tuples: (capability/applicationRole, departmentId, scopeGroupId)
+isAdministrationCommitteeMember
+capability tuples and scope-group identifiers (when supplied by the auth owner)
 ```
 
-Exact claim names and token parsing are external and remain open. Domain/Application code consumes a provider-neutral actor abstraction and never parses raw claims.
-
-## Content and catalog scope
-
-- Administration and CEO may manage all approved website-content aggregates.
-- Department and Service writes still validate that referenced Department roots exist and are not archived.
-- Stable canonical Department slugs and `public_route_key` values are not editable through ordinary internal operations.
-- Content management does not grant identity administration or submission-file access.
+Exact token claims, Entra group IDs, and machine-token details are external. Raw
+claim parsing belongs at the Host/auth adapter boundary, never in Domain code.
 
 ## Chat authorization
 
-Every operation requires `Chat.Use` plus conversation membership.
+Every operation requires `Chat.Use` and active membership in the conversation.
+Direct conversations contain exactly two active employees. Custom groups have a
+creator owner, optional admins, and explicit active membership. Owners/admins
+may add or remove group members; direct membership is immutable. Removing or
+deactivating a member blocks future reads, sends, edits, downloads, and SignalR
+joins while preserving historical rows.
 
-| Conversation type | Membership |
-| --- | --- |
-| General | Every active internal user |
-| Department | Active users in that Department, its Head(s), every Administration user, and CEO |
-| Administration | Every Administration user and CEO |
-| Direct | Exactly the two selected active internal users |
+## Website integration authorization
 
-Rules:
-
-- System-room membership is computed from trusted staff role/Department data.
-- Ordinary users cannot add/remove members or leave General, Department, or Administration conversations.
-- Direct conversation creation cannot include the caller plus more than one other user.
-- A user removed from the organization or a Department loses future access after membership synchronization. Historical retention follows policy; membership removal does not delete messages.
-- CEO/Administration inclusion in Department rooms does not grant unrelated submission access.
-
-## Denials and audit
-
-- Default deny.
-- Return `403` for an authenticated actor lacking capability or resource scope; use `404` where revealing resource existence would leak cross-scope data.
-- Log denied attempts as security telemetry without PII/message bodies.
-- Persist successful content publication, workflow transition, Clean-file download, and privileged membership synchronization audit events.
-- Do not record denied attempts in business status history.
+Website content, careers, services, and submission data remain Website Backend
+owned. Internal commands use protected, authenticated service-to-service routes
+and a short-lived machine identity. The Website Backend re-authorizes the
+operation and records its own audit. Anonymous public `/api/v1` routes are not
+used as an employee mutation channel.

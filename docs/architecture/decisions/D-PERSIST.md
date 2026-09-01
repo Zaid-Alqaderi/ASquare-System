@@ -6,6 +6,11 @@ id: D-PERSIST
 
 # D-PERSIST: PublicWebsiteDbContext composition
 
+> **Repository scope:** This is an external Website-repository decision retained
+> as a compatibility reference. It governs the Main Website backend only. The
+> Internal System uses its own `InternalSystemDbContext` and migration stream and
+> must not copy Website entities, migrations, or connection strings.
+
 ## Status
 
 Approved for implementation with the first Departments public-read slice.

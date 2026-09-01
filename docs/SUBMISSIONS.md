@@ -1,98 +1,67 @@
 # Shared Submission Contract
 
-This document covers behavior shared by Career Applications and Service Requests. Existing upstream D-12, D-13, D-15, D-16, D-17, D-18, and D-19 remain authoritative.
-
-Apply the upload, IDOR, replay, logging, caching, and audit requirements in [SECURE_CODING.md](SECURE_CODING.md) and the abuse cases in [THREAT_MODEL.md](THREAT_MODEL.md).
+This document covers behavior shared by Career Applications and Service
+Requests. The Website Backend owns intake, storage, scanning state, canonical
+business status, and public submission contracts. The Internal Backend reserves
+the employee-facing read/command façade and authorization orchestration. The
+committed Website API does not yet publish the inbox, transition, or mediated
+file routes needed to implement it.
 
 ## Security state versus business state
 
-These are separate state machines.
-
-Security states:
+Security state is separate from business status:
 
 ```text
-PendingScan
-Clean
-SecurityRejected
-ScanFailed
+PendingScan -> Clean | SecurityRejected | ScanFailed
 ```
 
-Business status is null until the submission becomes Clean. Business reviewers must not access non-Clean records or override scanner results.
+Business status remains null until the Website Backend marks a submission Clean.
+Non-Clean records are never visible to the business inbox and cannot be
+downloaded or transitioned by an internal user.
 
-## Existing public intake
+## Public intake boundary
 
-Public POST routes already implement fail-closed readiness, independent feature switches, streaming multipart parsing, Turnstile, rate/concurrency limits, exact field allowlists, idempotency, local transient spool bookkeeping, bounded file inspection, private Blob quarantine staging, PostgreSQL persistence, and acceptance outbox rows.
+Keep the existing fail-closed public pipeline: Turnstile, rate/concurrency
+limits, exact field allowlists, idempotency, bounded multipart/PDF inspection,
+private quarantine staging, PostgreSQL persistence, and acceptance outbox rows.
+The Internal Backend must not bypass those controls or write the Website
+Backend database directly. Production switches remain disabled until the
+Website Backend's scan, notification, and launch gates are verified.
 
-Do not replace or bypass this pipeline from the internal system.
+## Internal read authority (awaiting Website inbox contract)
+
+The intended authority is CEO and Administration Committee members only. Until
+the Website inbox contract is published, all Internal submission list/detail/
+file routes fail closed and no submission data is copied locally.
+
+## CEO-only mutation authority (awaiting Website workflow contract)
+
+Only the CEO may change status, approve/reject/progress, assign, or add an
+internal note. These operations remain reserved until the Website Backend
+publishes the canonical versioned contract; the Internal Backend must not invent
+a second state machine.
+
+The upstream D-18 reviewer/decision-manager model remains preserved in its
+historical decision file for provenance, but it is superseded for this project
+by the user-provided CEO-only rule. Do not implement D-18 role tuples on new
+internal routes.
 
 ## File policy
 
 | Submission | Allowed files | Limits |
 | --- | --- | --- |
 | Career Application | Exactly one `.pdf` or `.docx` CV | 10,000,000 bytes |
-| Service Request | Optional `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.png`, `.jpg`, `.jpeg` | Up to 5; 20,000,000 bytes each; 50,000,000 bytes total |
+| Service Request | Optional `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.png`, `.jpg`, `.jpeg` | Five files, 20,000,000 bytes each, 50,000,000 total |
 
-The existing inspectors verify extension/content-type agreement, signatures, bounded PDF envelope rules, bounded OOXML ZIP/XML structure, bounded image dimensions/frames/pixels, safe filenames, and SHA-256. These checks are not an antivirus or “Clean” verdict.
+When the Website contract exists, the Internal Backend will mediate Clean-file
+downloads with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and
+safe attachment disposition. It will never return a Blob URL, SAS token, storage
+key, applicant email, or raw upload header.
 
-## Minimum internal inbox
+## Failure and privacy rules
 
-Before either public submission switch may be enabled, the applicable internal system must provide:
-
-- Paginated Department-scoped list and detail.
-- Filters by type, Department, status, opportunity/service, and date range.
-- Exact reference-code search.
-- Clean-file metadata and mediated download.
-- Current status and workflow version.
-- Complete append-only history.
-- Authorized single-record transitions.
-- Immutable actor identity and exact Department-scope evidence.
-- Audit for successful Clean-file downloads and privileged actions.
-
-A list-only inbox is not sufficient for production enablement under D-13/D-18.
-
-## Required incremental workflow schema
-
-Do not edit `AddSubmissionFoundation`. Add an incremental migration:
-
-- `workflow_version bigint NOT NULL DEFAULT 0` on both aggregates.
-- Target D-18 actor, reason, operation, and version fields on both concrete status-history tables.
-- Unique operation ID per aggregate/history owner.
-- Database constraints for actor representation and version progression where practical.
-
-See [DATA_MODEL.md](DATA_MODEL.md).
-
-## List behavior
-
-- Default sort: newest submitted first, then stable ID.
-- Stable cursor or page/pageSize pagination; use one convention consistently across internal endpoints.
-- Default page size 25; maximum 100.
-- Department filter cannot broaden actor scope.
-- Invalid filter values return `400` rather than being ignored.
-- Cross-scope records must not affect returned counts.
-
-## Detail behavior
-
-Return only fields needed for review:
-
-- Public reference code, selection information, normalized submitted fields, timestamps.
-- Security/business status, workflow version, history.
-- File metadata with an internal download route only when Clean and authorized.
-- No storage key, Blob URI/SAS, raw fingerprint, applicant/client IP, or infrastructure detail.
-
-All responses use `Cache-Control: no-store`.
-
-## Transition behavior
-
-1. Validate actor capability and exact Department scope.
-2. Recheck `Clean` security state and current business status.
-3. Require `expectedVersion` and UUIDv4 `operationId`.
-4. Validate allowed transition, reason code, and note.
-5. Atomically update status/version and append concrete history.
-6. Persist server-selected authorizing role/scope tuple and actor identity.
-7. Return new status and `versionAfter`.
-
-Stale versions return `409`. Replaying a completed `operationId` must be idempotent or return a stable conflict without another history row.
-
-## Production gates
-
-Do not enable public submissions until all applicable upstream gates are proven, including authentication, RBAC mapping, privacy publication/version, Defender/scan processing, internal inbox, transition audit, cleanup/retention workers, provider readiness, and deployment evidence.
+- Return `401`, `403`, `404`, `409`, or `503` according to the shared Internal API contract; do not leak cross-scope existence.
+- Never log message bodies, CV/attachment bytes, storage keys, or unnecessary PII.
+- Preserve immutable history and retention controls owned by the Website Backend.
+- If the Website public integration or authentication readiness is unavailable,
+  fail closed and leave public enablement unchanged.

@@ -2,16 +2,18 @@
 
 ## Platform
 
-- Backend: `A.Square.PublicApi` solution family
+- Internal backend: `A.Square.InternalApi` solution family; Website-owned public API remains in `ASquare-Main-Website`
 - Runtime: ASP.NET Core / .NET 10
 - Architecture: modular monolith with separate Public and Internal Hosts
-- Database: PostgreSQL through EF Core and Npgsql
+- Databases: separate PostgreSQL databases per backend, each code-first through EF Core/Npgsql with its own migration stream
 - Public frontend: Next.js in `ASquare-Main-Website`
 - Realtime chat: ASP.NET Core SignalR plus PostgreSQL persistence
 
 ## Runtime dependencies
 
-The pinned public-backend baseline centrally manages these important direct versions:
+The two repositories centrally manage these important direct versions (the
+Website package file is external; the Internal package file is authoritative for
+this repository):
 
 | Package | Version | Purpose |
 | --- | ---: | --- |
@@ -28,7 +30,11 @@ The pinned public-backend baseline centrally manages these important direct vers
 | `SQLitePCLRaw.bundle_e_sqlite3` | 2.1.13 | Native SQLite runtime |
 | `System.Threading.RateLimiting` | 9.0.10 | Public submission rate/concurrency controls |
 
-The pinned central package file also contains `Microsoft.Extensions.Http`, `Microsoft.Extensions.Hosting.Abstractions`, and `Microsoft.Extensions.Options.ConfigurationExtensions` at `10.0.10`. The actual imported `Directory.Packages.props`, project files, and lockfiles are authoritative.
+The central package files also contain `Microsoft.Extensions.Http`,
+`Microsoft.Extensions.Hosting.Abstractions`, and
+`Microsoft.Extensions.Options.ConfigurationExtensions` at `10.0.10`. The
+Internal `Directory.Packages.props`, project files, and lockfiles are
+authoritative here; Website package changes belong in the Website repository.
 
 ## Development and test dependencies
 
@@ -47,11 +53,16 @@ The pinned central package file also contains `Microsoft.Extensions.Http`, `Micr
 
 - Use central package management and committed lockfiles.
 - Preserve locked restore in CI.
-- SignalR server functionality comes from `Microsoft.AspNetCore.App`; do not add a redundant server package.
-- Do not add MediatR, AutoMapper, a generic repository, a message bus, Hangfire, Redis, or a second ORM by default.
+- SignalR server functionality comes from `Microsoft.AspNetCore.App`; the
+  optional Redis scale-out adapter is enabled only when configured.
+- Do not add MediatR, AutoMapper, a generic repository, a message bus, Hangfire,
+  or a second ORM by default. Redis is permitted only as the configured SignalR
+  scale-out provider.
 - ImageSharp licensing eligibility must be reassessed if company revenue/licensing circumstances change.
 - The existing PDF boundary is the minimal D-19 envelope validator. Do not add PdfPig or claim full PDF parsing without an approved decision.
-- If chat runs on more than one Internal Host instance, add an approved realtime scale-out provider before production; in-memory SignalR fan-out is single-instance only.
+- If chat runs on more than one Internal Host instance, configure the Redis
+  SignalR provider and set `SignalR:Required=true`; in-memory fan-out remains
+  single-instance only.
 
 ## Infrastructure is not a NuGet dependency
 

@@ -16,6 +16,7 @@ internal sealed class TestInternalAuthenticationAdapter : IInternalAuthenticatio
     internal const string DepartmentClaim = "asquare:test:department";
     internal const string WorkflowScopeClaim = "asquare:test:workflow-scope";
     internal const string GroupOverageClaim = "asquare:test:group-overage";
+    internal const string CommitteeClaim = "asquare:test:committee";
 
     public string ProviderName => "functional-test-only";
 
@@ -63,6 +64,7 @@ internal sealed class TestInternalAuthenticationAdapter : IInternalAuthenticatio
             scopes.Add(new WorkflowCapabilityScope(applicationRole, departmentId, scopeGroupId));
         }
 
+        var isCommittee = principal.HasClaim(CommitteeClaim, "true");
         InternalActor.TryCreate(
             tenantId,
             objectId,
@@ -70,7 +72,8 @@ internal sealed class TestInternalAuthenticationAdapter : IInternalAuthenticatio
             role,
             departments,
             scopes,
-            out var actor);
+            out var actor,
+            isCommittee);
         return ValueTask.FromResult(actor);
     }
 
@@ -95,6 +98,7 @@ internal sealed class TestInternalAuthenticationHandler(
     internal const string DepartmentsHeader = "X-ASquare-Test-Departments";
     internal const string WorkflowScopesHeader = "X-ASquare-Test-Workflow-Scopes";
     internal const string GroupOverageHeader = "X-ASquare-Test-Group-Overage";
+    internal const string CommitteeHeader = "X-ASquare-Test-Committee";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -115,6 +119,7 @@ internal sealed class TestInternalAuthenticationHandler(
         AddDelimitedClaims(claims, DepartmentsHeader, TestInternalAuthenticationAdapter.DepartmentClaim, ',');
         AddDelimitedClaims(claims, WorkflowScopesHeader, TestInternalAuthenticationAdapter.WorkflowScopeClaim, ';');
         AddSingleClaim(claims, GroupOverageHeader, TestInternalAuthenticationAdapter.GroupOverageClaim);
+        AddSingleClaim(claims, CommitteeHeader, TestInternalAuthenticationAdapter.CommitteeClaim);
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName)));

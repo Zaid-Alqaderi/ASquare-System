@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -13,18 +12,9 @@ namespace A.Square.InternalApi.FunctionalTests;
 
 public sealed class InternalApiWebApplicationFactory : WebApplicationFactory<InternalApiAssemblyMarker>
 {
-    private const string UnusedConnectionString =
-        "Host=127.0.0.1;Port=1;Database=internal_functional_isolation;Username=x;Password=y;Timeout=1;Command Timeout=1;Pooling=false";
-
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.UseSetting("ConnectionStrings:PublicWebsite", UnusedConnectionString);
-        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-            new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:PublicWebsite"] = UnusedConnectionString,
-            }));
 
         builder.ConfigureTestServices(services =>
         {
@@ -81,12 +71,13 @@ internal sealed class FakeContentManagementService : IContentManagementService
         null,
         null);
 
-    public Task<ContentOperationResult<SiteContentDto>> GetSiteAsync(CancellationToken cancellationToken) =>
+    public Task<ContentOperationResult<SiteContentDto>> GetSiteAsync(ContentActorContext actor, CancellationToken cancellationToken) =>
         Success(Site);
 
     public Task<ContentOperationResult<ContentHistoryPageDto>> GetSiteHistoryAsync(
         int page,
         int pageSize,
+        ContentActorContext actor,
         CancellationToken cancellationToken) =>
         Success(new ContentHistoryPageDto([], page, pageSize, 0));
 
@@ -112,6 +103,7 @@ internal sealed class FakeContentManagementService : IContentManagementService
 
     public Task<ContentOperationResult<DepartmentContentDto>> GetDepartmentAsync(
         Guid departmentId,
+        ContentActorContext actor,
         CancellationToken cancellationToken) => Success(Department);
 
     public Task<ContentOperationResult<DepartmentContentDto>> SaveDepartmentDraftAsync(
@@ -140,6 +132,7 @@ internal sealed class FakeContentManagementService : IContentManagementService
 
     public Task<ContentOperationResult<ContentCatalogDto>> GetCatalogAsync(
         ContentCatalogKind kind,
+        ContentActorContext actor,
         CancellationToken cancellationToken) => Success(Catalog with { Kind = kind });
 
     public Task<ContentOperationResult<ContentCatalogDto>> SaveCatalogDraftAsync(

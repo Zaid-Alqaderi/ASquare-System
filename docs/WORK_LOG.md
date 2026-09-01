@@ -15,19 +15,80 @@ This is the durable handoff record for implementation work. Git remains the sour
 
 | Package | Status | Last entry | Notes |
 | --- | --- | --- | --- |
-| WP0 | Complete | 2026-08-30 | Canonical pinned backend imported and verified |
+| WP0R | Complete | 2026-09-01 | Separate Website API boundary and Internal migration stream verified; production identity/staging evidence remain gates |
+| WP0 | Complete | 2026-09-01 | External Website API baseline recorded; no Website backend source remains in this repository |
 | WP1 | Complete | 2026-08-30 | Separate fail-closed Internal API host |
 | WP2 | Complete | 2026-08-31 | Provider-neutral actors, RBAC, Department scope, and D-18 tuple policies |
-| WP3 | Complete | 2026-08-31 | Typed immutable content management and catalogs |
-| WP4 | Complete | 2026-08-31 | Career Opportunity management |
-| WP5 | Complete | 2026-08-31 | Service Management with publication metadata fix |
-| WP6 | Pending | — | — |
-| WP7 | Pending | — | — |
-| WP8 | Pending | — | — |
-| WP9 | Pending | — | — |
-| WP10 | Pending | — | — |
+| WP3 | Blocked | 2026-09-01 | Website management contract is not published; Internal public reads are implemented and mutations remain 503 |
+| WP4 | Blocked | 2026-09-01 | Website career-management contract is not published |
+| WP5 | Blocked | 2026-09-01 | Website service-management contract is not published |
+| WP6 | Blocked | 2026-09-01 | Website reviewer-inbox/file contract is not published; Internal boundary remains fail-closed |
+| WP7 | Blocked | 2026-09-01 | Website workflow/audit contract is not published; no local submission copy is permitted |
+| WP8 | In progress | 2026-09-01 | Internal Chat persistence/REST and migrations implemented; realtime and attachment providers remain fail closed |
+| WP9 | In progress | 2026-09-01 | SignalR hub and optional Redis backplane wiring implemented; multi-instance config remains a gate |
+| WP10 | In progress | 2026-09-01 | Website frontend cutover exists; provider, identity, and launch evidence remain gates |
 
 Allowed status values are `Pending`, `In progress`, `Blocked`, and `Complete`. A package is `Complete` only when its implementation-plan gate and required tests pass.
+
+## 2026-09-01 — WP0R/WP6/WP7/WP8 — Independent Website API boundary and migration streams
+
+- Status: In progress (the implemented slices are verified; production enablement gates remain)
+- Branch: `ghaith`
+- Commits: `Uncommitted`
+- Agent/task: `/root`
+
+### Objective
+
+Correct the architecture so the Internal system consumes the Website repository's
+committed public API, while each repository owns a separate code-first EF Core
+database and migration history.
+
+### Changes
+
+- Website owns public content, careers, services, and public submission acceptance;
+  the committed Website contract has no reviewer-inbox/management API. Internal
+  no longer references Website projects, entities, `PublicWebsiteDbContext`,
+  connection strings, or Blob credentials.
+- Added typed Internal HTTPS clients for Website public GET routes. Internal
+  management/inbox boundaries remain explicit fail-closed responses until a
+  versioned Website contract is published.
+- Removed the accidentally imported Website backend source and its migrations
+  from this repository; Website migrations remain owned and tested in the
+  Website repository.
+- Added the independent Internal `InternalSystemDbContext` Chat migration stream
+  (`AddChat`, `AddChatRelationships`, `AddChatAttachmentStaging`,
+  `AddStaffDirectory`) and kept external providers behind explicit fail-closed
+  boundaries.
+- Removed the obsolete Internal integration-test project that directly hosted
+  Website EF entities; Website-owned PostgreSQL behavior remains tested in the
+  Website repository.
+- Updated architecture, API-boundary, submission, data-model, and operational documents in both repositories to describe the split and migration ownership.
+
+### Verification
+
+- `dotnet build backend/A.Square.PublicApi.slnx --configuration Release --no-restore` — Passed, 0 warnings/0 errors, in the separate Website repository.
+- `dotnet build backend/A.Square.InternalApi.slnx --configuration Release --no-restore` — Passed, 0 warnings/0 errors.
+- Website architecture tests — Passed, 68/68.
+- Website functional tests — Passed, 149/149.
+- Internal authorization, architecture, functional, WebsiteIntegration, and ChatIntegration tests — Passed in the final verification follow-up; see the latest entry below for exact counts.
+- Internal EF tooling lists the four Internal migrations and reports no pending model changes. Local applied-history output is unavailable because the configured PostgreSQL role does not exist.
+- `dotnet format ... --verify-no-changes` and `git diff --check` — Passed for the Internal repository. The Website backend working tree is clean.
+
+### Decisions and deviations
+
+- The Website public API is the only integration boundary for Website-owned
+  data; direct database sharing is prohibited. See
+  [WEBSITE_BACKEND_INTEGRATION.md](WEBSITE_BACKEND_INTEGRATION.md) and
+  [INTERNAL_SUBMISSION_SYSTEM.md](architecture/INTERNAL_SUBMISSION_SYSTEM.md).
+- Production Entra/workload identity, staff-source synchronization, Blob/Defender,
+  ACS Email, Redis configuration, and any Website management/inbox contract
+  remain external gates.
+
+### Remaining work
+
+- Supply production Entra/workload identity and staff synchronization, configure
+  canonical API/Redis values, and wait for the Website management/inbox contract
+  plus provider/staging evidence before enabling production workflows.
 
 ## Entry template
 
@@ -388,3 +449,282 @@ Implement Internal API management endpoints for Career Opportunities (WP4) and S
 ### Remaining work
 
 - Start WP6: Service Request operations.
+## 2026-08-31 — WP0R — Independent backend boundary (partial)
+
+- Status: In progress
+- Branch: `ghaith`
+- Commits: `Uncommitted`
+- Agent/task: Codex `/root`
+
+### Objective
+
+Correct the original shared-code/shared-database assumption so the Main Website
+and Internal System are independent backends connected through authenticated
+HTTP APIs.
+
+### Changes
+
+- Locked INT-03/INT-18 and documented website/internal data ownership, protected
+  integration route families, workload identity propagation, and fail-closed
+  behavior.
+- Added `A.Square.InternalApi.slnx`, whose production and test graph contains no
+  `A.Square.PublicApi.*` projects.
+- Removed Public API Persistence and module Infrastructure references from the
+  Internal Host.
+- Added typed Website API clients for content management, careers management, and
+  service/catalog management, including bounded timeouts, HTTPS/loopback-only base
+  address validation, workload-authentication abstraction, actor/correlation
+  propagation, and stable 400/404/409/503 mapping.
+- Removed the obsolete internal EF implementations that wrote directly through
+  `PublicWebsiteDbContext` and their superseded unit-test project.
+- Added architecture and Website Integration contract tests.
+- Schema changes and migrations: none. A separate Internal DbContext/migration
+  stream is still required before internal-owned persistence such as chat ships.
+
+### Verification
+
+- `dotnet restore backend/A.Square.InternalApi.slnx --locked-mode` — Passed.
+- `dotnet build backend/A.Square.InternalApi.slnx --configuration Release --no-restore` — Passed with 0 warnings and 0 errors.
+- `dotnet test backend/A.Square.InternalApi.slnx --configuration Release --no-build` — Passed: Architecture 8/8, Authorization 14/14, Functional 74/74, Website Integration 4/4.
+- `dotnet format backend/A.Square.InternalApi.slnx --verify-no-changes --no-restore --verbosity minimal` — Passed.
+- `dotnet list backend/A.Square.InternalApi.slnx package --vulnerable --include-transitive --no-restore` — Passed; no vulnerable direct or transitive packages reported.
+- `git diff --check` — Passed.
+
+### Remaining work / blocker
+
+- The `ASquare-Main-Website` repository is not present in this workspace. Its
+  protected `/api/internal-integration/v1/...` endpoints, workload authentication,
+  authoritative domain/audit execution, and cross-host contract tests cannot be
+  implemented or verified here.
+- Replace the temporary unavailable Website API authenticator with the approved
+  production workload-identity adapter; do not invent tenant/client/audience data.
+- Create the separate Internal Backend persistence project when the first
+  internal-owned persisted feature begins.
+- After the Main Website canonical source is available and verified, remove the
+  remaining imported Public Backend tree and obsolete direct-database integration
+  test fixture from this repository.
+
+## 2026-09-01 — INT-19 product rebaseline and authorization/chat boundary
+
+- Status: Partial; safe fail-closed scaffolding
+- Branch: `ghaith`
+- Commits: `Uncommitted`
+- Agent/task: Codex `/root`
+
+### Objective
+
+Apply the supplied Authentication Strategy, Internal System Requirements, and
+Internal Data Model documents to the selected Website content, careers,
+submissions, services, service requests, and chat scope.
+
+### Changes
+
+- Added INT-19 to explicitly supersede conflicting internal feature-pack
+  assumptions while preserving immutable public Website decisions.
+- Rewrote product, RBAC, careers, services, submissions, chat, data-model,
+  API-contract, testing, threat-model, security, and implementation-plan docs.
+- Renamed the business role `Administration` to `GlobalAdministrator`.
+- Added CEO-only submission mutation capabilities and an explicit
+  `IsAdministrationCommitteeMember` actor projection for read-only inbox access.
+- Added Head Department checks to career and service management controllers and
+  propagated role/Department/committee context on protected Website API calls.
+- Added Chat Domain rules, Application contracts, API routes, solution entries,
+  authorization tests, and a safe `503` repository placeholder. Chat routes do
+  not claim persistence until the Internal PostgreSQL migration stream exists.
+
+### Verification
+
+- `git diff --check` — passed.
+- Installed the pinned .NET SDK `10.0.302` for arm64 macOS in a temporary
+  workspace runtime (`/tmp/asquare-dotnet-sdk-10.0.302`).
+- `dotnet restore backend/A.Square.InternalApi.slnx --locked-mode` — passed.
+- `dotnet build backend/A.Square.InternalApi.slnx --configuration Release --no-restore`
+  — passed with 0 warnings and 0 errors.
+- `dotnet test backend/A.Square.InternalApi.slnx --configuration Release --no-build`
+  — passed: Architecture 8/8, Authorization 30/30, Functional 83/83, Website
+  Integration 4/4.
+- `dotnet restore` and `dotnet build` for the new Internal Persistence project —
+  passed after regenerating its lock file from the SDK.
+- Public solution restore/build — passed. Public Architecture 68/68 and Public
+  Functional 146/146 passed. The .NET 10 forwarded-header API migration uses
+  `KnownIPNetworks`/`System.Net.IPNetwork` and preserves the existing behavior.
+- Linux container run of non-PostgreSQL public integration tests — passed:
+  206 passed, 4 platform-specific skipped; Services endpoint PostgreSQL slice
+  passed 12/12. The remaining full integration matrix requires the supported
+  Linux/Windows runtime plus its external service fixtures.
+- `dotnet format` (Internal and Public solutions), locked restore rechecks,
+  package vulnerability checks, and `git diff --check` — passed; no vulnerable
+  packages reported.
+
+### Remaining work / blockers
+
+- Add the separate Internal PostgreSQL DbContext, migration, EF repository, and
+  real Chat membership/message/attachment implementation before replacing the
+  fail-closed repository.
+- Implement internal submission read/CEO-transition clients and protected routes
+  in `ASquare-Main-Website`; that repository is not present here.
+- Obtain the production authentication/workload identity and committee/staff
+  synchronization contracts. Do not invent claims, tenant IDs, or endpoints.
+
+## 2026-09-01 — WP6–WP9 boundary completion and SDK verification
+
+- Status: Partial; persistence and boundary contracts implemented, external adapters pending
+- Branch: `ghaith`
+- Commits: `Uncommitted`
+- Agent/task: Codex `/root`
+
+### Changes
+
+- Added the Internal PostgreSQL EF model contributor and `AddChat` migration for
+  conversations, memberships, messages, events, and attachment metadata.
+- Replaced the Chat placeholder repository with `EfChatRepository`, including
+  direct get-or-create, custom groups, membership/ownership rules, idempotent
+  messages, versioned edit/delete, history paging, and monotonic read cursors.
+- Added authenticated Chat attachment routes and `/hubs/chat`; both use
+  explicit fail-closed File Repository/membership adapters until external
+  production integrations are configured.
+- Added Internal submission inbox DTOs, CEO/Administration Committee read
+  policies, CEO-only transition routes, and typed Website Backend clients with
+  actor/correlation propagation and 503 failure mapping.
+- Added route-boundary, Website contract, and PostgreSQL/Testcontainers Chat
+  integration tests.
+- Updated all Website-owned Internal read clients (content, careers, and
+  services) to propagate trusted actor context on protected GET calls.
+
+### Verification
+
+- Pinned SDK `10.0.302` (arm64) is installed at `/Users/alex/.dotnet` and is
+  available as `dotnet` through `/Users/alex/.local/bin`.
+- Internal solution locked restore/build passed with 0 warnings and 0 errors.
+- Internal solution tests passed: Architecture 8/8, Authorization 30/30,
+  Functional 98/98, Website Integration 6/6.
+- Chat PostgreSQL/Testcontainers integration tests passed 4/4, including real
+  migration application, direct-pair uniqueness/idempotency, message ordering,
+  versioned edits/deletes, read cursors, and group ownership/removal.
+- `dotnet ef migrations add AddChat` completed; generated model snapshot and
+  migration are tracked under `A.Square.InternalApi.Persistence/Migrations`.
+- `dotnet format --verify-no-changes`, locked restore, and `git diff --check`
+  passed; no vulnerable packages reported for the Internal solution.
+- `dotnet ef migrations list` shows `20260901015654_AddChat` and
+  `20260901021806_AddChatRelationships`; pending-model check reports no
+  changes. Local applied-state inspection is unavailable
+  because no `postgres` role is configured on the host; Testcontainers applied
+  the migration successfully in the integration suite.
+- Public Architecture (68/68) and Functional (146/146) suites also pass on
+  macOS. The full public integration suite requires the supported Linux/Windows
+  spool runtime; its macOS attempt fails at the intentional platform guard and
+  is not a code-regression signal. The previously verified Linux-container
+  baseline remains 206 passed, 4 platform-specific skipped, plus Services
+  PostgreSQL 12/12.
+- The obsolete `A.Square.InternalApi.IntegrationTests` project was removed. It
+  directly hosted Website models and `PublicWebsiteDbContext`, so it could not
+  be retained under the independent-backend boundary. Website persistence and
+  management behavior is verified in the Website repository; Internal-owned
+  persistence is verified by `A.Square.InternalApi.ChatIntegrationTests`.
+
+### Remaining work / blockers
+
+- The Main Website repository is not present, so protected Website endpoints,
+  workload identity, Clean-file mediation, authoritative submission history,
+  and cross-host end-to-end tests remain external gates.
+- Replace unavailable participant/File Repository/realtime adapters with the
+  approved production implementations before enabling those capabilities.
+
+## 2026-09-01 — Worker, portal, and frontend integration completion
+
+- Status: Implemented in working trees; production provider/identity evidence remains gated
+- Branch: `ghaith`
+- Commits: `Uncommitted`
+- Agent/task: Codex `/root`
+
+### Changes
+
+- Added Website `AddSubmissionWorkflowAudit` migration and persisted D-18 actor,
+  scope, reason, operation, and version fields for both status-history tables.
+- Added Website scan-result queue/worker and receipt/outbox retry worker. The
+  sender remains an explicit fail-closed adapter until ACS Email is configured.
+- Added config-driven Website integration JWT validation and Internal Entra
+  actor/workflow-scope normalization plus managed-identity outbound token
+  acquisition. No tenant, client, group, or secret values are committed.
+- Replaced Website service-request mailto and career mock submissions with
+  public API route-handler proxies, privacy-version lookup, Turnstile widget,
+  idempotency keys, and reference-code receipts.
+- Added Internal post-commit SignalR publishing, private filesystem attachment
+  staging/claim/download provider, `AddChatAttachmentStaging` migration, and an
+  independently served `/internal` portal using Internal APIs only.
+
+### Verification
+
+- Internal solution build passed with 0 warnings and 0 errors.
+- Internal solution tests passed: Architecture 8/8, Authorization 30/30,
+  Functional 98/98, Website Integration 6/6, Chat integration 4/4.
+- Website solution build passed; Website Architecture 68/68 passed after the
+  additive audit migration was added.
+- Website frontend typecheck, lint, production build, and bundled-Node test
+  suite passed (27/27). System Node 20 cannot run the repository's Node 24
+  `--experimental-strip-types` test flag; verification used the bundled Node
+  24 runtime.
+
+### Remaining gates
+
+- Configure and verify Entra group/role claims, Website workload identity,
+  Azure Blob/Defender scanning, ACS Email, and production submission switches.
+- Replace the local private attachment adapter with the approved production
+  Blob/Defender implementation and add a SignalR backplane before multi-instance
+  chat rollout.
+
+### Verification follow-up (2026-09-01)
+
+- Re-ran the Internal solution: Architecture 8/8, Authorization 30/30,
+  Functional 98/98, Website Integration 6/6, and Chat PostgreSQL integration
+  4/4.
+- Re-ran the Website solution: build passed; Architecture 68/68, Functional
+  149/149, the fresh-database migration check 1/1, and redesigned content
+  PostgreSQL coverage 48/48. Frontend typecheck, lint, production build, and
+  bundled-Node tests passed 27/27.
+- The broad Website PostgreSQL integration run remains environment-gated on
+  this macOS host: platform-specific spool tests require Linux/Windows, while
+  unset production submission providers intentionally return fail-closed 503s.
+
+### Architecture correction and Internal-owned completion (2026-09-01)
+
+- Reverted the accidental Website-backend integration surface and related
+  uncommitted backend additions. The Website repository is left on its
+  committed public API contract; its frontend/docs worktree changes were not
+  touched.
+- Added typed Internal Website public-read clients for `/api/v1/site`,
+  departments, services, portfolio, careers, and submission settings. Internal
+  facade routes are under `/api/internal/v1/website/*`; no Website entities or
+  database references are used.
+- Added `staff_directory_entries`, the `AddStaffDirectory` migration, EF store,
+  Chat participant adapter, and a provider-neutral synchronizer that upserts
+  active employees and deactivates missing identities. The source remains
+  unavailable until the identity owner supplies its contract.
+- Added optional Redis SignalR scale-out wiring. `SignalR:Required=true` fails
+  startup closed when a multi-instance deployment has no configured provider.
+- Updated Internal architecture/API/product docs to distinguish the committed
+  Website public API from the not-yet-published Website management/inbox
+  contract. Internal content/career/service/submission management boundaries
+  remain explicit 503s rather than local copies.
+
+### Verification after correction
+
+- Internal restore/build passed with 0 warnings and 0 errors; Website restore/build
+  passed after backend reversion.
+- Internal authorization, WebsiteIntegration, and existing functional/Chat tests
+  were rerun; the new staff-directory synchronization and public-route contract
+  tests pass. The `AddStaffDirectory` migration was generated with EF tooling and
+  the model snapshot is current.
+
+### Final verification follow-up (2026-09-01)
+
+- Internal locked restore, build, and format verification passed. The complete
+  Internal solution test run passed 145 tests: Architecture 7/7, Authorization
+  31/31, Functional 98/98, Website Integration 4/4, and Chat integration 4/4.
+- Internal EF tooling lists `AddChat`, `AddChatRelationships`,
+  `AddChatAttachmentStaging`, and `AddStaffDirectory`; no pending model changes
+  remain. The local database role is unavailable, so applied migration history
+  could not be queried.
+- Website locked restore/build passed, and `git status -- backend` is clean:
+  no Website backend files were changed. `git diff --check` passed in both
+  repositories.

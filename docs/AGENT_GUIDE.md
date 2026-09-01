@@ -2,15 +2,19 @@
 
 ## Mission
 
-Implement the internal-system backend for features 1–5 and 14 without breaking the existing public website contracts, submission controls, or modular boundaries.
+Implement the independent internal-system backend for features 1–5 and 14. Access
+website-owned data only through the committed HTTPS API contract in
+[WEBSITE_BACKEND_INTEGRATION.md](WEBSITE_BACKEND_INTEGRATION.md); never reference
+Website Backend projects or its database.
 
 ## Mandatory preflight
 
 Before changing code:
 
-1. Read [SOURCE_BASELINE.md](SOURCE_BASELINE.md), [DECISIONS.md](DECISIONS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [SECURE_CODING.md](SECURE_CODING.md), [THREAT_MODEL.md](THREAT_MODEL.md), and [RBAC.md](RBAC.md).
+1. Read [SOURCE_BASELINE.md](SOURCE_BASELINE.md), [DECISIONS.md](DECISIONS.md), [D-21 internal product baseline](architecture/decisions/D-21-INTERNAL-PRODUCT-BASELINE.md), [ARCHITECTURE.md](ARCHITECTURE.md), [SECURE_CODING.md](SECURE_CODING.md), [THREAT_MODEL.md](THREAT_MODEL.md), and [RBAC.md](RBAC.md).
 2. Read the feature document and relevant sections of [API_CONTRACTS.md](API_CONTRACTS.md), [DATA_MODEL.md](DATA_MODEL.md), [SECURITY_AND_PRIVACY.md](SECURITY_AND_PRIVACY.md), and [TESTING.md](TESTING.md).
-3. Inspect the actual imported backend source and any repository-level `AGENTS.md` instructions.
+3. Inspect the actual Internal source and, when contract behavior is relevant,
+   inspect the separate Website repository; never import Website backend source.
 4. Check `git status` and preserve unrelated work.
 5. Confirm the work package in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) has its prerequisites.
 6. Identify the applicable abuse cases and required test evidence in [TESTING.md](TESTING.md).
@@ -28,13 +32,13 @@ Before changing code:
 
 ## Working rules
 
-- Keep the solution a modular monolith. Do not create microservices or a message broker for these features.
-- Preserve separate Public and Internal Host composition roots and deployment boundaries.
-- Do not add employee authentication to the Public Host.
+- Keep the Internal Backend a modular monolith. Do not create per-feature microservices or a message broker.
+- Preserve independent Website and Internal Backend repositories, deployments, code ownership, and databases.
+- Do not add employee browser authentication to the Website Backend.
 - Authentication implementation belongs to another owner. Consume the documented actor contract; do not invent claim names, tenant IDs, group IDs, or production URLs.
 - Authorization remains this backend's responsibility. Every internal endpoint must enforce a named capability and any required Department or conversation scope.
-- PostgreSQL is the system of record. SQLite is only the existing transient submission-spool ledger.
-- Reuse existing modules, entities, migrations, Problem Details, health checks, cache headers, and testing conventions.
+- Each backend's PostgreSQL database is the system of record only for data it owns.
+- Reuse internal contracts, Problem Details, health checks, cache headers, and testing conventions without copying Website Backend domain or persistence projects.
 - Never edit an existing EF migration. Add an incremental migration.
 - Never mutate D-20 immutable content revision or publication-history rows.
 - Do not expose Blob URLs, storage keys, credentials, stack traces, applicant email lists, or chat messages in logs.
@@ -76,7 +80,7 @@ Approved cross-module relationships must be explicit in [ARCHITECTURE.md](ARCHIT
 Stop and report instead of guessing when:
 
 - The authentication owner has not supplied a required production claim/policy contract.
-- A change would conflict with D-13, D-15, D-18, D-19, or D-20.
+- A change would conflict with D-13, D-15, D-19, or D-20. For internal submission roles, follow INT-19 and the current CEO-only baseline; D-18 remains historical upstream provenance unless the Website Backend contract requires a compatible mapping.
 - A route or schema change would break the pinned public website contract.
 - Production data, credentials, tenant IDs, storage accounts, domains, or role-group object IDs would need to be invented.
 - A destructive migration, data rewrite, or public submission enablement is requested without its required approval and recovery plan.

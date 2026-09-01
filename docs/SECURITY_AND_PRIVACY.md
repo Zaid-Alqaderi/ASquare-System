@@ -52,7 +52,9 @@ Every download:
 5. Uses no-store, nosniff, and safe attachment disposition.
 6. Appends an access audit record.
 
-The auditor role has no download permission under D-18.
+Submission download permission follows the CEO/Administration Committee read
+projection and Clean-state checks; historical D-18 auditor roles are not used
+on new Internal routes.
 
 ## Submission privacy and retention
 
@@ -86,7 +88,8 @@ Do not implement cleanup from this summary alone. Use the full imported D-15 rec
 - Limit message size and send rate per actor/conversation.
 - Revalidate membership when joining and on commands.
 - Clients recover from reconnect through authorized history APIs.
-- No file uploads or external users in MVP.
+- Chat attachments are allowed only through the shared private File Repository;
+  no external users or direct browser-to-storage access is permitted.
 
 ## HTTP protections
 

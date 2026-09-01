@@ -9,6 +9,7 @@ public enum ServiceOperationError
     NotFound = 1,
     Validation = 2,
     Conflict = 3,
+    DependencyUnavailable = 4,
 }
 
 public sealed record ServiceOperationResult<T>(T? Value, ServiceOperationError Error, string? ErrorCode)
@@ -20,7 +21,12 @@ public sealed record ServiceOperationResult<T>(T? Value, ServiceOperationError E
         new(default, error, errorCode);
 }
 
-public sealed record ServiceActorContext(Guid TenantId, Guid ObjectId, Guid CorrelationId);
+public sealed record ServiceActorContext(
+    Guid TenantId,
+    Guid ObjectId,
+    Guid CorrelationId,
+    string? BusinessRole = null,
+    IReadOnlyCollection<Guid>? DepartmentIds = null);
 
 public sealed record InternalServiceRevisionDto(
     Guid RevisionId,
@@ -96,6 +102,7 @@ public interface IServiceManagementService
 {
     Task<ServiceOperationResult<InternalServiceCatalogDto>> GetCatalogAsync(
         Guid departmentId,
+        ServiceActorContext actor,
         CancellationToken cancellationToken);
 
     Task<ServiceOperationResult<InternalServiceCatalogDto>> SaveCatalogDraftAsync(
@@ -111,10 +118,12 @@ public interface IServiceManagementService
         CancellationToken cancellationToken);
     Task<ServiceOperationResult<IReadOnlyList<InternalServiceListItemDto>>> ListByDepartmentAsync(
         Guid departmentId,
+        ServiceActorContext actor,
         CancellationToken cancellationToken);
 
     Task<ServiceOperationResult<InternalServiceDetailDto>> GetAsync(
         Guid serviceId,
+        ServiceActorContext actor,
         CancellationToken cancellationToken);
 
     Task<ServiceOperationResult<InternalServiceDetailDto>> CreateRootAsync(
@@ -160,4 +169,22 @@ public static class ContentChecksumHelper
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{title}|{description}"));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
+}
+
+public sealed class UnavailableServiceManagementService : IServiceManagementService
+{
+    public Task<ServiceOperationResult<InternalServiceCatalogDto>> GetCatalogAsync(Guid departmentId, ServiceActorContext actor, CancellationToken cancellationToken) => Failure<InternalServiceCatalogDto>();
+    public Task<ServiceOperationResult<InternalServiceCatalogDto>> SaveCatalogDraftAsync(Guid departmentId, SaveServiceCatalogDraftCommand command, ServiceActorContext actor, CancellationToken cancellationToken) => Failure<InternalServiceCatalogDto>();
+    public Task<ServiceOperationResult<InternalServiceCatalogDto>> PublishCatalogAsync(Guid departmentId, PublishServiceCatalogCommand command, ServiceActorContext actor, CancellationToken cancellationToken) => Failure<InternalServiceCatalogDto>();
+    public Task<ServiceOperationResult<IReadOnlyList<InternalServiceListItemDto>>> ListByDepartmentAsync(Guid departmentId, ServiceActorContext actor, CancellationToken cancellationToken) => Failure<IReadOnlyList<InternalServiceListItemDto>>();
+    public Task<ServiceOperationResult<InternalServiceDetailDto>> GetAsync(Guid serviceId, ServiceActorContext actor, CancellationToken cancellationToken) => Failure<InternalServiceDetailDto>();
+    public Task<ServiceOperationResult<InternalServiceDetailDto>> CreateRootAsync(CreateServiceRootCommand command, ServiceActorContext actor, CancellationToken cancellationToken) => Failure<InternalServiceDetailDto>();
+    public Task<ServiceOperationResult<InternalServiceDetailDto>> SaveDraftAsync(Guid serviceId, SaveServiceDraftCommand command, ServiceActorContext actor, CancellationToken cancellationToken) => Failure<InternalServiceDetailDto>();
+    public Task<ServiceOperationResult<InternalServiceDetailDto>> PublishAsync(Guid serviceId, PublishServiceCommand command, ServiceActorContext actor, CancellationToken cancellationToken) => Failure<InternalServiceDetailDto>();
+    public Task<ServiceOperationResult<InternalServiceDetailDto>> UnpublishAsync(Guid serviceId, UnpublishServiceCommand command, ServiceActorContext actor, CancellationToken cancellationToken) => Failure<InternalServiceDetailDto>();
+    public Task<ServiceOperationResult<InternalServiceDetailDto>> ArchiveAsync(Guid serviceId, ArchiveServiceCommand command, ServiceActorContext actor, CancellationToken cancellationToken) => Failure<InternalServiceDetailDto>();
+    public Task<ServiceOperationResult<InternalServiceDetailDto>> RestoreDraftAsync(Guid serviceId, RestoreServiceCommand command, ServiceActorContext actor, CancellationToken cancellationToken) => Failure<InternalServiceDetailDto>();
+
+    private static Task<ServiceOperationResult<T>> Failure<T>() =>
+        Task.FromResult(ServiceOperationResult<T>.Failure(ServiceOperationError.DependencyUnavailable, "ASQ-WEBSITE-SERVICES-MANAGEMENT-UNAVAILABLE"));
 }

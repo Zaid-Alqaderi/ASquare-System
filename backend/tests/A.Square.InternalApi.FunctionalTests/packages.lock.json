@@ -59,14 +59,19 @@
           "System.Memory.Data": "8.0.1"
         }
       },
-      "Azure.Storage.Common": {
+      "MessagePack": {
         "type": "Transitive",
-        "resolved": "12.26.0",
-        "contentHash": "XaT6CDcSshZb7KaCTwc6m4EouZbLBg7ciOEpsJSdJCvkNsZJQCvPKw7V5TtXno19AA1NpwtsZriYque8mzbQVg==",
+        "resolved": "2.5.302",
+        "contentHash": "5DZsKli4dMEpm/glcMAheuO8/IesfaTskbfsuvgnQwWFKS5FN7Z6yNx+5F+UW94E+9N2qt8Zs63/XVzpLsElgA==",
         "dependencies": {
-          "Azure.Core": "1.50.0",
-          "System.IO.Hashing": "10.0.1"
+          "MessagePack.Annotations": "2.5.302",
+          "Microsoft.NET.StringTools": "17.6.3"
         }
+      },
+      "MessagePack.Annotations": {
+        "type": "Transitive",
+        "resolved": "2.5.302",
+        "contentHash": "PTHQHbMJzx1VtUUCpnvPavD7o5X9s2dAJ4uQHAP2kBCwJKICpPTZq0qxzbB4/6iJJiIxem8zlxyfldGAx1SjSQ=="
       },
       "Microsoft.AspNetCore.TestHost": {
         "type": "Transitive",
@@ -78,18 +83,15 @@
         "resolved": "8.0.0",
         "contentHash": "3WA9q9yVqJp222P3x1wYIGDAkpjAku0TMUaaQV22g6L67AI0LdOIrVS7Ht2vJfLHGSPVuqN94vIr15qn+HEkHw=="
       },
+      "Microsoft.Bcl.Cryptography": {
+        "type": "Transitive",
+        "resolved": "10.0.2",
+        "contentHash": "LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8VeexFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw=="
+      },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
         "resolved": "17.14.1",
         "contentHash": "pmTrhfFIoplzFVbhVwUquT+77CbGH+h4/3mBpdmIlYtBi9nAB+kKI6dN3A/nV4DFi3wLLx/BlHIPK+MkbQ6Tpg=="
-      },
-      "Microsoft.Data.Sqlite.Core": {
-        "type": "Transitive",
-        "resolved": "10.0.10",
-        "contentHash": "TPCs0ldm7AWqcKmp6f/Xr+14sat7hx4rHfRlS4RgCURBH2thEWbAKEyX7cCWr63zVJVOJIJZTg2cBiUXa8ys6g==",
-        "dependencies": {
-          "SQLitePCLRaw.core": "2.1.11"
-        }
       },
       "Microsoft.EntityFrameworkCore.Abstractions": {
         "type": "Transitive",
@@ -416,8 +418,56 @@
       },
       "Microsoft.IdentityModel.Abstractions": {
         "type": "Transitive",
-        "resolved": "8.14.0",
-        "contentHash": "iwbCpSjD3ehfTwBhtSNEtKPK0ICun6ov7Ibx6ISNA9bfwIyzI2Siwyi9eJFCJBwxowK9xcA1mj+jBWiigeqgcQ=="
+        "resolved": "8.19.2",
+        "contentHash": "HJbo/lnSfNHUfphPRT910poQc4T2/9+8svFLvzuaYHGAOJ2Tu+oEDqpX0BVP3BJ4OuUM1kylEKyaiX2fCAK3Cw=="
+      },
+      "Microsoft.IdentityModel.JsonWebTokens": {
+        "type": "Transitive",
+        "resolved": "8.19.2",
+        "contentHash": "ui3fuBT4fs8kdKfBthI4NzLYIBIneEVS8UrL1JVBzAn80UiKmngBBi0BEByE7n/9c+EElcfFlCMFFTqpkBSLNA==",
+        "dependencies": {
+          "Microsoft.IdentityModel.Tokens": "8.19.2"
+        }
+      },
+      "Microsoft.IdentityModel.Logging": {
+        "type": "Transitive",
+        "resolved": "8.19.2",
+        "contentHash": "r5YLDIxGOnkVJHrqXv/iD1FM1CgGrQOdriXuvuWvTPmKbnGANhEysq9XKmN6IHjf2a+9bAGEpnoRBsAQlvJU5w==",
+        "dependencies": {
+          "Microsoft.IdentityModel.Abstractions": "8.19.2"
+        }
+      },
+      "Microsoft.IdentityModel.Protocols": {
+        "type": "Transitive",
+        "resolved": "8.19.2",
+        "contentHash": "sGxSsSrZXNmca6D+jHH2rVRyo2nNRd/g4H9CFbPmLLq0xgoH1U0orLWE5minfijw7+zq49tBs7txenbfAErRoQ==",
+        "dependencies": {
+          "Microsoft.IdentityModel.Tokens": "8.19.2"
+        }
+      },
+      "Microsoft.IdentityModel.Protocols.OpenIdConnect": {
+        "type": "Transitive",
+        "resolved": "8.19.2",
+        "contentHash": "1XOcyY36cVymzE3qKdzKaUEZ4Pzt7ZpSa14JZoPPK1NLFUkQDs85TCqpV6XDo0YjFXj6nVK00AfOHppjghjhtw==",
+        "dependencies": {
+          "Microsoft.IdentityModel.Protocols": "8.19.2",
+          "System.IdentityModel.Tokens.Jwt": "8.19.2"
+        }
+      },
+      "Microsoft.IdentityModel.Tokens": {
+        "type": "Transitive",
+        "resolved": "8.19.2",
+        "contentHash": "GtPC1S02uH1gOO4fQ+zRysIicKmEXaYFP8PIkdJYXqMyruYhopre4ozVHp0XiDSA0+GJvOZH9prxCPvgBMg4Ww==",
+        "dependencies": {
+          "Microsoft.Bcl.Cryptography": "10.0.2",
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.0",
+          "Microsoft.IdentityModel.Logging": "8.19.2"
+        }
+      },
+      "Microsoft.NET.StringTools": {
+        "type": "Transitive",
+        "resolved": "17.6.3",
+        "contentHash": "N0ZIanl1QCgvUumEL1laasU0a7sOE5ZwLZVTn0pAePnfhq8P7SvTjF8Axq+CnavuQkmdQpGNXQ1efZtu5kDFbA=="
       },
       "Microsoft.TestPlatform.ObjectModel": {
         "type": "Transitive",
@@ -451,22 +501,18 @@
           "Microsoft.Extensions.Logging.Abstractions": "10.0.0"
         }
       },
-      "SQLitePCLRaw.core": {
+      "Pipelines.Sockets.Unofficial": {
         "type": "Transitive",
-        "resolved": "2.1.13",
-        "contentHash": "2joofoinuHBFs0nMX3nKuXgxpXryRkCOdM2Ua6HBqQLLy6IW+5f28ZI+HAvMyF8vG7XfNz/lwfBfE6V4juru8Q=="
+        "resolved": "2.2.8",
+        "contentHash": "zG2FApP5zxSx6OcdJQLbZDk2AVlN2BNQD6MorwIfV6gVj0RRxWPEp2LXAxqDGZqeNV1Zp0BNPcNaey/GXmTdvQ=="
       },
-      "SQLitePCLRaw.lib.e_sqlite3": {
+      "StackExchange.Redis": {
         "type": "Transitive",
-        "resolved": "2.1.13",
-        "contentHash": "D2UAuiGxFYBqeRXjjjGgvJ5UQifzn6wefmSqeKU7XcNGKLbJRP6X7kcPZ6opOBJGdCIlgbSxTvDpBbLvsN594A=="
-      },
-      "SQLitePCLRaw.provider.e_sqlite3": {
-        "type": "Transitive",
-        "resolved": "2.1.13",
-        "contentHash": "ZU60dSqoSNRe49KcQDUmOVgdRtjITOssVXFtiISs+zJXDI4D2Sndwpn2NOtzDQNPu0ZAvpoLPQ+GLKv6iEZn8Q==",
+        "resolved": "2.7.27",
+        "contentHash": "Uqc2OQHglqj9/FfGQ6RkKFkZfHySfZlfmbCl+hc+u2I/IqunfelQ7QJi7ZhvAJxUtu80pildVX6NPLdDaUffOw==",
         "dependencies": {
-          "SQLitePCLRaw.core": "2.1.13"
+          "Microsoft.Extensions.Logging.Abstractions": "6.0.0",
+          "Pipelines.Sockets.Unofficial": "2.2.8"
         }
       },
       "System.ClientModel": {
@@ -500,10 +546,14 @@
           "Microsoft.Win32.SystemEvents": "6.0.0"
         }
       },
-      "System.IO.Hashing": {
+      "System.IdentityModel.Tokens.Jwt": {
         "type": "Transitive",
-        "resolved": "10.0.1",
-        "contentHash": "Dy6ULPb2S0GmNndjKrEIpfibNsc8+FTOoZnqygtFDuyun8vWboQbfMpQtKUXpgTxokR5E4zFHETpNnGfeWY6NA=="
+        "resolved": "8.19.2",
+        "contentHash": "gqhDC/icByKEutygpr+OFgAmjwTVowyzFjWB8K0q1ww8uFj5a1BQNL+QvijUl9uhq4p8OdDwcAIrjVC+eC9FVA==",
+        "dependencies": {
+          "Microsoft.IdentityModel.JsonWebTokens": "8.19.2",
+          "Microsoft.IdentityModel.Tokens": "8.19.2"
+        }
       },
       "System.Memory.Data": {
         "type": "Transitive",
@@ -579,17 +629,17 @@
         "dependencies": {
           "A.Square.InternalApi.Authorization": "[1.0.0, )",
           "A.Square.InternalApi.Modules.Careers.Api": "[1.0.0, )",
+          "A.Square.InternalApi.Modules.Chat.Api": "[1.0.0, )",
+          "A.Square.InternalApi.Modules.Chat.Infrastructure": "[1.0.0, )",
           "A.Square.InternalApi.Modules.ContentGovernance.Api": "[1.0.0, )",
-          "A.Square.InternalApi.Modules.ContentGovernance.Infrastructure": "[1.0.0, )",
           "A.Square.InternalApi.Modules.Departments.Api": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Careers.Infrastructure": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.CompanyContent.Infrastructure": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.ContentGovernance.Infrastructure": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Departments.Infrastructure": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Portfolio.Infrastructure": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Submissions.Infrastructure": "[1.0.0, )",
-          "A.Square.PublicApi.Persistence": "[1.0.0, )",
+          "A.Square.InternalApi.Modules.Submissions.Api": "[1.0.0, )",
+          "A.Square.InternalApi.Persistence": "[1.0.0, )",
+          "A.Square.InternalApi.WebsiteIntegration": "[1.0.0, )",
+          "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.10, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.10, )",
+          "Microsoft.AspNetCore.SignalR.StackExchangeRedis": "[10.0.10, )",
+          "Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore": "[10.0.10, )",
           "Microsoft.OpenApi": "[2.7.5, )"
         }
       },
@@ -601,10 +651,33 @@
         }
       },
       "a.square.internalapi.modules.careers.application": {
+        "type": "Project"
+      },
+      "a.square.internalapi.modules.chat.api": {
         "type": "Project",
         "dependencies": {
-          "A.Square.PublicApi.Modules.Careers.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Persistence": "[1.0.0, )"
+          "A.Square.InternalApi.Authorization": "[1.0.0, )",
+          "A.Square.InternalApi.Modules.Chat.Application": "[1.0.0, )"
+        }
+      },
+      "a.square.internalapi.modules.chat.application": {
+        "type": "Project",
+        "dependencies": {
+          "A.Square.InternalApi.Modules.Chat.Domain": "[1.0.0, )"
+        }
+      },
+      "a.square.internalapi.modules.chat.domain": {
+        "type": "Project"
+      },
+      "a.square.internalapi.modules.chat.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "A.Square.InternalApi.Authorization": "[1.0.0, )",
+          "A.Square.InternalApi.Modules.Chat.Application": "[1.0.0, )",
+          "A.Square.InternalApi.Modules.Chat.Domain": "[1.0.0, )",
+          "A.Square.InternalApi.Persistence": "[1.0.0, )",
+          "Microsoft.EntityFrameworkCore": "[10.0.10, )",
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.0, )"
         }
       },
       "a.square.internalapi.modules.contentgovernance.api": {
@@ -617,17 +690,6 @@
       "a.square.internalapi.modules.contentgovernance.application": {
         "type": "Project"
       },
-      "a.square.internalapi.modules.contentgovernance.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "A.Square.InternalApi.Modules.ContentGovernance.Application": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.CompanyContent.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.ContentGovernance.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Departments.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Persistence": "[1.0.0, )",
-          "Microsoft.EntityFrameworkCore": "[10.0.10, )"
-        }
-      },
       "a.square.internalapi.modules.departments.api": {
         "type": "Project",
         "dependencies": {
@@ -636,140 +698,36 @@
         }
       },
       "a.square.internalapi.modules.departments.application": {
-        "type": "Project",
-        "dependencies": {
-          "A.Square.PublicApi.Modules.Departments.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Persistence": "[1.0.0, )"
-        }
-      },
-      "a.square.publicapi.modules.careers.application": {
-        "type": "Project",
-        "dependencies": {
-          "A.Square.PublicApi.Modules.Careers.Domain": "[1.0.0, )"
-        }
-      },
-      "a.square.publicapi.modules.careers.domain": {
         "type": "Project"
       },
-      "a.square.publicapi.modules.careers.infrastructure": {
+      "a.square.internalapi.modules.submissions.api": {
         "type": "Project",
         "dependencies": {
-          "A.Square.PublicApi.Modules.Careers.Application": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Careers.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Departments.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Persistence": "[1.0.0, )",
-          "Microsoft.EntityFrameworkCore": "[10.0.10, )",
-          "Microsoft.EntityFrameworkCore.Relational": "[10.0.10, )"
+          "A.Square.InternalApi.Authorization": "[1.0.0, )",
+          "A.Square.InternalApi.Modules.Submissions.Application": "[1.0.0, )"
         }
       },
-      "a.square.publicapi.modules.companycontent.application": {
+      "a.square.internalapi.modules.submissions.application": {
         "type": "Project",
         "dependencies": {
-          "A.Square.PublicApi.Modules.CompanyContent.Domain": "[1.0.0, )"
+          "A.Square.InternalApi.Authorization": "[1.0.0, )"
         }
       },
-      "a.square.publicapi.modules.companycontent.domain": {
-        "type": "Project"
-      },
-      "a.square.publicapi.modules.companycontent.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "A.Square.PublicApi.Modules.CompanyContent.Application": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.CompanyContent.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Persistence": "[1.0.0, )",
-          "Microsoft.EntityFrameworkCore": "[10.0.10, )",
-          "Microsoft.EntityFrameworkCore.Relational": "[10.0.10, )"
-        }
-      },
-      "a.square.publicapi.modules.contentgovernance.domain": {
-        "type": "Project"
-      },
-      "a.square.publicapi.modules.contentgovernance.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "A.Square.PublicApi.Modules.CompanyContent.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.ContentGovernance.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Departments.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Persistence": "[1.0.0, )",
-          "Microsoft.EntityFrameworkCore": "[10.0.10, )",
-          "Microsoft.EntityFrameworkCore.Relational": "[10.0.10, )"
-        }
-      },
-      "a.square.publicapi.modules.departments.application": {
-        "type": "Project",
-        "dependencies": {
-          "A.Square.PublicApi.Modules.Departments.Domain": "[1.0.0, )"
-        }
-      },
-      "a.square.publicapi.modules.departments.domain": {
-        "type": "Project"
-      },
-      "a.square.publicapi.modules.departments.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "A.Square.PublicApi.Modules.Departments.Application": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Departments.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Persistence": "[1.0.0, )",
-          "Microsoft.EntityFrameworkCore": "[10.0.10, )",
-          "Microsoft.EntityFrameworkCore.Relational": "[10.0.10, )"
-        }
-      },
-      "a.square.publicapi.modules.portfolio.application": {
-        "type": "Project",
-        "dependencies": {
-          "A.Square.PublicApi.Modules.Portfolio.Domain": "[1.0.0, )"
-        }
-      },
-      "a.square.publicapi.modules.portfolio.domain": {
-        "type": "Project"
-      },
-      "a.square.publicapi.modules.portfolio.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "A.Square.PublicApi.Modules.Departments.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Portfolio.Application": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Portfolio.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Persistence": "[1.0.0, )",
-          "Microsoft.EntityFrameworkCore": "[10.0.10, )",
-          "Microsoft.EntityFrameworkCore.Relational": "[10.0.10, )"
-        }
-      },
-      "a.square.publicapi.modules.submissions.application": {
-        "type": "Project",
-        "dependencies": {
-          "A.Square.PublicApi.Modules.Submissions.Domain": "[1.0.0, )",
-          "SixLabors.ImageSharp": "[3.1.12, )"
-        }
-      },
-      "a.square.publicapi.modules.submissions.domain": {
-        "type": "Project"
-      },
-      "a.square.publicapi.modules.submissions.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "A.Square.PublicApi.Modules.Careers.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Departments.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Submissions.Application": "[1.0.0, )",
-          "A.Square.PublicApi.Modules.Submissions.Domain": "[1.0.0, )",
-          "A.Square.PublicApi.Persistence": "[1.0.0, )",
-          "Azure.Identity": "[1.17.1, )",
-          "Azure.Storage.Blobs": "[12.27.0, )",
-          "Microsoft.Data.Sqlite": "[10.0.10, )",
-          "Microsoft.EntityFrameworkCore": "[10.0.10, )",
-          "Microsoft.EntityFrameworkCore.Relational": "[10.0.10, )",
-          "Microsoft.Extensions.Hosting.Abstractions": "[10.0.10, )",
-          "Microsoft.Extensions.Http": "[10.0.10, )",
-          "Microsoft.Extensions.Options.ConfigurationExtensions": "[10.0.10, )",
-          "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.13, )",
-          "System.Threading.RateLimiting": "[9.0.10, )"
-        }
-      },
-      "a.square.publicapi.persistence": {
+      "a.square.internalapi.persistence": {
         "type": "Project",
         "dependencies": {
           "Microsoft.EntityFrameworkCore": "[10.0.10, )",
-          "Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore": "[10.0.10, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.0, )"
+        }
+      },
+      "a.square.internalapi.websiteintegration": {
+        "type": "Project",
+        "dependencies": {
+          "A.Square.InternalApi.Modules.Careers.Application": "[1.0.0, )",
+          "A.Square.InternalApi.Modules.ContentGovernance.Application": "[1.0.0, )",
+          "A.Square.InternalApi.Modules.Departments.Application": "[1.0.0, )",
+          "A.Square.InternalApi.Modules.Submissions.Application": "[1.0.0, )",
+          "Azure.Identity": "[1.17.1, )"
         }
       },
       "Azure.Identity": {
@@ -783,14 +741,13 @@
           "Microsoft.Identity.Client.Extensions.Msal": "4.78.0"
         }
       },
-      "Azure.Storage.Blobs": {
+      "Microsoft.AspNetCore.Authentication.JwtBearer": {
         "type": "CentralTransitive",
-        "requested": "[12.27.0, )",
-        "resolved": "12.27.0",
-        "contentHash": "zI5rg1tTtnA8T2g2/21l+1iIUdDjpEQQ0FI1BabJVEQJ1JUyTQKrc41eNabAHs0SBHprl6pu/6OqIMK9Ve+4tQ==",
+        "requested": "[10.0.10, )",
+        "resolved": "10.0.10",
+        "contentHash": "VAcqS42zb9WJd9DjPdkVTS5YrQENmNzPNJuRu8VAW7x3TEWUipc4d4hHzVJdFB0h/KLdr4XcXZzRHcUOKVanMQ==",
         "dependencies": {
-          "Azure.Core": "1.50.0",
-          "Azure.Storage.Common": "12.26.0"
+          "Microsoft.IdentityModel.Protocols.OpenIdConnect": "8.19.2"
         }
       },
       "Microsoft.AspNetCore.OpenApi": {
@@ -802,15 +759,15 @@
           "Microsoft.OpenApi": "2.0.0"
         }
       },
-      "Microsoft.Data.Sqlite": {
+      "Microsoft.AspNetCore.SignalR.StackExchangeRedis": {
         "type": "CentralTransitive",
         "requested": "[10.0.10, )",
         "resolved": "10.0.10",
-        "contentHash": "58JwZ39lCvRXHfV5O6RQfbHEDu8ZsXI7weRoVRR4jrGRxxkS+qyeuGrN2xD+9VYEICApYr0iTSL6PuU+DdsvPg==",
+        "contentHash": "mC/dQrt0Etdc9B1hdNy7KDO/E43FfhzHgMajw6Lupryp8XL7B7/3aEN3Zqfagz7LKTbDZadfMvT+XG8flLkKJA==",
         "dependencies": {
-          "Microsoft.Data.Sqlite.Core": "10.0.10",
-          "SQLitePCLRaw.bundle_e_sqlite3": "2.1.11",
-          "SQLitePCLRaw.core": "2.1.11"
+          "MessagePack": "2.5.302",
+          "Microsoft.Extensions.Options": "10.0.10",
+          "StackExchange.Redis": "2.7.27"
         }
       },
       "Microsoft.EntityFrameworkCore": {
@@ -861,20 +818,6 @@
           "Microsoft.Extensions.Logging.Abstractions": "10.0.10"
         }
       },
-      "Microsoft.Extensions.Http": {
-        "type": "CentralTransitive",
-        "requested": "[10.0.10, )",
-        "resolved": "10.0.10",
-        "contentHash": "DuEBLw2y7ZBfilnaJtlge8f2M49932v43t7j1InceXVjcZzxNrSEkobYXdgZkXuPFnFbKcbWpAS+fZgYEW1BhA==",
-        "dependencies": {
-          "Microsoft.Extensions.Configuration.Abstractions": "10.0.10",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.10",
-          "Microsoft.Extensions.Diagnostics": "10.0.10",
-          "Microsoft.Extensions.Logging": "10.0.10",
-          "Microsoft.Extensions.Logging.Abstractions": "10.0.10",
-          "Microsoft.Extensions.Options": "10.0.10"
-        }
-      },
       "Microsoft.Extensions.Options.ConfigurationExtensions": {
         "type": "CentralTransitive",
         "requested": "[10.0.10, )",
@@ -904,28 +847,6 @@
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.0, 11.0.0)",
           "Npgsql": "10.0.0"
         }
-      },
-      "SixLabors.ImageSharp": {
-        "type": "CentralTransitive",
-        "requested": "[3.1.12, )",
-        "resolved": "3.1.12",
-        "contentHash": "iAg6zifihXEFS/t7fiHhZBGAdCp3FavsF4i2ZIDp0JfeYeDVzvmlbY1CNhhIKimaIzrzSi5M/NBFcWvZT2rB/A=="
-      },
-      "SQLitePCLRaw.bundle_e_sqlite3": {
-        "type": "CentralTransitive",
-        "requested": "[2.1.13, )",
-        "resolved": "2.1.13",
-        "contentHash": "NlDixlC7uHmo+ojXRgkNvN0tQtVGpLDZ3x2OpgNj+G07VHh5cXSszFDrAiC4BpUiPwkcaeuQkMV9WQ123xVtmQ==",
-        "dependencies": {
-          "SQLitePCLRaw.lib.e_sqlite3": "2.1.13",
-          "SQLitePCLRaw.provider.e_sqlite3": "2.1.13"
-        }
-      },
-      "System.Threading.RateLimiting": {
-        "type": "CentralTransitive",
-        "requested": "[9.0.10, )",
-        "resolved": "9.0.10",
-        "contentHash": "uHZGmEmyY3gd5D2AfKWvJ+ROsS22meKmhX5gXDXPlSEMP5BNjrwHiqF9urAI/+j6MjdlBqccyo2lfcAzvavXYg=="
       }
     }
   }

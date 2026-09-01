@@ -20,6 +20,27 @@ public sealed class BusinessCapabilityMatrixTests
     }
 
     [Theory]
+    [InlineData(BusinessRole.Employee, InternalCapabilities.ChatUse, true)]
+    [InlineData(BusinessRole.Employee, InternalCapabilities.ContentManage, false)]
+    [InlineData(BusinessRole.Head, InternalCapabilities.CareerOpportunityManage, true)]
+    [InlineData(BusinessRole.Head, InternalCapabilities.ServiceManage, true)]
+    [InlineData(BusinessRole.Head, InternalCapabilities.CareerApplicationRead, false)]
+    [InlineData(BusinessRole.Head, InternalCapabilities.ServiceRequestRead, false)]
+    [InlineData(BusinessRole.Head, InternalCapabilities.ContentManage, false)]
+    [InlineData(BusinessRole.GlobalAdministrator, InternalCapabilities.ContentManage, true)]
+    [InlineData(BusinessRole.GlobalAdministrator, InternalCapabilities.CareerOpportunityManage, false)]
+    [InlineData(BusinessRole.GlobalAdministrator, InternalCapabilities.ServiceManage, false)]
+    [InlineData(BusinessRole.ChiefExecutiveOfficer, InternalCapabilities.CareerApplicationManage, true)]
+    [InlineData(BusinessRole.ChiefExecutiveOfficer, InternalCapabilities.ServiceRequestManage, true)]
+    public void New_business_role_matrix_matches_requirements(
+        BusinessRole role,
+        string capability,
+        bool expected)
+    {
+        Assert.Equal(expected, BusinessCapabilityMatrix.Allows(role, capability));
+    }
+
+    [Theory]
     [InlineData(WorkflowApplicationRole.CareerDecisionManager, WorkflowApplicationRole.CareerReviewer, true)]
     [InlineData(WorkflowApplicationRole.CareerReviewer, WorkflowApplicationRole.CareerDecisionManager, false)]
     [InlineData(WorkflowApplicationRole.ServiceRequestDecisionManager, WorkflowApplicationRole.ServiceRequestReviewer, true)]

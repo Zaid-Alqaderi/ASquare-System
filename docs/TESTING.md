@@ -9,7 +9,7 @@ Testing is part of each implementation work package. No work package is complete
 Cover pure rules:
 
 - Career opportunity validation/status transitions.
-- D-18 career/service transition matrices, reason codes, notes, versions, and operation IDs.
+- CEO-only career/service transitions, optional notes/notifications, versions, and operation IDs; historical D-18 tuples remain provenance only.
 - Content draft/publish command validation.
 - Chat membership rules, direct-pair canonicalization, message normalization, edit/delete window, and read-cursor monotonicity.
 
@@ -72,7 +72,7 @@ Preserve all existing public tests, including submission spool durability, ambig
 
 | Area | Minimum evidence |
 | --- | --- |
-| RBAC | Every feature against Employee, Head, Administration, CEO |
+| RBAC | Every feature against Employee, Head, Global Administrator, CEO, plus committee/non-committee submission variants |
 | Resource scope | Same role in allowed and disallowed Departments |
 | Content | Draft isolation, publish, stale version, history immutability |
 | Careers | Draft/open/close/archive, slug/deadline/skill validation |
@@ -92,11 +92,11 @@ Preserve all existing public tests, including submission spool durability, ambig
 | WP1 | Host route separation, Production fail-closed config, Problem Details/no-store/security headers, test-auth exclusion |
 | WP2 | Complete business-role matrix plus allowed/wrong Department/resource tests and malformed claim cases |
 | WP3 | Draft isolation, publish transaction, stale version, typed validation, stored-XSS/plain-text, `ASQ01` immutability, public regression |
-| WP4 | Opportunity validation/status/concurrency/audit plus public Draft/Closed/Archived exclusion and overposting tests |
-| WP5 | Service root/revision/catalog constraints, stale publish, public order/contract regression, archived/reference behavior |
+| WP4 | Opportunity validation/status/concurrency/audit, CEO/Head Department authorization, plus public Draft/Closed/Archived exclusion and overposting tests |
+| WP5 | Service root/revision/catalog constraints, CEO/Head Department authorization, stale publish, public order/contract regression, archived/reference behavior |
 | WP6 | Clean-only scoped list/detail/download, IDOR/enumeration, no-store/nosniff/disposition, access audit, Blob detail redaction |
-| WP7 | Every D-18 allowed/denied transition, reason/note rules, wrong scope, stale/duplicate operation, atomic rollback, history immutability |
-| WP8 | Room uniqueness/membership, direct get-or-create, send idempotency, ordering, unread cursor, edit/delete ownership/window, restart persistence |
+| WP7 | CEO-only allowed/denied transitions, optional-note/notification rules, stale/duplicate operation, atomic rollback, history immutability |
+| WP8 | Direct-pair uniqueness, Group owner/admin membership, send idempotency, ordering, unread cursor, edit/delete ownership/window, attachment scope, restart persistence |
 | WP9 | Hub auth/group scope, revocation, expiry/reconnect, post-commit event, duplicate/missed event recovery, scale-out assumption |
 | WP10 | Frontend API mapping, runtime validation, form failure/retry/idempotency, CSP/URL/config safety, end-to-end production gate evidence |
 
@@ -106,10 +106,14 @@ From repository root, adjust only if the imported runbook uses a different root:
 
 ```bash
 dotnet tool restore
-dotnet restore backend/A.Square.PublicApi.slnx --locked-mode
-dotnet build backend/A.Square.PublicApi.slnx --configuration Release --no-restore
-dotnet test backend/A.Square.PublicApi.slnx --configuration Release --no-build
-dotnet list backend/A.Square.PublicApi.slnx package --vulnerable --include-transitive --no-restore
+dotnet restore backend/A.Square.InternalApi.slnx --locked-mode
+dotnet build backend/A.Square.InternalApi.slnx --configuration Release --no-restore
+dotnet test backend/A.Square.InternalApi.slnx --configuration Release --no-build
+dotnet list backend/A.Square.InternalApi.slnx package --vulnerable --include-transitive --no-restore
+dotnet restore backend/A.Square.InternalApi.slnx --locked-mode
+dotnet build backend/A.Square.InternalApi.slnx --configuration Release --no-restore
+dotnet test backend/A.Square.InternalApi.slnx --configuration Release --no-build
+dotnet list backend/A.Square.InternalApi.slnx package --vulnerable --include-transitive --no-restore
 ```
 
 Run targeted projects during development, but run the full solution before completion.

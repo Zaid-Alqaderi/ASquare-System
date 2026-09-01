@@ -2,46 +2,55 @@
 
 ## System shape
 
-The codebase remains one modular-monolith solution with shared business modules and persistence, but two composition roots:
+The owner-approved architecture uses two independent backends. They communicate
+over authenticated HTTPS and do not share source projects or a database:
 
 ```text
-Public visitor -> Public Next.js -> PublicApi.Host  ----\
-                                                        -> PostgreSQL
-Internal user  -> Internal portal -> InternalApi.Host --/       |
-                                                               -> private Blob storage
+Public visitor -> Public Next.js -> Website Backend -> Website PostgreSQL/Blob
+
+Internal user -> Internal portal -> Internal Backend -> Internal PostgreSQL
+                                      |
+                                      +-> authenticated HTTPS -> Website Backend
 ```
 
-The Hosts are separate processes, deployments, origins, authentication postures, and managed identities. They may share Domain, Application, selected Infrastructure projects, migrations, and the same PostgreSQL database.
+The repositories, processes, deployments, origins, managed identities, source
+projects, migrations, and databases are separate. Website-owned operations are
+performed by the Website Backend after an authenticated service-to-service call;
+the Internal Backend never connects to the website database.
 
-This is not a microservice architecture. Modules are in-process libraries with explicit dependencies.
+See [WEBSITE_BACKEND_INTEGRATION.md](WEBSITE_BACKEND_INTEGRATION.md) for ownership,
+route families, identity propagation, and failure behavior.
 
 ## Trust boundaries
 
 The asset and abuse-case analysis for these boundaries is maintained in [THREAT_MODEL.md](THREAT_MODEL.md). Implementations follow [SECURE_CODING.md](SECURE_CODING.md); architecture alone is not an authorization or validation control.
 
-### Public Host
+### Website Backend
 
 - Anonymous public GET routes and gated public submission POST routes only.
 - No employee authentication, RBAC, internal list/detail routes, chat, admin controllers, or internal file download.
 - Existing public route behavior remains compatible with the landing page.
 
-### Internal Host
+### Internal Backend
 
 - Employee authentication middleware supplied by the authentication owner.
 - Named authorization policies, Department/resource checks, internal OpenAPI, and no-store responses.
-- Content authoring, careers/services management, submission inboxes, mediated Clean-file download, and chat.
+- Employee-facing Website-owned reads are authorized here and forwarded to the
+  Website public API. Website-owned submission acceptance remains on the
+  Website. Chat, staff-directory projection, and internal-only data remain local.
 - Must not expose raw Blob URLs, storage keys, or direct database access.
+- Must not reference Website Backend projects or its EF model.
 
 ## Solution layout
 
 ```text
 backend/
-  A.Square.PublicApi.slnx
+  A.Square.InternalApi.slnx
   src/
     A.Square.InternalApi.Authorization/
-    A.Square.PublicApi.Host/
     A.Square.InternalApi.Host/
-    A.Square.PublicApi.Persistence/
+    A.Square.InternalApi.Persistence/
+    A.Square.InternalApi.WebsiteIntegration/
     Modules/
       Departments/{Domain,Application,Infrastructure,Api}/
       CompanyContent/{Domain,Application,Infrastructure,Api}/
@@ -50,21 +59,19 @@ backend/
       Submissions/{Domain,Application,Infrastructure,Api}/
       Chat/{Domain,Application,Infrastructure,Api}/
   tests/
-    A.Square.PublicApi.ArchitectureTests/
-    A.Square.PublicApi.FunctionalTests/
-    A.Square.PublicApi.IntegrationTests/
     A.Square.InternalApi.FunctionalTests/
     A.Square.InternalApi.AuthorizationTests/
-    A.Square.InternalApi.IntegrationTests/
+    A.Square.InternalApi.ChatIntegrationTests/
 ```
 
 Adding Application/Api layers to Content Governance is allowed when the internal content use cases require them. Preserve its existing Domain/Infrastructure behavior.
 
-WP1 implements the separate Internal Host and its architecture/functional test
-projects. The Host currently composes shared Infrastructure and Persistence only;
-internal feature controller assemblies are added by later work packages. WP2
+WP1 implemented the Internal Host and its architecture/functional test projects.
+The original WP0-WP5 implementation imported and directly composed Website
+Backend projects; the separation transition removes that coupling in favor of
+the Website Integration client. WP2
 implements the provider-neutral normalized actor and staff-directory ports plus
-named business-capability and D-18 workflow tuple policies. The authentication
+named business-capability policies and CEO-only submission command policies. The authentication
 adapter is mandatory at startup and is the only production-facing raw-claim and
 group-mapping boundary; the only concrete adapter remains in the functional-test
 assembly.
@@ -73,11 +80,8 @@ assembly.
 
 | Module | Owns | May consume |
 | --- | --- | --- |
-| Departments | Departments, services, features, related revisions/catalogs | Persistence |
-| CompanyContent | Company profile, Home blocks, values, contacts, revisions | Persistence |
-| ContentGovernance | Draft/publication commands, publication events, content audit | CompanyContent.Domain, Departments.Domain, Persistence |
-| Careers | Career opportunities, skills, authoring audit | Departments.Domain, Persistence |
-| Submissions | Career applications, service requests, files, status history, acceptance/inbox workflows | Careers.Domain, Departments.Domain, Persistence, Blob abstraction |
+| WebsiteIntegration | Typed clients for Website public reads and an explicit unavailable boundary for future management APIs | Internal application contracts, HTTP |
+| Internal Submissions API | Employee-facing boundary until Website publishes an inbox contract; no submission-owned persistence | Authorization, WebsiteIntegration |
 | Chat | Conversations, memberships, messages, read cursors | Auth actor/directory abstraction; Department IDs only |
 
 Chat must not reference Submissions, Careers, or Content modules. It stores stable Department IDs but does not query Department EF entities directly from Domain/Application code.
@@ -87,29 +91,23 @@ Chat must not reference Submissions, Careers, or Content modules. It stores stab
 ```text
 *.Domain
 *.Application -> its Domain
-Persistence -> EF Core/Npgsql only
-*.Infrastructure -> its Application, Domain, Persistence
+InternalApi.Persistence -> EF Core/Npgsql only
+*.Infrastructure -> its Application, Domain, InternalApi.Persistence
 *.Api -> its Application
-PublicApi.Host -> public Api/Infrastructure registrations + Persistence
-InternalApi.Host -> internal Api/Infrastructure registrations + Persistence + auth adapter
+InternalApi.WebsiteIntegration -> internal Application contracts + HttpClient
+InternalApi.Host -> internal Api + WebsiteIntegration + InternalApi.Persistence + auth adapters
 InternalApi.Authorization -> ASP.NET Core authorization abstractions only
 ```
 
-Approved existing cross-module Infrastructure edges remain:
-
-- Portfolio → Departments.Domain
-- Careers → Departments.Domain
-- Submissions → Careers.Domain and Departments.Domain
-- ContentGovernance → CompanyContent.Domain and Departments.Domain
-
-New approved edge:
+Approved internal edge:
 
 - Chat.Infrastructure may consume a narrow staff-directory/actor contract supplied by the Internal Host. It must not reference an authentication provider SDK directly from Domain or Application.
 
 ## Persistence
 
-- PostgreSQL is canonical for business, audit, and chat data.
-- The existing `PublicWebsiteDbContext` model-contributor pattern remains the default.
+- Each backend's PostgreSQL database is canonical only for data that backend owns.
+- The Internal Backend has its own DbContext and migration stream.
+- Website-owned entities never appear in the Internal DbContext.
 - Every module owns its EF configurations and table invariants.
 - One centralized migration stream remains acceptable under the existing D-PERSIST decision.
 - Never edit historical migrations; add incremental migrations and verify both fresh and incremental upgrade paths.

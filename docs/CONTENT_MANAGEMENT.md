@@ -2,10 +2,10 @@
 
 ## Authorization
 
-Only Administration and CEO may access or mutate website content. Required capability: `Content.Manage`.
+Only Global Administrator and CEO may access or mutate website content. Required capability: `Content.Manage`.
 
 Internal reads use `Content.ReadInternal`; the approved role matrix currently
-grants both capabilities to Administration and CEO only. Mutations additionally
+grants both capabilities to Global Administrator and CEO only. Mutations additionally
 fail closed unless an `IContentMutationReadiness` adapter confirms the external
 Entra audit-ingestion dependency is ready. Tests provide a deterministic adapter;
 production does not contain a fallback.
@@ -84,7 +84,7 @@ Contact, Department, and per-Department Service order is owned by typed catalogs
 
 ## Acceptance criteria
 
-- Administration and CEO can create a new draft from current content.
+- Global Administrator and CEO can create a new draft from current content.
 - Two editors cannot silently overwrite one another.
 - Published content remains unchanged until an explicit publish succeeds.
 - Public GET responses reflect the newly published revision and never the draft.

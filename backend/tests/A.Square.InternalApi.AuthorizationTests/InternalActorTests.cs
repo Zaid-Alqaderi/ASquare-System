@@ -25,11 +25,14 @@ public sealed class InternalActorTests
             BusinessRole.Head,
             [DepartmentId, OtherDepartmentId],
             [scope],
-            out var actor);
+            out var actor,
+            true);
 
         Assert.True(valid);
-        var actual = Assert.Single(Assert.IsType<InternalActor>(actor).WorkflowScopes);
+        var typedActor = Assert.IsType<InternalActor>(actor);
+        var actual = Assert.Single(typedActor.WorkflowScopes);
         Assert.Equal(scope, actual);
+        Assert.True(typedActor.IsAdministrationCommitteeMember);
     }
 
     [Theory]

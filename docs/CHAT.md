@@ -2,115 +2,73 @@
 
 ## Scope
 
-Chat is an authenticated internal module. Every role may use it, but every operation also requires conversation membership.
+Chat is an authenticated Internal Backend module. Every operation requires
+`Chat.Use` and active membership in the target conversation. There are two
+conversation types: `Direct` and custom `Group`.
 
-MVP conversation types:
+Participants resolve through the Internal migration-backed staff directory.
+Only active rows from the approved identity source can be selected; missing or
+deactivated employees cannot join new conversations.
 
-```text
-Direct
-Department
-Administration
-General
-```
+## Conversation and membership rules
 
-## Membership rules
+- Any active employee may create a Direct conversation with one other active employee.
+- A Direct conversation has exactly two members; membership is immutable and duplicate pairs return the existing conversation.
+- Any active employee may create a Group with a title and initial members. The creator is the owner and may appoint one or more admins.
+- Group owners/admins may add or remove active members. Owners must transfer ownership before deactivation or departure.
+- Removed or deactivated members lose future access to history, messages, edits, deletes, attachments, and SignalR groups. Existing history is retained.
+- No automatic General, Department, or Administration rooms are created in this scope.
 
-### General
+## Messages
 
-- Exactly one active General conversation.
-- Every active internal user is a member.
-- Membership is system-managed; users cannot leave or remove others.
+- Plain text body is normalized and limited to 4,000 characters; attachment-only messages are allowed.
+- The server assigns message ID, UTC timestamp, and conversation sequence. The client supplies UUIDv4 `clientMessageId` for idempotent retries.
+- Messages are persisted before realtime notification. History is keyset-paged by sequence and ordered oldest-to-newest within a page.
+- A sender may edit their own message for up to 15 minutes. A sender may soft-remove it, leaving a non-sensitive tombstone. No role receives universal message-deletion authority.
+- Store sender identity/name snapshots for display only; never trust client-supplied sender, role, timestamp, or sequence.
+- Read state is a per-membership monotonic `last_read_sequence`; unread counts include visible non-deleted messages after that cursor.
 
-### Department
+## Attachments
 
-- Exactly one active conversation per Department.
-- Members: active Department employees, its Head(s), all Administration users, and CEO.
-- Membership is system-managed from trusted role/Department data.
-- A Department archive disables new messages but preserves authorized history.
+Chat attachments use the Internal Backend's private filesystem quarantine
+adapter (`Chat:Attachments:RootPath`) behind the `IChatAttachmentService` port.
+Only active conversation members can upload or download. Uploads are staged as
+`PendingScan`, keyed by an opaque server UUID, and can be attached to one
+message by the uploading actor; downloads require `Clean`. Storage paths, raw
+MIME headers, and file bytes never appear in chat messages, logs, or API
+payloads. A production Blob/Defender adapter can replace this provider without
+changing the chat contract; an unset root path remains fail-closed.
 
-### Administration
+## REST and realtime contracts
 
-- Exactly one active Administration conversation.
-- Members: all Administration users and CEO.
-- Membership is system-managed.
+REST is the source of truth:
 
-### Direct
+- list conversations and unread counts;
+- create/get a Direct or Group conversation;
+- add/remove members and transfer ownership (Group only);
+- page messages, send/edit/soft-remove messages, mark read;
+- upload and mediate-download attachments.
 
-- Exactly two active internal users.
-- Creating the same pair returns the existing conversation.
-- Users cannot add a third participant or convert it to a group.
+SignalR at `/hubs/chat` publishes `message.created`, `message.updated`,
+`message.deleted`, `read.updated`, and `conversation.membershipChanged` after a
+successful commit. The hub rechecks membership on connection, group join, and
+each command. Clients recover missed events through REST history. The
+independent portal at `/internal` uses this endpoint with session credentials
+and never stores bearer tokens.
 
-Arbitrary custom groups are outside MVP.
+## Privacy, limits, and deployment
 
-## Message behavior
-
-- Plain text only, normalized line endings, 1–4,000 characters.
-- Persist before publishing a realtime event.
-- Client supplies UUIDv4 `clientMessageId`; retries do not create duplicates.
-- Server assigns immutable message ID, sequence, and UTC creation time.
-- History orders by monotonically increasing message sequence.
-- A member may edit their own message within a provisional 15-minute window; editing records `editedAt` and emits an event.
-- A member may soft-delete their own message within the same window; Administration/CEO do not receive universal content-deletion authority by role alone.
-- Hard delete, attachments, reactions, threads, mentions, search, typing, presence, voice/video, bots, and external guests are excluded.
-
-The edit/delete window is provisional and may be changed before implementation through [DECISIONS.md](DECISIONS.md).
-
-## Read state
-
-- Each membership stores `last_read_sequence`.
-- Mark-read accepts a sequence visible in that conversation and only moves forward.
-- Unread count is the count of visible non-deleted messages after the member's last-read sequence, capped in responses if needed.
-- Per-message read receipts are not required for MVP.
-
-## REST and SignalR split
-
-REST is the command/history source:
-
-- List conversations and unread counts.
-- Create/get a direct conversation.
-- Page message history.
-- Send, edit, and soft-delete messages.
-- Mark read.
-
-SignalR is the realtime notification channel after commit:
-
-- `message.created`
-- `message.updated`
-- `message.deleted`
-- `read.updated`
-- `conversation.membershipChanged`
-
-Clients must recover missed events through REST. SignalR delivery is not the persistence guarantee.
-
-## SignalR authorization
-
-- Hub connection requires authenticated `Chat.Use` actor.
-- Joining a conversation group performs a fresh membership check.
-- Every command route performs its own authorization; membership established at connection time is not sufficient forever.
-- On membership removal, future REST access fails and the server removes active connections from the SignalR group when possible.
-- Never trust a client-supplied sender ID, role, Department, timestamp, or sequence.
-
-## Multi-instance deployment
-
-Without a SignalR backplane/provider, realtime fan-out is supported only for one Internal Host instance. PostgreSQL history remains correct, but clients on different instances may miss live events.
-
-Before scaling beyond one instance, approve and configure Azure SignalR or another supported backplane, test reconnect/history recovery, and update [TECH_STACK.md](TECH_STACK.md). Sticky sessions alone do not provide cross-instance fan-out.
-
-## Privacy and moderation
-
-- Chat is internal business communication; users must not paste passwords, access tokens, sensitive applicant files, or unnecessary applicant/client PII.
-- Message bodies are not written to application logs, telemetry, exception text, or audit summaries.
-- Access is revoked on offboarding/membership removal.
-- Retention duration and legal-hold/export process remain open production decisions; do not implement automatic deletion until approved.
+Chat bodies are not written to logs, telemetry, or audit summaries. Apply
+message-size, attachment-size, rate, concurrency, and request-deadline limits.
+Retention, legal hold, export, and automatic deletion require a later explicit
+decision. PostgreSQL is canonical. Redis SignalR scale-out is wired through
+`SignalR:Provider=Redis` and `SignalR:ConnectionString`; set
+`SignalR:Required=true` for a multi-instance deployment so startup fails closed
+when the provider is absent. A single-instance deployment may leave it disabled.
 
 ## Acceptance criteria
 
-- Every active user sees General.
-- Department members, Administration users, and CEO see the correct Department rooms.
-- Administration users and CEO see Administration; others do not.
-- Repeating direct-conversation creation returns one conversation.
-- Non-members cannot list, read, send, edit, delete, mark read, or join realtime groups.
-- A persisted message survives restart and can be recovered after a missed realtime event.
-- Duplicate client message IDs do not create duplicate messages.
-- Message ordering and unread cursors are deterministic under concurrent sends.
-- Unauthorized group join, stale membership, sender spoofing, stored-XSS/plain-text, duplicate send, flood limits, token expiry/reconnect, and missed-event recovery tests pass as specified in [TESTING.md](TESTING.md).
+- Direct-pair uniqueness and Group owner/admin membership rules are enforced in the database and application.
+- Non-members cannot list, read, send, edit, delete, mark read, upload/download, or join realtime groups.
+- Duplicate client IDs do not duplicate messages or attachments; ordering and unread cursors remain deterministic under concurrency.
+- Deactivation/removal revokes access while preserving history; reconnect/history recovery works after missed realtime events.

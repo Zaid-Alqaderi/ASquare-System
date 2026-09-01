@@ -2,82 +2,81 @@
 
 ## Goal
 
-Provide the backend capabilities needed by A Square's internal system to manage selected public-website content, manage careers and services, review their incoming submissions, and support internal chat.
+Deliver the internal-system capabilities needed for website content, careers,
+career submissions, services, service requests, and employee chat. The Internal
+Backend is a separate application and database from the Website Backend. It
+uses the committed Website public HTTP API for Website-owned reads; it does not
+recreate or connect to website-owned tables. Website management/inbox routes are
+an external prerequisite and remain fail-closed until published by the Website
+team.
 
 ## In-scope features
 
 | ID | Product feature | Backend interpretation |
 | --- | --- | --- |
-| 1 | Website content change | Authenticated draft, publish, unpublish, archive, restore, and reorder operations over the existing D-20 content model |
-| 2 | Add careers | Create and manage career opportunities that feed the public careers APIs |
-| 3 | View submitted careers | Department-scoped application inbox, detail, Clean CV access, history, and approved workflow actions |
-| 4 | Add services | Create and manage Department-owned services and service catalog order |
-| 5 | View submitted services | Department-scoped service-request inbox, detail, Clean attachment access, history, and approved workflow actions |
-| 14 | Internal chat | Direct messages and system-managed General, Department, and Administration conversations |
+| 1 | Website content | Consume published Website content; management waits for the Website management API |
+| 2 | Careers | Consume published/open opportunities; authoring waits for the Website management API |
+| 3 | Career submissions | Reserve the internal inbox boundary; Website inbox contract required |
+| 4 | Services | Consume published services; authoring waits for the Website management API |
+| 5 | Service requests | Reserve the internal inbox boundary; Website inbox contract required |
+| 14 | Chat | Direct messages and user-created group conversations with membership, history, unread state, and optional attachments |
 
-## Users
+## Users and authority
 
 - Employee
-- Head
-- Administration
+- Head of Department
+- Global Administrator
 - CEO
 
-Authentication is implemented by another owner. This backend consumes authenticated identity and enforces authorization.
+Administration Committee membership is a separate submission-inbox attribute,
+not a replacement for Global Administrator and not a universal administrative
+role. Authentication and staff provisioning are external; this backend consumes
+the trusted actor projection and enforces resource authorization.
 
 ## Primary journeys
 
-### Content publishing
+### Website content
 
-1. Administration or CEO opens existing published content.
-2. They save a new immutable draft revision.
-3. They review the draft and publish it with an expected version.
-4. The public API immediately projects only the new published revision.
-5. Publication actor and correlation data remain auditable.
+1. A CEO or Global Administrator opens a website content aggregate.
+2. The Internal Backend reads the committed Website public API.
+3. The public API projects only the Website Backend's published revision.
 
-### Career opportunity
+### Careers and services
 
-1. Administration or CEO creates a Draft opportunity under a Department.
-2. They add ordered skills and validate the slug, content, engagement type, and deadline.
-3. They open/publish the opportunity.
-4. The landing page reads it from the existing public careers endpoint.
-5. Closing or archiving removes it from public results without deleting application history.
+1. Internal users read published career opportunities or services through the
+   Website public API.
+2. Authoring is deferred until the Website team publishes a versioned management
+   endpoint; no local duplicate is permitted.
 
-### Career application review
+### Submission review
 
-1. The landing page submits an application through the existing public endpoint after its production gates are enabled.
-2. The application remains outside the business inbox until its submission security state is `Clean` and its business status exists.
-3. An authorized internal user lists and opens the application within allowed Department scope.
-4. Clean CV download is mediated and audited by the Internal API.
-5. Approved workflow actions use optimistic concurrency and append-only history.
-
-### Service and service request
-
-The same pattern applies to a Department-owned Service and its incoming Service Requests. A request may target a Department without selecting a specific Service.
+1. The public Website Backend accepts an application/request only through its existing fail-closed intake.
+2. CEO and Administration Committee members can view Clean submissions in the internal inbox.
+3. Only the CEO may change status, approve/reject/progress, assign, or add an internal note.
+4. Every transition records the previous/new status, CEO actor, UTC timestamp, and optional note. Notifications are sent only when explicitly selected by the CEO.
 
 ### Chat
 
-1. Every active internal user belongs to General.
-2. Department members belong to their Department conversation; Administration users and the CEO are included in every Department conversation.
-3. Administration users and the CEO belong to the Administration conversation.
-4. Any two active internal users may use one direct conversation.
-5. Messages are persisted before realtime notification is broadcast.
+1. Any active employee can start a direct conversation with another active employee.
+2. Any active employee can create a custom group; the creator is owner and may appoint admins.
+3. Only active members can read or send messages. Removed members retain no future access while history is preserved.
+4. Messages are persisted before realtime notification. Attachments use the shared File Repository with chat-specific membership authorization.
 
 ## MVP exclusions
 
 - Authentication implementation, account provisioning, password reset, or in-app role assignment.
 - Public applicant/customer accounts or public submission status lookup.
-- Arbitrary custom group chats, chat attachments, reactions, threads, voice/video, presence, typing indicators, or message search.
-- Calendar, task management, vendors, budgets, files repository, profiles, and meeting modules.
-- Portfolio authoring, legal-page authoring, meeting booking, analytics dashboards, CSV export, or bulk submission actions.
-- Editing submitted applicant/requester data.
-- Direct browser access to PostgreSQL or Blob Storage.
+- Automatic General/Department/Administration chat rooms.
+- Reactions, threads, voice/video, presence, typing indicators, message search, external guests, and automatic retention deletion.
+- Calendar, task management, vendors, profiles, and other internal modules not listed above.
+- Physical deletion of website-owned opportunities, services, submissions, or files.
+- Direct browser access to PostgreSQL, Blob Storage, or the Website Backend database.
 
 ## Success criteria
 
-- The landing page's existing public read contracts remain compatible.
-- Internal actions are authenticated externally and authorized by this backend.
-- Department and conversation boundaries are enforced server-side.
-- Public submissions cannot expose non-Clean files or bypass locked readiness controls.
-- Content and workflow history is attributable and concurrency-safe.
-- Chat history survives process restart and delivers realtime events after persistence.
-- The abuse cases in [THREAT_MODEL.md](THREAT_MODEL.md) have preventative controls and automated evidence defined in [TESTING.md](TESTING.md).
+- Existing public Website API contracts remain compatible.
+- Website-owned data is changed only through authenticated Website Backend APIs.
+- CEO-only submission mutation is enforced server-side; committee visibility is read-only.
+- Heads are limited to their own Department for careers and services.
+- Global Administrators manage content and view submissions but cannot manage careers/services or mutate submissions.
+- Chat membership, sender identity, attachment scope, ordering, and unread cursors are enforced server-side.

@@ -13,13 +13,12 @@ The working branch for this effort is `ghaith`.
 
 The historical local commit `6d48745` contains only an early Departments-only backend scaffold. It predates the complete WP13/WP14 implementation and must not be restored wholesale as the implementation baseline.
 
-Before coding begins, import or otherwise establish the canonical `backend/` source from the pinned `ASquare-Main-Website` snapshot. Preserve its history where practical. Do not reimplement WP13/WP14 from the old scaffold.
-
-WP0 imported the pinned `backend/` tree, backend solution/tool manifests, and the
-authoritative architecture/content records directly from Git object
-`4804a393a689a6ddaafc8a872a3aad6d60efdd2b`. The obsolete `ASquare-System`
-backend scaffold was not used. Historical migration files remain byte-for-byte
-guarded by pinned SHA-256 checks in the PostgreSQL regression suite.
+The Website snapshot is an external contract and source reference only. Do not
+import its backend projects, entities, migrations, or database context into the
+Internal repository. The Internal repository contains only
+`A.Square.InternalApi.slnx`; the Website repository remains authoritative for
+public API behavior and its own migration stream. Historical imported Website
+backend files were removed during the architecture correction.
 
 ## Existing public backend at the pinned snapshot
 
@@ -53,7 +52,9 @@ The public frontend reads the Public API base from server-side `PUBLIC_API_BASE_
 
 ## Upstream architecture records that remain authoritative
 
-At the pinned snapshot, coding agents must consult these upstream paths after the backend is imported:
+At the pinned snapshot, coding agents may consult these upstream paths for
+Website-owned requirements and API behavior; they are not Internal source files
+or Internal migration instructions:
 
 - `docs/architecture/decisions/D-13-INTERNAL-BOUNDARY.md`
 - `docs/architecture/decisions/D-15-PRIVACY-RETENTION.md`
@@ -66,20 +67,34 @@ At the pinned snapshot, coding agents must consult these upstream paths after th
 - `docs/redesigned-content-source-of-truth/PUBLIC_API_CONTRACT.md`
 - `docs/architecture/INTERNAL_SUBMISSION_SYSTEM.md`
 
-This pack adds the user-approved internal feature scope and chat design. It does not erase the public backend's locked security and data decisions.
+This pack adds the user-approved internal feature scope, role matrix, and chat
+design recorded as INT-19. It does not erase the public backend's locked
+security and data decisions. The historical D-18 reviewer/decision-manager
+model remains in the upstream record for provenance but is not the active
+Internal System mutation model.
+The durable architecture record for this rebaseline is
+[`D-21-INTERNAL-PRODUCT-BASELINE.md`](architecture/decisions/D-21-INTERNAL-PRODUCT-BASELINE.md).
 
 ## Existing gaps relevant to this project
 
-At the pinned snapshot, the following are not implemented:
+At the pinned snapshot, the following were not implemented; the current
+working tree now supplies the Internal-side pieces noted below. The Website
+repository remains authoritative for its committed public API; no Website
+backend routes are added from this repository:
 
-- Internal API Host and internal portal.
+- Internal API Host and independent `/internal` portal.
 - Production employee authentication integration.
-- Internal content-management endpoints.
-- Career opportunity authoring endpoints.
-- Service authoring endpoints.
-- Career-application and service-request internal inbox endpoints.
-- Mandatory D-18 workflow concurrency/audit migration and reviewer commands.
-- Scan-result processing and production submission enablement gates.
-- Chat domain, persistence, APIs, SignalR delivery, and membership synchronization.
+- Typed Internal clients and an authorized Internal facade for the Website
+  public GET routes.
+- Website content/career/service authoring and submission inbox endpoints are
+  not part of the committed Website API and remain explicit unavailable
+  capabilities in the Internal host.
+- Scan-result state processing and receipt/outbox worker loops (live scanner/email providers and production submission enablement remain gates).
+- Chat domain, persistence, APIs, post-commit SignalR delivery, staged private
+  attachments, migration-backed staff-directory persistence, and source-driven
+  membership synchronization.
 
-The public frontend's career application and service request forms still use mock/mailto behavior and are not cut over to the public POST endpoints.
+The public frontend's career application and service request forms now use
+same-origin route-handler proxies to the public POST endpoints, with policy
+version lookup, Turnstile, idempotency keys, and accepted receipts. Production
+submission switches remain fail-closed until provider/identity evidence exists.

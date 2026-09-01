@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.InternalApi.Modules.Chat.Domain\A.Square.InternalApi.Modules.Chat.Domain.csproj" />
+  </ItemGroup>
+</Project>
