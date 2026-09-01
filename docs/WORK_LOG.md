@@ -305,6 +305,30 @@ backend or database with the Internal System.
   full submission integration gate remains red for the documented native
   filesystem limitation. The coordinated push is therefore still held.
 
+## 2026-09-02 — Coordinated Website/Internal delivery
+
+- Status: Published with the documented integration limitation.
+- Website branch: `codex/website-management-api`
+- Internal branch: `ghaith`
+- Website commit/push: `c21ae1f` pushed to `origin/codex/website-management-api`.
+- Internal commit/push: `3202e41` pushed to `origin/ghaith`.
+
+### Verification at delivery
+
+- Website build — Passed, 0 warnings/errors.
+- Website Functional — Passed, 158/158.
+- Website Architecture — Passed, 68/68.
+- Website migration/content PostgreSQL subset — Passed, 53/53.
+- Internal build — Passed, 0 warnings/errors.
+- Internal Architecture — Passed, 7/7.
+- Internal Authorization — Passed, 31/31.
+- Internal Functional — Passed, 98/98.
+- Internal WebsiteIntegration — Passed, 6/6.
+- Internal Chat PostgreSQL/Testcontainers — Passed, 4/4.
+- Full Website submission PostgreSQL/Testcontainers — Not green on this Mac;
+  native Windows/Linux spool behavior remains a CI gate and production
+  fail-closed switches remain disabled.
+
 ## Entry template
 
 Copy this section for each handoff and replace every placeholder.
