@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Foundation\A.Square.InternalSystem.Foundation.Domain\A.Square.InternalSystem.Foundation.Domain.csproj" />
+    <ProjectReference Include="..\Modules\Files\A.Square.InternalSystem.Modules.Files.Domain\A.Square.InternalSystem.Modules.Files.Domain.csproj" />
+    <ProjectReference Include="..\Modules\Tasks\A.Square.InternalSystem.Modules.Tasks.Domain\A.Square.InternalSystem.Modules.Tasks.Domain.csproj" />
+    <ProjectReference Include="..\Modules\Employment\A.Square.InternalSystem.Modules.Employment.Domain\A.Square.InternalSystem.Modules.Employment.Domain.csproj" />
+    <ProjectReference Include="..\Modules\Vendors\A.Square.InternalSystem.Modules.Vendors.Domain\A.Square.InternalSystem.Modules.Vendors.Domain.csproj" />
+  </ItemGroup>
+</Project>

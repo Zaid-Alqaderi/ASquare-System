@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="Azure.Storage.Blobs" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.InternalSystem.Modules.Files.Application\A.Square.InternalSystem.Modules.Files.Application.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.Modules.Files.Domain\A.Square.InternalSystem.Modules.Files.Domain.csproj" />
+    <ProjectReference Include="..\..\..\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
+    <ProjectReference Include="..\..\..\Foundation\A.Square.InternalSystem.Foundation.Domain\A.Square.InternalSystem.Foundation.Domain.csproj" />
+  </ItemGroup>
+</Project>

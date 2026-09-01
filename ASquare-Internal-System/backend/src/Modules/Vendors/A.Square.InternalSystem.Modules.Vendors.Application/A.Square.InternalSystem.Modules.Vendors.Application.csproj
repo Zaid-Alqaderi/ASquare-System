@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.InternalSystem.Modules.Vendors.Domain\A.Square.InternalSystem.Modules.Vendors.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Foundation\A.Square.InternalSystem.Foundation.Domain\A.Square.InternalSystem.Foundation.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Tasks\A.Square.InternalSystem.Modules.Tasks.Infrastructure\A.Square.InternalSystem.Modules.Tasks.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Tasks\A.Square.InternalSystem.Modules.Tasks.Api\A.Square.InternalSystem.Modules.Tasks.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Tasks\A.Square.InternalSystem.Modules.Tasks.Application\A.Square.InternalSystem.Modules.Tasks.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Tasks\A.Square.InternalSystem.Modules.Tasks.Domain\A.Square.InternalSystem.Modules.Tasks.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

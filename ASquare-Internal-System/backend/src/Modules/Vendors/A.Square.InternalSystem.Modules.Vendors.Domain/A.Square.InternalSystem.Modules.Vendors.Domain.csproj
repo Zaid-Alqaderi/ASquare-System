@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Foundation\A.Square.InternalSystem.Foundation.Domain\A.Square.InternalSystem.Foundation.Domain.csproj" />
+  </ItemGroup>
+</Project>

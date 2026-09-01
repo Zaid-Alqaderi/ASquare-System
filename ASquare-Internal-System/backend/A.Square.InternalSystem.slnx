@@ -1,0 +1,25 @@
+<Solution>
+  <Project Path="src/A.Square.InternalSystem.Host/A.Square.InternalSystem.Host.csproj" />
+  <Project Path="src/A.Square.InternalSystem.Persistence/A.Square.InternalSystem.Persistence.csproj" />
+  <Project Path="src/Foundation/A.Square.InternalSystem.Foundation.Domain/A.Square.InternalSystem.Foundation.Domain.csproj" />
+  <Project Path="src/Modules/Files/A.Square.InternalSystem.Modules.Files.Domain/A.Square.InternalSystem.Modules.Files.Domain.csproj" />
+  <Project Path="src/Modules/Files/A.Square.InternalSystem.Modules.Files.Application/A.Square.InternalSystem.Modules.Files.Application.csproj" />
+  <Project Path="src/Modules/Files/A.Square.InternalSystem.Modules.Files.Infrastructure/A.Square.InternalSystem.Modules.Files.Infrastructure.csproj" />
+  <Project Path="src/Modules/Files/A.Square.InternalSystem.Modules.Files.Api/A.Square.InternalSystem.Modules.Files.Api.csproj" />
+  <Project Path="src/Modules/Tasks/A.Square.InternalSystem.Modules.Tasks.Domain/A.Square.InternalSystem.Modules.Tasks.Domain.csproj" />
+  <Project Path="src/Modules/Tasks/A.Square.InternalSystem.Modules.Tasks.Application/A.Square.InternalSystem.Modules.Tasks.Application.csproj" />
+  <Project Path="src/Modules/Tasks/A.Square.InternalSystem.Modules.Tasks.Infrastructure/A.Square.InternalSystem.Modules.Tasks.Infrastructure.csproj" />
+  <Project Path="src/Modules/Tasks/A.Square.InternalSystem.Modules.Tasks.Api/A.Square.InternalSystem.Modules.Tasks.Api.csproj" />
+  <Project Path="src/Modules/Employment/A.Square.InternalSystem.Modules.Employment.Domain/A.Square.InternalSystem.Modules.Employment.Domain.csproj" />
+  <Project Path="src/Modules/Employment/A.Square.InternalSystem.Modules.Employment.Application/A.Square.InternalSystem.Modules.Employment.Application.csproj" />
+  <Project Path="src/Modules/Employment/A.Square.InternalSystem.Modules.Employment.Infrastructure/A.Square.InternalSystem.Modules.Employment.Infrastructure.csproj" />
+  <Project Path="src/Modules/Employment/A.Square.InternalSystem.Modules.Employment.Api/A.Square.InternalSystem.Modules.Employment.Api.csproj" />
+  <Project Path="src/Modules/Vendors/A.Square.InternalSystem.Modules.Vendors.Domain/A.Square.InternalSystem.Modules.Vendors.Domain.csproj" />
+  <Project Path="src/Modules/Vendors/A.Square.InternalSystem.Modules.Vendors.Application/A.Square.InternalSystem.Modules.Vendors.Application.csproj" />
+  <Project Path="src/Modules/Vendors/A.Square.InternalSystem.Modules.Vendors.Infrastructure/A.Square.InternalSystem.Modules.Vendors.Infrastructure.csproj" />
+  <Project Path="src/Modules/Vendors/A.Square.InternalSystem.Modules.Vendors.Api/A.Square.InternalSystem.Modules.Vendors.Api.csproj" />
+  <Project Path="tests/A.Square.InternalSystem.Feature10.Tests/A.Square.InternalSystem.Feature10.Tests.csproj" />
+  <Project Path="tests/A.Square.InternalSystem.Feature11.Tests/A.Square.InternalSystem.Feature11.Tests.csproj" />
+  <Project Path="tests/A.Square.InternalSystem.Feature12.Tests/A.Square.InternalSystem.Feature12.Tests.csproj" />
+  <Project Path="tests/A.Square.InternalSystem.Feature9.Tests/A.Square.InternalSystem.Feature9.Tests.csproj" />
+</Solution>

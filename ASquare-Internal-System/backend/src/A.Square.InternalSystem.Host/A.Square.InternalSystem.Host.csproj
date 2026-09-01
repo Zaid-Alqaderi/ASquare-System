@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.OpenApi" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
+    <ProjectReference Include="..\Modules\Employment\A.Square.InternalSystem.Modules.Employment.Api\A.Square.InternalSystem.Modules.Employment.Api.csproj" />
+    <ProjectReference Include="..\Modules\Employment\A.Square.InternalSystem.Modules.Employment.Infrastructure\A.Square.InternalSystem.Modules.Employment.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Files\A.Square.InternalSystem.Modules.Files.Api\A.Square.InternalSystem.Modules.Files.Api.csproj" />
+    <ProjectReference Include="..\Modules\Files\A.Square.InternalSystem.Modules.Files.Infrastructure\A.Square.InternalSystem.Modules.Files.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Tasks\A.Square.InternalSystem.Modules.Tasks.Api\A.Square.InternalSystem.Modules.Tasks.Api.csproj" />
+    <ProjectReference Include="..\Modules\Tasks\A.Square.InternalSystem.Modules.Tasks.Infrastructure\A.Square.InternalSystem.Modules.Tasks.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Vendors\A.Square.InternalSystem.Modules.Vendors.Api\A.Square.InternalSystem.Modules.Vendors.Api.csproj" />
+    <ProjectReference Include="..\Modules\Vendors\A.Square.InternalSystem.Modules.Vendors.Infrastructure\A.Square.InternalSystem.Modules.Vendors.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
