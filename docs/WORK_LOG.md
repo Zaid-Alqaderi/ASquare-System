@@ -11,6 +11,58 @@ This is the durable handoff record for implementation work. Git remains the sour
 - Do not include credentials, tokens, connection strings, personal data, applicant data, chat content, or production identifiers.
 - Record blockers precisely and identify the owner or input needed to unblock them.
 
+## Entry template
+
+Copy this section for each handoff and replace every placeholder.
+
+```markdown
+## YYYY-MM-DD — WP# — Short outcome
+
+- Status: In progress | Blocked | Complete
+- Branch: branch-name
+- Commits: commit SHA(s), or `Uncommitted`
+- Agent/task: identifier if available
+
+### Objective
+
+What this slice was intended to accomplish.
+
+### Changes
+
+- Modules and behavior changed.
+- API or configuration changes.
+- Schema changes and migration names, or `None`.
+
+### Verification
+
+- `exact command` — Passed/Failed/Not run, with a concise reason.
+- Security-negative and regression cases exercised.
+
+### Decisions and deviations
+
+- Decision IDs or documentation links.
+- Any deviation from the implementation plan and why.
+
+### Remaining work
+
+- Concrete next step, blocker, and required owner/input.
+```
+
+## Current status — 2026-09-02
+
+- WP8–WP10 backend implementation is complete and pushed to the matching branches.
+- Internal: `ghaith` at `12ee0ca` — [ASquare-System](https://github.com/a2mbyd/ASquare-System/tree/ghaith).
+- Website: `codex/website-management-api` at `187a91c` — [ASquare-Main-Website](https://github.com/a2mbyd/ASquare-Main-Website/tree/codex/website-management-api).
+- Production submission switches remain disabled; provider and launch evidence are not present.
+
+### Remaining work
+
+- Provision and verify Azure Blob, Defender for Storage, Event Grid, ACS Email, and Entra/managed identity in the deployment environment.
+- Supply privacy publication, cost approval, retention/DSR operations, staging evidence, and final runtime tuning.
+- Complete DNS/IAM/deployment work and only then enable production switches.
+- Run the full Website PostgreSQL/Testcontainers release suite on Linux or Windows; this macOS host cannot exercise the repository’s native spool contract.
+- Frontend forms and the independent portal UI remain outside this backend-only slice.
+
 ## Work-package status
 
 | Package | Status | Last entry | Notes |
@@ -35,6 +87,7 @@ This is the durable handoff record for implementation work. Git remains the sour
 - Website WP10: added the durable provider-event scan ledger and lease/backoff fields, Event Grid/Defender adapter, isolated structural-validation worker seam, quarantine-to-clean promotion, malicious/transient/expiry transitions, deterministic notification delivery keys, leased ACS Email outbox delivery, and a separate authenticated submission worker host. Public acceptance remains fail closed unless worker/provider/privacy/cost readiness is true.
 - Migrations: Website `20260902020341_AddSubmissionProcessing`, `20260902021541_AddSubmissionScanEventLeases`, and `20260902024506_AddSubmissionWorkerHeartbeats`; historical migrations were not edited.
 - Verification: Internal Release build and full solution tests passed (architecture 7, authorization 31, Website integration 6, chat integration 5, functional 104). Website Release build, architecture tests (68), functional tests (158), scan-adapter/readiness tests (3), fresh migration history/table tests, focused migration tests (12), and EF pending-model check passed. Both solutions reported no vulnerable packages. The full Website integration suite remains non-green on this macOS host because the repository’s native spool contract only supports Windows/Linux; macOS therefore exercises the intended fail-closed path for acceptance fixtures, while Windows-specific child/ACL tests cannot run.
+- Delivery: Internal `ghaith` commit `12ee0ca` and Website `codex/website-management-api` commit `187a91c` were pushed to their matching `origin` branches.
 - Deferred by scope: Azure Blob/Defender/Event Grid/ACS/Entra provisioning and live evidence, production credentials/secrets, DNS/IAM/deployment, production switches, and frontend work.
 
 Allowed status values are `Pending`, `In progress`, `Blocked`, and `Complete`. A package is `Complete` only when its implementation-plan gate and required tests pass.
@@ -337,43 +390,6 @@ backend or database with the Internal System.
 - Full Website submission PostgreSQL/Testcontainers — Not green on this Mac;
   native Windows/Linux spool behavior remains a CI gate and production
   fail-closed switches remain disabled.
-
-## Entry template
-
-Copy this section for each handoff and replace every placeholder.
-
-```markdown
-## YYYY-MM-DD — WP# — Short outcome
-
-- Status: In progress | Blocked | Complete
-- Branch: branch-name
-- Commits: commit SHA(s), or `Uncommitted`
-- Agent/task: identifier if available
-
-### Objective
-
-What this slice was intended to accomplish.
-
-### Changes
-
-- Modules and behavior changed.
-- API or configuration changes.
-- Schema changes and migration names, or `None`.
-
-### Verification
-
-- `exact command` — Passed/Failed/Not run, with a concise reason.
-- Security-negative and regression cases exercised.
-
-### Decisions and deviations
-
-- Decision IDs or documentation links.
-- Any deviation from the implementation plan and why.
-
-### Remaining work
-
-- Concrete next step, blocker, and required owner/input.
-```
 
 ## 2026-08-30 — Documentation preparation — Coding-agent handoff created
 
