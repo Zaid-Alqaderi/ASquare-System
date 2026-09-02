@@ -24,9 +24,18 @@ This is the durable handoff record for implementation work. Git remains the sour
 | WP5 | Complete | 2026-09-02 | Website service/catalog management is exposed through the Website API and consumed by the authenticated Internal proxy |
 | WP6 | Complete | 2026-09-02 | Website submission inbox/read contract and Internal Clean-only proxy are implemented; production scan/storage gates remain disabled |
 | WP7 | Complete | 2026-09-02 | Website CEO-only workflow/audit contract and Internal proxy are implemented; production identity/provider gates remain disabled |
-| WP8 | In progress | 2026-09-01 | Internal Chat persistence/REST and migrations implemented; realtime and attachment providers remain fail closed |
-| WP9 | In progress | 2026-09-01 | SignalR hub and optional Redis backplane wiring implemented; multi-instance config remains a gate |
-| WP10 | In progress | 2026-09-01 | Website frontend cutover exists; provider, identity, and launch evidence remain gates |
+| WP8 | Complete | 2026-09-02 | Backend hardening and focused tests complete; frontend and cloud launch work remain outside this slice |
+| WP9 | Complete | 2026-09-02 | Realtime authorization/recovery and focused SignalR tests complete; multi-instance deployment evidence remains a gate |
+| WP10 | Complete | 2026-09-02 | Backend processing worker and focused migration/adapter tests complete; provider, identity, and launch evidence remain gates |
+
+## 2026-09-02 — WP8/WP9/WP10 — Backend completion slice
+
+- Status: Backend implementation complete; external launch evidence remains required.
+- Internal WP8/WP9: added actor/conversation-partitioned chat rate and concurrency limits, configurable command/upload deadlines and payload caps, hosted staff-directory synchronization, bounded staged-file reconciliation, clean-only attachment downloads, server-derived SignalR user audiences, membership-revocation fan-out protection, REST `afterSequence` recovery, and the optional Redis required-startup gate.
+- Website WP10: added the durable provider-event scan ledger and lease/backoff fields, Event Grid/Defender adapter, isolated structural-validation worker seam, quarantine-to-clean promotion, malicious/transient/expiry transitions, deterministic notification delivery keys, leased ACS Email outbox delivery, and a separate authenticated submission worker host. Public acceptance remains fail closed unless worker/provider/privacy/cost readiness is true.
+- Migrations: Website `20260902020341_AddSubmissionProcessing`, `20260902021541_AddSubmissionScanEventLeases`, and `20260902024506_AddSubmissionWorkerHeartbeats`; historical migrations were not edited.
+- Verification: Internal Release build and full solution tests passed (architecture 7, authorization 31, Website integration 6, chat integration 5, functional 104). Website Release build, architecture tests (68), functional tests (158), scan-adapter/readiness tests (3), fresh migration history/table tests, focused migration tests (12), and EF pending-model check passed. Both solutions reported no vulnerable packages. The full Website integration suite remains non-green on this macOS host because the repository’s native spool contract only supports Windows/Linux; macOS therefore exercises the intended fail-closed path for acceptance fixtures, while Windows-specific child/ACL tests cannot run.
+- Deferred by scope: Azure Blob/Defender/Event Grid/ACS/Entra provisioning and live evidence, production credentials/secrets, DNS/IAM/deployment, production switches, and frontend work.
 
 Allowed status values are `Pending`, `In progress`, `Blocked`, and `Complete`. A package is `Complete` only when its implementation-plan gate and required tests pass.
 

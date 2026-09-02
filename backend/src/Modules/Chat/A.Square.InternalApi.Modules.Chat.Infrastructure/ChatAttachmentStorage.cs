@@ -12,6 +12,12 @@ public sealed class ChatAttachmentOptions
 
     public long MaxBytes { get; set; } = 25 * 1024 * 1024;
 
+    public int StagedFileMaxAgeSeconds { get; set; } = 3600;
+
+    public int ReconciliationIntervalSeconds { get; set; } = 300;
+
+    public int MaxReconciliationRowsPerCycle { get; set; } = 100;
+
     internal bool IsUsable => !string.IsNullOrWhiteSpace(RootPath)
         && Path.IsPathFullyQualified(RootPath)
         && MaxBytes > 0
@@ -27,7 +33,7 @@ internal sealed class FileSystemChatAttachmentStorage(
     IOptions<ChatAttachmentOptions> options,
     TimeProvider timeProvider,
     ILogger<FileSystemChatAttachmentStorage> logger)
-    : IChatAttachmentService, IChatAttachmentReferenceResolver
+    : IChatAttachmentService, IChatAttachmentReferenceResolver, IChatAttachmentScanResultSink
 {
     private ChatAttachmentOptions Settings => options.Value;
 
@@ -77,7 +83,7 @@ internal sealed class FileSystemChatAttachmentStorage(
         var finalPath = StoragePath(root, storedFileObjectId);
         var tempPath = finalPath + ".upload-" + Guid.NewGuid().ToString("N");
         long size = 0;
-        var moved = false;
+        var committed = false;
         try
         {
             await using (var output = new FileStream(
@@ -110,7 +116,6 @@ internal sealed class FileSystemChatAttachmentStorage(
             }
 
             File.Move(tempPath, finalPath);
-            moved = true;
             var now = timeProvider.GetUtcNow();
             var entity = new ChatAttachmentEntity
             {
@@ -128,6 +133,7 @@ internal sealed class FileSystemChatAttachmentStorage(
             };
             db.Add(entity);
             await db.SaveChangesAsync(cancellationToken);
+            committed = true;
             return ChatOperationResult<ChatAttachmentReference>.Success(ToReference(entity));
         }
         catch (OperationCanceledException)
@@ -142,7 +148,7 @@ internal sealed class FileSystemChatAttachmentStorage(
         finally
         {
             TryDelete(tempPath);
-            if (!moved) TryDelete(finalPath);
+            if (!committed) TryDelete(finalPath);
         }
     }
 
@@ -201,6 +207,60 @@ internal sealed class FileSystemChatAttachmentStorage(
         }
     }
 
+    public async Task<ChatOperationResult<bool>> ApplyAsync(
+        Guid attachmentId,
+        ChatAttachmentScanDisposition disposition,
+        CancellationToken cancellationToken = default)
+    {
+        if (attachmentId == Guid.Empty || !Enum.IsDefined(disposition))
+        {
+            return Failure<bool>(ChatOperationStatus.Validation, "ASQ-CHAT-INVALID-ATTACHMENT");
+        }
+
+        if (!Settings.IsUsable)
+        {
+            return Failure<bool>(ChatOperationStatus.DependencyUnavailable, "ASQ-CHAT-ATTACHMENTS-UNAVAILABLE");
+        }
+
+        var entity = await db.Set<ChatAttachmentEntity>()
+            .SingleOrDefaultAsync(attachment => attachment.Id == attachmentId, cancellationToken);
+        if (entity is null)
+        {
+            return Failure<bool>(ChatOperationStatus.NotFound, "ASQ-CHAT-ATTACHMENT-NOT-FOUND");
+        }
+
+        var targetState = disposition switch
+        {
+            ChatAttachmentScanDisposition.Clean => "Clean",
+            ChatAttachmentScanDisposition.SecurityRejected => "SecurityRejected",
+            ChatAttachmentScanDisposition.ScanFailed => "ScanFailed",
+            _ => throw new ArgumentOutOfRangeException(nameof(disposition), disposition, null),
+        };
+        if (string.Equals(entity.ScanState, targetState, StringComparison.Ordinal))
+        {
+            return ChatOperationResult<bool>.Success(true);
+        }
+
+        if (!string.Equals(entity.ScanState, "PendingScan", StringComparison.Ordinal))
+        {
+            return Failure<bool>(ChatOperationStatus.Conflict, "ASQ-CHAT-ATTACHMENT-SCAN-ORDER");
+        }
+
+        entity.ScanState = targetState;
+        if (disposition is ChatAttachmentScanDisposition.SecurityRejected or ChatAttachmentScanDisposition.ScanFailed)
+        {
+            entity.DeletedAt = timeProvider.GetUtcNow();
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (entity.DeletedAt is not null)
+        {
+            TryDelete(StoragePath(Path.GetFullPath(Settings.RootPath!), entity.StoredFileObjectId));
+        }
+
+        return ChatOperationResult<bool>.Success(true);
+    }
+
     public async ValueTask<IReadOnlyList<ChatAttachmentReference>?> ResolveUsableAsync(
         ChatActor actor,
         Guid conversationId,
@@ -248,6 +308,9 @@ internal sealed class FileSystemChatAttachmentStorage(
 
     private static string StoragePath(string root, Guid storedFileObjectId) =>
         Path.Combine(root, storedFileObjectId.ToString("N") + ".bin");
+
+    internal static string GetStoragePath(string root, Guid storedFileObjectId) =>
+        StoragePath(root, storedFileObjectId);
 
     private static bool ValidActor(ChatActor actor) =>
         actor.TenantId != Guid.Empty && actor.ObjectId != Guid.Empty;

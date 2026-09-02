@@ -1,8 +1,24 @@
+using System.Security.Claims;
 using A.Square.InternalApi.Modules.Chat.Domain;
 
 namespace A.Square.InternalApi.Modules.Chat.Application;
 
 public sealed record ChatActor(Guid TenantId, Guid ObjectId, string DisplayName);
+
+public interface IChatActorResolver
+{
+    ValueTask<ChatActor?> ResolveAsync(
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken = default);
+}
+
+public static class ChatUserIdentity
+{
+    public static string FromActor(ChatActor actor) => FromIds(actor.TenantId, actor.ObjectId);
+
+    public static string FromIds(Guid tenantId, Guid objectId) =>
+        $"{tenantId:D}:{objectId:D}".ToLowerInvariant();
+}
 
 public sealed record ChatParticipantSnapshot(ChatParticipant Participant, string DisplayName);
 
@@ -48,6 +64,25 @@ public interface IChatAttachmentService
         CancellationToken cancellationToken = default);
 }
 
+public enum ChatAttachmentScanDisposition
+{
+    Clean = 0,
+    SecurityRejected = 1,
+    ScanFailed = 2,
+}
+
+/// <summary>
+/// Internal sink for an approved malware scanner. This port is deliberately not exposed by
+/// the public Chat controller; PendingScan remains the only state until this boundary is called.
+/// </summary>
+public interface IChatAttachmentScanResultSink
+{
+    Task<ChatOperationResult<bool>> ApplyAsync(
+        Guid attachmentId,
+        ChatAttachmentScanDisposition disposition,
+        CancellationToken cancellationToken = default);
+}
+
 public sealed class UnavailableChatAttachmentService : IChatAttachmentService
 {
     public Task<ChatOperationResult<ChatAttachmentReference>> UploadAsync(
@@ -69,12 +104,44 @@ public sealed class UnavailableChatAttachmentService : IChatAttachmentService
             "ASQ-CHAT-ATTACHMENTS-UNAVAILABLE"));
 }
 
+public sealed class UnavailableChatAttachmentScanResultSink : IChatAttachmentScanResultSink
+{
+    public Task<ChatOperationResult<bool>> ApplyAsync(
+        Guid attachmentId,
+        ChatAttachmentScanDisposition disposition,
+        CancellationToken cancellationToken = default)
+    {
+        _ = (attachmentId, disposition, cancellationToken);
+        return Task.FromResult(ChatOperationResult<bool>.Failure(
+            ChatOperationStatus.DependencyUnavailable,
+            "ASQ-CHAT-ATTACHMENTS-UNAVAILABLE"));
+    }
+}
+
 public interface IChatRealtimeMembership
 {
     Task<bool> IsActiveMemberAsync(
         ChatActor actor,
         Guid conversationId,
         CancellationToken cancellationToken = default);
+}
+
+public interface IChatRealtimeAudience
+{
+    Task<IReadOnlyList<string>> ListActiveUserIdsAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class UnavailableChatRealtimeAudience : IChatRealtimeAudience
+{
+    public Task<IReadOnlyList<string>> ListActiveUserIdsAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default)
+    {
+        _ = (conversationId, cancellationToken);
+        return Task.FromResult<IReadOnlyList<string>>([]);
+    }
 }
 
 public sealed class UnavailableChatRealtimeMembership : IChatRealtimeMembership
@@ -229,6 +296,14 @@ public interface IChatRepository
         int limit,
         CancellationToken cancellationToken);
 
+    Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListMessagesAsync(
+        ChatActor actor,
+        Guid conversationId,
+        long? beforeSequence,
+        long? afterSequence,
+        int limit,
+        CancellationToken cancellationToken);
+
     Task<ChatOperationResult<bool>> AddMemberAsync(ChatActor actor, Guid conversationId, AddChatMemberCommand command, CancellationToken cancellationToken);
 
     Task<ChatOperationResult<bool>> RemoveMemberAsync(ChatActor actor, Guid conversationId, ChatParticipant member, CancellationToken cancellationToken);
@@ -275,6 +350,9 @@ public sealed class UnavailableChatRepository : IChatRepository
             "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
 
     public Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListMessagesAsync(ChatActor actor, Guid conversationId, long? beforeSequence, int limit, CancellationToken cancellationToken) =>
+        ListMessagesAsync(actor, conversationId, beforeSequence, null, limit, cancellationToken);
+
+    public Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListMessagesAsync(ChatActor actor, Guid conversationId, long? beforeSequence, long? afterSequence, int limit, CancellationToken cancellationToken) =>
         Task.FromResult(ChatOperationResult<IReadOnlyList<ChatMessageDto>>.Failure(
             ChatOperationStatus.DependencyUnavailable,
             "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));

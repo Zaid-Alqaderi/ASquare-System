@@ -399,8 +399,21 @@ internal sealed class EfChatRepository(
         long? beforeSequence,
         int limit,
         CancellationToken cancellationToken)
+        => await ListMessagesAsync(actor, conversationId, beforeSequence, null, limit, cancellationToken);
+
+    public async Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListMessagesAsync(
+        ChatActor actor,
+        Guid conversationId,
+        long? beforeSequence,
+        long? afterSequence,
+        int limit,
+        CancellationToken cancellationToken)
     {
-        if (!ValidActor(actor) || limit is < 1 or > 100 || beforeSequence is <= 0)
+        if (!ValidActor(actor)
+            || limit is < 1 or > 100
+            || beforeSequence is <= 0
+            || afterSequence is <= 0
+            || (beforeSequence is not null && afterSequence is not null))
         {
             return Validation<IReadOnlyList<ChatMessageDto>>("ASQ-CHAT-INVALID-HISTORY-REQUEST");
         }
@@ -420,8 +433,14 @@ internal sealed class EfChatRepository(
             query = query.Where(message => message.Sequence < beforeSequence.Value);
         }
 
-        var messages = await query
-            .OrderByDescending(message => message.Sequence)
+        if (afterSequence is not null)
+        {
+            query = query.Where(message => message.Sequence > afterSequence.Value);
+        }
+
+        var messages = await (afterSequence is null
+                ? query.OrderByDescending(message => message.Sequence)
+                : query.OrderBy(message => message.Sequence))
             .Take(limit)
             .ToListAsync(cancellationToken);
         IReadOnlyList<ChatMessageDto> result = messages

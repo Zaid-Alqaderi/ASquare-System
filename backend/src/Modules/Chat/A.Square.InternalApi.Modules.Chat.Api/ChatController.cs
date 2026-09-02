@@ -4,12 +4,14 @@ using A.Square.InternalApi.Modules.Chat.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace A.Square.InternalApi.Modules.Chat.Api;
 
 [ApiController]
 [Route("api/internal/v1/chat")]
 [Authorize(Policy = InternalCapabilities.ChatUse)]
+[EnableRateLimiting(ChatRateLimitingPolicyNames.Operation)]
 public sealed class ChatController(
     IChatRepository repository,
     IChatAttachmentService attachmentService,
@@ -62,19 +64,25 @@ public sealed class ChatController(
     public async Task<ActionResult<IReadOnlyList<ChatMessageDto>>> ListMessages(
         Guid conversationId,
         [FromQuery] long? beforeSequence = null,
+        [FromQuery] long? afterSequence = null,
         [FromQuery] int limit = 50,
         CancellationToken cancellationToken = default)
     {
         if (limit is < 1 or > 100) return BadRequest();
+        if (beforeSequence is <= 0 || afterSequence is <= 0 || (beforeSequence is not null && afterSequence is not null))
+        {
+            return BadRequest();
+        }
         var actor = await ActorAsync(cancellationToken);
         if (actor is null) return Unauthorized();
-        var result = await repository.ListMessagesAsync(actor, conversationId, beforeSequence, limit, cancellationToken);
+        var result = await repository.ListMessagesAsync(actor, conversationId, beforeSequence, afterSequence, limit, cancellationToken);
         return result.Succeeded
             ? Ok(result.Value)
             : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
     }
 
     [HttpPost("conversations/{conversationId:guid}/messages")]
+    [EnableRateLimiting(ChatRateLimitingPolicyNames.Message)]
     public async Task<ActionResult<ChatMessageDto>> SendMessage(
         Guid conversationId,
         [FromBody] SendChatMessageCommand command,
@@ -183,7 +191,7 @@ public sealed class ChatController(
     }
 
     [HttpPost("conversations/{conversationId:guid}/attachments")]
-    [RequestSizeLimit(25 * 1024 * 1024)]
+    [EnableRateLimiting(ChatRateLimitingPolicyNames.Attachment)]
     public async Task<ActionResult<ChatAttachmentReference>> UploadAttachment(
         Guid conversationId,
         CancellationToken cancellationToken)

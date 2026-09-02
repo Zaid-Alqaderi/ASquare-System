@@ -163,7 +163,7 @@ require `ServiceRequest.Manage` and therefore CEO only.
 | `POST /api/internal/v1/chat/conversations/{id}/members` | `Chat.Use` + Group owner/admin | Add an active member |
 | `DELETE /api/internal/v1/chat/conversations/{id}/members/{tenantId}/{objectId}` | `Chat.Use` + Group owner/admin | Remove a member; Direct is immutable |
 | `POST /api/internal/v1/chat/conversations/{id}/ownership` | `Chat.Use` + Group owner | Transfer Group ownership |
-| `GET /api/internal/v1/chat/conversations/{id}/messages` | `Chat.Use` + member | History before optional sequence, bounded page size |
+| `GET /api/internal/v1/chat/conversations/{id}/messages` | `Chat.Use` + member | History with mutually exclusive `beforeSequence` or `afterSequence`, bounded page size |
 | `POST /api/internal/v1/chat/conversations/{id}/messages` | `Chat.Use` + member | Persist text or attachment-only message idempotently |
 | `PUT /api/internal/v1/chat/conversations/{id}/messages/{messageId}` | `Chat.Use` + author | Edit within 15-minute window/version |
 | `DELETE /api/internal/v1/chat/conversations/{id}/messages/{messageId}` | `Chat.Use` + author | Soft-delete within 15-minute window/version |
@@ -185,6 +185,9 @@ History uses keyset pagination:
 ```text
 GET .../messages?beforeSequence=12345&limit=50
 ```
+
+Recovery uses `GET .../messages?afterSequence=12345&limit=50`. The two cursor
+parameters cannot be combined; both must be positive when supplied.
 
 Default `limit` is 50; maximum 100. Results are returned oldest-to-newest within the selected page so clients can render directly.
 

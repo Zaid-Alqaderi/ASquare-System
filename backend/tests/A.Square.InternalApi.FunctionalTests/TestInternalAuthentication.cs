@@ -99,6 +99,7 @@ internal sealed class TestInternalAuthenticationHandler(
     internal const string WorkflowScopesHeader = "X-ASquare-Test-Workflow-Scopes";
     internal const string GroupOverageHeader = "X-ASquare-Test-Group-Overage";
     internal const string CommitteeHeader = "X-ASquare-Test-Committee";
+    internal const string ExpirationHeader = "X-ASquare-Test-Expiration";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -114,15 +115,25 @@ internal sealed class TestInternalAuthenticationHandler(
             new Claim(ClaimTypes.Name, "Internal functional test actor"),
         };
         AddSingleClaim(claims, TenantHeader, TestInternalAuthenticationAdapter.TenantClaim);
+        AddSingleClaim(claims, TenantHeader, "tid");
         AddSingleClaim(claims, ObjectHeader, TestInternalAuthenticationAdapter.ObjectClaim);
+        AddSingleClaim(claims, ObjectHeader, "oid");
         AddSingleClaim(claims, BusinessRoleHeader, TestInternalAuthenticationAdapter.BusinessRoleClaim);
         AddDelimitedClaims(claims, DepartmentsHeader, TestInternalAuthenticationAdapter.DepartmentClaim, ',');
         AddDelimitedClaims(claims, WorkflowScopesHeader, TestInternalAuthenticationAdapter.WorkflowScopeClaim, ';');
         AddSingleClaim(claims, GroupOverageHeader, TestInternalAuthenticationAdapter.GroupOverageClaim);
         AddSingleClaim(claims, CommitteeHeader, TestInternalAuthenticationAdapter.CommitteeClaim);
+        AddSingleClaim(claims, ExpirationHeader, "exp");
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));
-        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName)));
+        var properties = new AuthenticationProperties();
+        if (Request.Headers.TryGetValue(ExpirationHeader, out var expiration)
+            && long.TryParse(expiration, out var unixSeconds))
+        {
+            properties.ExpiresUtc = DateTimeOffset.FromUnixTimeSeconds(unixSeconds);
+        }
+
+        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, properties, SchemeName)));
     }
 
     private void AddSingleClaim(List<Claim> claims, string headerName, string claimType)

@@ -23,7 +23,7 @@ deactivated employees cannot join new conversations.
 
 - Plain text body is normalized and limited to 4,000 characters; attachment-only messages are allowed.
 - The server assigns message ID, UTC timestamp, and conversation sequence. The client supplies UUIDv4 `clientMessageId` for idempotent retries.
-- Messages are persisted before realtime notification. History is keyset-paged by sequence and ordered oldest-to-newest within a page.
+- Messages are persisted before realtime notification. History is keyset-paged by sequence and ordered oldest-to-newest within a page. `beforeSequence` returns the preceding history page; `afterSequence` returns the recovery page after a known cursor. The cursors are mutually exclusive and positive.
 - A sender may edit their own message for up to 15 minutes. A sender may soft-remove it, leaving a non-sensitive tombstone. No role receives universal message-deletion authority.
 - Store sender identity/name snapshots for display only; never trust client-supplied sender, role, timestamp, or sequence.
 - Read state is a per-membership monotonic `last_read_sequence`; unread counts include visible non-deleted messages after that cursor.
@@ -36,8 +36,11 @@ Only active conversation members can upload or download. Uploads are staged as
 `PendingScan`, keyed by an opaque server UUID, and can be attached to one
 message by the uploading actor; downloads require `Clean`. Storage paths, raw
 MIME headers, and file bytes never appear in chat messages, logs, or API
-payloads. A production Blob/Defender adapter can replace this provider without
-changing the chat contract; an unset root path remains fail-closed.
+payloads. An approved scanner may update scan state only through the internal
+scan-result sink; there is no public scan-state mutation route. Malicious or
+failed results are tombstoned and cleaned by the bounded reconciler. A production
+Blob/Defender adapter can replace this provider without changing the chat
+contract; an unset root path remains fail-closed.
 
 ## REST and realtime contracts
 
@@ -51,15 +54,23 @@ REST is the source of truth:
 
 SignalR at `/hubs/chat` publishes `message.created`, `message.updated`,
 `message.deleted`, `read.updated`, and `conversation.membershipChanged` after a
-successful commit. The hub rechecks membership on connection, group join, and
-each command. Clients recover missed events through REST history. The
+successful commit. Delivery uses server-derived normalized tenant/object user
+audiences built from active conversation membership; client-supplied group
+membership is never sufficient to receive an event. Removed/deactivated
+members are excluded from subsequent fan-out, and clients recover missed events
+through REST history. The
 independent portal at `/internal` uses this endpoint with session credentials
 and never stores bearer tokens.
 
 ## Privacy, limits, and deployment
 
 Chat bodies are not written to logs, telemetry, or audit summaries. Apply
-message-size, attachment-size, rate, concurrency, and request-deadline limits.
+configurable message-size, attachment-size, rate, concurrency, and
+request-deadline limits. Development defaults are 30 messages/minute, 5
+uploads/minute, two concurrent operations, 15-second commands, and 60-second
+uploads. The hosted staff-directory sync retains existing rows when the source
+is unavailable; a successful source snapshot may deactivate missing users.
+Abandoned staged files are removed by a bounded reconciliation service.
 Retention, legal hold, export, and automatic deletion require a later explicit
 decision. PostgreSQL is canonical. Redis SignalR scale-out is wired through
 `SignalR:Provider=Redis` and `SignalR:ConnectionString`; set

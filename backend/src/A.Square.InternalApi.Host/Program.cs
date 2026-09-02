@@ -40,10 +40,13 @@ builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(
     new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActorAccessor, HttpContextCurrentActorAccessor>();
+builder.Services.AddScoped<IChatActorResolver>(sp =>
+    (IChatActorResolver)sp.GetRequiredService<ICurrentActorAccessor>());
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddWebsiteApiIntegration(builder.Configuration);
 builder.Services.AddConfiguredSignalRBackplane(builder.Configuration);
+builder.Services.AddChatRateLimiting(builder.Configuration);
 var internalPersistenceConfigured = builder.Services.AddInternalPersistence(builder.Configuration);
 if (internalPersistenceConfigured)
 {
@@ -59,6 +62,7 @@ else
     builder.Services.AddSingleton<IChatRepository, UnavailableChatRepository>();
     builder.Services.AddSingleton<IChatAttachmentService, UnavailableChatAttachmentService>();
     builder.Services.AddSingleton<IChatRealtimeMembership, UnavailableChatRealtimeMembership>();
+    builder.Services.AddSingleton<IChatRealtimeAudience, UnavailableChatRealtimeAudience>();
 }
 
 builder.Services.AddControllers()
@@ -89,8 +93,11 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
+app.UseChatOperationalLimits();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks(
@@ -105,7 +112,10 @@ if (app.Environment.IsDevelopment())
 app.MapControllers();
 app.MapGet("/internal", () => Results.Redirect("/internal/index.html"))
     .RequireAuthorization();
-app.MapHub<ChatHub>("/hubs/chat").RequireAuthorization(InternalCapabilities.ChatUse);
+app.MapHub<ChatHub>("/hubs/chat", options =>
+{
+    options.CloseOnAuthenticationExpiration = true;
+}).RequireAuthorization(InternalCapabilities.ChatUse);
 app.Run();
 
 public partial class Program;
