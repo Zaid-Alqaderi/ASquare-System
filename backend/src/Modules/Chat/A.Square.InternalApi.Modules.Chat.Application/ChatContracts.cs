@@ -29,6 +29,40 @@ public interface IChatParticipantDirectory
         CancellationToken cancellationToken = default);
 }
 
+public sealed record StaffDirectorySearchQuery(string? Search, int Page, int PageSize);
+
+public sealed record StaffDirectoryUserDto(
+    Guid TenantId,
+    Guid ObjectId,
+    string DisplayName);
+
+public sealed record StaffDirectoryPageDto(
+    IReadOnlyList<StaffDirectoryUserDto> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    int TotalPages);
+
+public interface IStaffDirectoryQuery
+{
+    Task<ChatOperationResult<StaffDirectoryPageDto>> SearchAsync(
+        StaffDirectorySearchQuery query,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class UnavailableStaffDirectoryQuery : IStaffDirectoryQuery
+{
+    public Task<ChatOperationResult<StaffDirectoryPageDto>> SearchAsync(
+        StaffDirectorySearchQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        _ = (query, cancellationToken);
+        return Task.FromResult(ChatOperationResult<StaffDirectoryPageDto>.Failure(
+            ChatOperationStatus.DependencyUnavailable,
+            "ASQ-STAFF-DIRECTORY-UNAVAILABLE"));
+    }
+}
+
 public sealed record ChatAttachmentReference(
     Guid AttachmentId,
     Guid StoredFileObjectId,
@@ -223,13 +257,33 @@ public sealed record AddChatMemberCommand(ChatParticipant Member);
 
 public sealed record TransferChatOwnershipCommand(ChatParticipant NewOwner);
 
+public sealed record ChatConversationParticipantDto(
+    Guid TenantId,
+    Guid ObjectId,
+    string DisplayName,
+    ChatMembershipRole MembershipRole);
+
+public sealed record ChatConversationLastMessageDto(
+    Guid Id,
+    long Sequence,
+    ChatParticipant Sender,
+    string SenderDisplayName,
+    string? Body,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? EditedAt,
+    DateTimeOffset? DeletedAt,
+    IReadOnlyList<Guid> AttachmentIds);
+
 public sealed record ChatConversationDto(
     Guid Id,
     ChatConversationType Type,
     string? Title,
     ChatMembershipRole MembershipRole,
     long LastReadSequence,
-    long LatestSequence);
+    long LatestSequence,
+    long UnreadCount,
+    ChatConversationLastMessageDto? LastMessage,
+    IReadOnlyList<ChatConversationParticipantDto> Participants);
 
 public sealed record ChatMessageDto(
     Guid Id,

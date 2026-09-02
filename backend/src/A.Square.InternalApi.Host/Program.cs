@@ -60,6 +60,7 @@ if (internalPersistenceConfigured)
 else
 {
     builder.Services.AddSingleton<IChatRepository, UnavailableChatRepository>();
+    builder.Services.AddSingleton<IStaffDirectoryQuery, UnavailableStaffDirectoryQuery>();
     builder.Services.AddSingleton<IChatAttachmentService, UnavailableChatAttachmentService>();
     builder.Services.AddSingleton<IChatRealtimeMembership, UnavailableChatRealtimeMembership>();
     builder.Services.AddSingleton<IChatRealtimeAudience, UnavailableChatRealtimeAudience>();

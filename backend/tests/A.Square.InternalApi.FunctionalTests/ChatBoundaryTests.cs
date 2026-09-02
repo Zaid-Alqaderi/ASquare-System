@@ -1,6 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
+using A.Square.InternalApi.Modules.Chat.Application;
+using A.Square.InternalApi.Modules.Chat.Domain;
 using A.Square.InternalApi.Authorization;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace A.Square.InternalApi.FunctionalTests;
 
@@ -59,6 +64,25 @@ public sealed class ChatBoundaryTests(InternalApiWebApplicationFactory factory) 
     }
 
     [Fact]
+    public async Task Chat_missing_conversation_is_not_found_after_authentication()
+    {
+        using var configuredFactory = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IChatRepository>();
+                services.AddSingleton<IChatRepository, NotFoundChatRepository>();
+            }));
+        using var client = configuredFactory.CreateClient();
+        AddActorHeaders(client);
+
+        using var response = await client.GetAsync(
+            $"/api/internal/v1/chat/conversations/{ConversationId:D}/messages");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains("ASQ-CHAT-CONVERSATION-NOT-FOUND", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task SignalR_chat_hub_is_not_an_anonymous_boundary()
     {
         using var response = await factory.CreateClient().GetAsync("/hubs/chat");
@@ -69,12 +93,103 @@ public sealed class ChatBoundaryTests(InternalApiWebApplicationFactory factory) 
     private HttpClient CreateActorClient()
     {
         var client = factory.CreateClient();
+        AddActorHeaders(client);
+        return client;
+    }
+
+    private static void AddActorHeaders(HttpClient client)
+    {
         client.DefaultRequestHeaders.Add(TestInternalAuthenticationHandler.IdentityHeader, "chat-test-actor");
         client.DefaultRequestHeaders.Add(TestInternalAuthenticationHandler.TenantHeader, TenantId.ToString("D"));
         client.DefaultRequestHeaders.Add(TestInternalAuthenticationHandler.ObjectHeader, ObjectId.ToString("D"));
         client.DefaultRequestHeaders.Add(
             TestInternalAuthenticationHandler.BusinessRoleHeader,
             BusinessRole.Employee.ToString());
-        return client;
+    }
+
+    private sealed class NotFoundChatRepository : IChatRepository
+    {
+        public Task<ChatOperationResult<ChatConversationDto>> FindDirectAsync(
+            ChatParticipant first,
+            ChatParticipant second,
+            CancellationToken cancellationToken) => NotFound<ChatConversationDto>();
+
+        public Task<ChatOperationResult<IReadOnlyList<ChatConversationDto>>> ListForMemberAsync(
+            ChatActor actor,
+            CancellationToken cancellationToken) => NotFound<IReadOnlyList<ChatConversationDto>>();
+
+        public Task<ChatOperationResult<ChatConversationDto>> CreateDirectAsync(
+            ChatActor actor,
+            ChatParticipant other,
+            CancellationToken cancellationToken) => NotFound<ChatConversationDto>();
+
+        public Task<ChatOperationResult<ChatConversationDto>> CreateGroupAsync(
+            ChatActor actor,
+            CreateGroupConversationCommand command,
+            CancellationToken cancellationToken) => NotFound<ChatConversationDto>();
+
+        public Task<ChatOperationResult<ChatMessageDto>> SendAsync(
+            ChatActor actor,
+            Guid conversationId,
+            SendChatMessageCommand command,
+            CancellationToken cancellationToken) => NotFound<ChatMessageDto>();
+
+        public Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListMessagesAsync(
+            ChatActor actor,
+            Guid conversationId,
+            long? beforeSequence,
+            int limit,
+            CancellationToken cancellationToken) => NotFound<IReadOnlyList<ChatMessageDto>>();
+
+        public Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListMessagesAsync(
+            ChatActor actor,
+            Guid conversationId,
+            long? beforeSequence,
+            long? afterSequence,
+            int limit,
+            CancellationToken cancellationToken) => NotFound<IReadOnlyList<ChatMessageDto>>();
+
+        public Task<ChatOperationResult<bool>> AddMemberAsync(
+            ChatActor actor,
+            Guid conversationId,
+            AddChatMemberCommand command,
+            CancellationToken cancellationToken) => NotFound<bool>();
+
+        public Task<ChatOperationResult<bool>> RemoveMemberAsync(
+            ChatActor actor,
+            Guid conversationId,
+            ChatParticipant member,
+            CancellationToken cancellationToken) => NotFound<bool>();
+
+        public Task<ChatOperationResult<bool>> TransferOwnershipAsync(
+            ChatActor actor,
+            Guid conversationId,
+            TransferChatOwnershipCommand command,
+            CancellationToken cancellationToken) => NotFound<bool>();
+
+        public Task<ChatOperationResult<ChatMessageDto>> EditAsync(
+            ChatActor actor,
+            Guid conversationId,
+            Guid messageId,
+            EditChatMessageCommand command,
+            CancellationToken cancellationToken) => NotFound<ChatMessageDto>();
+
+        public Task<ChatOperationResult<bool>> DeleteAsync(
+            ChatActor actor,
+            Guid conversationId,
+            Guid messageId,
+            long expectedVersion,
+            CancellationToken cancellationToken) => NotFound<bool>();
+
+        public Task<ChatOperationResult<bool>> MarkReadAsync(
+            ChatActor actor,
+            Guid conversationId,
+            MarkChatReadCommand command,
+            CancellationToken cancellationToken) => NotFound<bool>();
+
+        private static Task<ChatOperationResult<T>> NotFound<T>() =>
+            Task.FromResult(ChatOperationResult<T>.Failure(
+                ChatOperationStatus.NotFound,
+                "ASQ-CHAT-CONVERSATION-NOT-FOUND"));
     }
 }

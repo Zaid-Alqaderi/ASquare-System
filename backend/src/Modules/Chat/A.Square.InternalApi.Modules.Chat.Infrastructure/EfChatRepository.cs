@@ -63,21 +63,43 @@ internal sealed class EfChatRepository(
             .ToListAsync(cancellationToken);
 
         var conversationIds = memberships.Select(member => member.ConversationId).ToArray();
+        var participantsByConversation = (await db.Set<ChatConversationMemberEntity>()
+                .AsNoTracking()
+                .Where(member => conversationIds.Contains(member.ConversationId) && member.IsActive)
+                .ToListAsync(cancellationToken))
+            .GroupBy(member => member.ConversationId)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<ChatConversationMemberEntity>)group.ToArray());
         var latestByConversation = await db.Set<ChatMessageEntity>()
             .AsNoTracking()
-            .Where(message => conversationIds.Contains(message.ConversationId))
-            .GroupBy(message => message.ConversationId)
-            .Select(group => new { group.Key, Latest = group.Max(message => message.Sequence) })
-            .ToDictionaryAsync(row => row.Key, row => row.Latest, cancellationToken);
+            .Include(message => message.Attachments)
+            .Where(message => conversationIds.Contains(message.ConversationId)
+                && !db.Set<ChatMessageEntity>().Any(newer =>
+                    newer.ConversationId == message.ConversationId
+                    && newer.Sequence > message.Sequence))
+            .ToDictionaryAsync(message => message.ConversationId, cancellationToken);
+        var unreadByConversation = await db.Set<ChatConversationMemberEntity>()
+            .AsNoTracking()
+            .Where(member => member.TenantId == actor.TenantId
+                && member.ObjectId == actor.ObjectId
+                && member.IsActive
+                && conversationIds.Contains(member.ConversationId))
+            .Select(member => new
+            {
+                member.ConversationId,
+                UnreadCount = db.Set<ChatMessageEntity>().Count(message =>
+                    message.ConversationId == member.ConversationId
+                    && message.Sequence > member.LastReadSequence
+                    && message.DeletedAt == null),
+            })
+            .ToDictionaryAsync(row => row.ConversationId, row => row.UnreadCount, cancellationToken);
 
         IReadOnlyList<ChatConversationDto> result = memberships
-            .Select(member => new ChatConversationDto(
-                member.ConversationId,
-                member.Conversation.ConversationType,
-                member.Conversation.Title,
-                member.MembershipRole,
-                member.LastReadSequence,
-                latestByConversation.GetValueOrDefault(member.ConversationId)))
+            .Select(member => ToConversationDto(
+                member.Conversation,
+                member,
+                latestByConversation.GetValueOrDefault(member.ConversationId),
+                unreadByConversation.GetValueOrDefault(member.ConversationId),
+                participantsByConversation.GetValueOrDefault(member.ConversationId)))
             .ToArray();
         return ChatOperationResult<IReadOnlyList<ChatConversationDto>>.Success(result);
     }
@@ -820,18 +842,55 @@ internal sealed class EfChatRepository(
     {
         var membership = entity.Members.FirstOrDefault(member =>
             member.TenantId == actor.TenantId && member.ObjectId == actor.ObjectId && member.IsActive);
-        var latest = await db.Set<ChatMessageEntity>()
-            .Where(message => message.ConversationId == entity.Id)
-            .Select(message => (long?)message.Sequence)
-            .MaxAsync(cancellationToken) ?? 0;
-        return new ChatConversationDto(
+        var latestMessage = await LatestMessageAsync(entity.Id, cancellationToken);
+        var unreadCount = membership is null
+            ? 0
+            : await db.Set<ChatMessageEntity>().CountAsync(message =>
+                message.ConversationId == entity.Id
+                && message.Sequence > membership.LastReadSequence
+                && message.DeletedAt == null,
+                cancellationToken);
+        return ToConversationDto(entity, membership, latestMessage, unreadCount);
+    }
+
+    private async Task<ChatMessageEntity?> LatestMessageAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken) =>
+        await db.Set<ChatMessageEntity>()
+            .AsNoTracking()
+            .Include(message => message.Attachments)
+            .Where(message => message.ConversationId == conversationId
+                && !db.Set<ChatMessageEntity>().Any(newer =>
+                    newer.ConversationId == message.ConversationId
+                    && newer.Sequence > message.Sequence))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    private static ChatConversationDto ToConversationDto(
+        ChatConversationEntity entity,
+        ChatConversationMemberEntity? membership,
+        ChatMessageEntity? latestMessage,
+        long unreadCount,
+        IReadOnlyList<ChatConversationMemberEntity>? participantMembers = null) =>
+        new(
             entity.Id,
             entity.ConversationType,
             entity.Title,
             membership?.MembershipRole ?? ChatMembershipRole.Member,
             membership?.LastReadSequence ?? 0,
-            latest);
-    }
+            latestMessage?.Sequence ?? 0,
+            unreadCount,
+            latestMessage is null ? null : ToLastMessageDto(latestMessage),
+            (participantMembers ?? entity.Members.Where(member => member.IsActive))
+                .Where(member => member.IsActive)
+                .OrderBy(member => member.DisplayNameSnapshot)
+                .ThenBy(member => member.TenantId)
+                .ThenBy(member => member.ObjectId)
+                .Select(member => new ChatConversationParticipantDto(
+                    member.TenantId,
+                    member.ObjectId,
+                    member.DisplayNameSnapshot,
+                    member.MembershipRole))
+                .ToArray());
 
     private static ChatConversationMemberEntity Member(
         Guid conversationId,
@@ -875,6 +934,20 @@ internal sealed class EfChatRepository(
             message.EditedAt,
             message.DeletedAt,
             message.RowVersion,
+            message.DeletedAt is null
+                ? message.Attachments.Select(attachment => attachment.Id).ToArray()
+                : []);
+
+    private static ChatConversationLastMessageDto ToLastMessageDto(ChatMessageEntity message) =>
+        new(
+            message.Id,
+            message.Sequence,
+            new ChatParticipant(message.SenderTenantId, message.SenderObjectId),
+            message.SenderDisplayNameSnapshot,
+            message.DeletedAt is null ? message.Body : null,
+            message.CreatedAt,
+            message.EditedAt,
+            message.DeletedAt,
             message.DeletedAt is null
                 ? message.Attachments.Select(attachment => attachment.Id).ToArray()
                 : []);

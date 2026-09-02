@@ -81,3 +81,21 @@ Use this checklist for every implementation PR. Mark non-applicable items explic
 - [ ] Negative tests cover unauthorized role, wrong Department, malformed input, stale version, duplicate operation, and unavailable dependency.
 - [ ] Full required verification commands pass.
 - [ ] Diff contains no generated build output, temporary database/spool files, debug bypasses, or unrelated changes.
+
+## 2026-09-02 — Staff directory and Chat frontend handoff review
+
+This is the scoped review for the staff-directory and Chat contract changes
+above. Authentication implementation and provider integration are owned by the
+separate authentication layer and were not changed here.
+
+- [x] Change stays within the existing Chat module and Internal Host boundary; no schema migration or new package was added.
+- [x] Staff lookup uses a dedicated query contract, active-row filtering, bounded paging, escaped case-insensitive search, and a minimized DTO containing only tenant ID, object ID, and display name.
+- [x] Staff lookup and Chat routes use the existing `Chat.Use` capability; actor, role, membership, sender, timestamps, and sequences remain server-derived.
+- [x] Chat conversation responses now include active participant display names, unread count, latest sequence, and a safe last-message/tombstone preview.
+- [x] Existing no-store Problem Details, dependency fail-closed behavior, and Chat membership authorization remain in place.
+- [x] Negative coverage includes unauthenticated `401`, invalid-actor `403`, missing conversation `404`, unavailable persistence/directory `503`, and bounded query validation.
+- [x] PostgreSQL coverage exercises active staff search, Direct/Group member snapshots, unread counts, last-message projection, and read-cursor behavior.
+- [x] Release build, focused functional tests, full Internal solution tests, and diff whitespace checks pass.
+- [N/A] Authentication implementation, token/session transport, and provider claim mapping — owned by the separate authentication developer.
+- [N/A] Website submission spool/provider verification — unrelated to this Chat contract slice; the known macOS spool limitation remains documented in the work log.
+- [ ] Deployment, frontend wiring, and production provider/IAM evidence — external handoff work remaining after this backend slice.

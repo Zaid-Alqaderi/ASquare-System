@@ -46,7 +46,11 @@ contract; an unset root path remains fail-closed.
 
 REST is the source of truth:
 
-- list conversations and unread counts;
+- search active staff with `GET /api/internal/v1/staff?search=&page=1&pageSize=25`
+  for Direct/Group member selection; the response exposes only tenant ID,
+  object ID, and display name;
+- list conversations and unread counts, including active participant display
+  names and the last-message sequence preview;
 - create/get a Direct or Group conversation;
 - add/remove members and transfer ownership (Group only);
 - page messages, send/edit/soft-remove messages, mark read;

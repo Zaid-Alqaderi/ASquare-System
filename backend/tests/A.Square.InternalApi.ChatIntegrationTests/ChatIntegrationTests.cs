@@ -1,3 +1,4 @@
+using A.Square.InternalApi.Authorization;
 using A.Square.InternalApi.Modules.Chat.Application;
 using A.Square.InternalApi.Modules.Chat.Domain;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +32,55 @@ public sealed class ChatIntegrationTests(ChatPostgreSqlFixture fixture)
         Assert.True(second.Succeeded);
         Assert.Equal(first.Value!.Id, second.Value!.Id);
         Assert.Equal(ChatConversationType.Direct, first.Value.Type);
+        Assert.Equal(2, first.Value.Participants.Count);
+        Assert.Contains(first.Value.Participants, participant => participant.DisplayName == "Alice");
+        Assert.Contains(first.Value.Participants, participant => participant.DisplayName == "Bob");
+        Assert.Null(first.Value.LastMessage);
+        Assert.Equal(0, first.Value.UnreadCount);
+    }
+
+    [Fact]
+    public async Task Staff_directory_query_returns_only_active_case_insensitive_matches()
+    {
+        var provider = await fixture.CreateScopeAsync();
+        await using var _ = provider;
+        using var scope = provider.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IStaffDirectoryStore>();
+        var query = scope.ServiceProvider.GetRequiredService<IStaffDirectoryQuery>();
+        var observedAt = DateTimeOffset.UtcNow;
+        var active = StaffDirectoryEntry.TryCreate(
+            TenantA,
+            ObjectA,
+            "Alice",
+            BusinessRole.Employee,
+            [],
+            out var activeEntry);
+        var inactive = StaffDirectoryEntry.TryCreate(
+            TenantB,
+            ObjectB,
+            "Alicia",
+            BusinessRole.Employee,
+            [],
+            out var inactiveEntry);
+
+        Assert.True(active);
+        Assert.True(inactive);
+        await store.UpsertAsync(activeEntry!, observedAt, CancellationToken.None);
+        await store.UpsertAsync(inactiveEntry!, observedAt, CancellationToken.None);
+        await store.DeactivateMissingAsync(
+            new HashSet<(Guid TenantId, Guid ObjectId)> { (TenantA, ObjectA) },
+            observedAt,
+            CancellationToken.None);
+
+        var result = await query.SearchAsync(
+            new StaffDirectorySearchQuery("ALI", 1, 25),
+            CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(1, result.Value!.TotalCount);
+        Assert.Equal("Alice", result.Value.Items.Single().DisplayName);
+        Assert.Equal(TenantA, result.Value.Items.Single().TenantId);
+        Assert.Equal(ObjectA, result.Value.Items.Single().ObjectId);
     }
 
     [Fact]
@@ -72,6 +122,14 @@ public sealed class ChatIntegrationTests(ChatPostgreSqlFixture fixture)
         Assert.Equal(1, first.Value.Sequence);
         Assert.Equal(2, second.Value!.Sequence);
 
+        var listedBeforeRead = await repository.ListForMemberAsync(actor, CancellationToken.None);
+        var listedConversation = listedBeforeRead.Value!.Single();
+        Assert.Equal(2, listedConversation.UnreadCount);
+        Assert.Equal("world", listedConversation.LastMessage!.Body);
+        Assert.Equal(2, listedConversation.LastMessage.Sequence);
+        Assert.Equal("Bob", listedConversation.Participants.Single(participant =>
+            participant.ObjectId == ObjectB).DisplayName);
+
         var history = await repository.ListMessagesAsync(actor, conversation.Id, null, 100, CancellationToken.None);
         Assert.Equal([1L, 2L], history.Value!.Select(message => message.Sequence));
         var recovered = await repository.ListMessagesAsync(actor, conversation.Id, null, 1, 100, CancellationToken.None);
@@ -91,6 +149,7 @@ public sealed class ChatIntegrationTests(ChatPostgreSqlFixture fixture)
             CancellationToken.None)).Succeeded);
         var listed = await repository.ListForMemberAsync(actor, CancellationToken.None);
         Assert.Equal(1, listed.Value!.Single().LastReadSequence);
+        Assert.Equal(1, listed.Value!.Single().UnreadCount);
     }
 
     [Fact]
@@ -130,6 +189,9 @@ public sealed class ChatIntegrationTests(ChatPostgreSqlFixture fixture)
             CancellationToken.None)).Value!;
 
         Assert.Equal(ChatMembershipRole.Owner, group.MembershipRole);
+        Assert.Equal(
+            ["Alice", "Bob"],
+            group.Participants.Select(participant => participant.DisplayName).ToArray());
         Assert.True((await repository.AddMemberAsync(
             actor,
             group.Id,

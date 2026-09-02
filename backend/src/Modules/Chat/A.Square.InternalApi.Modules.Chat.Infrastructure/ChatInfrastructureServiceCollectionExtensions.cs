@@ -26,6 +26,7 @@ public static class ChatInfrastructureServiceCollectionExtensions
         }
         services.TryAddScoped<IStaffDirectoryStore, EfStaffDirectory>();
         services.TryAddScoped<IStaffDirectory>(sp => sp.GetRequiredService<IStaffDirectoryStore>());
+        services.TryAddScoped<IStaffDirectoryQuery, EfStaffDirectoryQuery>();
         services.TryAddScoped<IStaffDirectorySynchronizer, StaffDirectorySynchronizer>();
         services.TryAddSingleton<IStaffDirectorySource, UnavailableStaffDirectorySource>();
         services.AddHostedService<StaffDirectorySynchronizationHostedService>();

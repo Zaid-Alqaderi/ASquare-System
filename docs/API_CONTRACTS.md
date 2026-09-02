@@ -14,9 +14,10 @@ in [WEBSITE_BACKEND_INTEGRATION.md](WEBSITE_BACKEND_INTEGRATION.md) are the only
 Website integration surfaces. The Internal Host exposes its own `/api/internal/v1`
 facade and must call the Website management routes under
 `/api/internal-integration/v1` for content, careers, and services; it must not
-copy Website entities or write a local substitute. Submission inbox/file and
-workflow routes remain reserved until the Website publishes that separate
-contract.
+copy Website entities or write a local substitute. The protected submission
+inbox/file and workflow routes are implemented through the versioned Website
+management contract and exposed by the Internal facade; they remain fail
+closed when the Website/provider readiness gates are unavailable.
 
 ## Common protocol rules
 
@@ -141,7 +142,7 @@ Transition shape:
 }
 ```
 
-## Service request inbox (reserved until Website inbox API exists)
+## Service request inbox
 
 Read routes require a CEO or Administration Committee actor. Transition routes
 require `ServiceRequest.Manage` and therefore CEO only.
@@ -152,6 +153,36 @@ require `ServiceRequest.Manage` and therefore CEO only.
 | `GET /api/v1/service-requests/{id}` | Same | Normalized detail, history, attachment metadata |
 | `GET /api/v1/service-requests/{id}/attachments/{attachmentId}` | Same + download authority | Audited mediated Clean stream |
 | `POST /api/internal/v1/service-requests/{id}/transitions` | `ServiceRequest.Manage` (CEO only) | Proxies the canonical Website Backend status/history transition |
+
+## Staff directory
+
+| Method and route | Capability | Behavior |
+| --- | --- | --- |
+| `GET /api/internal/v1/staff?search=&page=1&pageSize=25` | `Chat.Use` | Returns active staff identities for Direct/Group member selection |
+
+The response is a bounded page:
+
+```json
+{
+  "items": [
+    {
+      "tenantId": "00000000-0000-0000-0000-000000000000",
+      "objectId": "00000000-0000-0000-0000-000000000000",
+      "displayName": "Example User"
+    }
+  ],
+  "page": 1,
+  "pageSize": 25,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+`search` is an optional case-insensitive display-name search, limited to 100
+characters. `page` starts at 1 and `pageSize` is limited to 100. Only active
+directory rows are returned, and the endpoint exposes no roles, Department
+scope, committee flag, provider claims, or storage data. An unavailable
+directory returns `503` with `ASQ-STAFF-DIRECTORY-UNAVAILABLE`.
 
 ## Chat REST API
 
@@ -176,9 +207,15 @@ Send shape:
 ```json
 {
   "clientMessageId": "00000000-0000-4000-8000-000000000000",
-  "body": "Message text"
+  "body": "Message text",
+  "attachmentIds": []
 }
 ```
+
+Conversation list/create responses include `unreadCount`, a nullable
+`lastMessage` sequence preview, and active `participants` with tenant ID,
+object ID, display name, and membership role. A deleted last message is
+represented as a tombstone with a null body and no attachment IDs.
 
 History uses keyset pagination:
 

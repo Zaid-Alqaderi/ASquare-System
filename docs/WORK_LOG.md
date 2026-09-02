@@ -992,3 +992,57 @@ submissions, services, service requests, and chat scope.
 - Website locked restore/build passed, and `git status -- backend` is clean:
   no Website backend files were changed. `git diff --check` passed in both
   repositories.
+
+## 2026-09-02 — Chat frontend contract handoff
+
+- Status: Complete for the backend-facing staff and Chat contracts; authentication implementation and deployment remain owned outside this slice.
+- Branch: `ghaith`
+- Commits: `Uncommitted` at review time
+- Agent/task: Codex
+
+### Objective
+
+Make the Internal Chat backend consumable by the frontend under implementation
+by exposing active staff selection data, completing conversation-list fields,
+and documenting and testing the resulting contract.
+
+### Changes
+
+- Added protected `GET /api/internal/v1/staff` with bounded, exact-query
+  validation, escaped case-insensitive display-name search, active-row
+  filtering, deterministic paging, and a minimized tenant/object/display-name
+  response.
+- Registered a PostgreSQL-backed staff query and a fail-closed `503` fallback
+  when Internal persistence is not configured.
+- Extended `ChatConversationDto` with `unreadCount`, a nullable last-message
+  sequence preview, and active participant display names/roles. Unread counts
+  exclude soft-deleted messages; deleted last messages remain tombstones.
+- Updated API and Chat contracts, completed the scoped code-review checklist,
+  and left authentication implementation/provider integration unchanged at the
+  user’s direction. No schema migration was required.
+- Added functional boundary coverage and PostgreSQL coverage for staff search,
+  Direct/Group member snapshots, conversation DTO shape, and 401/403/404/503
+  behavior.
+
+### Verification
+
+- `dotnet test backend/A.Square.InternalApi.slnx --configuration Release --no-restore --logger 'console;verbosity=minimal'` — Passed, 162/162: Architecture 7, Authorization 31, Website integration 6, Chat PostgreSQL 6, Functional 112.
+- `dotnet format backend/A.Square.InternalApi.slnx --no-restore --verify-no-changes` — Passed.
+- `git diff --check` — Passed.
+- PostgreSQL/Testcontainers ran successfully on macOS for the Chat slice. The known Website submission spool limitation was not exercised or changed by this work.
+
+### Decisions and deviations
+
+- Authentication is explicitly out of scope for this handoff. The existing
+  provider-neutral authentication seam and test authentication remain intact;
+  no token, session, claim, or gateway-header work was added.
+- The staff endpoint exposes only identity fields needed for member selection;
+  roles, Department scope, committee flags, provider claims, and storage data
+  remain private.
+
+### Remaining work
+
+- Frontend wiring against the documented routes and final authentication-layer
+  transport.
+- Deployment/IAM/provider evidence and the previously documented Website
+  spool limitation remain outside this backend contract slice.

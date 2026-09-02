@@ -41,7 +41,7 @@ public sealed class ChatPostgreSqlFixture : IAsyncLifetime
             var db = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
             await db.Database.MigrateAsync();
             await db.Database.ExecuteSqlRawAsync(
-                "DELETE FROM chat_attachments; DELETE FROM chat_message_events; DELETE FROM chat_messages; DELETE FROM chat_conversation_members; DELETE FROM chat_conversations;");
+                "DELETE FROM chat_attachments; DELETE FROM chat_message_events; DELETE FROM chat_messages; DELETE FROM chat_conversation_members; DELETE FROM chat_conversations; DELETE FROM staff_directory_entries;");
         }
 
         return provider;
