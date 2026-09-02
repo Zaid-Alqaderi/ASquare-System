@@ -1017,7 +1017,7 @@ and documenting and testing the resulting contract.
 - Extended `ChatConversationDto` with `unreadCount`, a nullable last-message
   sequence preview, and active participant display names/roles. Unread counts
   exclude soft-deleted messages; deleted last messages remain tombstones.
-- Updated API and Chat contracts, completed the scoped code-review checklist,
+- Updated API, Chat, and portal contracts, completed the scoped code-review checklist,
   and left authentication implementation/provider integration unchanged at the
   user’s direction. No schema migration was required.
 - Added functional boundary coverage and PostgreSQL coverage for staff search,

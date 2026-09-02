@@ -62,9 +62,9 @@ successful commit. Delivery uses server-derived normalized tenant/object user
 audiences built from active conversation membership; client-supplied group
 membership is never sufficient to receive an event. Removed/deactivated
 members are excluded from subsequent fan-out, and clients recover missed events
-through REST history. The
-independent portal at `/internal` uses this endpoint with session credentials
-and never stores bearer tokens.
+through REST history. The independent portal at `/internal` uses the
+authenticated transport supplied by the separate authentication layer; Chat
+does not accept client-supplied actor fields or arbitrary identity headers.
 
 ## Privacy, limits, and deployment
 
