@@ -1,21 +1,366 @@
-import { Badge, DepartmentDot, Panel } from '@/components/ui';
-import { departments } from '@/lib/constants';
-import { expenses, meetings, projects, tasks, users, vendors } from '@/services/mock-data';
-import { CalendarPage } from './CalendarPage';
-import { WebsiteManagement } from './WebsiteManagement';
-const friendly:Record<string,string>={marketing:'Marketing Department',it:'IT Department',events:'Event Planning Department'};
-const t=(status:string)=>status==='Delayed'?'red':status==='Done'||status==='Completed'||status==='Paid'||status==='Active'||status==='In Progress'?'teal':status==='High'?'red':status==='Medium'?'amber':'slate';
-export function FeaturePage({page}:{page:string}){
- if(['marketing','it','events'].includes(page)){const d=departments.find(x=>x.id===page)!; return <div className="space-y-6"><div className="card border-t-4 p-6" style={{borderTopColor:d.color}}><p className="text-sm text-slate-500">{d.description}</p><div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4"><Stat label="Team members" value={page==='events'?'12':'9'}/><Stat label="Active tasks" value={page==='marketing'?'17':'14'}/><Stat label="Projects" value={page==='it'?'8':'7'}/><Stat label="Meetings this week" value="3"/></div></div><div className="grid gap-6 xl:grid-cols-2"><TaskTable rows={tasks.filter(x=>x.department===page)}/><Panel title="Department team" sub="People currently assigned to this department"><div className="divide-y divide-slate-100 px-5">{users.filter(x=>x.department===page).map(u=><div className="flex items-center justify-between py-3" key={u.id}><div><p className="font-medium">{u.name}</p><p className="text-xs text-slate-400">{u.title}</p></div><span className="text-xs font-medium text-brand-600">{u.points} pts</span></div>)}</div></Panel></div></div>}
- if(page==='tasks')return <TaskTable rows={tasks} full/>;
- if(page==='projects')return <Panel title="All projects" sub="Track delivery, ownership and project health"><div className="grid gap-4 p-5 md:grid-cols-2">{projects.map(p=><div className="rounded-lg border border-slate-200 p-4" key={p.id}><div className="flex justify-between"><div><p className="font-semibold">{p.name}</p><p className="mt-1 text-xs text-slate-400"><DepartmentDot id={p.department}/>{p.manager}</p></div><Badge tone={t(p.status) as never}>{p.status}</Badge></div><div className="mt-5"><div className="mb-1.5 flex justify-between text-xs text-slate-500"><span>Progress</span><span>{p.progress}%</span></div><div className="h-2 rounded bg-slate-100"><div className="h-2 rounded bg-brand-500" style={{width:p.progress+'%'}}/></div></div><div className="mt-4 flex justify-between text-xs text-slate-400"><span>{p.team} team members</span><span>Due {p.deadline}</span></div></div>)}</div></Panel>;
- if(page==='calendar')return <CalendarPage/>;
- if(page==='meetings')return <Panel title="Meetings" sub="Company meetings and important dates"><div className="p-5"><div className="mb-5 flex gap-2"><button className="rounded-lg bg-brand-700 px-3 py-2 text-xs font-semibold text-white">All</button><button className="rounded-lg border px-3 py-2 text-xs">Upcoming</button><button className="rounded-lg border px-3 py-2 text-xs">Completed</button></div>{meetings.map(m=><div key={m.id} className="mb-3 flex flex-wrap items-center gap-4 rounded-lg border border-slate-100 p-4"><div className="w-20 text-sm font-semibold text-brand-700">{m.date}</div><div className="min-w-[220px] flex-1"><p className="font-medium">{m.title}</p><p className="mt-1 text-xs text-slate-400">{m.type} · {m.time} · {m.attendees} participants</p></div><span className="text-xs text-slate-500"><DepartmentDot id={m.department}/>{friendly[m.department]}</span><Badge tone={t(m.status) as never}>{m.status}</Badge></div>)}</div></Panel>;
- if(page==='website-management')return <WebsiteManagement/>;
- if(page==='employees'||page==='monitoring')return <Panel title={page==='monitoring'?'Team performance monitor':'People directory'} sub={page==='monitoring'?'Visible to Management and Administrators':'Employees, managers and freelance collaborators'}><div className="overflow-x-auto"><table className="w-full min-w-[720px]"><thead className="table-head"><tr><th className="px-5 py-3">Employee</th><th>Department</th><th>Role</th><th>Points</th><th>{page==='monitoring'?'Performance':'Availability'}</th></tr></thead><tbody>{users.map(u=><tr className="border-b border-slate-50" key={u.id}><td className="px-5 py-4"><p className="font-medium">{u.name}</p><p className="text-xs text-slate-400">{u.email}</p></td><td><DepartmentDot id={u.department}/>{friendly[u.department].replace(' Department','')}</td><td className="text-slate-500">{u.title}</td><td className="font-semibold text-brand-700">{u.points}</td><td>{u.leave?<Badge tone="amber">On leave</Badge>:<Badge tone="teal">Active</Badge>}</td></tr>)}</tbody></table></div></Panel>;
- if(page==='vendors')return <Panel title="Vendors directory" sub="Event Planning partners and service providers"><div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-3">{vendors.map(v=><div className="rounded-lg border border-slate-200 p-4" key={v.id}><div className="flex justify-between"><p className="font-semibold">{v.name}</p><Badge tone="teal">{v.status}</Badge></div><p className="mt-2 text-xs text-brand-700">{v.category}</p><div className="mt-4 space-y-1 text-xs text-slate-500"><p>{v.contact}</p><p>{v.phone}</p><p>{v.location}</p></div></div>)}</div></Panel>;
- if(page==='budget')return <div className="space-y-6"><div className="grid gap-4 sm:grid-cols-3"><Stat label="Total budget" value="$176,000"/><Stat label="Used budget" value="$107,600"/><Stat label="Remaining" value="$68,400"/></div><Panel title="Expenses" sub="Planned and actual company spending"><div className="divide-y divide-slate-100">{expenses.map(x=><div className="flex items-center justify-between px-5 py-4" key={x.id}><div><p className="font-medium">{x.title}</p><p className="mt-1 text-xs text-slate-400"><DepartmentDot id={x.department}/>{x.category} · {x.date}</p></div><div className="flex items-center gap-5"><b>${x.amount.toLocaleString()}</b><Badge tone={t(x.status) as never}>{x.status}</Badge></div></div>)}</div></Panel></div>;
- return <Panel title={page==='files'?'Files Repository':page==='content'?'Website Content':page==='careers'?'Careers & applications':'Services'} sub="This area is ready for mock workflows, filters and future API integration"><div className="p-8 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-brand-50 text-xl text-brand-700">⌘</div><h3 className="mt-4 font-semibold">{page==='files'?'Organize company knowledge':'Manage this workspace area'}</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">Use the create action to add a record. The module follows the same service-ready architecture used throughout A Square.</p></div></Panel>;
+import { Badge, DepartmentDot, Panel } from "@/shared/components/ui";
+import { departments } from "@/shared/config/departments.config";
+import {
+  expenses,
+  meetings,
+  projects,
+  tasks,
+  users,
+  vendors,
+} from "@/shared/data/mock-data";
+import { CalendarPage } from "./CalendarPage";
+import { WebsiteManagement } from "./WebsiteManagement";
+const friendly: Record<string, string> = {
+  marketing: "Marketing Department",
+  it: "IT Department",
+  events: "Event Planning Department",
+};
+const t = (status: string) =>
+  status === "Delayed"
+    ? "red"
+    : status === "Done" ||
+        status === "Completed" ||
+        status === "Paid" ||
+        status === "Active" ||
+        status === "In Progress"
+      ? "teal"
+      : status === "High"
+        ? "red"
+        : status === "Medium"
+          ? "amber"
+          : "slate";
+export function FeaturePage({ page }: { page: string }) {
+  if (["marketing", "it", "events"].includes(page)) {
+    const d = departments.find((x) => x.id === page)!;
+    return (
+      <div className="space-y-6">
+        <div
+          className="card border-t-4 p-6"
+          style={{ borderTopColor: d.color }}
+        >
+          <p className="text-sm text-slate-500">{d.description}</p>
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Stat label="Team members" value={page === "events" ? "12" : "9"} />
+            <Stat
+              label="Active tasks"
+              value={page === "marketing" ? "17" : "14"}
+            />
+            <Stat label="Projects" value={page === "it" ? "8" : "7"} />
+            <Stat label="Meetings this week" value="3" />
+          </div>
+        </div>
+        <div className="grid gap-6 xl:grid-cols-2">
+          <TaskTable rows={tasks.filter((x) => x.department === page)} />
+          <Panel
+            title="Department team"
+            sub="People currently assigned to this department"
+          >
+            <div className="divide-y divide-slate-100 px-5">
+              {users
+                .filter((x) => x.department === page)
+                .map((u) => (
+                  <div
+                    className="flex items-center justify-between py-3"
+                    key={u.id}
+                  >
+                    <div>
+                      <p className="font-medium">{u.name}</p>
+                      <p className="text-xs text-slate-400">{u.title}</p>
+                    </div>
+                    <span className="text-xs font-medium text-brand-600">
+                      {u.points} pts
+                    </span>
+                  </div>
+                ))}
+            </div>
+          </Panel>
+        </div>
+      </div>
+    );
+  }
+  if (page === "tasks") return <TaskTable rows={tasks} full />;
+  if (page === "projects")
+    return (
+      <Panel
+        title="All projects"
+        sub="Track delivery, ownership and project health"
+      >
+        <div className="grid gap-4 p-5 md:grid-cols-2">
+          {projects.map((p) => (
+            <div className="rounded-lg border border-slate-200 p-4" key={p.id}>
+              <div className="flex justify-between">
+                <div>
+                  <p className="font-semibold">{p.name}</p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    <DepartmentDot id={p.department} />
+                    {p.manager}
+                  </p>
+                </div>
+                <Badge tone={t(p.status) as never}>{p.status}</Badge>
+              </div>
+              <div className="mt-5">
+                <div className="mb-1.5 flex justify-between text-xs text-slate-500">
+                  <span>Progress</span>
+                  <span>{p.progress}%</span>
+                </div>
+                <div className="h-2 rounded bg-slate-100">
+                  <div
+                    className="h-2 rounded bg-brand-500"
+                    style={{ width: p.progress + "%" }}
+                  />
+                </div>
+              </div>
+              <div className="mt-4 flex justify-between text-xs text-slate-400">
+                <span>{p.team} team members</span>
+                <span>Due {p.deadline}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Panel>
+    );
+  if (page === "calendar") return <CalendarPage />;
+  if (page === "meetings")
+    return (
+      <Panel title="Meetings" sub="Company meetings and important dates">
+        <div className="p-5">
+          <div className="mb-5 flex gap-2">
+            <button className="rounded-lg bg-brand-700 px-3 py-2 text-xs font-semibold text-white">
+              All
+            </button>
+            <button className="rounded-lg border px-3 py-2 text-xs">
+              Upcoming
+            </button>
+            <button className="rounded-lg border px-3 py-2 text-xs">
+              Completed
+            </button>
+          </div>
+          {meetings.map((m) => (
+            <div
+              key={m.id}
+              className="mb-3 flex flex-wrap items-center gap-4 rounded-lg border border-slate-100 p-4"
+            >
+              <div className="w-20 text-sm font-semibold text-brand-700">
+                {m.date}
+              </div>
+              <div className="min-w-[220px] flex-1">
+                <p className="font-medium">{m.title}</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  {m.type} · {m.time} · {m.attendees} participants
+                </p>
+              </div>
+              <span className="text-xs text-slate-500">
+                <DepartmentDot id={m.department} />
+                {friendly[m.department]}
+              </span>
+              <Badge tone={t(m.status) as never}>{m.status}</Badge>
+            </div>
+          ))}
+        </div>
+      </Panel>
+    );
+  if (page === "website-management") return <WebsiteManagement />;
+  if (page === "employees" || page === "monitoring")
+    return (
+      <Panel
+        title={
+          page === "monitoring"
+            ? "Team performance monitor"
+            : "People directory"
+        }
+        sub={
+          page === "monitoring"
+            ? "Visible to Management and Administrators"
+            : "Employees, managers and freelance collaborators"
+        }
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px]">
+            <thead className="table-head">
+              <tr>
+                <th className="px-5 py-3">Employee</th>
+                <th>Department</th>
+                <th>Role</th>
+                <th>Points</th>
+                <th>
+                  {page === "monitoring" ? "Performance" : "Availability"}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr className="border-b border-slate-50" key={u.id}>
+                  <td className="px-5 py-4">
+                    <p className="font-medium">{u.name}</p>
+                    <p className="text-xs text-slate-400">{u.email}</p>
+                  </td>
+                  <td>
+                    <DepartmentDot id={u.department} />
+                    {friendly[u.department].replace(" Department", "")}
+                  </td>
+                  <td className="text-slate-500">{u.title}</td>
+                  <td className="font-semibold text-brand-700">{u.points}</td>
+                  <td>
+                    {u.leave ? (
+                      <Badge tone="amber">On leave</Badge>
+                    ) : (
+                      <Badge tone="teal">Active</Badge>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    );
+  if (page === "vendors")
+    return (
+      <Panel
+        title="Vendors directory"
+        sub="Event Planning partners and service providers"
+      >
+        <div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-3">
+          {vendors.map((v) => (
+            <div className="rounded-lg border border-slate-200 p-4" key={v.id}>
+              <div className="flex justify-between">
+                <p className="font-semibold">{v.name}</p>
+                <Badge tone="teal">{v.status}</Badge>
+              </div>
+              <p className="mt-2 text-xs text-brand-700">{v.category}</p>
+              <div className="mt-4 space-y-1 text-xs text-slate-500">
+                <p>{v.contact}</p>
+                <p>{v.phone}</p>
+                <p>{v.location}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Panel>
+    );
+  if (page === "budget")
+    return (
+      <div className="space-y-6">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Stat label="Total budget" value="$176,000" />
+          <Stat label="Used budget" value="$107,600" />
+          <Stat label="Remaining" value="$68,400" />
+        </div>
+        <Panel title="Expenses" sub="Planned and actual company spending">
+          <div className="divide-y divide-slate-100">
+            {expenses.map((x) => (
+              <div
+                className="flex items-center justify-between px-5 py-4"
+                key={x.id}
+              >
+                <div>
+                  <p className="font-medium">{x.title}</p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    <DepartmentDot id={x.department} />
+                    {x.category} · {x.date}
+                  </p>
+                </div>
+                <div className="flex items-center gap-5">
+                  <b>${x.amount.toLocaleString()}</b>
+                  <Badge tone={t(x.status) as never}>{x.status}</Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </div>
+    );
+  return (
+    <Panel
+      title={
+        page === "files"
+          ? "Files Repository"
+          : page === "content"
+            ? "Website Content"
+            : page === "careers"
+              ? "Careers & applications"
+              : "Services"
+      }
+      sub="This area is ready for mock workflows, filters and future API integration"
+    >
+      <div className="p-8 text-center">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-brand-50 text-xl text-brand-700">
+          ⌘
+        </div>
+        <h3 className="mt-4 font-semibold">
+          {page === "files"
+            ? "Organize company knowledge"
+            : "Manage this workspace area"}
+        </h3>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+          Use the create action to add a record. The module follows the same
+          service-ready architecture used throughout A Square.
+        </p>
+      </div>
+    </Panel>
+  );
 }
-function Stat({label,value}:{label:string;value:string}){return <div className="card p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-2xl font-semibold">{value}</p></div>}
-function TaskTable({rows,full=false}:{rows:typeof tasks;full?:boolean}){return <Panel title={full?'Task management':'Department tasks'} sub={full?'Filter and follow work across every department':undefined} action={<button className="text-xs font-semibold text-brand-600">Filter</button>}><div className="overflow-x-auto"><table className="w-full min-w-[720px]"><thead className="table-head"><tr><th className="px-5 py-3">Task</th><th>Department</th><th>Owner</th><th>Priority</th><th>Deadline</th><th>Status</th></tr></thead><tbody>{rows.map(x=><tr className="border-b border-slate-50 last:border-0" key={x.id}><td className="px-5 py-4"><p className="font-medium">{x.title}</p><p className="text-xs text-slate-400">{x.id} · {x.project}</p></td><td className="text-xs"><DepartmentDot id={x.department}/>{friendly[x.department].replace(' Department','')}</td><td>{x.assignee}</td><td><Badge tone={t(x.priority) as never}>{x.priority}</Badge></td><td className="text-xs text-slate-500">{x.deadline}</td><td><Badge tone={t(x.status) as never}>{x.status}</Badge></td></tr>)}</tbody></table></div></Panel>}
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="card p-4">
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className="mt-2 text-2xl font-semibold">{value}</p>
+    </div>
+  );
+}
+function TaskTable({
+  rows,
+  full = false,
+}: {
+  rows: typeof tasks;
+  full?: boolean;
+}) {
+  return (
+    <Panel
+      title={full ? "Task management" : "Department tasks"}
+      sub={full ? "Filter and follow work across every department" : undefined}
+      action={
+        <button className="text-xs font-semibold text-brand-600">Filter</button>
+      }
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px]">
+          <thead className="table-head">
+            <tr>
+              <th className="px-5 py-3">Task</th>
+              <th>Department</th>
+              <th>Owner</th>
+              <th>Priority</th>
+              <th>Deadline</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((x) => (
+              <tr className="border-b border-slate-50 last:border-0" key={x.id}>
+                <td className="px-5 py-4">
+                  <p className="font-medium">{x.title}</p>
+                  <p className="text-xs text-slate-400">
+                    {x.id} · {x.project}
+                  </p>
+                </td>
+                <td className="text-xs">
+                  <DepartmentDot id={x.department} />
+                  {friendly[x.department].replace(" Department", "")}
+                </td>
+                <td>{x.assignee}</td>
+                <td>
+                  <Badge tone={t(x.priority) as never}>{x.priority}</Badge>
+                </td>
+                <td className="text-xs text-slate-500">{x.deadline}</td>
+                <td>
+                  <Badge tone={t(x.status) as never}>{x.status}</Badge>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}

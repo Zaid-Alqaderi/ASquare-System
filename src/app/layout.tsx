@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import './globals.css';
+import "./globals.css"
+
 export const metadata: Metadata = { title:'A Square | Internal', description:'A Square company workspace' };
 export default function Layout({children}:{children:React.ReactNode}) {
   return (

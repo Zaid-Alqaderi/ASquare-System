@@ -1,3 +1,5 @@
-import { Workspace } from '@/features/dashboard/Workspace';
+import { Workspace } from "@/features/dashboard/Workspace";
 
-export default function Home(){ return <Workspace page="dashboard"/>; }
+export default function Home() {
+  return <Workspace page="dashboard" />;
+}
