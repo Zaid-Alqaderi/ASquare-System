@@ -12,11 +12,11 @@ export function Panel({
   sub?: string;
 }) {
   return (
-    <section className="card overflow-hidden">
+    <section className="overflow-hidden rounded-xl border border-asquare-border bg-asquare-panel shadow-card">
       <div className="flex items-center justify-between px-5 py-4">
         <div>
-          <h2 className="font-semibold text-slate-800">{title}</h2>
-          {sub && <p className="mt-1 text-xs text-slate-400">{sub}</p>}
+          <h2 className="font-semibold text-primary">{title}</h2>
+          {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
         </div>
         {action}
       </div>

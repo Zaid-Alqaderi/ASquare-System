@@ -8,12 +8,12 @@ export function Badge({
   tone?: "slate" | "teal" | "amber" | "red" | "violet" | "green";
 }) {
   const map = {
-    slate: "bg-slate-100 text-slate-600",
-    teal: "bg-brand-50 text-brand-700",
+    slate: "bg-asquare-muted text-muted",
+    teal: "bg-asquare-muted text-asquare-primary",
     amber: "bg-amber-50 text-amber-700",
-    red: "bg-red-50 text-red-700",
-    violet: "bg-violet-50 text-violet-700",
-    green: "bg-brand-50 text-brand-700",
+    red: "bg-asquare-destructive/10 text-asquare-destructive",
+    violet: "bg-asquare-muted text-asquare-accent",
+    green: "bg-asquare-success/10 text-asquare-success",
   };
   return (
     <span

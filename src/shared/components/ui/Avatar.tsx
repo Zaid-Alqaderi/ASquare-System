@@ -8,7 +8,7 @@ export function Avatar({
   return (
     <div
       title={name}
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-700"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-asquare-tertiary text-[11px] font-bold text-on-tertiary"
     >
       {initials ||
         name
