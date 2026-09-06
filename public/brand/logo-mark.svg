@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <path d="M8 20V8h12" stroke="currentColor" stroke-width="5" stroke-linecap="square"/>
+  <path d="M44 8h12v12" stroke="currentColor" stroke-width="5" stroke-linecap="square"/>
+  <path d="M56 44v12H44" stroke="currentColor" stroke-width="5" stroke-linecap="square"/>
+  <path d="M20 56H8V44" stroke="currentColor" stroke-width="5" stroke-linecap="square"/>
+</svg>

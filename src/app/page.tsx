@@ -1,5 +1,6 @@
-import { Workspace } from "@/features/dashboard";
+import { redirect } from "next/navigation";
+import { PAGE_HREFS } from "@/shared/config";
 
 export default function Home() {
-  return <Workspace page="dashboard" />;
+  redirect(PAGE_HREFS.dashboard);
 }

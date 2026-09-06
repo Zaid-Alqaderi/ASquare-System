@@ -13,7 +13,9 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
       <Sidebar />
       <main className="md:ml-64">
         <Topbar onClick={() => setSidebarOpen(!sidebarOpen)} />
-        <div className="mx-auto max-w-[1550px] p-4 md:p-8">{children}</div>
+        <div className="mx-auto max-w-[1550px] p-4 md:p-8 flex-1">
+          {children}
+        </div>
         <Footer />
       </main>
     </div>

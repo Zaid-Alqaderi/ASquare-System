@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BsFillMoonFill } from "react-icons/bs";
 import { ImSun } from "react-icons/im";
 import { Avatar, Badge, Panel } from "@/shared/components/ui";
-import { departments, roleLabel } from "@/shared/config";
+import { departments, PAGE_HREFS, roleLabel } from "@/shared/config";
 import {
   expenses,
   meetings,
@@ -66,16 +66,17 @@ function Metric({
   delta: string;
 }) {
   return (
-    <div className="card p-5">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
+    <div className="rounded-xl border border-asquare-border bg-asquare-panel shadow-card p-5">
+      <p className="text-xs font-medium text-muted">{label}</p>
       <div className="mt-3 flex items-end justify-between">
         <b className="text-2xl tracking-tight">{value}</b>
-        <span className="text-xs text-brand-600">{delta}</span>
+        <span className="text-xs text-asquare-primary">{delta}</span>
       </div>
     </div>
   );
 }
 export function Workspace({ page }: { page: string }) {
+  
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
@@ -121,13 +122,13 @@ export function Workspace({ page }: { page: string }) {
     <div
       className={
         theme === "dark"
-          ? "min-h-screen bg-slate-950 text-slate-100"
-          : "min-h-screen bg-sand text-slate-900"
+          ? "min-h-screen bg-asquare-bg text-primary"
+          : "min-h-screen bg-asquare-bg text-primary"
       }
     >
       <aside
         className={
-          "fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-white p-4 md:block " +
+          "fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-asquare-border bg-asquare-panel p-4 md:block " +
           (open ? "" : "")
         }
       >
@@ -139,7 +140,7 @@ export function Workspace({ page }: { page: string }) {
           />
           <div>
             <b className="text-sm tracking-wide">A SQUARE</b>
-            <p className="text-[10px] tracking-widest text-slate-400">
+            <p className="text-[10px] tracking-widest text-subtle">
               INTERNAL SYSTEM
             </p>
           </div>
@@ -150,24 +151,24 @@ export function Workspace({ page }: { page: string }) {
         >
           {nav.map(([section, items]) => (
             <div key={section}>
-              <p className="mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-700">
+              <p className="mb-1 px-3 text-[11px] font-semibold tracking-wider text-primary">
                 {section}
               </p>
               {items.map((item) => (
                 <Link
                   key={item}
-                  href={"/" + item}
+                  href={PAGE_HREFS[item]}
                   onClick={(event) => {
                     event.preventDefault();
                     window.sessionStorage.setItem(
                       "a-square-sidebar-scroll",
                       String(sidebarNavRef.current?.scrollTop ?? 0),
                     );
-                    router.push("/" + item);
+                    router.push(PAGE_HREFS[item]);
                   }}
-                  className={"nav-link " + (page === item ? "active" : "")}
+                  className={"flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition hover:bg-asquare-muted hover:text-primary " + (page === item ? "bg-asquare-muted text-primary" : "text-muted")}
                 >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center text-lg text-brand-700">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center text-lg text-asquare-primary">
                     <PageIcon page={item} />
                   </span>
                   {labels[item]}
@@ -188,7 +189,7 @@ export function Workspace({ page }: { page: string }) {
               <p className="truncate text-xs font-semibold">
                 Salsaabiel Derbas
               </p>
-              <p className="truncate text-[10px] text-slate-400">
+              <p className="truncate text-[10px] text-subtle">
                 {roleLabel.ADMIN} · Marketing
               </p>
             </div>
@@ -196,7 +197,7 @@ export function Workspace({ page }: { page: string }) {
         </div>
       </aside>
       <main className="md:ml-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-asquare-border bg-asquare-surface-elevated/95 px-4 backdrop-blur md:px-8">
           <button onClick={() => setOpen(!open)} className="md:hidden">
             ☰
           </button>
@@ -205,19 +206,19 @@ export function Workspace({ page }: { page: string }) {
               aria-label="Global search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-transparent bg-slate-100 py-2 pl-9 pr-3 text-sm outline-none transition-all duration-200 hover:-translate-y-px hover:border-brand-400 hover:bg-white hover:shadow-md focus:border-brand-300 focus:ring-2 focus:ring-brand-100"
+              className="w-full rounded-lg border border-transparent bg-asquare-muted py-2 pl-9 pr-3 text-sm outline-none transition-all duration-200 hover:-translate-y-px hover:border-asquare-border-strong hover:bg-asquare-panel hover:shadow-md focus:border-asquare-border-strong focus:ring-2 focus:ring-asquare-ring/40"
               placeholder="Search everything…"
             />
-            <span className="absolute left-3 top-2 text-slate-400">⌕</span>
+            <span className="absolute left-3 top-2 text-subtle">⌕</span>
             {results.length > 0 && (
-              <div className="absolute top-11 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+              <div className="absolute top-11 w-full overflow-hidden rounded-lg border border-asquare-border bg-asquare-panel shadow-lg">
                 {results.map((x) => (
                   <div
                     key={x.type + x.name}
-                    className="flex justify-between px-3 py-2.5 hover:bg-slate-50"
+                    className="flex justify-between px-3 py-2.5 hover:bg-asquare-muted"
                   >
                     <span>{x.name}</span>
-                    <span className="text-xs text-slate-400">{x.type}</span>
+                    <span className="text-xs text-subtle">{x.type}</span>
                   </div>
                 ))}
               </div>
@@ -227,7 +228,7 @@ export function Workspace({ page }: { page: string }) {
             <button
               type="button"
               onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-lg text-brand-700 transition hover:bg-slate-200"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-asquare-muted text-lg text-asquare-primary transition hover:bg-asquare-input"
               aria-label={
                 theme === "light"
                   ? "Switch to dark mode"
@@ -247,12 +248,12 @@ export function Workspace({ page }: { page: string }) {
         <div className="mx-auto max-w-[1550px] p-4 md:p-8">
           <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <div className="mb-2 text-xs font-medium text-slate-400">
+              <div className="mb-2 text-xs font-medium text-subtle">
                 A SQUARE / {title.toUpperCase()}
               </div>
               <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
             </div>
-            <button className="rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600">
+            <button className="rounded-lg bg-asquare-secondary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-asquare-primary-600">
               +{" "}
               {page === "tasks"
                 ? "New task"
@@ -289,14 +290,14 @@ function Dashboard() {
             </span>
           }
           action={
-            <button className="text-xs font-semibold text-brand-600">
+            <button className="text-xs font-semibold text-asquare-primary">
               View all →
             </button>
           }
         >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[620px]">
-              <thead className="table-head">
+              <thead className="border-b border-asquare-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted">
                 <tr>
                   <th className="px-5 py-3">Task</th>
                   <th>Owner</th>
@@ -308,17 +309,17 @@ function Dashboard() {
                 {tasks.slice(0, 4).map((t) => (
                   <tr
                     key={t.id}
-                    className="border-b border-slate-50 last:border-0"
+                    className="border-b border-asquare-border last:border-0"
                   >
                     <td className="px-5 py-3">
                       <p className="font-medium">{t.title}</p>
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-subtle">
                         <PageIcon page={t.department} className="mr-2 text-sm" />
                         {t.project}
                       </p>
                     </td>
-                    <td className="text-slate-600">{t.assignee}</td>
-                    <td className="text-xs text-slate-500">{t.deadline}</td>
+                    <td className="text-primary">{t.assignee}</td>
+                    <td className="text-xs text-muted">{t.deadline}</td>
                     <td>
                       <Badge tone={tone(t.status) as never}>{t.status}</Badge>
                     </td>
@@ -336,16 +337,16 @@ function Dashboard() {
             </span>
           }
           action={
-            <button className="flex items-center gap-1 text-xs font-semibold text-brand-600">
+            <button className="flex items-center gap-1 text-xs font-semibold text-asquare-primary">
               <PageIcon page="calendar" />
               Calendar →
             </button>
           }
         >
-          <div className="divide-y divide-slate-100 px-5">
+          <div className="divide-y divide-asquare-border px-5">
             {meetings.slice(0, 3).map((m) => (
               <div key={m.id} className="flex gap-3 py-4">
-                <div className="w-10 rounded-lg bg-brand-50 pt-1 text-center text-xs font-semibold text-brand-700">
+                <div className="w-10 rounded-lg bg-asquare-muted pt-1 text-center text-xs font-semibold text-asquare-primary">
                   <div className="text-[10px]">SEP</div>
                   <div className="text-base">
                     {m.date === "Today" ? "01" : "03"}
@@ -353,7 +354,7 @@ function Dashboard() {
                 </div>
                 <div>
                   <p className="font-medium">{m.title}</p>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-subtle">
                     {m.time} · {m.type}
                   </p>
                 </div>
@@ -365,35 +366,35 @@ function Dashboard() {
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">Department overview</h2>
-          <button className="text-xs font-semibold text-brand-600">
+          <button className="text-xs font-semibold text-asquare-primary">
             All departments →
           </button>
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
           {departments.map((d, i) => (
-            <div className="card p-5" key={d.id}>
+            <div className="rounded-xl border border-asquare-border bg-asquare-panel shadow-card p-5" key={d.id}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                     <PageIcon page={d.id} className="text-lg" />
                   <b>{d.name}</b>
                 </div>
-                <span className="text-xs text-slate-400">View →</span>
+                <span className="text-xs text-subtle">View →</span>
               </div>
-              <p className="mt-3 min-h-10 text-xs leading-5 text-slate-500">
+              <p className="mt-3 min-h-10 text-xs leading-5 text-muted">
                 {d.description}
               </p>
               <div className="mt-5 grid grid-cols-3 border-t pt-4 text-center">
                 <div>
                   <b>{[17, 14, 11][i]}</b>
-                  <p className="mt-1 text-[10px] text-slate-400">Tasks</p>
+                  <p className="mt-1 text-[10px] text-subtle">Tasks</p>
                 </div>
                 <div>
                   <b>{[7, 8, 9][i]}</b>
-                  <p className="mt-1 text-[10px] text-slate-400">Projects</p>
+                  <p className="mt-1 text-[10px] text-subtle">Projects</p>
                 </div>
                 <div>
                   <b>{[3, 2, 4][i]}</b>
-                  <p className="mt-1 text-[10px] text-slate-400">Meetings</p>
+                  <p className="mt-1 text-[10px] text-subtle">Meetings</p>
                 </div>
               </div>
             </div>

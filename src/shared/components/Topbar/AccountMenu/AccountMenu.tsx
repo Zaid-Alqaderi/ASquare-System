@@ -1,5 +1,5 @@
 import { MdKeyboardArrowDown } from "react-icons/md";
-import { UserAvatar } from "@/features/profiles/components";
+import { UserAvatar } from "@/shared/components/ui";
 import { roleLabel } from "@/shared/config";
 
 export function AccountMenu() {

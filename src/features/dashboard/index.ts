@@ -1,1 +1,3 @@
-export * from './components/Workspace';
+export * from "./components/FeaturePage";
+export * from "./components/WorkspacePage";
+

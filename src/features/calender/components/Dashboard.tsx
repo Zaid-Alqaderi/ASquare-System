@@ -20,14 +20,14 @@ export function Dashboard() {
         <Panel
           title="Tasks needing attention"
           action={
-            <button className="text-xs font-semibold text-brand-600">
+            <button className="text-xs font-semibold text-asquare-primary">
               View all →
             </button>
           }
         >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[620px]">
-              <thead className="table-head">
+              <thead className="border-b border-asquare-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted">
                 <tr>
                   <th className="px-5 py-3">Task</th>
                   <th>Owner</th>
@@ -39,17 +39,17 @@ export function Dashboard() {
                 {tasks.slice(0, 4).map((t) => (
                   <tr
                     key={t.id}
-                    className="border-b border-slate-50 last:border-0"
+                    className="border-b border-asquare-border last:border-0"
                   >
                     <td className="px-5 py-3">
                       <p className="font-medium">{t.title}</p>
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-subtle">
                         <DepartmentDot id={t.department} />
                         {t.project}
                       </p>
                     </td>
-                    <td className="text-slate-600">{t.assignee}</td>
-                    <td className="text-xs text-slate-500">{t.deadline}</td>
+                    <td className="text-primary">{t.assignee}</td>
+                    <td className="text-xs text-muted">{t.deadline}</td>
                     <td>
                       <Badge>{t.status}</Badge>
                     </td>
@@ -62,15 +62,15 @@ export function Dashboard() {
         <Panel
           title="Upcoming meetings"
           action={
-            <button className="text-xs font-semibold text-brand-600">
+            <button className="text-xs font-semibold text-asquare-primary">
               Calendar →
             </button>
           }
         >
-          <div className="divide-y divide-slate-100 px-5">
+          <div className="divide-y divide-asquare-border px-5">
             {meetings.slice(0, 3).map((m) => (
               <div key={m.id} className="flex gap-3 py-4">
-                <div className="w-10 rounded-lg bg-brand-50 pt-1 text-center text-xs font-semibold text-brand-700">
+                <div className="w-10 rounded-lg bg-asquare-muted pt-1 text-center text-xs font-semibold text-asquare-primary">
                   <div className="text-[10px]">SEP</div>
                   <div className="text-base">
                     {m.date === "Today" ? "01" : "03"}
@@ -78,7 +78,7 @@ export function Dashboard() {
                 </div>
                 <div>
                   <p className="font-medium">{m.title}</p>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-subtle">
                     {m.time} · {m.type}
                   </p>
                 </div>
@@ -90,13 +90,13 @@ export function Dashboard() {
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">Department overview</h2>
-          <button className="text-xs font-semibold text-brand-600">
+          <button className="text-xs font-semibold text-asquare-primary">
             All departments →
           </button>
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
           {departments.map((d, i) => (
-            <div className="card p-5" key={d.id}>
+            <div className="rounded-xl border border-asquare-border bg-asquare-panel p-5 shadow-card" key={d.id}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span
@@ -105,23 +105,23 @@ export function Dashboard() {
                   />
                   <b>{d.name}</b>
                 </div>
-                <span className="text-xs text-slate-400">View →</span>
+                <span className="text-xs text-subtle">View →</span>
               </div>
-              <p className="mt-3 min-h-10 text-xs leading-5 text-slate-500">
+              <p className="mt-3 min-h-10 text-xs leading-5 text-muted">
                 {d.description}
               </p>
               <div className="mt-5 grid grid-cols-3 border-t pt-4 text-center">
                 <div>
                   <b>{[17, 14, 11][i]}</b>
-                  <p className="mt-1 text-[10px] text-slate-400">Tasks</p>
+                  <p className="mt-1 text-[10px] text-subtle">Tasks</p>
                 </div>
                 <div>
                   <b>{[7, 8, 9][i]}</b>
-                  <p className="mt-1 text-[10px] text-slate-400">Projects</p>
+                  <p className="mt-1 text-[10px] text-subtle">Projects</p>
                 </div>
                 <div>
                   <b>{[3, 2, 4][i]}</b>
-                  <p className="mt-1 text-[10px] text-slate-400">Meetings</p>
+                  <p className="mt-1 text-[10px] text-subtle">Meetings</p>
                 </div>
               </div>
             </div>

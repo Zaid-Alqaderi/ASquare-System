@@ -87,7 +87,7 @@ const events: CalendarEvent[] = [
     department: "marketing",
     attendees: "Owner: Lina Ayyad",
     location: "Marketing workspace",
-    color: "bg-brand-500",
+    color: "bg-asquare-muted0",
   },
   {
     id: "MET-26",
@@ -122,21 +122,21 @@ export function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      <section className="overflow-hidden rounded-2xl border border-brand-100 bg-gradient-to-br from-brand-700 via-brand-600 to-violet-700 p-6 text-white shadow-lg shadow-brand-100 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl md:p-8">
+      <section className="overflow-hidden rounded-2xl border border-asquare-border bg-gradient-to-br from-asquare-secondary via-asquare-primary to-violet-700 p-6 text-on-primary shadow-lg shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl md:p-8">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div>
-            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-white/75">
+            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-on-primary/75">
               <FiCalendar /> Planning workspace
             </div>
             <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
               September 2026
             </h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/75">
+            <p className="mt-2 max-w-xl text-sm leading-6 text-on-primary/75">
               Stay on top of meetings, delivery dates, and event milestones from
               one clear calendar.
             </p>
           </div>
-          <button className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 shadow-sm transition hover:bg-brand-50">
+          <button className="inline-flex items-center gap-2 rounded-xl bg-asquare-panel px-4 py-2.5 text-sm font-semibold text-asquare-primary shadow-sm transition hover:bg-asquare-muted">
             <FiPlus /> Create event
           </button>
         </div>
@@ -171,13 +171,13 @@ export function CalendarPage() {
                 </IconButton>
                 <button
                   type="button"
-                  className="ml-1 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+                  className="ml-1 rounded-lg bg-asquare-muted px-3 py-2 text-xs font-semibold text-primary transition hover:bg-asquare-input"
                 >
                   Today
                 </button>
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <FiFilter className="text-brand-600" /> Filter by team
+              <div className="flex items-center gap-2 text-xs text-muted">
+                <FiFilter className="text-asquare-primary" /> Filter by team
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -187,7 +187,7 @@ export function CalendarPage() {
                     type="button"
                     key={department}
                     onClick={() => setActiveDepartment(department)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${activeDepartment === department ? "bg-brand-700 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-brand-50 hover:text-brand-700"}`}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${activeDepartment === department ? "bg-asquare-secondary text-on-primary shadow-sm" : "bg-asquare-muted text-primary hover:bg-asquare-muted hover:text-asquare-primary"}`}
                   >
                     {department === "all"
                       ? "All teams"
@@ -197,12 +197,12 @@ export function CalendarPage() {
               )}
             </div>
             <div className="overflow-x-auto">
-              <div className="min-w-[630px] overflow-hidden rounded-xl border border-slate-200">
-                <div className="grid grid-cols-7 bg-slate-50">
+              <div className="min-w-[630px] overflow-hidden rounded-xl border border-asquare-border">
+                <div className="grid grid-cols-7 bg-asquare-muted">
                   {weekDays.map((day) => (
                     <div
                       key={day}
-                      className="border-b border-r border-slate-200 px-2 py-3 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 last:border-r-0"
+                      className="border-b border-r border-asquare-border px-2 py-3 text-center text-[10px] font-bold uppercase tracking-wider text-subtle last:border-r-0"
                     >
                       {day}
                     </div>
@@ -221,7 +221,7 @@ export function CalendarPage() {
                 </div>
               </div>
             </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
               <Legend page="meetings" label="Meetings" />
               <Legend page="tasks" label="Deadlines" />
               <Legend page="events" label="Events" />
@@ -237,25 +237,25 @@ export function CalendarPage() {
               : "No scheduled items"
           }
         >
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-asquare-border">
             {selectedEvents.length ? (
               selectedEvents.map((event) => (
                 <article
                   key={event.id}
-                  className="p-5 transition hover:bg-slate-50"
+                  className="p-5 transition hover:bg-asquare-muted"
                 >
                   <div className="flex gap-3">
                     <PageIcon page={event.department} className="mt-1 text-lg" />
                     <div className="min-w-0">
-                      <p className="font-semibold text-slate-800">
+                      <p className="font-semibold text-primary">
                         {event.title}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-muted">
                         {event.type}
                       </p>
                     </div>
                   </div>
-                  <dl className="mt-5 space-y-3 pl-6 text-xs text-slate-600">
+                  <dl className="mt-5 space-y-3 pl-6 text-xs text-primary">
                     <Info icon={<FiClock />} text={event.time} />
                     <Info icon={<FiUsers />} text={event.attendees} />
                     <Info icon={<FiMapPin />} text={event.location} />
@@ -268,11 +268,11 @@ export function CalendarPage() {
               ))
             ) : (
               <div className="p-8 text-center">
-                <FiCalendar className="mx-auto text-2xl text-slate-300" />
-                <p className="mt-3 text-sm font-medium text-slate-600">
+                <FiCalendar className="mx-auto text-2xl text-subtle" />
+                <p className="mt-3 text-sm font-medium text-primary">
                   Nothing planned
                 </p>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-subtle">
                   Choose another date or create a new event.
                 </p>
               </div>
@@ -286,8 +286,8 @@ export function CalendarPage() {
 
 function Summary({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-white/10 p-3 backdrop-blur">
-      <p className="text-xs text-white/65">{label}</p>
+    <div className="rounded-xl bg-asquare-surface p-3 backdrop-blur">
+      <p className="text-xs text-on-primary/65">{label}</p>
       <p className="mt-1 text-xl font-semibold">{value}</p>
     </div>
   );
@@ -303,7 +303,7 @@ function IconButton({
     <button
       type="button"
       aria-label={label}
-      className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+      className="grid h-9 w-9 place-items-center rounded-lg border border-asquare-border text-primary transition hover:border-asquare-border-strong hover:bg-asquare-muted hover:text-asquare-primary"
     >
       {children}
     </button>
@@ -320,7 +320,7 @@ function Legend({ page, label }: { page: string; label: string }) {
 function Info({ icon, text }: { icon: ReactNode; text: string }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-slate-400">{icon}</span>
+      <span className="text-subtle">{icon}</span>
       <span>{text}</span>
     </div>
   );
@@ -344,10 +344,10 @@ function CalendarDay({
       type="button"
       disabled={!valid}
       onClick={() => onSelect(day)}
-      className={`min-h-24 border-b border-r border-slate-200 p-2.5 text-left transition last:border-r-0 ${!valid ? "bg-slate-50/60" : "hover:bg-brand-50/60"} ${selected ? "bg-brand-50 ring-2 ring-inset ring-brand-500" : ""}`}
+      className={`min-h-24 border-b border-r border-asquare-border p-2.5 text-left transition last:border-r-0 ${!valid ? "bg-asquare-muted/60" : "hover:bg-asquare-muted/60"} ${selected ? "bg-asquare-muted ring-2 ring-inset ring-asquare-ring" : ""}`}
     >
       <span
-        className={`grid h-7 w-7 place-items-center rounded-full text-xs font-semibold ${selected ? "bg-brand-700 text-white" : "text-slate-600"}`}
+        className={`grid h-7 w-7 place-items-center rounded-full text-xs font-semibold ${selected ? "bg-asquare-secondary text-on-primary" : "text-primary"}`}
       >
         {valid ? day : ""}
       </span>
@@ -356,14 +356,14 @@ function CalendarDay({
           {dayEvents.slice(0, 2).map((event) => (
             <span
               key={event.id}
-              className="flex items-center gap-1.5 truncate text-[10px] font-medium text-slate-600"
+              className="flex items-center gap-1.5 truncate text-[10px] font-medium text-primary"
             >
               <PageIcon page={event.department} className="text-sm" />
               {event.title}
             </span>
           ))}
           {dayEvents.length > 2 && (
-            <span className="text-[10px] font-semibold text-brand-700">
+            <span className="text-[10px] font-semibold text-asquare-primary">
               +{dayEvents.length - 2} more
             </span>
           )}

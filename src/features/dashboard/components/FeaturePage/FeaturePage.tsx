@@ -36,10 +36,10 @@ export function FeaturePage({ page }: { page: string }) {
     return (
       <div className="space-y-6">
         <div
-          className="card border-t-4 p-6"
+          className="rounded-xl border border-asquare-border bg-asquare-panel shadow-card border-t-4 p-6"
           style={{ borderTopColor: d.color }}
         >
-          <p className="text-sm text-slate-500">{d.description}</p>
+          <p className="text-sm text-muted">{d.description}</p>
           <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Stat label="Team members" value={page === "events" ? "12" : "9"} />
             <Stat
@@ -56,7 +56,7 @@ export function FeaturePage({ page }: { page: string }) {
             title={<PageTitle page="employees">Department team</PageTitle>}
             sub="People currently assigned to this department"
           >
-            <div className="divide-y divide-slate-100 px-5">
+            <div className="divide-y divide-asquare-border px-5">
               {users
                 .filter((x) => x.department === page)
                 .map((u) => (
@@ -66,9 +66,9 @@ export function FeaturePage({ page }: { page: string }) {
                   >
                     <div>
                       <p className="font-medium">{u.name}</p>
-                      <p className="text-xs text-slate-400">{u.title}</p>
+                      <p className="text-xs text-subtle">{u.title}</p>
                     </div>
-                    <span className="text-xs font-medium text-brand-600">
+                    <span className="text-xs font-medium text-asquare-primary">
                       {u.points} pts
                     </span>
                   </div>
@@ -88,11 +88,11 @@ export function FeaturePage({ page }: { page: string }) {
       >
         <div className="grid gap-4 p-5 md:grid-cols-2">
           {projects.map((p) => (
-            <div className="rounded-lg border border-slate-200 p-4" key={p.id}>
+            <div className="rounded-lg border border-asquare-border p-4" key={p.id}>
               <div className="flex justify-between">
                 <div>
                   <p className="font-semibold">{p.name}</p>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-subtle">
                     <PageIcon page={p.department} className="mr-2 text-sm" />
                     {p.manager}
                   </p>
@@ -100,18 +100,18 @@ export function FeaturePage({ page }: { page: string }) {
                 <Badge tone={t(p.status) as never}>{p.status}</Badge>
               </div>
               <div className="mt-5">
-                <div className="mb-1.5 flex justify-between text-xs text-slate-500">
+                <div className="mb-1.5 flex justify-between text-xs text-muted">
                   <span>Progress</span>
                   <span>{p.progress}%</span>
                 </div>
-                <div className="h-2 rounded bg-slate-100">
+                <div className="h-2 rounded bg-asquare-muted">
                   <div
-                    className="h-2 rounded bg-brand-500"
+                    className="h-2 rounded bg-asquare-muted0"
                     style={{ width: p.progress + "%" }}
                   />
                 </div>
               </div>
-              <div className="mt-4 flex justify-between text-xs text-slate-400">
+              <div className="mt-4 flex justify-between text-xs text-subtle">
                 <span>{p.team} team members</span>
                 <span>Due {p.deadline}</span>
               </div>
@@ -129,7 +129,7 @@ export function FeaturePage({ page }: { page: string }) {
       >
         <div className="p-5">
           <div className="mb-5 flex gap-2">
-            <button className="rounded-lg bg-brand-700 px-3 py-2 text-xs font-semibold text-white">
+            <button className="rounded-lg bg-asquare-secondary px-3 py-2 text-xs font-semibold text-on-primary">
               All
             </button>
             <button className="rounded-lg border px-3 py-2 text-xs">
@@ -142,18 +142,18 @@ export function FeaturePage({ page }: { page: string }) {
           {meetings.map((m) => (
             <div
               key={m.id}
-              className="mb-3 flex flex-wrap items-center gap-4 rounded-lg border border-slate-100 p-4"
+              className="mb-3 flex flex-wrap items-center gap-4 rounded-lg border border-asquare-border p-4"
             >
-              <div className="w-20 text-sm font-semibold text-brand-700">
+              <div className="w-20 text-sm font-semibold text-asquare-primary">
                 {m.date}
               </div>
               <div className="min-w-[220px] flex-1">
                 <p className="font-medium">{m.title}</p>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-subtle">
                   {m.type} · {m.time} · {m.attendees} participants
                 </p>
               </div>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-muted">
                 <PageIcon page={m.department} className="mr-2 text-sm" />
                 {friendly[m.department]}
               </span>
@@ -182,7 +182,7 @@ export function FeaturePage({ page }: { page: string }) {
       >
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px]">
-            <thead className="table-head">
+            <thead className="border-b border-asquare-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted">
               <tr>
                 <th className="px-5 py-3">Employee</th>
                 <th>Department</th>
@@ -195,17 +195,17 @@ export function FeaturePage({ page }: { page: string }) {
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr className="border-b border-slate-50" key={u.id}>
+                <tr className="border-b border-asquare-border" key={u.id}>
                   <td className="px-5 py-4">
                     <p className="font-medium">{u.name}</p>
-                    <p className="text-xs text-slate-400">{u.email}</p>
+                    <p className="text-xs text-subtle">{u.email}</p>
                   </td>
                   <td>
                     <PageIcon page={u.department} className="mr-2 text-sm" />
                     {friendly[u.department].replace(" Department", "")}
                   </td>
-                  <td className="text-slate-500">{u.title}</td>
-                  <td className="font-semibold text-brand-700">{u.points}</td>
+                  <td className="text-muted">{u.title}</td>
+                  <td className="font-semibold text-asquare-primary">{u.points}</td>
                   <td>
                     {u.leave ? (
                       <Badge tone="amber">On leave</Badge>
@@ -228,13 +228,13 @@ export function FeaturePage({ page }: { page: string }) {
       >
         <div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-3">
           {vendors.map((v) => (
-            <div className="rounded-lg border border-slate-200 p-4" key={v.id}>
+            <div className="rounded-lg border border-asquare-border p-4" key={v.id}>
               <div className="flex justify-between">
                 <p className="font-semibold">{v.name}</p>
                 <Badge tone="teal">{v.status}</Badge>
               </div>
-              <p className="mt-2 text-xs text-brand-700">{v.category}</p>
-              <div className="mt-4 space-y-1 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-asquare-primary">{v.category}</p>
+              <div className="mt-4 space-y-1 text-xs text-muted">
                 <p>{v.contact}</p>
                 <p>{v.phone}</p>
                 <p>{v.location}</p>
@@ -256,7 +256,7 @@ export function FeaturePage({ page }: { page: string }) {
           title={<PageTitle page="budget">Expenses</PageTitle>}
           sub="Planned and actual company spending"
         >
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-asquare-border">
             {expenses.map((x) => (
               <div
                 className="flex items-center justify-between px-5 py-4"
@@ -264,7 +264,7 @@ export function FeaturePage({ page }: { page: string }) {
               >
                 <div>
                   <p className="font-medium">{x.title}</p>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-subtle">
                     <PageIcon page={x.department} className="mr-2 text-sm" />
                     {x.category} · {x.date}
                   </p>
@@ -295,7 +295,7 @@ export function FeaturePage({ page }: { page: string }) {
       sub="This area is ready for mock workflows, filters and future API integration"
     >
       <div className="p-8 text-center">
-        <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-brand-50">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-asquare-muted">
           <PageIcon page={page} className="text-2xl" />
         </div>
         <h3 className="mt-4 font-semibold">
@@ -303,7 +303,7 @@ export function FeaturePage({ page }: { page: string }) {
             ? "Organize company knowledge"
             : "Manage this workspace area"}
         </h3>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
           Use the create action to add a record. The module follows the same
           service-ready architecture used throughout A Square.
         </p>
@@ -313,8 +313,8 @@ export function FeaturePage({ page }: { page: string }) {
 }
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="card p-4">
-      <p className="text-xs text-slate-500">{label}</p>
+    <div className="rounded-xl border border-asquare-border bg-asquare-panel shadow-card p-4">
+      <p className="text-xs text-muted">{label}</p>
       <p className="mt-2 text-2xl font-semibold">{value}</p>
     </div>
   );
@@ -331,12 +331,12 @@ function TaskTable({
       title={<PageTitle page="tasks">{full ? "Task management" : "Department tasks"}</PageTitle>}
       sub={full ? "Filter and follow work across every department" : undefined}
       action={
-        <button className="text-xs font-semibold text-brand-600">Filter</button>
+        <button className="text-xs font-semibold text-asquare-primary">Filter</button>
       }
     >
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px]">
-          <thead className="table-head">
+          <thead className="border-b border-asquare-border text-left text-[11px] font-semibold uppercase tracking-wider text-muted">
             <tr>
               <th className="px-5 py-3">Task</th>
               <th>Department</th>
@@ -348,10 +348,10 @@ function TaskTable({
           </thead>
           <tbody>
             {rows.map((x) => (
-              <tr className="border-b border-slate-50 last:border-0" key={x.id}>
+              <tr className="border-b border-asquare-border last:border-0" key={x.id}>
                 <td className="px-5 py-4">
                   <p className="font-medium">{x.title}</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-subtle">
                     {x.id} · {x.project}
                   </p>
                 </td>
@@ -363,7 +363,7 @@ function TaskTable({
                 <td>
                   <Badge tone={t(x.priority) as never}>{x.priority}</Badge>
                 </td>
-                <td className="text-xs text-slate-500">{x.deadline}</td>
+                <td className="text-xs text-muted">{x.deadline}</td>
                 <td>
                   <Badge tone={t(x.status) as never}>{x.status}</Badge>
                 </td>
