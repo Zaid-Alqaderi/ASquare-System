@@ -1,5 +1,5 @@
-import { Badge, DepartmentDot, Panel } from "@/shared/components/ui";
-import { departments } from "@/shared/config/departments.config";
+import { Badge, Panel } from "@/shared/components/ui";
+import { departments } from "@/shared/config";
 import {
   expenses,
   meetings,
@@ -7,9 +7,10 @@ import {
   tasks,
   users,
   vendors,
-} from "@/shared/data/mock-data";
-import { CalendarPage } from "./CalendarPage";
-import { WebsiteManagement } from "./WebsiteManagement";
+} from "../../data";
+import { CalendarPage } from "../CalendarPage";
+import { PageIcon } from "../PageIcon";
+import { WebsiteManagement } from "../WebsiteManagement";
 const friendly: Record<string, string> = {
   marketing: "Marketing Department",
   it: "IT Department",
@@ -52,7 +53,7 @@ export function FeaturePage({ page }: { page: string }) {
         <div className="grid gap-6 xl:grid-cols-2">
           <TaskTable rows={tasks.filter((x) => x.department === page)} />
           <Panel
-            title="Department team"
+            title={<PageTitle page="employees">Department team</PageTitle>}
             sub="People currently assigned to this department"
           >
             <div className="divide-y divide-slate-100 px-5">
@@ -82,7 +83,7 @@ export function FeaturePage({ page }: { page: string }) {
   if (page === "projects")
     return (
       <Panel
-        title="All projects"
+        title={<PageTitle page="projects">All projects</PageTitle>}
         sub="Track delivery, ownership and project health"
       >
         <div className="grid gap-4 p-5 md:grid-cols-2">
@@ -92,7 +93,7 @@ export function FeaturePage({ page }: { page: string }) {
                 <div>
                   <p className="font-semibold">{p.name}</p>
                   <p className="mt-1 text-xs text-slate-400">
-                    <DepartmentDot id={p.department} />
+                    <PageIcon page={p.department} className="mr-2 text-sm" />
                     {p.manager}
                   </p>
                 </div>
@@ -122,7 +123,10 @@ export function FeaturePage({ page }: { page: string }) {
   if (page === "calendar") return <CalendarPage />;
   if (page === "meetings")
     return (
-      <Panel title="Meetings" sub="Company meetings and important dates">
+      <Panel
+        title={<PageTitle page="meetings">Meetings</PageTitle>}
+        sub="Company meetings and important dates"
+      >
         <div className="p-5">
           <div className="mb-5 flex gap-2">
             <button className="rounded-lg bg-brand-700 px-3 py-2 text-xs font-semibold text-white">
@@ -150,7 +154,7 @@ export function FeaturePage({ page }: { page: string }) {
                 </p>
               </div>
               <span className="text-xs text-slate-500">
-                <DepartmentDot id={m.department} />
+                <PageIcon page={m.department} className="mr-2 text-sm" />
                 {friendly[m.department]}
               </span>
               <Badge tone={t(m.status) as never}>{m.status}</Badge>
@@ -164,9 +168,11 @@ export function FeaturePage({ page }: { page: string }) {
     return (
       <Panel
         title={
-          page === "monitoring"
-            ? "Team performance monitor"
-            : "People directory"
+          <PageTitle page={page}>
+            {page === "monitoring"
+              ? "Team performance monitor"
+              : "People directory"}
+          </PageTitle>
         }
         sub={
           page === "monitoring"
@@ -195,7 +201,7 @@ export function FeaturePage({ page }: { page: string }) {
                     <p className="text-xs text-slate-400">{u.email}</p>
                   </td>
                   <td>
-                    <DepartmentDot id={u.department} />
+                    <PageIcon page={u.department} className="mr-2 text-sm" />
                     {friendly[u.department].replace(" Department", "")}
                   </td>
                   <td className="text-slate-500">{u.title}</td>
@@ -217,7 +223,7 @@ export function FeaturePage({ page }: { page: string }) {
   if (page === "vendors")
     return (
       <Panel
-        title="Vendors directory"
+        title={<PageTitle page="vendors">Vendors directory</PageTitle>}
         sub="Event Planning partners and service providers"
       >
         <div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-3">
@@ -246,7 +252,10 @@ export function FeaturePage({ page }: { page: string }) {
           <Stat label="Used budget" value="$107,600" />
           <Stat label="Remaining" value="$68,400" />
         </div>
-        <Panel title="Expenses" sub="Planned and actual company spending">
+        <Panel
+          title={<PageTitle page="budget">Expenses</PageTitle>}
+          sub="Planned and actual company spending"
+        >
           <div className="divide-y divide-slate-100">
             {expenses.map((x) => (
               <div
@@ -256,7 +265,7 @@ export function FeaturePage({ page }: { page: string }) {
                 <div>
                   <p className="font-medium">{x.title}</p>
                   <p className="mt-1 text-xs text-slate-400">
-                    <DepartmentDot id={x.department} />
+                    <PageIcon page={x.department} className="mr-2 text-sm" />
                     {x.category} · {x.date}
                   </p>
                 </div>
@@ -273,19 +282,21 @@ export function FeaturePage({ page }: { page: string }) {
   return (
     <Panel
       title={
-        page === "files"
-          ? "Files Repository"
-          : page === "content"
-            ? "Website Content"
-            : page === "careers"
-              ? "Careers & applications"
-              : "Services"
+        <PageTitle page={page}>
+          {page === "files"
+            ? "Files Repository"
+            : page === "content"
+              ? "Website Content"
+              : page === "careers"
+                ? "Careers & applications"
+                : "Services"}
+        </PageTitle>
       }
       sub="This area is ready for mock workflows, filters and future API integration"
     >
       <div className="p-8 text-center">
-        <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-brand-50 text-xl text-brand-700">
-          ⌘
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-brand-50">
+          <PageIcon page={page} className="text-2xl" />
         </div>
         <h3 className="mt-4 font-semibold">
           {page === "files"
@@ -317,7 +328,7 @@ function TaskTable({
 }) {
   return (
     <Panel
-      title={full ? "Task management" : "Department tasks"}
+      title={<PageTitle page="tasks">{full ? "Task management" : "Department tasks"}</PageTitle>}
       sub={full ? "Filter and follow work across every department" : undefined}
       action={
         <button className="text-xs font-semibold text-brand-600">Filter</button>
@@ -345,7 +356,7 @@ function TaskTable({
                   </p>
                 </td>
                 <td className="text-xs">
-                  <DepartmentDot id={x.department} />
+                  <PageIcon page={x.department} className="mr-2 text-sm" />
                   {friendly[x.department].replace(" Department", "")}
                 </td>
                 <td>{x.assignee}</td>
@@ -362,5 +373,13 @@ function TaskTable({
         </table>
       </div>
     </Panel>
+  );
+}
+function PageTitle({ page, children }: { page: string; children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-2">
+      <PageIcon page={page} className="text-lg" />
+      {children}
+    </span>
   );
 }

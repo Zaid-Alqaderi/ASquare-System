@@ -6,7 +6,7 @@ export function Panel({
   children,
   sub,
 }: {
-  title: string;
+  title: ReactNode;
   action?: ReactNode;
   children: ReactNode;
   sub?: string;
