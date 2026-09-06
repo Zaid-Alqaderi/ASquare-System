@@ -1,0 +1,405 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BsFillMoonFill } from "react-icons/bs";
+import { ImSun } from "react-icons/im";
+import { Avatar, Badge, Panel } from "@/shared/components/ui";
+import { departments, roleLabel } from "@/shared/config";
+import {
+  expenses,
+  meetings,
+  projects,
+  tasks,
+  users,
+  vendors,
+} from "../../data";
+import { FeaturePage } from "../FeaturePage";
+import { PageIcon } from "../PageIcon";
+const nav = [
+  ["OVERVIEW", ["dashboard", "calendar"]],
+  ["WORK", ["tasks", "projects", "meetings"]],
+  ["PEOPLE", ["employees"]],
+  ["DEPARTMENTS", ["marketing", "it", "events"]],
+  ["MANAGEMENT", ["careers", "services", "vendors", "budget", "monitoring"]],
+  ["FILES", ["files"]],
+  ["WEBSITE", ["content", "website-management"]],
+] as const;
+const labels: Record<string, string> = {
+  dashboard: "Dashboard",
+  calendar: "Calendar",
+  tasks: "Tasks",
+  projects: "Projects",
+  meetings: "Meetings",
+  employees: "Employees",
+  marketing: "Marketing",
+  it: "IT",
+  events: "Event Planning",
+  careers: "Careers",
+  services: "Services",
+  vendors: "Vendors",
+  budget: "Budget",
+  monitoring: "Team Monitoring",
+  files: "Files Repository",
+  content: "Website Content",
+  "website-management": "Website Management",
+};
+function tone(status: string) {
+  if (["Delayed", "Cancelled"].includes(status)) return "red";
+  if (
+    ["Done", "Completed", "Paid", "In Progress", "Active", "Upcoming"].includes(
+      status,
+    )
+  )
+    return "teal";
+  if (status === "High") return "red";
+  if (status === "Medium") return "amber";
+  return "slate";
+}
+function Metric({
+  label,
+  value,
+  delta,
+}: {
+  label: string;
+  value: string;
+  delta: string;
+}) {
+  return (
+    <div className="card p-5">
+      <p className="text-xs font-medium text-slate-500">{label}</p>
+      <div className="mt-3 flex items-end justify-between">
+        <b className="text-2xl tracking-tight">{value}</b>
+        <span className="text-xs text-brand-600">{delta}</span>
+      </div>
+    </div>
+  );
+}
+export function Workspace({ page }: { page: string }) {
+  const router = useRouter();
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
+  const sidebarNavRef = useRef<HTMLElement | null>(null);
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    if (typeof window === "undefined") return "light";
+    return window.localStorage.getItem("a-square-theme") === "dark"
+      ? "dark"
+      : "light";
+  });
+  useEffect(() => {
+    document.body.dataset.theme = theme;
+    window.localStorage.setItem("a-square-theme", theme);
+  }, [theme]);
+  useEffect(() => {
+    const savedScrollTop = window.sessionStorage.getItem("a-square-sidebar-scroll");
+    if (savedScrollTop && sidebarNavRef.current) {
+      requestAnimationFrame(() => {
+        if (sidebarNavRef.current) {
+          sidebarNavRef.current.scrollTop = Number(savedScrollTop);
+        }
+      });
+    }
+  }, [page]);
+  const title = labels[page] || "Dashboard";
+  const all = [
+    ...tasks.map((x) => ({ type: "Task", name: x.title })),
+    ...projects.map((x) => ({ type: "Project", name: x.name })),
+    ...users.map((x) => ({ type: "Employee", name: x.name })),
+    ...meetings.map((x) => ({ type: "Meeting", name: x.title })),
+    ...vendors.map((x) => ({ type: "Vendor", name: x.name })),
+  ];
+  const results = useMemo(
+    () =>
+      search.length > 1
+        ? all
+            .filter((x) => x.name.toLowerCase().includes(search.toLowerCase()))
+            .slice(0, 6)
+        : [],
+    [search],
+  );
+  return (
+    <div
+      className={
+        theme === "dark"
+          ? "min-h-screen bg-slate-950 text-slate-100"
+          : "min-h-screen bg-sand text-slate-900"
+      }
+    >
+      <aside
+        className={
+          "fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-white p-4 md:block " +
+          (open ? "" : "")
+        }
+      >
+        <div className="mb-8 flex items-center gap-3 px-2">
+          <img
+            src="/logo.svg"
+            alt="A Square logo"
+            className="h-9 w-9 rounded-lg object-cover"
+          />
+          <div>
+            <b className="text-sm tracking-wide">A SQUARE</b>
+            <p className="text-[10px] tracking-widest text-slate-400">
+              INTERNAL SYSTEM
+            </p>
+          </div>
+        </div>
+        <nav
+          ref={sidebarNavRef}
+          className="space-y-5"
+        >
+          {nav.map(([section, items]) => (
+            <div key={section}>
+              <p className="mb-1 px-3 text-[11px] font-semibold tracking-wider text-slate-700">
+                {section}
+              </p>
+              {items.map((item) => (
+                <Link
+                  key={item}
+                  href={"/" + item}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    window.sessionStorage.setItem(
+                      "a-square-sidebar-scroll",
+                      String(sidebarNavRef.current?.scrollTop ?? 0),
+                    );
+                    router.push("/" + item);
+                  }}
+                  className={"nav-link " + (page === item ? "active" : "")}
+                >
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center text-lg text-brand-700">
+                    <PageIcon page={item} />
+                  </span>
+                  {labels[item]}
+                  {(item === "monitoring" || item === "website-management") && (
+                    <span className="ml-auto rounded bg-amber-50 px-1.5 py-0.5 text-[9px] text-amber-700">
+                      ADMIN
+                    </span>
+                  )}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="absolute bottom-5 left-4 right-4 border-t pt-4">
+          <div className="flex items-center gap-2">
+            <Avatar name="Salsaabiel Derbas" initials="SD" />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold">
+                Salsaabiel Derbas
+              </p>
+              <p className="truncate text-[10px] text-slate-400">
+                {roleLabel.ADMIN} · Marketing
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <main className="md:ml-64">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:px-8">
+          <button onClick={() => setOpen(!open)} className="md:hidden">
+            ☰
+          </button>
+          <div className="relative max-w-md flex-1">
+            <input
+              aria-label="Global search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-lg border border-transparent bg-slate-100 py-2 pl-9 pr-3 text-sm outline-none transition-all duration-200 hover:-translate-y-px hover:border-brand-400 hover:bg-white hover:shadow-md focus:border-brand-300 focus:ring-2 focus:ring-brand-100"
+              placeholder="Search everything…"
+            />
+            <span className="absolute left-3 top-2 text-slate-400">⌕</span>
+            {results.length > 0 && (
+              <div className="absolute top-11 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+                {results.map((x) => (
+                  <div
+                    key={x.type + x.name}
+                    className="flex justify-between px-3 py-2.5 hover:bg-slate-50"
+                  >
+                    <span>{x.name}</span>
+                    <span className="text-xs text-slate-400">{x.type}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="ml-auto flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-lg text-brand-700 transition hover:bg-slate-200"
+              aria-label={
+                theme === "light"
+                  ? "Switch to dark mode"
+                  : "Switch to light mode"
+              }
+              title={theme === "light" ? "Dark mode" : "Light mode"}
+            >
+              {theme === "light" ? (
+                <BsFillMoonFill aria-hidden="true" />
+              ) : (
+                <ImSun aria-hidden="true" />
+              )}
+            </button>
+            <Avatar name="Salsaabiel Derbas" initials="SD" />
+          </div>
+        </header>
+        <div className="mx-auto max-w-[1550px] p-4 md:p-8">
+          <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <div className="mb-2 text-xs font-medium text-slate-400">
+                A SQUARE / {title.toUpperCase()}
+              </div>
+              <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            </div>
+            <button className="rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600">
+              +{" "}
+              {page === "tasks"
+                ? "New task"
+                : page === "meetings"
+                  ? "New meeting"
+                  : "Create new"}
+            </button>
+          </div>
+          {page === "dashboard" ? <Dashboard /> : <FeaturePage page={page} />}
+        </div>
+      </main>
+    </div>
+  );
+}
+function Dashboard() {
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric label="Active projects" value="24" delta="+3 this month" />
+        <Metric label="Pending tasks" value="42" delta="8 due today" />
+        <Metric label="Completed tasks" value="186" delta="+12% vs Aug" />
+        <Metric
+          label="Budget remaining"
+          value="$68,400"
+          delta="61% available"
+        />
+      </div>
+      <div className="grid gap-6 xl:grid-cols-[1.45fr_1fr]">
+        <Panel
+          title={
+            <span className="flex items-center gap-2">
+              <PageIcon page="tasks" className="text-lg" />
+              Tasks needing attention
+            </span>
+          }
+          action={
+            <button className="text-xs font-semibold text-brand-600">
+              View all →
+            </button>
+          }
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px]">
+              <thead className="table-head">
+                <tr>
+                  <th className="px-5 py-3">Task</th>
+                  <th>Owner</th>
+                  <th>Due</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tasks.slice(0, 4).map((t) => (
+                  <tr
+                    key={t.id}
+                    className="border-b border-slate-50 last:border-0"
+                  >
+                    <td className="px-5 py-3">
+                      <p className="font-medium">{t.title}</p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        <PageIcon page={t.department} className="mr-2 text-sm" />
+                        {t.project}
+                      </p>
+                    </td>
+                    <td className="text-slate-600">{t.assignee}</td>
+                    <td className="text-xs text-slate-500">{t.deadline}</td>
+                    <td>
+                      <Badge tone={tone(t.status) as never}>{t.status}</Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+        <Panel
+          title={
+            <span className="flex items-center gap-2">
+              <PageIcon page="meetings" className="text-lg" />
+              Upcoming meetings
+            </span>
+          }
+          action={
+            <button className="flex items-center gap-1 text-xs font-semibold text-brand-600">
+              <PageIcon page="calendar" />
+              Calendar →
+            </button>
+          }
+        >
+          <div className="divide-y divide-slate-100 px-5">
+            {meetings.slice(0, 3).map((m) => (
+              <div key={m.id} className="flex gap-3 py-4">
+                <div className="w-10 rounded-lg bg-brand-50 pt-1 text-center text-xs font-semibold text-brand-700">
+                  <div className="text-[10px]">SEP</div>
+                  <div className="text-base">
+                    {m.date === "Today" ? "01" : "03"}
+                  </div>
+                </div>
+                <div>
+                  <p className="font-medium">{m.title}</p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {m.time} · {m.type}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </div>
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold">Department overview</h2>
+          <button className="text-xs font-semibold text-brand-600">
+            All departments →
+          </button>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-3">
+          {departments.map((d, i) => (
+            <div className="card p-5" key={d.id}>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                    <PageIcon page={d.id} className="text-lg" />
+                  <b>{d.name}</b>
+                </div>
+                <span className="text-xs text-slate-400">View →</span>
+              </div>
+              <p className="mt-3 min-h-10 text-xs leading-5 text-slate-500">
+                {d.description}
+              </p>
+              <div className="mt-5 grid grid-cols-3 border-t pt-4 text-center">
+                <div>
+                  <b>{[17, 14, 11][i]}</b>
+                  <p className="mt-1 text-[10px] text-slate-400">Tasks</p>
+                </div>
+                <div>
+                  <b>{[7, 8, 9][i]}</b>
+                  <p className="mt-1 text-[10px] text-slate-400">Projects</p>
+                </div>
+                <div>
+                  <b>{[3, 2, 4][i]}</b>
+                  <p className="mt-1 text-[10px] text-slate-400">Meetings</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
