@@ -25,6 +25,8 @@ const nav = [
   ["FILES", ["files"]],
   ["WEBSITE", ["content", "website-management"]],
 ] as const;
+type WorkspaceItem = (typeof nav)[number][1][number];
+const workspacePageHrefs: Partial<Record<WorkspaceItem, string>> = PAGE_HREFS;
 const labels: Record<string, string> = {
   dashboard: "Dashboard",
   calendar: "Calendar",
@@ -154,31 +156,54 @@ export function Workspace({ page }: { page: string }) {
               <p className="mb-1 px-3 text-[11px] font-semibold tracking-wider text-primary">
                 {section}
               </p>
-              {items.map((item) => (
-                <Link
-                  key={item}
-                  href={PAGE_HREFS[item]}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    window.sessionStorage.setItem(
-                      "a-square-sidebar-scroll",
-                      String(sidebarNavRef.current?.scrollTop ?? 0),
-                    );
-                    router.push(PAGE_HREFS[item]);
-                  }}
-                  className={"flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition hover:bg-asquare-muted hover:text-primary " + (page === item ? "bg-asquare-muted text-primary" : "text-muted")}
-                >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center text-lg text-asquare-primary">
-                    <PageIcon page={item} />
-                  </span>
-                  {labels[item]}
-                  {(item === "monitoring" || item === "website-management") && (
-                    <span className="ml-auto rounded bg-amber-50 px-1.5 py-0.5 text-[9px] text-amber-700">
-                      ADMIN
+              {items.map((item) => {
+                const href = workspacePageHrefs[item];
+                const content = (
+                  <>
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center text-lg text-asquare-primary">
+                      <PageIcon page={item} />
                     </span>
-                  )}
-                </Link>
-              ))}
+                    {labels[item]}
+                    {(item === "monitoring" ||
+                      item === "website-management") && (
+                      <span className="ml-auto rounded bg-amber-50 px-1.5 py-0.5 text-[9px] text-amber-700">
+                        ADMIN
+                      </span>
+                    )}
+                  </>
+                );
+                const className =
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium " +
+                  (page === item
+                    ? "bg-asquare-muted text-primary"
+                    : "text-muted");
+
+                if (!href) {
+                  return (
+                    <span key={item} aria-disabled="true" className={className}>
+                      {content}
+                    </span>
+                  );
+                }
+
+                return (
+                  <Link
+                    key={item}
+                    href={href}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      window.sessionStorage.setItem(
+                        "a-square-sidebar-scroll",
+                        String(sidebarNavRef.current?.scrollTop ?? 0),
+                      );
+                      router.push(href);
+                    }}
+                    className={`${className} transition hover:bg-asquare-muted hover:text-primary`}
+                  >
+                    {content}
+                  </Link>
+                );
+              })}
             </div>
           ))}
         </nav>
