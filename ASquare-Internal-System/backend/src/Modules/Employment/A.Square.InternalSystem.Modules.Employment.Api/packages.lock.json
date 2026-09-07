@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "a.square.internalsystem.foundation.domain": {
+        "type": "Project"
+      },
+      "a.square.internalsystem.modules.employment.application": {
+        "type": "Project",
+        "dependencies": {
+          "A.Square.InternalSystem.Foundation.Domain": "[1.0.0, )",
+          "A.Square.InternalSystem.Modules.Employment.Domain": "[1.0.0, )"
+        }
+      },
+      "a.square.internalsystem.modules.employment.domain": {
+        "type": "Project",
+        "dependencies": {
+          "A.Square.InternalSystem.Foundation.Domain": "[1.0.0, )"
+        }
+      }
+    }
+  }
+}
