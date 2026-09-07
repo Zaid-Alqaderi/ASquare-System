@@ -25,7 +25,7 @@ async function readJsonBody(response: Response): Promise<unknown> {
 }
 
 /* Internal API Client */
-export async function postJson(
+export async function SendJsonPostRequest(
   path: string,
   body: unknown,
   options: RequestOptions = {},

@@ -1,5 +1,5 @@
 import { API_PATHS } from "./api.config";
-import { createJsonMutation } from "./mutation";
+import { mutate } from "./mutation";
 import { parseActivateAccountResponse } from "./parsers/activate-account.parse";
 import { parseForgotPasswordResponse } from "./parsers/forgot-password.parse";
 import { parseLoginResponse } from "./parsers/login.parse";
@@ -13,6 +13,7 @@ import type {
   ForgotPasswordResponse,
 } from "./types/forgot-password.types";
 import type { LoginRequest, LoginResponse } from "./types/login.types";
+import type { RequestOptions } from "./types/request.types";
 import type {
   ResetPasswordRequest,
   ResetPasswordResponse,
@@ -20,30 +21,39 @@ import type {
 
 export const api = {
   auth: {
-    login: createJsonMutation<LoginRequest, LoginResponse>({
-      path: API_PATHS.login,
-      parse: parseLoginResponse,
-    }),
-    forgotPassword: createJsonMutation<
-      ForgotPasswordRequest,
-      ForgotPasswordResponse
-    >({
-      path: API_PATHS.forgotPassword,
-      parse: parseForgotPasswordResponse,
-    }),
-    resetPassword: createJsonMutation<
-      ResetPasswordRequest,
-      ResetPasswordResponse
-    >({
-      path: API_PATHS.resetPassword,
-      parse: parseResetPasswordResponse,
-    }),
-    activateAccount: createJsonMutation<
-      ActivateAccountRequest,
-      ActivateAccountResponse
-    >({
-      path: API_PATHS.activateAccount,
-      parse: parseActivateAccountResponse,
-    }),
+    login: (body: LoginRequest, options: RequestOptions = {}) =>
+      mutate<LoginRequest, LoginResponse>({
+        path: API_PATHS.login,
+        body,
+        parse: parseLoginResponse,
+        ...options,
+      }),
+    forgotPassword: (
+      body: ForgotPasswordRequest,
+      options: RequestOptions = {},
+    ) =>
+      mutate<ForgotPasswordRequest, ForgotPasswordResponse>({
+        path: API_PATHS.forgotPassword,
+        body,
+        parse: parseForgotPasswordResponse,
+        ...options,
+      }),
+    resetPassword: (body: ResetPasswordRequest, options: RequestOptions = {}) =>
+      mutate<ResetPasswordRequest, ResetPasswordResponse>({
+        path: API_PATHS.resetPassword,
+        body,
+        parse: parseResetPasswordResponse,
+        ...options,
+      }),
+    activateAccount: (
+      body: ActivateAccountRequest,
+      options: RequestOptions = {},
+    ) =>
+      mutate<ActivateAccountRequest, ActivateAccountResponse>({
+        path: API_PATHS.activateAccount,
+        body,
+        parse: parseActivateAccountResponse,
+        ...options,
+      }),
   },
 } as const;

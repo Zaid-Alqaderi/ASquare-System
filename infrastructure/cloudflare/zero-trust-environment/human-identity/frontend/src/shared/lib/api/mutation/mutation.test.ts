@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { createJsonMutation } from "./mutation";
+import { mutate } from "./mutation";
 import { ApiUnavailableError } from "../errors/api.errors";
 
 const originalFetch = globalThis.fetch;
@@ -24,7 +24,7 @@ afterEach(() => {
   }
 });
 
-describe("createJsonMutation", () => {
+describe("mutate", () => {
   it("posts JSON and parses the response body", async () => {
     env.NODE_ENV = "development";
     env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL = "https://identity.example.test";
@@ -46,15 +46,14 @@ describe("createJsonMutation", () => {
       );
     }) as typeof fetch;
 
-    const mutate = createJsonMutation<{ email: string }, { proof: string }>({
+    const response = await mutate<{ email: string }, { proof: string }>({
       path: "/auth/login",
+      body: { email: "ada@example.com" },
       parse: (payload) => {
         const record = payload as { mfaPendingProof: string };
         return { proof: record.mfaPendingProof };
       },
     });
-
-    const response = await mutate({ email: "ada@example.com" });
 
     assert.equal(response.proof, "proof-1");
     assert.equal(capturedUrl, "https://identity.example.test/auth/login");
@@ -79,18 +78,17 @@ describe("createJsonMutation", () => {
         { status: 401, headers: { "Content-Type": "application/json" } },
       )) as typeof fetch;
 
-    const mutate = createJsonMutation<
+    const response = await mutate<
       { email: string },
       { result: string; status: number }
     >({
       path: "/auth/login",
+      body: { email: "ada@example.com" },
       parse: (payload, status) => {
         const record = payload as { result: string };
         return { result: record.result, status };
       },
     });
-
-    const response = await mutate({ email: "ada@example.com" });
 
     assert.equal(response.result, "INVALID_CREDENTIALS");
     assert.equal(response.status, 401);
@@ -104,13 +102,13 @@ describe("createJsonMutation", () => {
       throw new Error("network down");
     }) as typeof fetch;
 
-    const mutate = createJsonMutation<{ email: string }, unknown>({
-      path: "/auth/login",
-      parse: (payload) => payload,
-    });
-
     await assert.rejects(
-      () => mutate({ email: "ada@example.com" }),
+      () =>
+        mutate<{ email: string }, unknown>({
+          path: "/auth/login",
+          body: { email: "ada@example.com" },
+          parse: (payload) => payload,
+        }),
       (error: unknown) => error instanceof ApiUnavailableError,
     );
   });

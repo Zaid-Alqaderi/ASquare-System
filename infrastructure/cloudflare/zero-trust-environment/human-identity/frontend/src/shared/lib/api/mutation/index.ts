@@ -1,1 +1,1 @@
-export { createJsonMutation } from "./mutation";
+export { mutate } from "./mutation";

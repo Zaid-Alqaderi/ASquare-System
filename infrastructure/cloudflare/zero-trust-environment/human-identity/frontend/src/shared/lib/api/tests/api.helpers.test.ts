@@ -29,14 +29,14 @@ describe("getApiBaseUrl", () => {
     env.NODE_ENV = "development";
     delete env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL;
 
-    assert.equal(getApiBaseUrl(), "http://localhost:8788");
+    assert.equal(getApiBaseUrl(), "http://localhost:8787");
   });
 
   it("normalizes a configured development URL", () => {
     env.NODE_ENV = "development";
-    env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL = "http://localhost:8788/";
+    env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL = "http://localhost:8787/";
 
-    assert.equal(getApiBaseUrl(), "http://localhost:8788");
+    assert.equal(getApiBaseUrl(), "http://localhost:8787");
   });
 
   it("requires NEXT_PUBLIC_HUMAN_IDENTITY_API_URL in production", () => {
@@ -86,9 +86,9 @@ describe("getApiBaseUrl", () => {
 describe("joinApiUrl", () => {
   it("strips trailing slashes from the path segment", () => {
     env.NODE_ENV = "development";
-    env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL = "http://localhost:8788";
+    env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL = "http://localhost:8787";
 
     const url = joinApiUrl("/auth/login/");
-    assert.equal(url.href, "http://localhost:8788/auth/login");
+    assert.equal(url.href, "http://localhost:8787/auth/login");
   });
 });

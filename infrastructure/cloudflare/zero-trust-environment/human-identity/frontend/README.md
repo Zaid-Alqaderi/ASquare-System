@@ -20,6 +20,6 @@ Auth requests go to the Human Identity Worker (`NEXT_PUBLIC_HUMAN_IDENTITY_API_U
 ## Environment
 
 ```text
-NEXT_PUBLIC_HUMAN_IDENTITY_API_URL=http://localhost:8788
+NEXT_PUBLIC_HUMAN_IDENTITY_API_URL=http://localhost:8787
 NEXT_PUBLIC_MFA_FRONTEND_URL=http://localhost:3001
 ```

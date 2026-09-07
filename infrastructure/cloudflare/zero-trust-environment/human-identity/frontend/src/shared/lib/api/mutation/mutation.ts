@@ -1,19 +1,18 @@
-import { postJson } from "../client/api.client";
-
-interface JsonMutationOptions<TResponse> {
+import { SendJsonPostRequest } from "../client/api.client";
+import { RequestOptions } from "../types/request.types";
+interface MutateOptions<TRequest, TResponse> extends RequestOptions {
   path: string;
+  body: TRequest;
   parse: (payload: unknown, status: number) => TResponse;
+  signal?: AbortSignal;
 }
 
-export function createJsonMutation<TRequest, TResponse>({
+export async function mutate<TRequest, TResponse>({
   path,
+  body,
   parse,
-}: JsonMutationOptions<TResponse>) {
-  return async function mutate(
-    body: TRequest,
-    options: { signal?: AbortSignal } = {},
-  ) {
-    const response = await postJson(path, body, options);
-    return parse(response.body, response.status);
-  };
+  signal,
+}: MutateOptions<TRequest, TResponse>): Promise<TResponse> {
+  const response = await SendJsonPostRequest(path, body, { signal });
+  return parse(response.body, response.status);
 }

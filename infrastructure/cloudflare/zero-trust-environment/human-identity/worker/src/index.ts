@@ -1,5 +1,5 @@
-import { httpServerHandler } from "cloudflare:node";
-import { createHttpApp } from "./presentation/http/app";
+import { httpServerHandler } from 'cloudflare:node';
+import { createHttpApp } from './app/app';
 
 const app = createHttpApp();
 app.listen(3000);
