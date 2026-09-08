@@ -1,0 +1,19 @@
+# D-002 — Role and Administration Committee Separation
+
+- Status: Locked
+- Date: 2026-08-31
+- Owners: Authorization foundation and Shared Organization
+
+## Decision
+
+Security roles and organizational-group memberships are separate authoritative assignments.
+
+The Administration Committee is represented by `organizational_groups` and dated `organizational_group_memberships`. Committee membership is not inferred from `HeadOfDepartment` or `Administration` roles.
+
+## Consequences
+
+- The three Heads may be committee members without receiving the global `Administration` role.
+- The two global administrators receive the `Administration` role and may have no department.
+- Submission visibility and client-meeting access check explicit committee membership.
+- Temporary committee vacancies are permitted.
+- Role and committee changes may occur in one CEO transaction but remain separate writes and histories.

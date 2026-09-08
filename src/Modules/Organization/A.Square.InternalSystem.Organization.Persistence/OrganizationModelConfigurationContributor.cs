@@ -1,0 +1,273 @@
+using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.Persistence.Abstractions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace A.Square.InternalSystem.Organization.Persistence;
+
+public sealed class OrganizationModelConfigurationContributor : IInternalModelConfigurationContributor
+{
+    public void Configure(ModelBuilder modelBuilder)
+    {
+        ConfigureDepartments(modelBuilder.Entity<Department>());
+        ConfigureEmployees(modelBuilder.Entity<Employee>());
+        ConfigureIdentityLinks(modelBuilder.Entity<EmployeeIdentityLink>());
+        ConfigureJobAssignments(modelBuilder.Entity<EmployeeJobAssignment>());
+        ConfigureDepartmentMemberships(modelBuilder.Entity<EmployeeDepartmentMembership>());
+        ConfigureRoles(modelBuilder.Entity<Role>());
+        ConfigureRoleAssignments(modelBuilder.Entity<EmployeeRoleAssignment>());
+        ConfigureOrganizationalGroups(modelBuilder.Entity<OrganizationalGroup>());
+        ConfigureOrganizationalGroupMemberships(modelBuilder.Entity<OrganizationalGroupMembership>());
+        ConfigureStatusHistory(modelBuilder.Entity<EmployeeStatusHistory>());
+        ConfigureEmploymentChangeSets(modelBuilder.Entity<EmploymentChangeSet>());
+    }
+
+    private static void ConfigureDepartments(EntityTypeBuilder<Department> entity)
+    {
+        entity.ToTable("departments", table => table.HasCheckConstraint(
+            "ck_departments_code_normalized",
+            "btrim(code) <> '' AND normalized_code = upper(btrim(code))"));
+        entity.HasKey(x => x.Id).HasName("pk_departments");
+        entity.Property(x => x.Code).HasMaxLength(64).IsRequired();
+        entity.Property(x => x.NormalizedCode).HasMaxLength(64).IsRequired();
+        entity.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
+        entity.Property(x => x.RowVersion).IsConcurrencyToken();
+        entity.HasIndex(x => x.NormalizedCode).IsUnique().HasDatabaseName("ux_departments_code");
+        entity.HasData(
+            SeedDepartment(FoundationReferenceData.Departments.ItSolutionsId, "IT_SOLUTIONS", "IT Solutions"),
+            SeedDepartment(FoundationReferenceData.Departments.MarketingId, "MARKETING", "Marketing"),
+            SeedDepartment(FoundationReferenceData.Departments.EventsId, "EVENTS", "Events"));
+    }
+
+    private static void ConfigureEmployees(EntityTypeBuilder<Employee> entity)
+    {
+        entity.ToTable("employees", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_employees_employment_status",
+                "employment_status IN ('PendingOnboarding', 'Active', 'Deactivated')");
+            table.HasCheckConstraint(
+                "ck_employees_work_email_normalized",
+                "btrim(work_email) <> '' AND normalized_work_email = upper(btrim(work_email))");
+        });
+        entity.HasKey(x => x.Id).HasName("pk_employees");
+        entity.Property(x => x.EmployeeNumber).HasMaxLength(32).IsRequired();
+        entity.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
+        entity.Property(x => x.WorkEmail).HasMaxLength(320).IsRequired();
+        entity.Property(x => x.NormalizedWorkEmail).HasMaxLength(320).IsRequired();
+        entity.Property(x => x.EmploymentStatus).HasConversion<string>().HasMaxLength(32).IsRequired();
+        entity.Property(x => x.RowVersion).IsConcurrencyToken();
+        entity.HasIndex(x => x.EmployeeNumber).IsUnique().HasDatabaseName("ux_employees_employee_number");
+        entity.HasIndex(x => x.NormalizedWorkEmail).IsUnique().HasDatabaseName("ux_employees_normalized_work_email");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.CreatedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employees_created_by_employee");
+    }
+
+    private static void ConfigureIdentityLinks(EntityTypeBuilder<EmployeeIdentityLink> entity)
+    {
+        entity.ToTable("employee_identity_links", table => table.HasCheckConstraint(
+            "ck_employee_identity_links_effective_period", "unlinked_at IS NULL OR unlinked_at >= linked_at"));
+        entity.HasKey(x => x.Id).HasName("pk_employee_identity_links");
+        entity.Property(x => x.IdentityProvider).HasMaxLength(100).IsRequired();
+        entity.Property(x => x.TenantId).HasMaxLength(200);
+        entity.Property(x => x.SubjectId).HasMaxLength(500).IsRequired();
+        entity.HasIndex(x => new { x.IdentityProvider, x.TenantId, x.SubjectId }).IsUnique()
+            .HasFilter("unlinked_at IS NULL AND tenant_id IS NOT NULL")
+            .HasDatabaseName("ux_employee_identity_links_active_provider_tenant_subject");
+        entity.HasIndex(x => new { x.IdentityProvider, x.SubjectId }).IsUnique()
+            .HasFilter("unlinked_at IS NULL AND tenant_id IS NULL")
+            .HasDatabaseName("ux_employee_identity_links_active_provider_subject_no_tenant");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_identity_links_employee");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.LinkedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_identity_links_linked_by_employee");
+    }
+
+    private static void ConfigureJobAssignments(EntityTypeBuilder<EmployeeJobAssignment> entity)
+    {
+        entity.ToTable("employee_job_assignments", table => table.HasCheckConstraint(
+            "ck_employee_job_assignments_effective_period", "ended_at IS NULL OR ended_at >= started_at"));
+        entity.HasKey(x => x.Id).HasName("pk_employee_job_assignments");
+        entity.Property(x => x.JobTitle).HasMaxLength(200).IsRequired();
+        entity.Property(x => x.ChangeReason).HasMaxLength(1000).IsRequired();
+        entity.HasIndex(x => x.EmployeeId).IsUnique().HasFilter("ended_at IS NULL")
+            .HasDatabaseName("ux_employee_job_assignments_active_employee");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_job_assignments_employee");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.AssignedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_job_assignments_assigned_by_employee");
+    }
+
+    private static void ConfigureDepartmentMemberships(EntityTypeBuilder<EmployeeDepartmentMembership> entity)
+    {
+        entity.ToTable("employee_department_memberships", table => table.HasCheckConstraint(
+            "ck_employee_department_memberships_effective_period", "ended_at IS NULL OR ended_at >= started_at"));
+        entity.HasKey(x => x.Id).HasName("pk_employee_department_memberships");
+        entity.Property(x => x.ChangeReason).HasMaxLength(1000);
+        entity.HasIndex(x => x.EmployeeId).IsUnique().HasFilter("ended_at IS NULL")
+            .HasDatabaseName("ux_employee_department_memberships_active_employee");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_department_memberships_employee");
+        entity.HasOne<Department>().WithMany().HasForeignKey(x => x.DepartmentId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_department_memberships_department");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.AssignedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_department_memberships_assigned_by_employee");
+    }
+
+    private static void ConfigureRoles(EntityTypeBuilder<Role> entity)
+    {
+        entity.ToTable("roles", table => table.HasCheckConstraint(
+            "ck_roles_code_normalized",
+            "btrim(code) <> '' AND normalized_code = upper(btrim(code))"));
+        entity.HasKey(x => x.Id).HasName("pk_roles");
+        entity.Property(x => x.Code).HasMaxLength(64).IsRequired();
+        entity.Property(x => x.NormalizedCode).HasMaxLength(64).IsRequired();
+        entity.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
+        entity.HasIndex(x => x.NormalizedCode).IsUnique().HasDatabaseName("ux_roles_code");
+        entity.HasData(
+            SeedRole(FoundationReferenceData.Roles.EmployeeId, "Employee", "Employee"),
+            SeedRole(FoundationReferenceData.Roles.HeadOfDepartmentId, "HeadOfDepartment", "Head of Department"),
+            SeedRole(FoundationReferenceData.Roles.AdministrationId, "Administration", "Administration"),
+            SeedRole(FoundationReferenceData.Roles.CeoId, "CEO", "CEO"));
+    }
+
+    private static void ConfigureRoleAssignments(EntityTypeBuilder<EmployeeRoleAssignment> entity)
+    {
+        var headId = FoundationReferenceData.Roles.HeadOfDepartmentId;
+        var ceoId = FoundationReferenceData.Roles.CeoId;
+        entity.ToTable("employee_role_assignments", table =>
+        {
+            table.HasCheckConstraint("ck_employee_role_assignments_effective_period", "ended_at IS NULL OR ended_at >= started_at");
+            table.HasCheckConstraint("ck_employee_role_assignments_role_scope", $"(role_id = '{headId}'::uuid AND scope_department_id IS NOT NULL) OR (role_id <> '{headId}'::uuid AND scope_department_id IS NULL)");
+        });
+        entity.HasKey(x => x.Id).HasName("pk_employee_role_assignments");
+        entity.Property(x => x.Reason).HasMaxLength(1000);
+        entity.HasIndex(x => new { x.EmployeeId, x.RoleId, x.ScopeDepartmentId }).IsUnique()
+            .HasFilter("ended_at IS NULL AND scope_department_id IS NOT NULL")
+            .HasDatabaseName("ux_employee_role_assignments_active_scoped");
+        entity.HasIndex(x => new { x.EmployeeId, x.RoleId }).IsUnique()
+            .HasFilter("ended_at IS NULL AND scope_department_id IS NULL")
+            .HasDatabaseName("ux_employee_role_assignments_active_unscoped");
+        entity.HasIndex(x => x.RoleId).IsUnique()
+            .HasFilter($"ended_at IS NULL AND role_id = '{ceoId}'::uuid")
+            .HasDatabaseName("ux_employee_role_assignments_single_active_ceo");
+        entity.HasIndex(x => x.ScopeDepartmentId).IsUnique()
+            .HasFilter($"ended_at IS NULL AND role_id = '{headId}'::uuid")
+            .HasDatabaseName("ux_employee_role_assignments_active_head_department");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_role_assignments_employee");
+        entity.HasOne<Role>().WithMany().HasForeignKey(x => x.RoleId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_role_assignments_role");
+        entity.HasOne<Department>().WithMany().HasForeignKey(x => x.ScopeDepartmentId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_role_assignments_scope_department");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.AssignedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_role_assignments_assigned_by_employee");
+    }
+
+    private static void ConfigureOrganizationalGroups(EntityTypeBuilder<OrganizationalGroup> entity)
+    {
+        entity.ToTable("organizational_groups", table => table.HasCheckConstraint(
+            "ck_organizational_groups_code_normalized",
+            "btrim(code) <> '' AND normalized_code = upper(btrim(code))"));
+        entity.HasKey(x => x.Id).HasName("pk_organizational_groups");
+        entity.Property(x => x.Code).HasMaxLength(64).IsRequired();
+        entity.Property(x => x.NormalizedCode).HasMaxLength(64).IsRequired();
+        entity.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
+        entity.Property(x => x.RowVersion).IsConcurrencyToken();
+        entity.HasIndex(x => x.NormalizedCode).IsUnique().HasDatabaseName("ux_organizational_groups_code");
+        entity.HasData(new OrganizationalGroup
+        {
+            Id = FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId,
+            Code = "ADMINISTRATION_COMMITTEE",
+            NormalizedCode = "ADMINISTRATION_COMMITTEE",
+            DisplayName = "Administration Committee",
+            IsActive = true,
+            CreatedAt = FoundationReferenceData.SeededAt,
+            UpdatedAt = FoundationReferenceData.SeededAt,
+            RowVersion = Guid.Parse("30000000-0000-0000-0000-000000000099"),
+        });
+    }
+
+    private static void ConfigureOrganizationalGroupMemberships(EntityTypeBuilder<OrganizationalGroupMembership> entity)
+    {
+        entity.ToTable("organizational_group_memberships", table => table.HasCheckConstraint(
+            "ck_organizational_group_memberships_effective_period", "ended_at IS NULL OR ended_at >= started_at"));
+        entity.HasKey(x => x.Id).HasName("pk_organizational_group_memberships");
+        entity.Property(x => x.Reason).HasMaxLength(1000);
+        entity.HasIndex(x => new { x.OrganizationalGroupId, x.EmployeeId }).IsUnique().HasFilter("ended_at IS NULL")
+            .HasDatabaseName("ux_organizational_group_memberships_active_group_employee");
+        entity.HasOne<OrganizationalGroup>().WithMany().HasForeignKey(x => x.OrganizationalGroupId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_organizational_group_memberships_group");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_organizational_group_memberships_employee");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.AssignedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_organizational_group_memberships_assigned_by_employee");
+    }
+
+    private static void ConfigureStatusHistory(EntityTypeBuilder<EmployeeStatusHistory> entity)
+    {
+        entity.ToTable("employee_status_history", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_employee_status_history_statuses",
+                "previous_status IN ('PendingOnboarding', 'Active', 'Deactivated') AND new_status IN ('PendingOnboarding', 'Active', 'Deactivated')");
+            table.HasCheckConstraint(
+                "ck_employee_status_history_deactivation_reason",
+                "new_status <> 'Deactivated' OR (reason IS NOT NULL AND btrim(reason) <> '')");
+        });
+        entity.HasKey(x => x.Id).HasName("pk_employee_status_history");
+        entity.Property(x => x.PreviousStatus).HasConversion<string>().HasMaxLength(32).IsRequired();
+        entity.Property(x => x.NewStatus).HasConversion<string>().HasMaxLength(32).IsRequired();
+        entity.Property(x => x.Reason).HasMaxLength(1000);
+        entity.Property(x => x.ChangedByEmployeeId).IsRequired();
+        entity.HasIndex(x => x.OperationId).IsUnique().HasDatabaseName("ux_employee_status_history_operation_id");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_status_history_employee");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.ChangedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_status_history_changed_by_employee");
+    }
+
+    private static void ConfigureEmploymentChangeSets(EntityTypeBuilder<EmploymentChangeSet> entity)
+    {
+        entity.ToTable("employment_change_sets", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_employment_change_sets_operation_type",
+                "operation_type IN ('Hire', 'Activate', 'Deactivate', 'Promote', 'Transfer', 'AssignRole', 'RevokeRole', 'CommitteeChange')");
+            table.HasCheckConstraint(
+                "ck_employment_change_sets_no_authentication_secrets",
+                "internal.is_valid_employment_snapshot(before_snapshot) AND internal.is_valid_employment_snapshot(after_snapshot)");
+        });
+        entity.HasKey(x => x.Id).HasName("pk_employment_change_sets");
+        entity.Property(x => x.OperationType).HasMaxLength(64).IsRequired();
+        entity.Property(x => x.Reason).HasMaxLength(1000);
+        entity.Property(x => x.BeforeSnapshot).HasColumnType("jsonb").IsRequired();
+        entity.Property(x => x.AfterSnapshot).HasColumnType("jsonb").IsRequired();
+        entity.Property(x => x.PerformedByEmployeeId).IsRequired();
+        entity.HasIndex(x => x.CorrelationId).IsUnique().HasDatabaseName("ux_employment_change_sets_correlation_id");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.TargetEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employment_change_sets_target_employee");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.PerformedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employment_change_sets_performed_by_employee");
+    }
+
+    private static Department SeedDepartment(Guid id, string code, string name) => new()
+    {
+        Id = id,
+        Code = code,
+        NormalizedCode = code,
+        DisplayName = name,
+        IsActive = true,
+        CreatedAt = FoundationReferenceData.SeededAt,
+        UpdatedAt = FoundationReferenceData.SeededAt,
+        RowVersion = id,
+    };
+
+    private static Role SeedRole(Guid id, string code, string displayName) => new()
+    {
+        Id = id,
+        Code = code,
+        NormalizedCode = code.ToUpperInvariant(),
+        DisplayName = displayName,
+    };
+}

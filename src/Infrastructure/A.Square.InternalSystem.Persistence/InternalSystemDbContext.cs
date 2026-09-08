@@ -1,0 +1,135 @@
+using A.Square.InternalSystem.Domain.Abstractions;
+using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.Persistence.Abstractions;
+using Microsoft.EntityFrameworkCore;
+
+namespace A.Square.InternalSystem.Persistence;
+
+public sealed class InternalSystemDbContext(
+    DbContextOptions<InternalSystemDbContext> options,
+    IEnumerable<IInternalModelConfigurationContributor> configurationContributors) : DbContext(options)
+{
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<EmployeeIdentityLink> EmployeeIdentityLinks => Set<EmployeeIdentityLink>();
+    public DbSet<EmployeeJobAssignment> EmployeeJobAssignments => Set<EmployeeJobAssignment>();
+    public DbSet<EmployeeDepartmentMembership> EmployeeDepartmentMemberships => Set<EmployeeDepartmentMembership>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<EmployeeRoleAssignment> EmployeeRoleAssignments => Set<EmployeeRoleAssignment>();
+    public DbSet<OrganizationalGroup> OrganizationalGroups => Set<OrganizationalGroup>();
+    public DbSet<OrganizationalGroupMembership> OrganizationalGroupMemberships => Set<OrganizationalGroupMembership>();
+    public DbSet<EmployeeStatusHistory> EmployeeStatusHistory => Set<EmployeeStatusHistory>();
+    public DbSet<EmploymentChangeSet> EmploymentChangeSets => Set<EmploymentChangeSet>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema("internal");
+
+        InternalModelConfigurationCatalog.Apply(modelBuilder, configurationContributors);
+
+        ApplySnakeCaseIdentifiers(modelBuilder);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        PrepareChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        PrepareChanges();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void PrepareChanges()
+    {
+        var rewrittenAuditRecord = ChangeTracker.Entries()
+            .FirstOrDefault(entry =>
+                entry.State == EntityState.Modified &&
+                (entry.Entity is EmployeeStatusHistory ||
+                 entry.Entity is A.Square.InternalSystem.Organization.Domain.EmploymentChangeSet));
+        if (rewrittenAuditRecord is not null)
+        {
+            throw new InvalidOperationException(
+                $"{rewrittenAuditRecord.Metadata.GetTableName()} is append-only and cannot be updated.");
+        }
+
+        if (ChangeTracker.Entries().Any(entry => entry.State == EntityState.Deleted))
+        {
+            throw new InvalidOperationException("Hard deletion of internal business and history records is prohibited.");
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Employee>()
+                     .Where(entry => entry.State is EntityState.Added or EntityState.Modified))
+        {
+            entry.Entity.NormalizedWorkEmail = Normalize(entry.Entity.WorkEmail);
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Department>()
+                     .Where(entry => entry.State is EntityState.Added or EntityState.Modified))
+        {
+            entry.Entity.NormalizedCode = Normalize(entry.Entity.Code);
+        }
+
+        foreach (var entry in ChangeTracker.Entries<Role>()
+                     .Where(entry => entry.State is EntityState.Added or EntityState.Modified))
+        {
+            entry.Entity.NormalizedCode = Normalize(entry.Entity.Code);
+        }
+
+        foreach (var entry in ChangeTracker.Entries<OrganizationalGroup>()
+                     .Where(entry => entry.State is EntityState.Added or EntityState.Modified))
+        {
+            entry.Entity.NormalizedCode = Normalize(entry.Entity.Code);
+        }
+
+        foreach (var entry in ChangeTracker.Entries<IOptimisticallyConcurrent>()
+                     .Where(entry => entry.State is EntityState.Added or EntityState.Modified))
+        {
+            entry.Property(nameof(IOptimisticallyConcurrent.RowVersion)).CurrentValue = Guid.NewGuid();
+        }
+    }
+
+    private static string Normalize(string value) => value.Trim().ToUpperInvariant();
+
+    private static void ApplySnakeCaseIdentifiers(ModelBuilder modelBuilder)
+    {
+        foreach (var entity in modelBuilder.Model.GetEntityTypes())
+        {
+            foreach (var property in entity.GetProperties())
+            {
+                property.SetColumnName(ToSnakeCase(property.Name));
+            }
+
+            foreach (var index in entity.GetIndexes())
+            {
+                var databaseName = index.GetDatabaseName();
+                if (databaseName is null || databaseName.StartsWith("IX_", StringComparison.Ordinal))
+                {
+                    var columns = string.Join('_', index.Properties.Select(property => ToSnakeCase(property.Name)));
+                    index.SetDatabaseName($"ix_{entity.GetTableName()}_{columns}");
+                }
+            }
+        }
+    }
+
+    private static string ToSnakeCase(string value)
+    {
+        var characters = new List<char>(value.Length + 8);
+        for (var index = 0; index < value.Length; index++)
+        {
+            var character = value[index];
+            if (char.IsUpper(character) && index > 0)
+            {
+                characters.Add('_');
+            }
+
+            characters.Add(char.ToLowerInvariant(character));
+        }
+
+        return new string(characters.ToArray());
+    }
+}

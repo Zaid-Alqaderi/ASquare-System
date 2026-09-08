@@ -2,8 +2,8 @@
 
 A beginner-friendly guide to writing commit messages on this project. If Git feels intimidating, this guide is for you.
 
-> Source of truth: [`docs/rules.md` § 9.2](../docs/rules.md).
-> This file explains **how** to follow those rules day-to-day.
+> Current repository contribution and agent rules: [`AGENTS.md`](../AGENTS.md).
+> This file provides the project's day-to-day commit-message guidance.
 
 ---
 
@@ -275,5 +275,5 @@ If you accidentally committed a secret:
 
 - [Conventional Commits](https://www.conventionalcommits.org/) — the convention we loosely follow.
 - [How to write a Git commit message (Chris Beams)](https://cbea.ms/git-commit/) — the classic reference.
-- [`docs/rules.md` § 9.2](../docs/rules.md) — the authoritative rules.
-- [`BRANCHING.md`](./BRANCHING.md) — how to name and manage branches.
+- [`AGENTS.md`](../AGENTS.md) — current repository contribution and agent rules.
+- Branch naming and management follow the current repository instructions and team-approved conventions; no separate branching guide is currently tracked.

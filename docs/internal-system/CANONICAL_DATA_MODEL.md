@@ -1,0 +1,843 @@
+---
+title: A Square Canonical Internal Data Model
+version: 1.3
+status: locked-logical-model
+last_updated: 2026-09-07
+authority: checkpoint-3c-approved
+---
+
+# 1. Purpose, scope and authority
+
+This document is the approved logical database baseline for the internal A Square company-management system. It translates the locked functional and RBAC requirements into shared PostgreSQL tables, relationships, ownership boundaries and lifecycle constraints before ASP.NET Core implementation begins.
+
+| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify only the 11 dedicated-internal foundation tables. Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
+|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+## 1.1 Included modules
+
+- Shared employee, department, role and organizational-group foundation.
+
+- Employee Profiles.
+
+- Calendar and Meeting Details.
+
+- Task Management with independent assignments.
+
+- Vendor Directory and Files Repository.
+
+- CEO-only Employment Portal.
+
+- Private direct and custom group Chat.
+
+- Shared auditing, concurrency, file-storage and historical-record rules.
+
+## 1.2 Excluded or deferred
+
+- Recreating or renaming public website tables already owned by the public-site migration stream.
+
+- Employee password storage or authentication-provider implementation.
+
+- Automatic company, department or committee Chat rooms in version one.
+
+- Recurring calendar series in version one.
+
+- Exact file-size, file-type, malware-scanning and Blob-container configuration.
+
+- Physical mappings for modules beyond the ratified shared foundation.
+
+# 2. Locked canonical modeling rules
+
+- PostgreSQL is the canonical business-data store; UUIDs identify aggregates and timestamptz stores UTC instants.
+
+- Table and column names use lowercase snake_case.
+
+- Business and audit history is archived, ended or deactivated rather than normally hard-deleted.
+
+- Foreign-key deletion defaults to RESTRICT or NO ACTION for historical and business records.
+
+- Every editable aggregate uses an optimistic-concurrency token such as row_version.
+
+- Sensitive create, update, archive, restore, status, role, download and employment operations are audited.
+
+- The CEO has the global business-authority override except for the explicit private-Chat membership boundary.
+
+- Security roles and organizational-group memberships are separate concepts and separate tables.
+
+- Every employee has at most one active department membership; historical memberships remain stored.
+
+- Global administrators may have no active department.
+
+- One task may have multiple assignees, but every assignment has an independent lifecycle.
+
+- Authorization derives scope from trusted database relationships and stored resource context, never from client-supplied scope alone.
+
+# 3. Module ownership and dependency overview
+
+Each table has one write owner. Other modules reference it through keys or application contracts; they do not write another module's tables directly.
+
+| **Module / foundation**   | **Owned tables**                                                               | **Primary dependants**                   |
+|---------------------------|--------------------------------------------------------------------------------|------------------------------------------|
+| Shared Organization        | departments; organizational_groups; organizational_group_memberships           | Every internal module                    |
+| Employment Portal          | employees; employee_status_history; employee_job_assignments; employee_department_memberships; employee_role_assignments; employment_change_sets | Profiles, Calendar, Tasks, Chat and audit attribution |
+| Authentication integration | employee_identity_links                                                        | Request identity resolution; Employment onboarding through an approved contract |
+| Authorization foundation   | roles and policy-query contracts                                               | Every protected module                   |
+| Profiles                  | employee_profiles; employee_profile_skills                                     | Directory queries; Calendar participants |
+| Calendar                  | calendar_entries; internal/external participants                               | Meeting Details                          |
+| Meeting Details           | meeting_details; discussion points; decisions; action items                    | Tasks through optional link              |
+| Tasks                     | tasks; task_assignments; assignment status history                             | Meeting action-item traceability         |
+| Vendors                   | vendors; contacts; offerings; links                                            | Events workflows                         |
+| File storage              | stored_file_objects                                                            | Repository, Profiles and Chat            |
+| Files Repository          | repository_files; versions; access audit                                       | All active employees                     |
+| Chat                      | conversations; memberships; messages; events; attachments                      | File-storage foundation                  |
+| Shared audit/integration  | audit events; notification outbox where applicable                             | All sensitive modules                    |
+
+# 4. Shared organization and employment foundation
+
+## 4.1 departments
+
+Canonical company departments, including IT Solutions, Marketing and Events. Existing public-site ownership must be preserved during reconciliation.
+
+**Owner:** Shared Organization
+
+| **Column**             | **Meaning and rule**                                          |
+|------------------------|---------------------------------------------------------------|
+| id                     | UUID primary key.                                             |
+| code                   | Stable unique business code.                                  |
+| display_name           | Human-readable department name.                               |
+| is_active              | Controls new assignment eligibility without deleting history. |
+| created_at, updated_at | UTC record timestamps.                                        |
+
+## 4.2 employees
+
+Permanent local employee identity used by every internal business table. It is not a password or authentication-account table.
+
+**Owner:** Employment Portal
+
+| **Column**             | **Meaning and rule**                                              |
+|------------------------|-------------------------------------------------------------------|
+| id                     | Internal UUID referenced throughout the system.                   |
+| employee_number        | Stable unique company identifier.                                 |
+| display_name           | Official internal display name.                                   |
+| work_email             | Unique Purelymail company email.                                  |
+| employment_status      | PendingOnboarding, Active or Deactivated.                         |
+| hired_at               | Initial hiring date.                                              |
+| activated_at           | First system activation timestamp.                                |
+| deactivated_at         | Most recent deactivation timestamp, nullable.                     |
+| created_by_employee_id | CEO who created the record; nullable only for reviewed bootstrap. |
+| created_at, updated_at | UTC record timestamps.                                            |
+| row_version            | Optimistic-concurrency token.                                     |
+
+| **Corrected job-title rule:** employees does not contain a current job_title column. The current title is derived from the single active employee_job_assignments row where ended_at is null. Profiles and directory queries join that active row, so promotions cannot create two competing authoritative values. |
+|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+## 4.3 employee_identity_links
+
+Connects a local employee to the stable subject supplied by the authentication owner. The backend stores no password.
+
+**Owner:** Authentication integration
+
+Authentication integration is the sole write owner. Only that module may create, update, link or unlink `employee_identity_links` records. The Employment Portal owns `employees` and may request onboarding or identity-link operations through an approved authentication integration contract, but it must not write `employee_identity_links` directly.
+
+| **Column**             | **Meaning and rule**                                  |
+|------------------------|-------------------------------------------------------|
+| id                     | Identity-link UUID.                                   |
+| employee_id            | FK to employees.                                      |
+| identity_provider      | Agreed provider identifier.                           |
+| tenant_id              | External tenant identifier when applicable.           |
+| subject_id             | Stable external subject; unique with provider/tenant. |
+| linked_at, unlinked_at | Effective link period.                                |
+| linked_by_employee_id  | Authorized actor or provisioning process identity.    |
+
+## 4.4 employee_job_assignments
+
+Authoritative current job title and complete promotion/title history.
+
+**Owner:** Employment Portal
+
+| **Column**              | **Meaning and rule**                           |
+|-------------------------|------------------------------------------------|
+| id                      | Job-assignment UUID.                           |
+| employee_id             | FK to employees.                               |
+| job_title               | Title valid for this effective period.         |
+| started_at, ended_at    | Effective period; ended_at null means current. |
+| change_reason           | Hiring, promotion or another approved reason.  |
+| assigned_by_employee_id | CEO actor.                                     |
+| created_at              | UTC insertion time.                            |
+
+Constraint: one active job assignment per employee, enforced by a partial unique index where ended_at is null.
+
+## 4.5 employee_department_memberships
+
+Preserves department assignment and transfer history.
+
+**Owner:** Employment Portal
+
+| **Column**              | **Meaning and rule**                    |
+|-------------------------|-----------------------------------------|
+| id                      | Membership UUID.                        |
+| employee_id             | FK to employees.                        |
+| department_id           | FK to departments.                      |
+| started_at, ended_at    | Effective period.                       |
+| assigned_by_employee_id | CEO actor.                              |
+| change_reason           | Optional transfer or correction reason. |
+| created_at              | UTC insertion time.                     |
+
+Constraint: at most one active department per employee. Global administrators may legitimately have no active department.
+
+## 4.6 roles and employee_role_assignments
+
+Seeded application roles and their dated assignments.
+
+**Write owners:**
+
+- `roles`: Authorization foundation
+- `employee_role_assignments`: Employment Portal
+
+| **Column**                   | **Meaning and rule**                                                                     |
+|------------------------------|------------------------------------------------------------------------------------------|
+| roles                        | id, stable code and display name for Employee, HeadOfDepartment, Administration and CEO. |
+| employee_role_assignments.id | Assignment UUID.                                                                         |
+| employee_id, role_id         | Employee and seeded role.                                                                |
+| scope_department_id          | Required only for HeadOfDepartment; null for Administration and CEO.                     |
+| started_at, ended_at         | Effective period.                                                                        |
+| assigned_by_employee_id      | CEO actor.                                                                               |
+| reason, created_at           | Business reason and insertion time.                                                      |
+
+- Only one active CEO assignment is permitted.
+
+- Normally one active Head is permitted per department.
+
+- A Head's scoped department must match that employee's active department.
+
+- Overlapping duplicate assignments are prohibited.
+
+- Revocation ends an assignment rather than deleting it.
+
+## 4.7 organizational_groups and organizational_group_memberships
+
+Explicit organizational membership, kept separate from RBAC role assignments. The Administration Committee is the first required group.
+
+**Owner:** Shared Organization
+
+| **Column**                           | **Meaning and rule**                                     |
+|--------------------------------------|----------------------------------------------------------|
+| organizational_groups                | id, stable code, display name, is_active and created_at. |
+| organizational_group_memberships.id  | Membership UUID.                                         |
+| organizational_group_id, employee_id | Group and member.                                        |
+| started_at, ended_at                 | Effective period.                                        |
+| assigned_by_employee_id              | CEO actor.                                               |
+| reason, created_at                   | Optional reason and insertion time.                      |
+
+Normal committee composition is three active Department Heads and two active global administrators. Explicit rows are authoritative; temporary vacancies remain possible so deactivation is never blocked.
+
+# 5. Employee Profiles
+
+## 5.1 employee_profiles
+
+Employee-editable profile content. Authoritative employment fields remain outside this table.
+
+**Owner:** Profiles
+
+| **Column**                   | **Meaning and rule**                                    |
+|------------------------------|---------------------------------------------------------|
+| employee_id                  | Primary key and FK to employees.                        |
+| profile_photo_file_object_id | Nullable FK to a clean private stored_file_objects row. |
+| work_phone                   | Employee-editable work number.                          |
+| professional_biography       | Normalized professional biography.                      |
+| created_at, updated_at       | UTC record timestamps.                                  |
+| row_version                  | Optimistic-concurrency token.                           |
+
+## 5.2 employee_profile_skills
+
+Flexible normalized skill rows instead of arrays or comma-separated text.
+
+**Owner:** Profiles
+
+| **Column**    | **Meaning and rule**        |
+|---------------|-----------------------------|
+| id            | Skill-entry UUID.           |
+| employee_id   | Profile owner.              |
+| skill_name    | Normalized free-text skill. |
+| display_order | Profile ordering.           |
+| created_at    | UTC insertion time.         |
+
+Unique normalized (employee_id, skill_name) prevents duplicates.
+
+| **Directory projection:** The profile read model joins employees, the active employee_job_assignments row, the active department membership, active roles and employee_profiles. Name, work email, current title, department, roles and employment status are not self-service fields. |
+|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+# 6. Calendar
+
+## 6.1 calendar_entries
+
+One aggregate supports DepartmentMeeting, EventDate, Project, ClientMeeting and OnSiteMeeting without storing a user-selected visibility role.
+
+**Owner:** Calendar
+
+| **Column**                             | **Meaning and rule**                                                     |
+|----------------------------------------|--------------------------------------------------------------------------|
+| id                                     | Calendar-entry UUID.                                                     |
+| entry_type                             | DepartmentMeeting, EventDate, Project, ClientMeeting or OnSiteMeeting.   |
+| title, description                     | Required title and optional normalized description.                      |
+| project_scope                          | For Project only: Department or CompanyWide; null for other entry types.             |
+| department_id                          | For Project: exactly one department when scope is Department and null when CompanyWide; no multi-department association. Required for DepartmentMeeting; Events context for EventDate. |
+| client_name_snapshot                   | Required only for ClientMeeting.                                         |
+| is_all_day                             | Selects all-day versus timed representation; must be true for Project.   |
+| start_date, end_date                   | Used only for all-day entries; for Project these are the start and inclusive deadline. |
+| starts_at, ends_at                     | UTC instants used only for timed entries; Project does not use them.     |
+| time_zone_id                           | Original applicable time-zone identifier; null and not applicable for Project dates. |
+| location_type                          | Physical, Online, Hybrid or Unspecified.                                 |
+| location_text, online_meeting_url      | Conditional location information.                                        |
+| status                                 | Scheduled, Cancelled or Archived.                                        |
+| created_by_employee_id                 | Authorized creator.                                                      |
+| cancelled_by_employee_id, cancelled_at | Cancellation attribution.                                                |
+| archived_by_employee_id, archived_at   | Archive attribution.                                                     |
+| created_at, updated_at, row_version    | Timestamps and concurrency token.                                        |
+
+| **Locked time model:** Calendar supports both all-day and timed entries. Database checks require exactly the appropriate date or timestamp pair. Project requires PostgreSQL `date` values for `start_date` and inclusive-deadline `end_date`, requires `end_date >= start_date`, permits equality for one day, and stores no time or time-zone value. |
+|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+A Project entry is a Calendar-owned date range, not a new aggregate, authoritative project-management record or `projects` table. Its title identifies the project for calendar presentation. Do not add project status, budgets, members, files, tasks, progress tracking or other project-management functionality. It uses only the ordinary Calendar status and lifecycle.
+
+## 6.2 calendar_entry_participants
+
+Explicit internal organizers and attendees without materializing every employee in broad audiences.
+
+**Owner:** Calendar
+
+| **Column**                     | **Meaning and rule**                |
+|--------------------------------|-------------------------------------|
+| calendar_entry_id, employee_id | Parent entry and internal employee. |
+| participant_role               | Organizer or Attendee.              |
+| added_by_employee_id, added_at | Addition attribution.               |
+| removed_at                     | Historical removal timestamp.       |
+
+## 6.3 calendar_external_participants
+
+Optional external attendees, primarily for client meetings; they are not employees and cannot authenticate.
+
+**Owner:** Calendar
+
+| **Column**        | **Meaning and rule**          |
+|-------------------|-------------------------------|
+| id                | External-participant UUID.    |
+| calendar_entry_id | Parent entry.                 |
+| display_name      | External attendee name.       |
+| organization_name | Optional client organization. |
+| email             | Optional contact email.       |
+| created_at        | UTC insertion time.           |
+
+## 6.4 Type-specific authority
+
+| **Entry type**     | **Create**                  | **View**                    | **Modify/archive**              |
+|--------------------|-----------------------------|-----------------------------|---------------------------------|
+| Department meeting | Matching Head; CEO          | All active employees        | Creating Head within scope; CEO |
+| Event date         | Events Head; CEO            | All active employees        | Events Head; CEO                |
+| Project            | Matching Head for own Department scope; active global `Administration` role holders and CEO for either scope | Department: CEO, active global `Administration` role holders and current active department members; CompanyWide: every active employee | Matching Head for own Department scope; active global `Administration` role holders and CEO for either scope |
+| Client meeting     | Five committee members; CEO | Five committee members; CEO | Creator; CEO                    |
+| On-site meeting    | CEO                         | All active employees        | CEO                             |
+
+For Project entries, manage means create, edit, reschedule and cancel. Cancellation preserves history; ordinary hard deletion is unavailable. A Head cannot manage CompanyWide Projects, Employee alone cannot manage Projects, and global administrator authority comes from an active global `Administration` role assignment held by one of the two global administrators—not from Administration Committee membership.
+
+Department Project visibility uses the employee's current active department only. Other-department Employee or Head roles, committee membership and historical department membership grant no visibility. CompanyWide Projects are visible to every active employee; inactive or former employees have no normal Calendar access.
+
+The All filter means all entries visible to the current employee. It must not reveal hidden client meetings through counts, identifiers, search, exports or related records.
+
+# 7. Meeting Details
+
+## 7.1 meeting_details
+
+One-to-one meeting record. Visibility is inherited exclusively from its parent calendar entry.
+
+**Owner:** Meeting Details
+
+| **Column**                          | **Meaning and rule**                                              |
+|-------------------------------------|-------------------------------------------------------------------|
+| id                                  | Meeting-details UUID.                                             |
+| calendar_entry_id                   | Unique FK to a DepartmentMeeting, ClientMeeting or OnSiteMeeting. |
+| summary                             | Main meeting summary.                                             |
+| additional_notes                    | Optional general notes.                                           |
+| recorded_by_employee_id             | Original recorder.                                                |
+| created_at, updated_at, row_version | Timestamps and concurrency token.                                 |
+
+EventDate and Project cannot receive Meeting Details. This invariant is enforced transactionally and covered by integration tests.
+
+## 7.2 meeting_discussion_points and meeting_decisions
+
+Structured, ordered child records for reference and searching.
+
+**Owner:** Meeting Details
+
+| **Column**         | **Meaning and rule**               |
+|--------------------|------------------------------------|
+| id                 | Child UUID.                        |
+| meeting_details_id | Parent Meeting Details.            |
+| content            | Discussion point or decision text. |
+| display_order      | Stable presentation order.         |
+| created_at         | UTC insertion time.                |
+
+## 7.3 meeting_action_items
+
+Structured follow-up item that may optionally be linked to a formal task.
+
+**Owner:** Meeting Details
+
+| **Column**                | **Meaning and rule**           |
+|---------------------------|--------------------------------|
+| id                        | Action-item UUID.              |
+| meeting_details_id        | Parent Meeting Details.        |
+| description               | Required follow-up action.     |
+| owner_employee_id         | Optional responsible employee. |
+| due_at                    | Optional deadline.             |
+| linked_task_id            | Optional FK to tasks.          |
+| display_order, created_at | Ordering and insertion time.   |
+
+| **Locked conversion rule:** Creating a meeting action item does not automatically create a Task. A later authorized action may create and link a formal Task without losing the meeting origin. |
+|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+# 8. Task Management
+
+## 8.1 tasks
+
+Shared task information. Overall workflow and timeline results are system-derived from assignments.
+
+**Owner:** Task Management
+
+| **Column**                             | **Meaning and rule**                            |
+|----------------------------------------|-------------------------------------------------|
+| id                                     | Task UUID.                                      |
+| title, description                     | Required title and normalized requirements.     |
+| priority                               | Low, Normal, High or Urgent.                    |
+| deadline_at, time_zone_id              | One shared UTC deadline and original time zone. |
+| created_by_employee_id                 | Authorized creator.                             |
+| created_at, updated_at                 | UTC record timestamps.                          |
+| cancelled_at, cancelled_by_employee_id | Whole-task cancellation attribution.            |
+| archived_at                            | Optional archive timestamp.                     |
+| row_version                            | Optimistic-concurrency token.                   |
+
+## 8.2 task_assignments
+
+One independent lifecycle row per assignee. A task may have multiple assignments.
+
+**Owner:** Task Management
+
+| **Column**                             | **Meaning and rule**                                                                 |
+|----------------------------------------|--------------------------------------------------------------------------------------|
+| id                                     | Assignment UUID.                                                                     |
+| task_id                                | Parent task.                                                                         |
+| assignee_employee_id                   | Assigned employee.                                                                   |
+| assignee_department_id_snapshot        | Department context when assigned.                                                    |
+| status                                 | PendingAcceptance, Accepted, InProgress, Completed, Rejected, Withdrawn or Replaced. |
+| assigned_by_employee_id, assigned_at   | Assignment attribution.                                                              |
+| accepted_at, started_at, completed_at  | Positive workflow timestamps.                                                        |
+| rejected_at, rejection_reason          | Rejection data; reason required.                                                     |
+| withdrawn_at, withdrawn_by_employee_id | Authorized resolution/removal.                                                       |
+| replacement_assignment_id              | Optional replacement link.                                                           |
+| row_version                            | Independent concurrency token.                                                       |
+
+A partial unique constraint prevents duplicate unresolved assignments for the same employee and task.
+
+## 8.3 task_assignment_status_history
+
+Append-only assignment transition history written in the same transaction as the assignment update.
+
+**Owner:** Task Management
+
+| **Column**                    | **Meaning and rule**                        |
+|-------------------------------|---------------------------------------------|
+| id, task_assignment_id        | History UUID and affected assignment.       |
+| previous_status, new_status   | Transition endpoints.                       |
+| changed_by_employee_id        | Actor.                                      |
+| reason                        | Required for rejection; optional otherwise. |
+| operation_id                  | Idempotency identifier.                     |
+| version_before, version_after | Exactly one concurrency increment.          |
+| changed_at                    | UTC transition time.                        |
+
+## 8.4 Independent lifecycle and derived status
+
+- Only the assignee accepts, rejects, starts or completes that assignee's assignment.
+
+- A rejection affects only that assignment and must be resolved by withdrawal or replacement.
+
+- The task cannot complete while an unresolved rejection remains.
+
+- The task completes only when every active assignment is completed.
+
+- Per-assignment and overall timeline outcomes are OnTrack, Overdue, CompletedOnTime or CompletedLate and are never manually selected.
+
+- The overall task is CompletedOnTime only when all required assignments complete by the shared deadline.
+
+## 8.5 Visibility and management
+
+| **Actor**            | **View**                                                         | **Manage**                                                  |
+|----------------------|------------------------------------------------------------------|-------------------------------------------------------------|
+| Assigned employee    | Current and historical assigned tasks; complete assignee list    | Own assignment workflow only                                |
+| Department Head      | Tasks involving an assignment in the department's stored context | Department-only tasks within scope                          |
+| Global administrator | All company tasks                                                | Global edit/reassignment; cancel only when original creator |
+| CEO                  | All company tasks                                                | Full authority                                              |
+
+| **Cross-department protection:** A Head may view a cross-department task involving the Head's department and may see its complete assignee list, but cannot modify that task or its assignments. Historical employee access remains after withdrawal, replacement, completion or transfer. |
+|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+# 9. Vendor Directory
+
+## 9.1 vendors
+
+Main internal vendor record, archived rather than permanently deleted.
+
+**Owner:** Vendor Directory
+
+| **Column**                           | **Meaning and rule**                                        |
+|--------------------------------------|-------------------------------------------------------------|
+| id                                   | Vendor UUID.                                                |
+| display_name                         | Vendor or company name.                                     |
+| category                             | General vendor category.                                    |
+| description, address                 | Internal description and location.                          |
+| internal_notes                       | Internal collaboration notes visible to authorized viewers. |
+| status                               | Active, Inactive or Archived.                               |
+| created_by_employee_id               | Events Head or CEO.                                         |
+| created_at, updated_at               | UTC record timestamps.                                      |
+| archived_at, archived_by_employee_id | Archive attribution.                                        |
+| row_version                          | Optimistic-concurrency token.                               |
+
+## 9.2 vendor_contacts, vendor_service_offerings and vendor_links
+
+Normalized child tables prevent repeating groups and comma-separated values.
+
+**Owner:** Vendor Directory
+
+| **Column**               | **Meaning and rule**                                                              |
+|--------------------------|-----------------------------------------------------------------------------------|
+| vendor_contacts          | id, vendor_id, full_name, job_title, email, phone_number, is_primary, timestamps. |
+| vendor_service_offerings | id, vendor_id, service_name, description and created_at.                          |
+| vendor_links             | id, vendor_id, link_type, validated HTTPS url and created_at.                     |
+
+At most one active primary contact is permitted per vendor.
+
+## 9.3 Vendor authorization
+
+| **Actor**              | **View full record**             | **Create/update/archive/restore** |
+|------------------------|----------------------------------|-----------------------------------|
+| Active Events employee | Yes                              | No                                |
+| Events Head            | Yes                              | Yes                               |
+| Other Heads            | Yes through committee membership | No                                |
+| Global administrators  | Yes through committee membership | No                                |
+| CEO                    | Yes                              | Yes                               |
+| Other employees        | No                               | No                                |
+
+# 10. File storage and Files Repository
+
+## 10.1 stored_file_objects
+
+Private Azure Blob metadata shared by Repository, Profiles and Chat. PostgreSQL does not store file bytes.
+
+**Owner:** File-storage foundation
+
+| **Column**               | **Meaning and rule**                                                |
+|--------------------------|---------------------------------------------------------------------|
+| id                       | Stored-object UUID.                                                 |
+| blob_container, blob_key | Private internal storage coordinates; never exposed as public URLs. |
+| content_type, size_bytes | Validated media type and size.                                      |
+| sha256_hash              | Integrity and duplicate-detection hash.                             |
+| scan_status              | Pending, Clean, Infected or Failed.                                 |
+| scanned_at, created_at   | Scan completion and upload times.                                   |
+
+Only Clean objects may become downloadable. Temporary access URLs are generated only after backend authorization and are not persisted as business data.
+
+## 10.2 repository_files
+
+Logical company-wide repository file. Ownership remains with the original uploader.
+
+**Owner:** Files Repository
+
+| **Column**                           | **Meaning and rule**                                      |
+|--------------------------------------|-----------------------------------------------------------|
+| id                                   | Repository-file UUID.                                     |
+| display_name, description            | User-facing metadata.                                     |
+| owner_employee_id                    | Original uploader; never silently changed by replacement. |
+| current_version_id                   | Current clean repository_file_versions row.               |
+| created_at, updated_at               | UTC record timestamps.                                    |
+| archived_at, archived_by_employee_id | Archive attribution.                                      |
+| row_version                          | Optimistic-concurrency token.                             |
+
+## 10.3 repository_file_versions
+
+Immutable version history. Replacement creates a new Blob object and a new version row.
+
+**Owner:** Files Repository
+
+| **Column**                           | **Meaning and rule**                              |
+|--------------------------------------|---------------------------------------------------|
+| id                                   | Version UUID.                                     |
+| repository_file_id                   | Logical parent.                                   |
+| version_number                       | Sequential number unique within the logical file. |
+| stored_file_object_id                | Immutable Blob metadata object.                   |
+| original_file_name                   | Original uploaded name.                           |
+| uploaded_by_employee_id, uploaded_at | Version attribution.                              |
+
+## 10.4 repository_file_access_audit_events
+
+Append-only download audit without file bytes, URLs or Blob keys.
+
+**Owner:** Files Repository
+
+| **Column**                                     | **Meaning and rule**                     |
+|------------------------------------------------|------------------------------------------|
+| id                                             | Audit UUID.                              |
+| repository_file_id, repository_file_version_id | Requested logical file and version.      |
+| actor_employee_id                              | Requester.                               |
+| outcome                                        | Succeeded, Denied, NotClean or NotFound. |
+| correlation_id, accessed_at                    | Request identifier and UTC access time.  |
+
+## 10.5 Repository authorization
+
+- Every active employee may upload, view and download clean non-archived repository files.
+
+- Only the original uploader and CEO may rename, replace, archive or restore a repository file.
+
+- Global administrators receive no extra file-management authority unless they are the uploader.
+
+- Every active employee may view immutable version history.
+
+- Chat attachments and profile photographs reuse stored_file_objects but are not automatically Repository files.
+
+# 11. CEO-only Employment Portal
+
+## 11.1 employee_status_history
+
+Append-only onboarding, activation, deactivation and reactivation history.
+
+**Owner:** Employment Portal
+
+| **Column**                         | **Meaning and rule**              |
+|------------------------------------|-----------------------------------|
+| id, employee_id                    | History UUID and target employee. |
+| previous_status, new_status        | Lifecycle transition.             |
+| reason                             | Required for deactivation.        |
+| changed_by_employee_id, changed_at | Required CEO actor and UTC time.  |
+| operation_id                       | Idempotency identifier.           |
+
+## 11.2 employment_change_sets
+
+Atomic audit envelope for related hiring, promotion, transfer, role and committee changes.
+
+**Owner:** Employment Portal
+
+| **Column**                      | **Meaning and rule**                                                                      |
+|---------------------------------|-------------------------------------------------------------------------------------------|
+| id                              | Change-set UUID.                                                                          |
+| target_employee_id              | Employee being changed.                                                                   |
+| operation_type                  | Hire, Activate, Deactivate, Promote, Transfer, AssignRole, RevokeRole or CommitteeChange. |
+| performed_by_employee_id        | Required CEO actor.                                                                       |
+| reason                          | Business reason.                                                                          |
+| before_snapshot, after_snapshot | Server-generated, allowlisted employment values for audit; no caller-supplied JSON or authentication secrets. |
+| correlation_id, performed_at    | Request identifier and UTC time.                                                          |
+
+## 11.3 Locked employment behavior
+
+- A new employee begins in PendingOnboarding and cannot access the system until identity linking is complete and the CEO activates the record.
+
+- Promotions, transfers, role changes and committee changes preserve dated history.
+
+- Normal Profiles endpoints do not expose sensitive employment or role history.
+
+- Role and committee changes are separate authoritative writes that the CEO interface may submit together in one transaction.
+
+- Normal committee composition is three active Heads and two active global administrators, while temporary vacancies are permitted.
+
+- Deactivation ends active roles, department and committee memberships but preserves every historical reference.
+
+| **CEO bootstrap and succession:** The first CEO is established through a reviewed seed or migration. A later handover atomically ends the outgoing assignment, creates the incoming assignment and records one employment change set. |
+|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+# 12. Chat System
+
+| **Explicit privacy exception:** The CEO does not automatically receive access to employee private conversations. Chat content, attachments, identifiers, search results and unread counts require explicit active membership. |
+|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+## 12.1 chat_conversations
+
+Private direct and custom group conversation root for version one.
+
+**Owner:** Chat
+
+| **Column**                                          | **Meaning and rule**                             |
+|-----------------------------------------------------|--------------------------------------------------|
+| id                                                  | Conversation UUID.                               |
+| conversation_type                                   | Direct or Group.                                 |
+| title                                               | Required for Group; null for Direct.             |
+| created_by_employee_id                              | Conversation creator.                            |
+| direct_first_employee_id, direct_second_employee_id | Canonical ordered pair required only for Direct. |
+| created_at, archived_at                             | Creation and optional archive time.              |
+| row_version                                         | Optimistic-concurrency token.                    |
+
+A unique canonical participant pair permits only one Direct conversation for the same two employees. Direct membership is immutable.
+
+## 12.2 chat_conversation_members
+
+Explicit membership and sequence visibility. External identity identifiers are not duplicated here.
+
+**Owner:** Chat
+
+| **Column**                   | **Meaning and rule**                            |
+|------------------------------|-------------------------------------------------|
+| id                           | Membership UUID.                                |
+| conversation_id, employee_id | Conversation and local employee.                |
+| member_role                  | Owner, Administrator or Member.                 |
+| added_by_employee_id         | Actor who added the member.                     |
+| joined_at, left_at           | Membership period.                              |
+| visible_from_sequence        | First message sequence readable by this member. |
+| last_read_sequence           | Monotonic read cursor used for unread counts.   |
+| created_at                   | UTC insertion time.                             |
+
+A newly added group member sees messages from the joining point forward. A removed member immediately loses all conversation and attachment access, including earlier history.
+
+## 12.3 chat_messages
+
+Ordered current message state with idempotent client submission.
+
+**Owner:** Chat
+
+| **Column**                        | **Meaning and rule**                                                                                 |
+|-----------------------------------|------------------------------------------------------------------------------------------------------|
+| id                                | Message UUID.                                                                                        |
+| conversation_id, sequence         | Parent and monotonic conversation order.                                                             |
+| sender_employee_id                | Local employee FK.                                                                                   |
+| sender_display_name_snapshot      | Historical presentation snapshot, not authority.                                                     |
+| client_message_id                 | Sender-supplied idempotency identifier.                                                              |
+| body                              | Normalized current text, maximum 4,000 characters; nullable for attachment-only or removed messages. |
+| created_at, edited_at, deleted_at | Message lifecycle timestamps.                                                                        |
+| row_version                       | Optimistic-concurrency token.                                                                        |
+
+## 12.4 chat_message_events and chat_attachments
+
+Metadata-only message audit and private clean attachments.
+
+**Owner:** Chat
+
+| **Column**          | **Meaning and rule**                                                                                               |
+|---------------------|--------------------------------------------------------------------------------------------------------------------|
+| chat_message_events | id, message_id, Created/Edited/Removed operation, actor, time, correlation and versions; no previous body content. |
+| chat_attachments    | id, message_id, stored_file_object_id, original_file_name and created_at.                                          |
+
+## 12.5 Locked Chat behavior
+
+- All active employees may create Direct and custom Group conversations.
+
+- The Group creator becomes Owner; Owners may appoint Administrators.
+
+- Ownership must be transferred before the final owner leaves or is removed.
+
+- Owners and Administrators may add or remove members; removed members lose access immediately.
+
+- Only the sender may edit within 15 minutes or remove a message from normal display.
+
+- Removal leaves a tombstone; previous message content is not retained in ordinary audit tables.
+
+- Automatic General, Department and Administration Committee rooms are deferred from version one.
+
+- Chat tables reference employee_id; provider subjects remain isolated in employee_identity_links.
+
+# 13. Cross-module relationships
+
+| **Source**              | **Relationship** | **Target / invariant**                              |
+|-------------------------|------------------|-----------------------------------------------------|
+| employee_profiles       | 1:1              | employees; profile cannot exist without employee    |
+| employee_profile_skills | many:1           | employee_profiles / employees                       |
+| calendar_entries        | many:1           | creator employee; conditional department            |
+| calendar participants   | many:many        | calendar entries and employees                      |
+| meeting_details         | 1:1              | eligible meeting-type calendar entry; no EventDate or Project |
+| meeting_action_items    | 0..1 link        | tasks; link is optional and explicit                |
+| task_assignments        | many:1           | task and employee; department snapshot retained     |
+| vendor child rows       | many:1           | vendors                                             |
+| repository versions     | many:1           | repository file and stored file object              |
+| profile photo           | 0..1 link        | clean stored file object; not repository visibility |
+| chat membership         | many:many        | conversation and employee                           |
+| chat attachment         | many:1           | message and clean stored file object                |
+
+## 13.1 Authorization evaluation order
+
+- Resolve the authenticated external subject to one active local employee.
+
+- Load active role assignments, active department membership and active organizational-group memberships.
+
+- Load the target resource and its stored scope context from PostgreSQL.
+
+- Apply the feature-specific policy, including creator, assignee, department, committee or membership rules.
+
+- Apply the CEO global override unless the target is private Chat content.
+
+- Record sensitive outcomes in the appropriate audit mechanism.
+
+# 14. Database constraints and indexing baseline
+
+## 14.1 Required constraint patterns
+
+- Partial unique indexes for one active job assignment, department membership and non-overlapping active membership where applicable.
+
+- One active CEO and normally one active Head per department.
+
+- Conditional CHECK constraints for calendar type, date representation, location data and client snapshots. Project checks require exactly one `Department` or `CompanyWide` scope, require exactly one department only for Department scope, forbid a department for CompanyWide scope, require date-only start/deadline values with `end_date >= start_date`, and forbid timed/time-zone values.
+
+- Unique task assignment operation IDs and version_after = version_before + 1.
+
+- Unique repository version numbers per logical file.
+
+- Unique canonical Direct conversation pair and unique per-conversation message sequence.
+
+- Unique message idempotency tuple using conversation, sender and client_message_id.
+
+- RESTRICT/NO ACTION delete behavior for business, employment, audit and message history.
+
+## 14.2 Initial query-index candidates
+
+- Active employees by work_email and external identity subject.
+
+- Active role, department and organizational-group assignments by employee.
+
+- Visible calendar entries by date range, type, Project scope, status and department.
+
+- Meeting Details by parent calendar entry.
+
+- Tasks by assignee, department snapshot, deadline and assignment status.
+
+- Vendors by status, category and normalized display name.
+
+- Repository files by active/archive state and owner; versions by file/version number.
+
+- Chat messages by conversation and descending sequence; memberships by employee and active state.
+
+The implemented shared-foundation indexes are named in `DATABASE_CONSTRAINTS_AND_INDEXES.md` and validated in PostgreSQL integration tests. Future feature indexes must be validated against actual query plans; public-integrated indexes also require reconciled public-site evidence before migration approval.
+
+# 15. Deferred reconciliation and next checkpoint
+
+## 15.1 Public-site reconciliation
+
+Checkpoint 3B/3C.6 remains open. An exported public-backend snapshot has been obtained and its solution, `PublicWebsiteDbContext`, EF Core migrations, model snapshot and module sources are available for reconciliation. The internal migration stream must not recreate public tables or introduce duplicate department, service, career, submission, attachment, content or outbox roots.
+
+- Record the exported public-backend snapshot version or exact Git commit used for reconciliation.
+
+- Inventory exact existing table, column, constraint, index and migration names.
+
+- Map public Careers, Services, content and submissions to the internal management modules.
+
+- Confirm whether stored_file_objects can be shared or needs adapters to existing attachment tables.
+
+- Record every preserved table owner and migration boundary.
+
+## 15.2 Next checkpoint: public integration and feature physical models
+
+D-007 and the foundation documents ratify the dedicated internal database, central `DbContext`/migration stream and the 11 shared physical tables. The team must still complete public reconciliation before public-integrated work and must ratify each later feature's physical fields, constraints, indexes, sole owners and migration ordering before implementation.
+
+| **Implementation gate:** Do not generate or apply a later EF Core migration from this logical document alone. Dedicated-internal changes require focused physical ratification; public-overlapping changes additionally require completed public reconciliation. |
+|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+## 15.3 Team approval record
+
+| **Representative**    | **Name** | **Decision**               | **Date** |
+|-----------------------|----------|----------------------------|----------|
+| CEO                   |          | Approve / changes required |          |
+| IT Head               |          | Approve / changes required |          |
+| Marketing Head        |          | Approve / changes required |          |
+| Events Head           |          | Approve / changes required |          |
+| Global Administration |          | Approve / changes required |          |
