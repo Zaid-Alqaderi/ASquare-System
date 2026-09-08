@@ -1,0 +1,45 @@
+name: Internal foundation
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "docs/internal-system/**"
+      - ".config/**"
+      - ".editorconfig"
+      - ".gitignore"
+      - "AGENTS.md"
+      - ".github/workflows/internal-foundation.yml"
+      - "A.Square.InternalSystem.slnx"
+      - "Directory.*.props"
+      - "global.json"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.400
+          cache: true
+          cache-dependency-path: "**/*.csproj"
+      - name: Restore tools
+        run: dotnet tool restore
+      - name: Restore packages
+        run: dotnet restore A.Square.InternalSystem.slnx
+      - name: Build
+        run: dotnet build A.Square.InternalSystem.slnx --configuration Release --no-restore
+      - name: Test architecture, PostgreSQL, startup, and health
+        run: dotnet test A.Square.InternalSystem.slnx --configuration Release --no-build
+      - name: Verify formatting
+        run: dotnet format A.Square.InternalSystem.slnx --verify-no-changes --no-restore
+      - name: Verify EF model matches the migration snapshot
+        run: dotnet ef migrations has-pending-model-changes --project src/Infrastructure/A.Square.InternalSystem.Persistence/A.Square.InternalSystem.Persistence.csproj --no-build --configuration Release

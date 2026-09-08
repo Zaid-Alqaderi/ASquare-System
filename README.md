@@ -4,7 +4,8 @@ This repository contains the A Square Internal System.
 
 - The current Next.js frontend is under `frontend/`.
 - Repository-wide documentation is under `documentation/`.
-- Backend and shared internal-system components will be integrated separately and are not currently present on `main`.
+- The shared ASP.NET Core foundation is under the root solution, `src/`, and `tests/` structure.
+- The root `features/` directory contains coordination documentation only; the thirteen business features, including Profiles, Calendar, and Meeting Details, remain unimplemented.
 
 ## Frontend
 

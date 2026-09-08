@@ -1,0 +1,428 @@
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Runtime.Loader;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.Organization.Persistence;
+using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+namespace A.Square.InternalSystem.ArchitectureTests;
+
+public sealed partial class FoundationArchitectureTests
+{
+    [Fact]
+    public void Production_project_graph_has_no_cycles_and_obeys_layer_boundaries()
+    {
+        var graph = LoadProductionGraph();
+        Assert.Empty(FindCycles(graph));
+
+        foreach (var project in graph.Values)
+        {
+            var referencedNames = project.References.Select(path => graph[path].Name).ToArray();
+            var frameworkDependencies = project.Packages
+                .Concat(project.FrameworkReferences)
+                .Concat(project.AssemblyReferences)
+                .Concat(project.Sdks)
+                .ToArray();
+            if (project.Name.EndsWith(".Domain", StringComparison.Ordinal) ||
+                project.Name.EndsWith(".Domain.Abstractions", StringComparison.Ordinal))
+            {
+                Assert.DoesNotContain(referencedNames, IsOuterLayer);
+                Assert.DoesNotContain(frameworkDependencies, IsFrameworkDependency);
+            }
+
+            if (project.Name.EndsWith(".Application", StringComparison.Ordinal) ||
+                project.Name.EndsWith(".Application.Abstractions", StringComparison.Ordinal))
+            {
+                Assert.DoesNotContain(referencedNames, IsOuterLayer);
+                Assert.DoesNotContain(frameworkDependencies, IsFrameworkDependency);
+            }
+
+            if (project.Name.EndsWith(".Api", StringComparison.Ordinal))
+            {
+                var modulePrefix = project.Name[..^".Api".Length];
+                Assert.DoesNotContain(referencedNames, reference =>
+                    reference.EndsWith(".Infrastructure", StringComparison.Ordinal) &&
+                    !reference.Equals($"{modulePrefix}.Infrastructure", StringComparison.Ordinal));
+            }
+        }
+    }
+
+    [Fact]
+    public void Only_host_references_the_central_writable_persistence_project()
+    {
+        var graph = LoadProductionGraph();
+        var central = graph.Values.Single(project => project.Name == "A.Square.InternalSystem.Persistence").Path;
+        var consumers = graph.Values
+            .Where(project => project.References.Contains(central, StringComparer.OrdinalIgnoreCase))
+            .Select(project => project.Name)
+            .ToArray();
+
+        Assert.Equal(["A.Square.InternalSystem.Host"], consumers);
+    }
+
+    [Fact]
+    public void Module_mapping_project_uses_only_the_persistence_abstraction_and_its_domain()
+    {
+        var graph = LoadProductionGraph();
+        var project = graph.Values.Single(item => item.Name == "A.Square.InternalSystem.Organization.Persistence");
+        Assert.Equal(
+            [
+                "A.Square.InternalSystem.Organization.Domain",
+                "A.Square.InternalSystem.Persistence.Abstractions",
+            ],
+            project.References.Select(path => graph[path].Name).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(project.References, reference =>
+            graph[reference].Name == "A.Square.InternalSystem.Persistence");
+    }
+
+    [Fact]
+    public void Exactly_one_context_migration_stream_and_snapshot_exist_in_all_production_assemblies()
+    {
+        var graph = LoadProductionGraph();
+        var assemblies = LoadProductionAssemblies(graph);
+        Assert.Equal(graph.Count, assemblies.Count);
+
+        Assert.Equal(
+            typeof(InternalSystemDbContext),
+            Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
+        Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(Migration)));
+        Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
+    }
+
+    [Fact]
+    public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
+    {
+        var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
+        Assert.Collection(approved, contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor));
+
+        var productionModel = new ModelBuilder();
+        InternalModelConfigurationCatalog.Apply(productionModel, approved);
+        Assert.Equal(11, productionModel.Model.GetEntityTypes().Count());
+
+        var extensibilityModel = new ModelBuilder();
+        InternalModelConfigurationCatalog.Apply(
+            extensibilityModel,
+            [new ZTestModelContributor(), new ATestModelContributor()]);
+        Assert.Equal("A,Z", extensibilityModel.Model.FindAnnotation(TestContributorOrderAnnotation)?.Value);
+        Assert.Empty(extensibilityModel.Model.GetEntityTypes());
+
+        using var designContext = new InternalSystemDbContextFactory().CreateDbContext([]);
+        Assert.Equal(
+            productionModel.Model.GetEntityTypes().Select(entity => entity.ClrType).OrderBy(type => type.FullName),
+            designContext.Model.GetEntityTypes().Select(entity => entity.ClrType).OrderBy(type => type.FullName));
+    }
+
+    [Fact]
+    public void Identity_link_request_contract_has_only_approved_production_consumers()
+    {
+        var assemblies = LoadProductionAssemblies(LoadProductionGraph());
+        var consumers = FindAssembliesReferencingType(
+            assemblies,
+            typeof(IEmployeeIdentityLinkRequestService));
+        Assert.DoesNotContain(consumers, assembly => !IsApprovedIdentityRequestConsumer(assembly.GetName().Name!));
+
+        Assert.False(IsApprovedIdentityRequestConsumer("A.Square.InternalSystem.Organization.Application"));
+        Assert.True(IsApprovedIdentityRequestConsumer("A.Square.InternalSystem.Authentication.Infrastructure"));
+        Assert.True(IsApprovedIdentityRequestConsumer("A.Square.InternalSystem.Employment.Application"));
+        Assert.Contains(
+            typeof(FoundationArchitectureTests).Assembly,
+            FindAssembliesReferencingType(
+                [typeof(FoundationArchitectureTests).Assembly],
+                typeof(IEmployeeIdentityLinkRequestService)));
+    }
+
+    [Fact]
+    public void Employee_has_no_job_title_and_production_sources_declare_no_password_or_secret_fields()
+    {
+        Assert.DoesNotContain(
+            typeof(Employee).GetProperties(),
+            property => property.Name.Equals("JobTitle", StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(FindTypeDeclarations(ProductionSources(), SecretFieldDeclaration()));
+
+        Assert.DoesNotContain(LoadProductionAssemblies(LoadProductionGraph())
+            .SelectMany(GetLoadableTypes)
+            .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)),
+            member => SecretMemberName().IsMatch(member.Name));
+    }
+
+    [Fact]
+    public void Competing_ef_artifact_detection_uses_compiled_assignability_and_cycle_detection_is_effective()
+    {
+        var syntheticAssembly = typeof(SyntheticIndirectContext).Assembly;
+        Assert.Contains(typeof(SyntheticIndirectContext), FindConcreteDerivedTypes([syntheticAssembly], typeof(DbContext)));
+        Assert.Contains(typeof(SyntheticMigration), FindConcreteDerivedTypes([syntheticAssembly], typeof(Migration)));
+        Assert.Contains(typeof(SyntheticSnapshot), FindConcreteDerivedTypes([syntheticAssembly], typeof(ModelSnapshot)));
+
+        var graph = new Dictionary<string, ProjectNode>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["A"] = new("A", "A", ["B"], [], [], [], []),
+            ["B"] = new("B", "B", ["A"], [], [], [], []),
+        };
+        Assert.NotEmpty(FindCycles(graph));
+    }
+
+    private const string TestContributorOrderAnnotation = "Test:ContributorOrder";
+
+    private static bool IsOuterLayer(string name) =>
+        name.Contains("Infrastructure", StringComparison.Ordinal) ||
+        name.EndsWith(".Api", StringComparison.Ordinal) ||
+        name.EndsWith(".Host", StringComparison.Ordinal) ||
+        name.EndsWith(".Persistence", StringComparison.Ordinal);
+
+    private static bool IsFrameworkDependency(string name) =>
+        name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) ||
+        name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal) ||
+        name.StartsWith("Npgsql", StringComparison.Ordinal) ||
+        name.Equals("Microsoft.NET.Sdk.Web", StringComparison.Ordinal);
+
+    private static bool IsApprovedIdentityRequestConsumer(string assemblyName) =>
+        assemblyName.Equals("A.Square.InternalSystem.Persistence", StringComparison.Ordinal) ||
+        assemblyName.StartsWith("A.Square.InternalSystem.Authentication.", StringComparison.Ordinal) ||
+        assemblyName.StartsWith("A.Square.InternalSystem.Employment.", StringComparison.Ordinal);
+
+    private static Dictionary<string, ProjectNode> LoadProductionGraph()
+    {
+        var root = Path.Combine(FindRepositoryRoot(), "src");
+        var files = Directory.GetFiles(root, "*.csproj", SearchOption.AllDirectories)
+            .Select(Path.GetFullPath)
+            .ToArray();
+        var paths = files.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return files.ToDictionary(
+            path => path,
+            path =>
+            {
+                var document = XDocument.Load(path);
+                var references = document.Descendants("ProjectReference")
+                    .Select(reference => reference.Attribute("Include")?.Value)
+                    .Where(value => value is not null)
+                    .Select(value => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, value!)))
+                    .ToArray();
+                Assert.All(references, reference => Assert.Contains(reference, paths));
+                var packages = ReadIncludes(document, "PackageReference");
+                var frameworkReferences = ReadIncludes(document, "FrameworkReference");
+                var assemblyReferences = ReadIncludes(document, "Reference");
+                var sdks = document.Root?.Attribute("Sdk")?.Value.Split(';', StringSplitOptions.RemoveEmptyEntries) ?? [];
+                sdks = sdks.Concat(document.Descendants("Sdk")
+                        .Select(sdk => sdk.Attribute("Name")?.Value)
+                        .Where(value => value is not null)
+                        .Cast<string>())
+                    .ToArray();
+                return new ProjectNode(
+                    Path.GetFileNameWithoutExtension(path),
+                    path,
+                    references,
+                    packages,
+                    frameworkReferences,
+                    assemblyReferences,
+                    sdks);
+            },
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string[] ReadIncludes(XDocument document, string elementName) =>
+        document.Descendants(elementName)
+            .Select(reference => reference.Attribute("Include")?.Value)
+            .Where(value => value is not null)
+            .Cast<string>()
+            .ToArray();
+
+    private static IReadOnlyList<Assembly> LoadProductionAssemblies(IReadOnlyDictionary<string, ProjectNode> graph)
+    {
+        var outputDirectory = new DirectoryInfo(AppContext.BaseDirectory);
+        var targetFramework = outputDirectory.Name;
+        var configuration = outputDirectory.Parent?.Name ?? throw new InvalidOperationException("Build configuration was not found.");
+        var loaded = AssemblyLoadContext.Default.Assemblies
+            .Where(assembly => !assembly.IsDynamic)
+            .ToDictionary(assembly => assembly.GetName().Name!, StringComparer.Ordinal);
+        var result = new List<Assembly>();
+
+        foreach (var project in graph.Values.OrderBy(project => project.Name, StringComparer.Ordinal))
+        {
+            if (!loaded.TryGetValue(project.Name, out var assembly))
+            {
+                var assemblyPath = Path.Combine(
+                    Path.GetDirectoryName(project.Path)!,
+                    "bin",
+                    configuration,
+                    targetFramework,
+                    $"{project.Name}.dll");
+                Assert.True(File.Exists(assemblyPath), $"Production assembly was not built: {assemblyPath}");
+                assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(assemblyPath);
+                loaded.Add(project.Name, assembly);
+            }
+
+            result.Add(assembly);
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<Type> FindConcreteDerivedTypes(IEnumerable<Assembly> assemblies, Type baseType) =>
+        assemblies.SelectMany(GetLoadableTypes)
+            .Where(type => type != baseType && !type.IsAbstract && baseType.IsAssignableFrom(type))
+            .ToArray();
+
+    private static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException exception)
+        {
+            throw new InvalidOperationException(
+                $"Every production type must load from {assembly.GetName().Name}.",
+                exception);
+        }
+    }
+
+    private static IReadOnlyList<Assembly> FindAssembliesReferencingType(
+        IEnumerable<Assembly> assemblies,
+        Type referencedType)
+    {
+        var result = new List<Assembly>();
+        foreach (var assembly in assemblies.Where(assembly => !string.IsNullOrWhiteSpace(assembly.Location)))
+        {
+            using var stream = File.OpenRead(assembly.Location);
+            using var peReader = new PEReader(stream);
+            var metadata = peReader.GetMetadataReader();
+            if (metadata.TypeReferences.Any(handle =>
+                {
+                    var reference = metadata.GetTypeReference(handle);
+                    return metadata.GetString(reference.Namespace) == referencedType.Namespace &&
+                           metadata.GetString(reference.Name) == referencedType.Name;
+                }))
+            {
+                result.Add(assembly);
+            }
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<string> FindCycles(IReadOnlyDictionary<string, ProjectNode> graph)
+    {
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var cycles = new List<string>();
+
+        void Visit(string path)
+        {
+            if (active.Contains(path))
+            {
+                cycles.Add(path);
+                return;
+            }
+
+            if (!visited.Add(path))
+            {
+                return;
+            }
+
+            active.Add(path);
+            foreach (var reference in graph[path].References)
+            {
+                Visit(reference);
+            }
+
+            active.Remove(path);
+        }
+
+        foreach (var path in graph.Keys)
+        {
+            Visit(path);
+        }
+
+        return cycles;
+    }
+
+    private static Dictionary<string, string> ProductionSources() =>
+        Directory.GetFiles(Path.Combine(FindRepositoryRoot(), "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(path => path, File.ReadAllText, StringComparer.OrdinalIgnoreCase);
+
+    private static IReadOnlyList<string> FindTypeDeclarations(
+        IReadOnlyDictionary<string, string> sources,
+        Regex declaration) =>
+        sources.Where(source => declaration.IsMatch(source.Value)).Select(source => source.Key).ToArray();
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "A.Square.InternalSystem.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("Repository root was not found.");
+    }
+
+    private static void AppendContributorOrder(ModelBuilder modelBuilder, string value)
+    {
+        var existing = modelBuilder.Model.FindAnnotation(TestContributorOrderAnnotation)?.Value as string;
+        modelBuilder.Model.SetAnnotation(
+            TestContributorOrderAnnotation,
+            string.IsNullOrEmpty(existing) ? value : $"{existing},{value}");
+    }
+
+    private sealed record ProjectNode(
+        string Name,
+        string Path,
+        string[] References,
+        string[] Packages,
+        string[] FrameworkReferences,
+        string[] AssemblyReferences,
+        string[] Sdks);
+
+    private sealed class ATestModelContributor : IInternalModelConfigurationContributor
+    {
+        public void Configure(ModelBuilder modelBuilder) => AppendContributorOrder(modelBuilder, "A");
+    }
+
+    private sealed class ZTestModelContributor : IInternalModelConfigurationContributor
+    {
+        public void Configure(ModelBuilder modelBuilder) => AppendContributorOrder(modelBuilder, "Z");
+    }
+
+    private abstract class SyntheticContextBase(DbContextOptions options) : DbContext(options);
+
+    private sealed class SyntheticIndirectContext()
+        : SyntheticContextBase(new DbContextOptionsBuilder().Options);
+
+    private sealed class SyntheticMigration : Migration
+    {
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+        }
+
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+        }
+    }
+
+    private sealed class SyntheticSnapshot : ModelSnapshot
+    {
+        protected override void BuildModel(ModelBuilder modelBuilder)
+        {
+        }
+    }
+
+    private sealed class UnauthorizedIdentityRequestConsumer(IEmployeeIdentityLinkRequestService requests)
+    {
+        public IEmployeeIdentityLinkRequestService Requests { get; } = requests;
+    }
+
+    [GeneratedRegex(@"\b(?:password|password_hash|pwd|passphrase|token|access_token|refresh_token|secret|client_secret|api_key|private_key|credential|authorization|cookie|session|connection_string)\w*\s*\{", RegexOptions.IgnoreCase)]
+    private static partial Regex SecretFieldDeclaration();
+
+    [GeneratedRegex("Password|PasswordHash|AccessToken|RefreshToken|ClientSecret|ApiKey|PrivateKey", RegexOptions.IgnoreCase)]
+    private static partial Regex SecretMemberName();
+}

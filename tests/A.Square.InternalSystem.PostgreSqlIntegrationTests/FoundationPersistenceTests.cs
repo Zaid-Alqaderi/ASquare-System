@@ -1,0 +1,419 @@
+using A.Square.InternalSystem.Organization.Domain;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
+
+[Collection(PostgreSqlCollection.Name)]
+public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsyncLifetime
+{
+    private PostgreSqlTestDatabase _testDatabase = null!;
+
+    public async ValueTask InitializeAsync() =>
+        _testDatabase = await fixture.CreateTestDatabaseAsync(TestContext.Current.CancellationToken);
+
+    public ValueTask DisposeAsync() =>
+        _testDatabase is null ? ValueTask.CompletedTask : _testDatabase.DisposeAsync();
+
+    [Fact]
+    public async Task Migration_creates_only_the_eleven_foundation_tables_and_deterministic_reference_data()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var connection = (NpgsqlConnection)database.Database.GetDbConnection();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'internal' AND table_type = 'BASE TABLE' AND table_name <> '__ef_migrations_history' ORDER BY table_name";
+        var tables = new List<string>();
+        await using (var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken))
+        {
+            while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+
+        Assert.Equal(
+            ["departments", "employee_department_memberships", "employee_identity_links", "employee_job_assignments", "employee_role_assignments", "employee_status_history", "employees", "employment_change_sets", "organizational_group_memberships", "organizational_groups", "roles"],
+            tables);
+        Assert.Equal(3, await database.Departments.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(4, await database.Roles.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Single(await database.OrganizationalGroups.ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(FoundationReferenceData.Departments.ItSolutionsId, await database.Departments.Where(x => x.Code == "IT_SOLUTIONS").Select(x => x.Id).SingleAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(FoundationReferenceData.Roles.HeadOfDepartmentId, await database.Roles.Where(x => x.Code == "HeadOfDepartment").Select(x => x.Id).SingleAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId, await database.OrganizationalGroups.Select(x => x.Id).SingleAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(Guid.Parse("10000000-0000-0000-0000-000000000001"), FoundationReferenceData.Departments.ItSolutionsId);
+        Assert.Equal(Guid.Parse("10000000-0000-0000-0000-000000000002"), FoundationReferenceData.Departments.MarketingId);
+        Assert.Equal(Guid.Parse("10000000-0000-0000-0000-000000000003"), FoundationReferenceData.Departments.EventsId);
+        Assert.Equal(Guid.Parse("20000000-0000-0000-0000-000000000001"), FoundationReferenceData.Roles.EmployeeId);
+        Assert.Equal(Guid.Parse("20000000-0000-0000-0000-000000000002"), FoundationReferenceData.Roles.HeadOfDepartmentId);
+        Assert.Equal(Guid.Parse("20000000-0000-0000-0000-000000000003"), FoundationReferenceData.Roles.AdministrationId);
+        Assert.Equal(Guid.Parse("20000000-0000-0000-0000-000000000004"), FoundationReferenceData.Roles.CeoId);
+        Assert.Equal(Guid.Parse("30000000-0000-0000-0000-000000000001"), FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId);
+        Assert.Empty(await database.Employees.ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(await database.EmployeeIdentityLinks.ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Required_named_indexes_and_constraints_exist()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var names = await ReadSchemaObjectNames(database);
+        var required = new[]
+        {
+            "ux_departments_code",
+            "ux_employees_employee_number",
+            "ux_employees_normalized_work_email",
+            "ux_employee_identity_links_active_provider_tenant_subject",
+            "ux_employee_identity_links_active_provider_subject_no_tenant",
+            "ux_employee_job_assignments_active_employee",
+            "ux_employee_department_memberships_active_employee",
+            "ux_employee_role_assignments_active_scoped",
+            "ux_employee_role_assignments_active_unscoped",
+            "ux_employee_role_assignments_single_active_ceo",
+            "ux_employee_role_assignments_active_head_department",
+            "ux_organizational_group_memberships_active_group_employee",
+            "ux_employee_status_history_operation_id",
+            "ux_employment_change_sets_correlation_id",
+            "ck_departments_code_normalized",
+            "ck_employee_role_assignments_role_scope",
+            "ck_employees_work_email_normalized",
+            "ck_employee_job_assignments_effective_period",
+            "ck_employee_department_memberships_effective_period",
+            "ck_employee_status_history_deactivation_reason",
+            "ck_employment_change_sets_operation_type",
+            "ck_employment_change_sets_no_authentication_secrets",
+            "ck_roles_code_normalized",
+            "ck_organizational_groups_code_normalized",
+        };
+        Assert.All(required, name => Assert.Contains(name, names));
+        Assert.Equal(74, names.Count);
+
+        var migrationHistory = await ReadSingleTextColumn(
+            database,
+            "SELECT \"MigrationId\" FROM internal.__ef_migrations_history ORDER BY \"MigrationId\"");
+        Assert.Equal(["20260903050237_InitialInternalFoundation"], migrationHistory);
+
+        var enforcementNames = await ReadSingleTextColumn(
+            database,
+            "SELECT proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'internal' UNION SELECT tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'internal' AND NOT t.tgisinternal");
+        Assert.Contains("enforce_head_department_membership", enforcementNames);
+        Assert.Contains("is_valid_employment_snapshot", enforcementNames);
+        Assert.Contains("prevent_foundation_audit_mutation", enforcementNames);
+        Assert.Contains("trg_employee_role_assignments_head_membership", enforcementNames);
+        Assert.Contains("trg_employee_department_memberships_protect_active_head", enforcementNames);
+        Assert.Contains("trg_employee_role_assignments_serialize_head_membership", enforcementNames);
+        Assert.Contains("trg_employee_department_memberships_serialize_active_head", enforcementNames);
+        Assert.Contains("trg_employee_status_history_append_only", enforcementNames);
+        Assert.Contains("trg_employment_change_sets_append_only", enforcementNames);
+        Assert.Equal(9, enforcementNames.Count);
+
+        var statementLevelSerializationTriggers = await ReadSingleTextColumn(
+            database,
+            "SELECT tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'internal' AND NOT t.tgisinternal AND (t.tgtype & 1) = 0 ORDER BY tgname");
+        Assert.Equal(
+            ["trg_employee_department_memberships_serialize_active_head", "trg_employee_role_assignments_serialize_head_membership"],
+            statementLevelSerializationTriggers);
+
+        var safeSearchPaths = await ReadSingleTextColumn(
+            database,
+            "SELECT unnest(proconfig) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'internal' AND proname IN ('enforce_head_department_membership', 'is_valid_employment_snapshot', 'prevent_foundation_audit_mutation')");
+        Assert.Equal(["search_path=pg_catalog", "search_path=pg_catalog", "search_path=pg_catalog"], safeSearchPaths.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Active_job_and_department_assignments_are_unique_but_ended_history_is_preserved()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var employee = NewEmployee();
+        database.Employees.Add(employee);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        database.EmployeeJobAssignments.Add(NewJob(employee.Id, employee.Id, "Engineer"));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        database.EmployeeJobAssignments.Add(NewJob(employee.Id, employee.Id, "Architect"));
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.Current.CancellationToken));
+        database.ChangeTracker.Clear();
+
+        database.EmployeeDepartmentMemberships.Add(NewDepartmentMembership(employee.Id, employee.Id));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        database.EmployeeDepartmentMemberships.Add(NewDepartmentMembership(employee.Id, employee.Id));
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.Current.CancellationToken));
+        database.ChangeTracker.Clear();
+
+        var currentJob = await database.EmployeeJobAssignments.SingleAsync(x => x.EmployeeId == employee.Id, TestContext.Current.CancellationToken);
+        currentJob.EndedAt = currentJob.StartedAt.AddDays(1);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        database.EmployeeJobAssignments.Add(NewJob(employee.Id, employee.Id, "Architect"));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, await database.EmployeeJobAssignments.CountAsync(x => x.EmployeeId == employee.Id, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Role_scope_single_ceo_and_single_head_constraints_are_database_enforced()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var first = NewEmployee();
+        var second = NewEmployee();
+        database.Employees.AddRange(first, second);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        database.EmployeeRoleAssignments.Add(NewRole(first.Id, first.Id, FoundationReferenceData.Roles.EmployeeId, FoundationReferenceData.Departments.ItSolutionsId));
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.Current.CancellationToken));
+        database.ChangeTracker.Clear();
+
+        database.EmployeeRoleAssignments.Add(NewRole(first.Id, first.Id, FoundationReferenceData.Roles.HeadOfDepartmentId, null));
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.Current.CancellationToken));
+        database.ChangeTracker.Clear();
+
+        database.EmployeeRoleAssignments.Add(NewRole(first.Id, first.Id, FoundationReferenceData.Roles.EmployeeId, null));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        database.EmployeeRoleAssignments.Add(NewRole(first.Id, first.Id, FoundationReferenceData.Roles.EmployeeId, null));
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.Current.CancellationToken));
+        database.ChangeTracker.Clear();
+
+        database.EmployeeRoleAssignments.Add(NewRole(first.Id, first.Id, FoundationReferenceData.Roles.CeoId, null));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        database.EmployeeRoleAssignments.Add(NewRole(second.Id, first.Id, FoundationReferenceData.Roles.CeoId, null));
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.Current.CancellationToken));
+        database.ChangeTracker.Clear();
+
+        database.EmployeeDepartmentMemberships.AddRange(
+            NewDepartmentMembership(first.Id, first.Id),
+            NewDepartmentMembership(second.Id, first.Id));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        database.EmployeeRoleAssignments.Add(NewRole(first.Id, first.Id, FoundationReferenceData.Roles.HeadOfDepartmentId, FoundationReferenceData.Departments.EventsId));
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.Current.CancellationToken));
+        database.ChangeTracker.Clear();
+
+        database.EmployeeRoleAssignments.Add(NewRole(first.Id, first.Id, FoundationReferenceData.Roles.HeadOfDepartmentId, FoundationReferenceData.Departments.ItSolutionsId));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAsync<PostgresException>(() => database.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM internal.employee_department_memberships WHERE employee_id = {first.Id} AND ended_at IS NULL",
+            TestContext.Current.CancellationToken));
+
+        database.EmployeeRoleAssignments.Add(NewRole(second.Id, first.Id, FoundationReferenceData.Roles.HeadOfDepartmentId, FoundationReferenceData.Departments.ItSolutionsId));
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.Current.CancellationToken));
+        database.ChangeTracker.Clear();
+
+        var supportingMembership = await database.EmployeeDepartmentMemberships.SingleAsync(x => x.EmployeeId == first.Id, TestContext.Current.CancellationToken);
+        supportingMembership.EndedAt = supportingMembership.StartedAt.AddDays(1);
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.Current.CancellationToken));
+        database.ChangeTracker.Clear();
+
+        var headAssignment = await database.EmployeeRoleAssignments.SingleAsync(
+            assignment =>
+                assignment.EmployeeId == first.Id &&
+                assignment.RoleId == FoundationReferenceData.Roles.HeadOfDepartmentId &&
+                assignment.EndedAt == null,
+            TestContext.Current.CancellationToken);
+        headAssignment.EndedAt = DateTimeOffset.UtcNow;
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        supportingMembership = await database.EmployeeDepartmentMemberships.SingleAsync(
+            membership => membership.EmployeeId == first.Id && membership.EndedAt == null,
+            TestContext.Current.CancellationToken);
+        supportingMembership.EndedAt = DateTimeOffset.UtcNow;
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        database.EmployeeRoleAssignments.Add(NewRole(second.Id, first.Id, FoundationReferenceData.Roles.HeadOfDepartmentId, FoundationReferenceData.Departments.ItSolutionsId));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.Single(await database.EmployeeRoleAssignments.Where(
+            assignment => assignment.RoleId == FoundationReferenceData.Roles.HeadOfDepartmentId && assignment.EndedAt == null)
+            .ToListAsync(TestContext.Current.CancellationToken));
+        Assert.True(await database.EmployeeRoleAssignments.AnyAsync(
+            assignment => assignment.EmployeeId == first.Id &&
+                          assignment.RoleId == FoundationReferenceData.Roles.HeadOfDepartmentId &&
+                          assignment.EndedAt != null,
+            TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Role_and_committee_membership_have_independent_lifecycles_and_active_membership_is_unique()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var employee = NewEmployee();
+        database.Employees.Add(employee);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        database.EmployeeRoleAssignments.Add(NewRole(employee.Id, employee.Id, FoundationReferenceData.Roles.AdministrationId, null));
+        database.OrganizationalGroupMemberships.Add(NewCommitteeMembership(employee.Id, employee.Id));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        database.OrganizationalGroupMemberships.Add(NewCommitteeMembership(employee.Id, employee.Id));
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.Current.CancellationToken));
+        database.ChangeTracker.Clear();
+
+        var membership = await database.OrganizationalGroupMemberships.SingleAsync(x => x.EmployeeId == employee.Id, TestContext.Current.CancellationToken);
+        membership.EndedAt = membership.StartedAt.AddDays(1);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.True(await database.EmployeeRoleAssignments.AnyAsync(x => x.EmployeeId == employee.Id && x.EndedAt == null, TestContext.Current.CancellationToken));
+        Assert.False(await database.OrganizationalGroupMemberships.AnyAsync(x => x.EmployeeId == employee.Id && x.EndedAt == null, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Restrictive_foreign_keys_and_optimistic_concurrency_preserve_records()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var employee = NewEmployee();
+        database.Employees.Add(employee);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        database.EmployeeJobAssignments.Add(NewJob(employee.Id, employee.Id, "Engineer", ended: true));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAsync<PostgresException>(() => database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM internal.employees WHERE id = {employee.Id}", TestContext.Current.CancellationToken));
+
+        await using var first = _testDatabase.CreateDbContext();
+        await using var second = _testDatabase.CreateDbContext();
+        var firstDepartment = await first.Departments.SingleAsync(x => x.Id == FoundationReferenceData.Departments.MarketingId, TestContext.Current.CancellationToken);
+        var secondDepartment = await second.Departments.SingleAsync(x => x.Id == FoundationReferenceData.Departments.MarketingId, TestContext.Current.CancellationToken);
+        firstDepartment.DisplayName = $"Marketing {Guid.NewGuid():N}";
+        secondDepartment.DisplayName = $"Marketing {Guid.NewGuid():N}";
+        await first.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Active_external_identity_is_unique_and_unlinked_history_is_retained()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var employee = NewEmployee();
+        database.Employees.Add(employee);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        database.EmployeeIdentityLinks.Add(NewIdentityLink(employee.Id));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        database.EmployeeIdentityLinks.Add(NewIdentityLink(employee.Id));
+        await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync(TestContext.Current.CancellationToken));
+        database.ChangeTracker.Clear();
+
+        var existing = await database.EmployeeIdentityLinks.SingleAsync(x => x.EmployeeId == employee.Id, TestContext.Current.CancellationToken);
+        existing.UnlinkedAt = existing.LinkedAt.AddMinutes(1);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        database.EmployeeIdentityLinks.Add(NewIdentityLink(employee.Id));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, await database.EmployeeIdentityLinks.CountAsync(x => x.EmployeeId == employee.Id, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Employment_snapshots_are_generated_from_the_allowlisted_type()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var employee = NewEmployee();
+        database.Employees.Add(employee);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        database.EmploymentChangeSets.Add(new EmploymentChangeSet(
+            Guid.NewGuid(),
+            employee.Id,
+            "Hire",
+            employee.Id,
+            "Test",
+            new EmploymentAuditSnapshot(),
+            new EmploymentAuditSnapshot(DisplayName: "Test Employee", RoleCodes: ["Employee"]),
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow));
+
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var stored = await database.EmploymentChangeSets.SingleAsync(
+            changeSet => changeSet.TargetEmployeeId == employee.Id,
+            TestContext.Current.CancellationToken);
+        Assert.Equal("{\"schema_version\":1,\"display_name\":\"Test Employee\",\"role_codes\":[\"Employee\"]}", stored.AfterSnapshot);
+    }
+
+    private static async Task<HashSet<string>> ReadSchemaObjectNames(A.Square.InternalSystem.Persistence.InternalSystemDbContext database)
+    {
+        var connection = (NpgsqlConnection)database.Database.GetDbConnection();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT indexname FROM pg_indexes WHERE schemaname = 'internal' AND tablename <> '__ef_migrations_history' UNION SELECT c.conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace JOIN pg_class r ON r.oid = c.conrelid WHERE n.nspname = 'internal' AND r.relname <> '__ef_migrations_history'";
+        var result = new HashSet<string>(StringComparer.Ordinal);
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+        {
+            result.Add(reader.GetString(0));
+        }
+
+        return result;
+    }
+
+    private static async Task<List<string>> ReadSingleTextColumn(
+        A.Square.InternalSystem.Persistence.InternalSystemDbContext database,
+        string sql)
+    {
+        var connection = (NpgsqlConnection)database.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        var result = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+        {
+            result.Add(reader.GetString(0));
+        }
+
+        return result;
+    }
+
+    private static Employee NewEmployee() => new()
+    {
+        Id = Guid.NewGuid(),
+        EmployeeNumber = Guid.NewGuid().ToString("N"),
+        DisplayName = "Test Employee",
+        WorkEmail = $"{Guid.NewGuid():N}@example.test",
+        EmploymentStatus = EmploymentStatus.Active,
+        HiredAt = DateTimeOffset.UtcNow,
+        ActivatedAt = DateTimeOffset.UtcNow,
+        CreatedAt = DateTimeOffset.UtcNow,
+        UpdatedAt = DateTimeOffset.UtcNow,
+    };
+
+    private static EmployeeJobAssignment NewJob(Guid employeeId, Guid actorId, string title, bool ended = false)
+    {
+        var started = DateTimeOffset.UtcNow;
+        return new EmployeeJobAssignment { Id = Guid.NewGuid(), EmployeeId = employeeId, JobTitle = title, StartedAt = started, EndedAt = ended ? started.AddDays(1) : null, ChangeReason = "Test", AssignedByEmployeeId = actorId, CreatedAt = started };
+    }
+
+    private static EmployeeDepartmentMembership NewDepartmentMembership(Guid employeeId, Guid actorId) => new()
+    {
+        Id = Guid.NewGuid(),
+        EmployeeId = employeeId,
+        DepartmentId = FoundationReferenceData.Departments.ItSolutionsId,
+        StartedAt = DateTimeOffset.UtcNow,
+        AssignedByEmployeeId = actorId,
+        CreatedAt = DateTimeOffset.UtcNow,
+    };
+
+    private static EmployeeRoleAssignment NewRole(Guid employeeId, Guid actorId, Guid roleId, Guid? departmentId) => new()
+    {
+        Id = Guid.NewGuid(),
+        EmployeeId = employeeId,
+        RoleId = roleId,
+        ScopeDepartmentId = departmentId,
+        StartedAt = DateTimeOffset.UtcNow,
+        AssignedByEmployeeId = actorId,
+        CreatedAt = DateTimeOffset.UtcNow,
+    };
+
+    private static OrganizationalGroupMembership NewCommitteeMembership(Guid employeeId, Guid actorId) => new()
+    {
+        Id = Guid.NewGuid(),
+        OrganizationalGroupId = FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId,
+        EmployeeId = employeeId,
+        StartedAt = DateTimeOffset.UtcNow,
+        AssignedByEmployeeId = actorId,
+        CreatedAt = DateTimeOffset.UtcNow,
+    };
+
+    private static EmployeeIdentityLink NewIdentityLink(Guid employeeId) => new()
+    {
+        Id = Guid.NewGuid(),
+        EmployeeId = employeeId,
+        IdentityProvider = "test-provider",
+        TenantId = "test-tenant",
+        SubjectId = employeeId.ToString("N"),
+        LinkedAt = DateTimeOffset.UtcNow,
+    };
+}
