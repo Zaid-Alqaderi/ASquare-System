@@ -61,7 +61,7 @@ public sealed partial class FoundationArchitectureTests
         var graph = LoadProductionGraph();
         var central = graph.Values.Single(project => project.Name == "A.Square.InternalSystem.Persistence").Path;
         var consumers = graph.Values
-            .Where(project => project.References.Contains(central, StringComparer.OrdinalIgnoreCase))
+            .Where(project => project.References.Contains(central, ProjectPathComparer))
             .Select(project => project.Name)
             .ToArray();
 
@@ -169,6 +169,25 @@ public sealed partial class FoundationArchitectureTests
         Assert.NotEmpty(FindCycles(graph));
     }
 
+    [Fact]
+    public void Project_reference_resolver_normalizes_windows_and_mixed_separators()
+    {
+        var projectDirectory = Path.Combine(Path.GetTempPath(), "a-square", "src", "Host");
+        var projectPath = Path.Combine(projectDirectory, "Host.csproj");
+        var expected = CanonicalizeProjectPath(Path.Combine(projectDirectory, "..", "Target", "Target.csproj"));
+
+        var windowsStyle = ResolveProjectReference(projectPath, @"..\Target\Target.csproj");
+        var mixedStyle = ResolveProjectReference(projectPath, @"../Target\Target.csproj");
+
+        Assert.True(ProjectPathComparer.Equals(expected, windowsStyle));
+        Assert.True(ProjectPathComparer.Equals(expected, mixedStyle));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.DoesNotContain('\\', windowsStyle);
+            Assert.DoesNotContain('\\', mixedStyle);
+        }
+    }
+
     private const string TestContributorOrderAnnotation = "Test:ContributorOrder";
 
     private static bool IsOuterLayer(string name) =>
@@ -192,9 +211,9 @@ public sealed partial class FoundationArchitectureTests
     {
         var root = Path.Combine(FindRepositoryRoot(), "src");
         var files = Directory.GetFiles(root, "*.csproj", SearchOption.AllDirectories)
-            .Select(Path.GetFullPath)
+            .Select(CanonicalizeProjectPath)
             .ToArray();
-        var paths = files.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var paths = files.ToHashSet(ProjectPathComparer);
         return files.ToDictionary(
             path => path,
             path =>
@@ -203,9 +222,11 @@ public sealed partial class FoundationArchitectureTests
                 var references = document.Descendants("ProjectReference")
                     .Select(reference => reference.Attribute("Include")?.Value)
                     .Where(value => value is not null)
-                    .Select(value => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, value!)))
+                    .Select(value => ResolveProjectReference(path, value!))
                     .ToArray();
-                Assert.All(references, reference => Assert.Contains(reference, paths));
+                Assert.All(references, reference => Assert.True(
+                    paths.Contains(reference),
+                    $"Resolved production ProjectReference '{reference}' from '{path}' was not discovered."));
                 var packages = ReadIncludes(document, "PackageReference");
                 var frameworkReferences = ReadIncludes(document, "FrameworkReference");
                 var assemblyReferences = ReadIncludes(document, "Reference");
@@ -224,8 +245,23 @@ public sealed partial class FoundationArchitectureTests
                     assemblyReferences,
                     sdks);
             },
-            StringComparer.OrdinalIgnoreCase);
+            ProjectPathComparer);
     }
+
+    private static string ResolveProjectReference(string projectPath, string referencePath)
+    {
+        var projectDirectory = Path.GetDirectoryName(projectPath)
+            ?? throw new InvalidOperationException($"Project directory was not found for '{projectPath}'.");
+        var normalizedReference = referencePath
+            .Replace('\\', Path.DirectorySeparatorChar)
+            .Replace('/', Path.DirectorySeparatorChar);
+        return CanonicalizeProjectPath(Path.Combine(projectDirectory, normalizedReference));
+    }
+
+    private static string CanonicalizeProjectPath(string path) => Path.GetFullPath(path);
+
+    private static StringComparer ProjectPathComparer =>
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private static string[] ReadIncludes(XDocument document, string elementName) =>
         document.Descendants(elementName)
@@ -310,8 +346,8 @@ public sealed partial class FoundationArchitectureTests
 
     private static IReadOnlyList<string> FindCycles(IReadOnlyDictionary<string, ProjectNode> graph)
     {
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(ProjectPathComparer);
+        var active = new HashSet<string>(ProjectPathComparer);
         var cycles = new List<string>();
 
         void Visit(string path)
