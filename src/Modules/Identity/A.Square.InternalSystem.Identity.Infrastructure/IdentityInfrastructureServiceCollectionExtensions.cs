@@ -1,0 +1,101 @@
+using A.Square.InternalSystem.Identity.Application.Activation.ActivateEmployee;
+using A.Square.InternalSystem.Identity.Application.Activation.CreateActivation;
+using A.Square.InternalSystem.Identity.Application.Authentication.Login;
+using A.Square.InternalSystem.Identity.Application.Authentication.Logout;
+using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredentials;
+using A.Square.InternalSystem.Identity.Application.Authorization.AssignRole;
+using A.Square.InternalSystem.Identity.Application.Authorization.GetPermissions;
+using A.Square.InternalSystem.Identity.Application.Authorization.RemoveRole;
+using A.Square.InternalSystem.Identity.Application.Employees.CreateEmployee;
+using A.Square.InternalSystem.Identity.Application.Employees.GetEmployee;
+using A.Square.InternalSystem.Identity.Application.Employees.OffboardEmployee;
+using A.Square.InternalSystem.Identity.Application.Employees.ReactivateEmployee;
+using A.Square.InternalSystem.Identity.Application.Employees.SuspendEmployee;
+using A.Square.InternalSystem.Identity.Application.Employees.UpdateEmployee;
+using A.Square.InternalSystem.Identity.Application.MachineClients.AuthenticateMachineClient;
+using A.Square.InternalSystem.Identity.Application.MachineClients.RevokeCredential;
+using A.Square.InternalSystem.Identity.Application.MachineClients.RotateCredential;
+using A.Square.InternalSystem.Identity.Application.Mfa.BeginEnrollment;
+using A.Square.InternalSystem.Identity.Application.Mfa.Challenge;
+using A.Square.InternalSystem.Identity.Application.Mfa.ConfirmEnrollment;
+using A.Square.InternalSystem.Identity.Application.Mfa.DisableMfa;
+using A.Square.InternalSystem.Identity.Application.Mfa.RegenerateRecoveryCodes;
+using A.Square.InternalSystem.Identity.Application.Passwords.ChangePassword;
+using A.Square.InternalSystem.Identity.Application.Passwords.RequestPasswordReset;
+using A.Square.InternalSystem.Identity.Application.Passwords.ResetPassword;
+using A.Square.InternalSystem.Identity.Application.Passwords.SetInitialPassword;
+using A.Square.InternalSystem.Identity.Application.Ports;
+using A.Square.InternalSystem.Identity.Application.Sessions.CreateSession;
+using A.Square.InternalSystem.Identity.Application.Sessions.RefreshSession;
+using A.Square.InternalSystem.Identity.Application.Sessions.RevokeAllSessions;
+using A.Square.InternalSystem.Identity.Application.Sessions.RevokeSession;
+using A.Square.InternalSystem.Identity.Infrastructure.Mfa;
+using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Queries;
+using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Stores;
+using A.Square.InternalSystem.Identity.Infrastructure.Security;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace A.Square.InternalSystem.Identity.Infrastructure;
+
+public static class IdentityInfrastructureServiceCollectionExtensions
+{
+    public static IServiceCollection AddIdentityInfrastructure(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddDataProtection();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<Pbkdf2PasswordHasher>();
+        services.AddSingleton<IPasswordHasher>(provider => provider.GetRequiredService<Pbkdf2PasswordHasher>());
+        services.AddSingleton<IMachineClientCredentialVerifier>(provider => provider.GetRequiredService<Pbkdf2PasswordHasher>());
+        services.AddSingleton<SecureTokenGenerator>();
+        services.AddSingleton<ISecureTokenGenerator>(provider => provider.GetRequiredService<SecureTokenGenerator>());
+        services.AddSingleton<ISessionTokenProvider>(provider => provider.GetRequiredService<SecureTokenGenerator>());
+        services.AddSingleton<ITotpProvider, Rfc6238TotpProvider>();
+        services.AddSingleton<IMfaSecretProtector, DataProtectionMfaSecretProtector>();
+
+        services.AddScoped<IEmployeeStore, EmployeeStore>();
+        services.AddScoped<IEmployeeQueries, EmployeeQueries>();
+        services.AddScoped<IEmployeeCredentialStore, EmployeeCredentialStore>();
+        services.AddScoped<IEmployeeSessionStore, EmployeeSessionStore>();
+        services.AddScoped<IEmployeeActivationStore, EmployeeActivationStore>();
+        services.AddScoped<IPasswordResetTokenStore, PasswordResetTokenStore>();
+        services.AddScoped<IMfaStore, MfaStore>();
+        services.AddScoped<IAuthorizationStore, AuthorizationStore>();
+        services.AddScoped<IMachineClientStore, MachineClientStore>();
+
+        services.AddScoped<ICreateEmployee, CreateEmployeeHandler>();
+        services.AddScoped<IGetEmployee, GetEmployeeHandler>();
+        services.AddScoped<IUpdateEmployee, UpdateEmployeeHandler>();
+        services.AddScoped<ISuspendEmployee, SuspendEmployeeHandler>();
+        services.AddScoped<IReactivateEmployee, ReactivateEmployeeHandler>();
+        services.AddScoped<IOffboardEmployee, OffboardEmployeeHandler>();
+        services.AddScoped<IVerifyCredentials, VerifyCredentialsHandler>();
+        services.AddScoped<ILogin, LoginHandler>();
+        services.AddScoped<ILogout, LogoutHandler>();
+        services.AddScoped<ICreateActivation, CreateActivationHandler>();
+        services.AddScoped<IActivateEmployee, ActivateEmployeeHandler>();
+        services.AddScoped<ISetInitialPassword, SetInitialPasswordHandler>();
+        services.AddScoped<IChangePassword, ChangePasswordHandler>();
+        services.AddScoped<IRequestPasswordReset, RequestPasswordResetHandler>();
+        services.AddScoped<IResetPassword, ResetPasswordHandler>();
+        services.AddScoped<IBeginMfaEnrollment, BeginMfaEnrollmentHandler>();
+        services.AddScoped<IConfirmMfaEnrollment, ConfirmMfaEnrollmentHandler>();
+        services.AddScoped<ICompleteMfaChallenge, CompleteMfaChallengeHandler>();
+        services.AddScoped<IDisableMfa, DisableMfaHandler>();
+        services.AddScoped<IRegenerateRecoveryCodes, RegenerateRecoveryCodesHandler>();
+        services.AddScoped<ICreateSession, CreateSessionHandler>();
+        services.AddScoped<IRefreshSession, RefreshSessionHandler>();
+        services.AddScoped<IRevokeSession, RevokeSessionHandler>();
+        services.AddScoped<IRevokeAllSessions, RevokeAllSessionsHandler>();
+        services.AddScoped<IAssignRole, AssignRoleHandler>();
+        services.AddScoped<IRemoveRole, RemoveRoleHandler>();
+        services.AddScoped<IGetPermissions, GetPermissionsHandler>();
+        services.AddScoped<IAuthenticateMachineClient, AuthenticateMachineClientHandler>();
+        services.AddScoped<IRotateMachineClientCredential, RotateMachineClientCredentialHandler>();
+        services.AddScoped<IRevokeMachineClientCredential, RevokeMachineClientCredentialHandler>();
+
+        return services;
+    }
+}
