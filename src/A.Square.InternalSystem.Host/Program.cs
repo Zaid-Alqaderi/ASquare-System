@@ -1,0 +1,27 @@
+using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Host;
+using A.Square.InternalSystem.Organization.Api;
+using A.Square.InternalSystem.Persistence;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddProblemDetails();
+builder.Services.AddSingleton<IExternalRequestIdentityAccessor, UnauthenticatedExternalRequestIdentityAccessor>();
+builder.Services.AddInternalPersistence(builder.Configuration);
+builder.Services.AddOrganizationModule();
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = _ => false,
+});
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains(InternalPersistenceExtensions.ReadyHealthCheckTag),
+});
+
+app.Run();
+
+public partial class Program;

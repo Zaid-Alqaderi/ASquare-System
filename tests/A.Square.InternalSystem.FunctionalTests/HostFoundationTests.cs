@@ -1,0 +1,67 @@
+using System.Net;
+using A.Square.InternalSystem.Application.Abstractions;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace A.Square.InternalSystem.FunctionalTests;
+
+[Collection(HostCollection.Name)]
+public sealed class HostFoundationTests(InternalSystemWebApplicationFactory factory)
+{
+    [Fact]
+    public async Task Host_starts_and_live_and_ready_health_checks_succeed_with_postgresql()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live", cancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/ready", cancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Readiness_fails_safely_when_postgresql_is_unavailable()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var unavailableFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:InternalDatabase"] = "Host=127.0.0.1;Port=1;Database=unavailable;Username=none;Password=none;Timeout=1;Command Timeout=1",
+                }));
+        });
+        using var client = unavailableFactory.CreateClient();
+        var response = await client.GetAsync("/health/ready", cancellationToken);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task No_business_routes_are_exposed()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient();
+        foreach (var route in new[] { "/organization", "/employment", "/profiles", "/calendar", "/meeting-details" })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(route, cancellationToken)).StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Default_identity_accessor_ignores_arbitrary_headers()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Employee-Id", Guid.NewGuid().ToString());
+        client.DefaultRequestHeaders.Add("X-Role", "CEO");
+        _ = await client.GetAsync("/health/live", cancellationToken);
+
+        using var scope = factory.Services.CreateScope();
+        var accessor = scope.ServiceProvider.GetRequiredService<IExternalRequestIdentityAccessor>();
+        var identity = await accessor.ReadAsync(cancellationToken);
+        Assert.False(identity.IsAuthenticated);
+        Assert.Null(identity.Provider);
+        Assert.Null(identity.SubjectId);
+    }
+}
