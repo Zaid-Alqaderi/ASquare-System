@@ -46,6 +46,10 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
         {
             Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(route, cancellationToken)).StatusCode);
         }
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await client.GetAsync("/api/v1/profiles", cancellationToken)).StatusCode);
     }
 
     [Fact]

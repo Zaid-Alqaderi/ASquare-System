@@ -1,8 +1,8 @@
 ---
 title: A Square Internal System RBAC and Resource Authorization Policy
-version: 1.2
+version: 1.3
 status: locked
-last_updated: 2026-09-07
+last_updated: 2026-09-08
 ---
 
 # 1. Purpose
@@ -125,6 +125,9 @@ An employee may edit only their own:
 - Skills
 
 An employee may not edit their own name, work email, job title, department, roles, employment status, hiring data or promotion history. The CEO may edit any profile and controls authoritative employment changes through the Employment Portal.
+
+| **Profiles V1 delivery scope ([D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md), Accepted / owner-ratified):** Photograph and skills remain approved product rules above, **deferred** from Profiles V1 by D-008 (not cancelled). V1 self-service and CEO editing of Profiles-owned fields apply only to professional biography and work phone (**implemented**). This does not change the general CEO authority rule. Later photograph/skills delivery requires additive migrations and the relevant dependencies (including File-storage for photographs). Do **not** implement photograph or skills in Profiles V1. Shared Audit and Profiles physical documentation is **owner-ratified (design)** and **implemented** for V1 bio/phone. |
+|---|
 
 # 9. Calendar
 

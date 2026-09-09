@@ -1,8 +1,8 @@
 ---
 title: A Square Internal System Requirements Baseline
-version: 1.2
+version: 1.3
 status: locked
-last_updated: 2026-09-07
+last_updated: 2026-09-08
 authority: product-owner-approved requirements baseline
 ---
 
@@ -21,13 +21,13 @@ This document consolidates the functional behavior and authorization decisions a
 
 - Authentication and the Cloudflare Access boundary are implemented by another team member; this document defines the backend identity handoff and authorization behavior that ASP.NET Core must enforce.
 
-- The shared PostgreSQL foundation has been ratified and implemented. Later feature physical models still require focused approval before implementation or migration.
+- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit and Profiles V1 (biography + work phone under D-008) are **implemented**; photograph and skills remain deferred. Later feature physical models still require focused approval before implementation or migration.
 
 ## Current implementation context
 
 - The combined `a2mbyd/ASquare-System` repository contains the Next.js frontend under `frontend/` and the shared ASP.NET Core foundation under the root solution, `src/`, and `tests/` structure.
 
-- The root `features/` directory contains coordination documentation only. Profiles, Calendar, Meeting Details and the other business features remain unimplemented.
+- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 backend are **implemented**; Calendar, Meeting Details and the other business features remain unimplemented.
 
 - An exported snapshot of the public website backend has been inspected and includes `PublicWebsiteDbContext`, its EF Core migration history and the Departments, Services, Careers, Company Content, Portfolio and Submissions modules.
 
@@ -141,7 +141,7 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 | Client meetings     | CEO + all five committee members                   | CEO + all five committee members              | Creator + CEO modify        |
 | On-site meetings    | All active employees                               | CEO only                                      | CEO only                    |
 | Meeting Details     | Inherited from parent calendar entry               | Parent-specific manager                       | Parent-specific manager     |
-| Profiles            | All active employees: directory fields             | Self-service fields; CEO all                  | Employment fields: CEO only |
+| Profiles            | All active employees: directory fields             | Self-service fields; CEO all (V1 bio/phone scope: D-008 Accepted / owner-ratified) | Employment fields: CEO only |
 | Tasks               | Assignee; Head by department; global Admin/CEO all | CEO/global Admin globally; Head in department | Assignee accepts/progresses |
 | Vendors             | Events employees + committee + CEO                 | Events Head + CEO                             | Events Head + CEO           |
 | Files               | All active employees                               | All upload; uploader/CEO manage               | Not applicable              |
@@ -324,13 +324,16 @@ Each eligible meeting-type calendar entry has one main Meeting Details record. D
 
 *Approved Requirements Wave 3*
 
+| **V1 delivery scope ([D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md), Accepted / owner-ratified):** Profiles V1 stores and ships only professional biography and work phone. Photograph and skills remain **approved product requirements** below, **deferred** by D-008 (not cancelled). Photograph restoration depends on the private file-storage foundation; skills later use normalized `employee_profile_skills` rows via additive migrations. D-008 does not change CEO or self-edit authority. Shared Audit and `employee_profiles` physical models are **owner-ratified (design)** and **implemented** (V1 bio/phone backend). Do **not** implement photograph or skills in Profiles V1. |
+|---|
+
 ## 8.1 Directory visibility
 
 All active employees may view the following internal-directory fields for other active employees:
 
 - Display name
 
-- Profile photograph
+- Profile photograph *(approved product requirement; deferred from Profiles V1 by [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) — Accepted / owner-ratified)*
 
 - Job title
 
@@ -342,19 +345,21 @@ All active employees may view the following internal-directory fields for other 
 
 - Professional biography
 
-- Skills
+- Skills *(approved product requirement; deferred from Profiles V1 by D-008 — Accepted / owner-ratified)*
+
+Profiles V1 directory responses expose the non-deferred directory fields (and omit `employee_number`, roles, committee membership, identity subjects and employment history). Photograph and skills are restored only after later additive migrations.
 
 ## 8.2 Self-service editing
 
 | **Employee may edit own** | **Employee may not edit**       |
 |---------------------------|---------------------------------|
-| Profile photograph        | Legal/display name              |
+| Profile photograph *(approved requirement; deferred from Profiles V1 by D-008 — Accepted / owner-ratified)* | Legal/display name              |
 | Work phone                | Work email                      |
 | Professional biography    | Department or role              |
-| Skills                    | Job title or employment status  |
+| Skills *(approved requirement; deferred from Profiles V1 by D-008 — Accepted / owner-ratified)* | Job title or employment status  |
 |                           | Hiring or promotion information |
 
-Authoritative employment fields are controlled through the CEO-only Employment Portal. The CEO may edit any profile under the global authority rule.
+Authoritative employment fields are controlled through the CEO-only Employment Portal. The CEO may edit any profile under the global authority rule. Profiles V1 editing is limited to biography and work phone; CEO and self-edit authority for Profiles-owned fields remain unchanged. Do **not** implement photograph or skills in Profiles V1.
 
 ## 8.3 Lifecycle
 
@@ -365,6 +370,25 @@ Authoritative employment fields are controlled through the CEO-only Employment P
 - Deactivating an employee hides the profile from the active directory.
 
 - Historical references remain preserved and profiles are not independently hard-deleted.
+
+- The Profiles V1 physical model (**owner-ratified (design)** and **implemented**) provisions one `employee_profiles` row per employee (migration backfill for existing employees; future creates use a Profiles-owned same-transaction contract). Employment Portal never writes `employee_profiles` directly.
+
+## 8.4 Profiles V1 API and audit (design ratified; implemented)
+
+Ratified V1 HTTP surface (**design ratified; implemented** under `/api/v1/profiles`):
+
+- `GET /api/v1/profiles`, `GET /api/v1/profiles/me`, `GET /api/v1/profiles/{employeeId}`
+- `PATCH /api/v1/profiles/me` (self) and `PATCH /api/v1/profiles/{employeeId}` (CEO only; authorize before target load)
+- PATCH property categories: editable = `professionalBiography`, `workPhone`; required concurrency = `rowVersion` (not editable); all other members unknown/forbidden
+- Syntactically valid `rowVersion` = present, non-null, well-formed UUID, not the empty UUID. Matching the current stored token is **not** request-shape validation.
+- Syntactically valid PATCH body requires a syntactically valid `rowVersion` **and** at least one editable property. `{ "rowVersion": "..." }` alone, `{}`, and bodies with neither editable field → 400. Missing/null/malformed/empty UUID `rowVersion` → 400. Unknown members → 400 (strict allowlist)
+- Employment-owned / authoritative directory properties (including `employeeId`, `employeeNumber`, `displayName`, `workEmail`, `department`, `departmentId`, `jobTitle`, `employmentStatus`, `roles`, identity information) submitted to either PATCH → **400** and are **never ignored**
+- Locked processing order: authenticate and resolve active employee → endpoint authorization → non-CEO cross-edit **403** before target load → request-shape / `rowVersion` syntax validation (**400**) → load active target (**404** if missing/inactive) → concurrency compare (well-formed nonempty but stale `rowVersion` → **409**, never malformed/invalid syntax) → normalize editable values (unchanged → **200** no-op, no mutation/audit) → otherwise atomic mutation + audit
+- Explicit null clears an editable field; omitted editable fields unchanged; no-op only when an editable property was present and normalized values equal stored → 200 with unchanged `rowVersion` and no success audit
+- List: no `rowVersion`; `page` default 1; `pageSize` default 25 max 100; `search` uses canonical edge-trim (U+0020/0009/000A/000D); empty after trim → no filter; nonempty max 100 Unicode scalars; other Unicode whitespace preserved; escape `%`/`_`/escape char with explicit SQL `ESCAPE`; parameterized only; optional `departmentId`; sort display name then employee id
+- Status distinctions: syntactic request validity → **400**; unauthenticated → **401**; authenticated unlinked/inactive caller → **403**; non-CEO cross-edit → **403** before target loading; target availability → **404**; current-token mismatch → **409**
+
+Sensitive Profiles mutations use Shared Audit (`shared_audit_events`) through a contract, not Employment-owned audit tables. Successful self-edit (`ProfileSelfUpdated`) and CEO-edit (`ProfileCeoUpdated`) mutations commit with their Succeeded audit row—and both Profiles-only before/after snapshots—in one transaction under a shared server-generated `correlation_id`. Forbidden non-CEO cross-edit (`ProfileUpdateDenied`) records Denied with opaque supplied UUID and null snapshots. Those snapshot presence rules are Profiles action-contract rules, not generic Shared Audit table invariants. Anonymous/unlinked/inactive callers are not Profiles-audited.
 
 # 9. Task Management
 

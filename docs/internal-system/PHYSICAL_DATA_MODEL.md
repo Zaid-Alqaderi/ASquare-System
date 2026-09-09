@@ -2,6 +2,9 @@
 
 This model implements the locked logical foundation in the dedicated internal PostgreSQL database established by D-007. All tables use the `internal` schema, UUID primary keys, lowercase `snake_case`, `timestamptz` instants and restrictive historical foreign keys.
 
+| **Packet status:** The 11-table shared foundation below remains **ratified and implemented**. Sections **Shared Audit physical model** and **Profiles V1 physical model** are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation: `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`). [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 biography/work-phone delivery scope; photograph and skills remain approved deferred future requirements. |
+|---|
+
 The logical `Project` calendar-entry type is outside this 11-table shared physical foundation. It is a Calendar-owned date range with exclusive Department or CompanyWide scope, not a separate `projects` table or project-management feature. It does not change `InitialInternalFoundation` and cannot be migrated until the complete Calendar physical model, PostgreSQL `date` mapping, constraints, indexes, ownership and migration ordering are ratified.
 
 ```mermaid
@@ -155,7 +158,7 @@ Work-email and reference-code normalization is physical, not caller convention. 
 
 These published identifiers are compatibility contracts. Later migrations may add or retire reference rows but must never change or reuse an existing UUID. A code rename requires an explicit migration and compatibility adapter or alias where consumers still use the earlier code.
 
-## Sole write owners
+## Sole write owners (implemented foundation)
 
 | Tables | Sole write owner |
 |---|---|
@@ -163,3 +166,315 @@ These published identifiers are compatibility contracts. Later migrations may ad
 | `employees`, `employee_status_history`, `employee_job_assignments`, `employee_department_memberships`, `employee_role_assignments`, `employment_change_sets` | Employment Portal |
 | `employee_identity_links` | Authentication integration |
 | `roles` | Authorization foundation |
+
+---
+
+# Shared Audit physical model (owner-ratified (design); implemented)
+
+Status: **owner-ratified (design)** and **implemented**. Migration `20260908212048_AddSharedAuditFoundation` generated and applied in disposable PostgreSQL validation.
+
+## Purpose
+
+Provide a reusable, append-only cross-module audit store so sensitive modules (Profiles first) can record actor, target, action, outcome, correlation, timestamp and allowlisted before/after snapshots **without** writing Employment-owned `employment_change_sets` or `employee_status_history`.
+
+## Sole write owner and access
+
+| Item | Rule |
+|---|---|
+| Table | `internal.shared_audit_events` |
+| Sole write owner | **Shared Audit/Integration** |
+| Module writes | **Contract only** via application abstraction (for example `ISharedAuditEventWriter`) implemented in central Persistence |
+| Forbidden | Profiles (or any other module) writing Employment-owned audit/history tables for shared concerns |
+| V1 read API | **No** Profiles audit-read endpoint in V1 |
+
+## Entity-relationship
+
+```mermaid
+erDiagram
+    employees {
+        uuid id PK
+    }
+    shared_audit_events {
+        uuid id PK
+        timestamptz occurred_at
+        uuid correlation_id
+        uuid actor_employee_id FK
+        varchar module_code
+        varchar action_code
+        varchar resource_type
+        uuid resource_id
+        varchar outcome
+        jsonb before_snapshot
+        jsonb after_snapshot
+        int snapshot_schema_version
+    }
+    employees ||--o{ shared_audit_events : actor
+```
+
+`resource_id` is an **opaque UUID**. It has **no** foreign key to `employees`, `employee_profiles`, or any other business table, so Denied events may record a supplied route identifier without claiming the target exists.
+
+## Column dictionary
+
+| Column | PostgreSQL type | Null | Max / rule |
+|---|---|---|---|
+| `id` | `uuid` | NOT NULL | Primary key |
+| `occurred_at` | `timestamptz` | NOT NULL | UTC event time |
+| `correlation_id` | `uuid` | NOT NULL | **Server-generated operation/correlation UUID** (see below) |
+| `actor_employee_id` | `uuid` | NOT NULL | Authenticated active actor; FK → `employees(id)` **ON DELETE RESTRICT / NO ACTION** |
+| `module_code` | `varchar(64)` | NOT NULL | Stable producer code (Profiles V1: `Profiles`) |
+| `action_code` | `varchar(128)` | NOT NULL | Stable action code (see Profiles mapping below) |
+| `resource_type` | `varchar(128)` | NOT NULL | Profiles V1: `EmployeeProfile` |
+| `resource_id` | `uuid` | NULL | Opaque resource id when applicable |
+| `outcome` | `varchar(32)` | NOT NULL | `Succeeded` or `Denied` for the currently ratified design version |
+| `before_snapshot` | `jsonb` | NULL | Server-built allowlisted snapshot; every non-null value must be a JSON **object** |
+| `after_snapshot` | `jsonb` | NULL | Server-built allowlisted snapshot; every non-null value must be a JSON **object** |
+| `snapshot_schema_version` | `integer` | NULL | **NULL** when both snapshots are NULL; **NOT NULL and ≥ 1** when either snapshot is present (null-safe CHECK in constraints document) |
+
+### `correlation_id` semantics
+
+`correlation_id` is a **server-generated operation/correlation UUID**:
+
+- Generated independently of client-supplied headers
+- Propagated through the request operation, application logs and the Shared Audit write
+- Shared by a Profiles mutation and its corresponding audit event when both commit in one transaction
+- **Not** the W3C Activity/`traceparent` TraceId, Cloudflare Ray ID, or any other external textual trace identifier
+
+### Generic snapshot invariants (table-level)
+
+These apply to every module using Shared Audit:
+
+- `before_snapshot` and `after_snapshot` are independently nullable JSONB.
+- Every non-null snapshot must be a JSON object (`jsonb_typeof = 'object'`).
+- `snapshot_schema_version` is NULL iff both snapshots are NULL; otherwise it is **NOT NULL** and ≥ 1 (enforced with an explicit `IS NOT NULL` limb so PostgreSQL CHECK null-semantics cannot accept a present snapshot with a null version—see [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md)).
+- **No** generic CHECK ties `outcome` to snapshot presence. Future successful create, archive, download or system actions may legitimately carry one snapshot, both, or neither.
+
+Caller-supplied snapshot JSON is not an application contract. The Shared Audit writer serializes from typed allowlists only.
+
+## Profiles V1 audit mapping (application-contract rules)
+
+These rules are **Profiles action-contract** requirements enforced by the Shared Audit application writer and tests. They are **not** generic PostgreSQL outcome constraints.
+
+| Scenario | `action_code` | `outcome` | `resource_id` | Snapshots / schema version |
+|---|---|---|---|---|
+| Successful self-edit (real mutation) | `ProfileSelfUpdated` | `Succeeded` | Target employee id | **Both** Profiles-only before/after required; `snapshot_schema_version = 1` |
+| Successful CEO edit (real mutation) | `ProfileCeoUpdated` | `Succeeded` | Target employee id | **Both** Profiles-only before/after required; `snapshot_schema_version = 1` |
+| Authenticated active non-CEO cross-edit attempt | `ProfileUpdateDenied` | `Denied` | **Supplied** route UUID (opaque) | **Both** snapshots NULL; `snapshot_schema_version` NULL |
+
+Additional Profiles rules:
+
+- Authorize CEO vs non-CEO **before** loading the target employee for cross-edit PATCH.
+- Denied events must **not** claim the target exists.
+- Anonymous, unlinked and inactive-caller failures are authentication-boundary concerns and are **not** persisted by Profiles into Shared Audit.
+- Validation failures, malformed requests and concurrency conflicts use structured diagnostics only; they do **not** require Shared Audit rows for Profiles V1.
+- No-op PATCH (normalized values equal stored values) returns success without mutation and **without** a Succeeded audit row.
+- Successful mutation and audit insertion **must share one database transaction** (same unit of work / `SaveChanges`) and the **same** `correlation_id`.
+- Profiles V1 snapshot schema version `1` allowlist only: `professional_biography`, `work_phone` (JSON null permitted). Never include roles, identity subjects, employment history, name, email, title, department, status or unrelated employee fields.
+
+## Information minimization and retention
+
+- Minimize every snapshot to the producing module’s allowlist.
+- Retain append-only rows indefinitely for V1 (same posture as foundation employment audit). Operational purge/archive requires a later ratified policy and is out of Profiles V1 scope.
+- Least-privilege runtime roles must not own the table or be able to disable append-only triggers.
+
+## Hard-delete and immutability
+
+Database enforcement is mandatory; application-layer restrictions alone are insufficient:
+
+- Trigger function `internal.prevent_shared_audit_mutation()` uses a **fixed safe** `search_path` (for example `pg_catalog` only) and is invoked through a **schema-qualified** reference.
+- Trigger `trg_shared_audit_events_append_only` rejects **both** `UPDATE` and `DELETE` on `internal.shared_audit_events`.
+- Actor FK uses **RESTRICT / NO ACTION**; there must be **no cascade path** capable of deleting audit history when employees or other referenced rows change.
+- Direct PostgreSQL integration tests must prove `UPDATE` and `DELETE` fail while the trigger remains enabled.
+- Dropping or disabling the append-only function/trigger is allowed **only** through an explicitly reviewed future migration (for example table retirement), never by runtime application code.
+- Application `InternalSystemDbContext` additionally rejects tracked modification/deletion of shared audit entities.
+- No independent business API deletes audit rows.
+
+## EF / ownership boundary
+
+- Shared Audit Domain entity types must not create unauthorized module cycles.
+- Actor FK to `employees` is configured at the **central Persistence integration boundary** after contributors register entities when a module mapping project cannot legally reference Organization Domain.
+- Central Persistence remains the only writable persistence assembly and migrations assembly.
+
+---
+
+# Profiles V1 physical model (owner-ratified (design); implemented)
+
+Status: **owner-ratified (design)** and **implemented**. Migration `20260908212823_AddEmployeeProfiles` generated and applied in disposable PostgreSQL validation. Photograph and skills are **deferred** by [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) (**Accepted / owner-ratified**); they remain approved product requirements for later additive delivery. Do **not** implement photograph or skills in Profiles V1.
+
+## Sole write owner and access
+
+| Item | Rule |
+|---|---|
+| Table | `internal.employee_profiles` |
+| Sole write owner | **Profiles** |
+| Employment Portal | Must **never** insert/update/delete `employee_profiles` directly |
+| Provisioning | Future employee creation calls a **Profiles-owned** application contract inside the **same database transaction** as employee creation |
+| Lazy create | **Forbidden** — no ensure-on-write upsert on PATCH |
+
+## Entity-relationship
+
+```mermaid
+erDiagram
+    employees {
+        uuid id PK
+    }
+    employee_profiles {
+        uuid employee_id PK_FK
+        varchar professional_biography
+        varchar work_phone
+        timestamptz created_at
+        timestamptz updated_at
+        uuid row_version
+    }
+    employees ||--|| employee_profiles : profile
+```
+
+## Column dictionary
+
+| Column | PostgreSQL type | Null | Max / rule |
+|---|---|---|---|
+| `employee_id` | `uuid` | NOT NULL | PK; FK → `employees(id)` **ON DELETE RESTRICT / NO ACTION**; exactly one profile row per employee |
+| `professional_biography` | `varchar(2000)` | NULL | Max **2000 Unicode scalar values**; never empty string |
+| `work_phone` | `varchar(32)` | NULL | Max stored length **32**; never empty string; phone rules below |
+| `created_at` | `timestamptz` | NOT NULL | UTC |
+| `updated_at` | `timestamptz` | NOT NULL | UTC |
+| `row_version` | `uuid` | NOT NULL | Optimistic concurrency token |
+
+**Explicitly absent in V1:**
+
+- Photograph column / `profile_photo_file_object_id`
+- `employee_profile_skills` table
+- `updated_by_employee_id` (audit uses Shared Audit, not a profiles column)
+
+## Normalization and validation (application and PostgreSQL)
+
+### Professional biography
+
+- Application edge-trim uses only `value.Trim(' ', '\t', '\n', '\r')` (U+0020, U+0009, U+000A, U+000D). Do **not** use parameterless .NET `Trim()`.
+- After that trim, if the result is empty → SQL `NULL`.
+- **Only** those four characters are removed from field edges. Other Unicode whitespace, including U+00A0 NO-BREAK SPACE, is **not** trimmed; in biography it is preserved and counted toward the Unicode scalar length.
+- Stored non-null values must already be canonically trimmed; PostgreSQL requires `professional_biography = btrim(professional_biography, E' \t\n\r')`. Parameterless `btrim(value)` must **not** be treated as equivalent.
+- Length measured as Unicode **scalar values** (Unicode code points): application uses .NET `Rune` enumeration (`EnumerateRunes()`) **after** the shared edge-trim; PostgreSQL uses `char_length(professional_biography)`, which for UTF-8 text counts code points equivalently.
+- Do **not** use .NET `string.Length` (UTF-16 code units) or grapheme-cluster APIs for this rule.
+- Non-null values must satisfy `1 ≤ scalar_count ≤ 2000`.
+
+### Work phone
+
+- Application edge-trim uses only `value.Trim(' ', '\t', '\n', '\r')`. Do **not** use parameterless .NET `Trim()`.
+- After that trim, if the result is empty → SQL `NULL`.
+- **Only** those four characters are removed from field edges. Other Unicode whitespace, including U+00A0 NO-BREAK SPACE, is **not** trimmed; in work phone it is **rejected** because it is outside the permitted phone character set (`0-9`, space U+0020, `-`, `(`, `)`, and optional leading `+`).
+- Stored non-null values must already be canonically trimmed; PostgreSQL requires `work_phone = btrim(work_phone, E' \t\n\r')`. Parameterless `btrim(value)` must **not** be treated as equivalent.
+- Max stored length 32 (application Rune/`char_length` ≤ 32 after canonical trim).
+- Character set: optional single `+` **only as the first character**; remaining characters only ASCII digits `0-9`, spaces (U+0020), hyphens `-`, and parentheses `(` `)`.
+- Non-null phone must contain between **7 and 15** ASCII digit characters (`0-9`), counted after removing non-digits via a `[0-9]`-equivalent class. Authorize only `Char.IsAsciiDigit` / `char.IsAsciiDigit` or direct comparison from `'0'` through `'9'`. **Prohibit** Regex `\d` and `Char.IsDigit` / `char.IsDigit`.
+- Application validation and PostgreSQL `CHECK` must encode the same rules (see constraints document).
+
+### PATCH document rules (design ratified; implemented)
+
+Property categories evaluated **separately**:
+
+| Category | Members | Role |
+|---|---|---|
+| Editable | `professionalBiography`, `workPhone` | Profiles-owned fields; optional individually |
+| Required concurrency | `rowVersion` | Not editable; concurrency token only |
+| Unknown / forbidden | Every other JSON member | Includes Employment-owned and directory fields |
+
+**Syntactically valid `rowVersion`** means only:
+
+1. The property is present
+2. The value is non-null
+3. The value is a well-formed UUID
+4. The value is not the empty UUID (`00000000-0000-0000-0000-000000000000`)
+
+Request-shape validation does **not** include matching the current stored token. A well-formed, nonempty UUID that does not match the current token is **stale** → **409**, never malformed or invalid request syntax → **400**.
+
+A syntactically valid PATCH body must contain:
+
+1. A **syntactically valid** `rowVersion`, and
+2. **At least one editable** property (`professionalBiography` and/or `workPhone`).
+
+#### Locked PATCH processing order
+
+1. Authenticate and resolve the active employee.
+2. Apply endpoint authorization.
+3. For CEO cross-employee `PATCH /api/v1/profiles/{employeeId}`, reject a non-CEO with **403** before loading the target.
+4. Validate request shape and `rowVersion` syntax:
+   - Missing / null / malformed / empty UUID `rowVersion` → **400**
+   - No editable property → **400**
+   - Unknown or Employment-owned property → **400**
+5. Load the authorized active target:
+   - Missing or inactive target → **404**
+6. Compare or apply the supplied concurrency token:
+   - Well-formed, nonempty but stale `rowVersion` → **409**
+7. Normalize the supplied editable values:
+   - If unchanged, return **200** with unchanged `rowVersion` and no mutation / audit
+8. Otherwise perform the atomic mutation and audit write.
+
+| Body / outcome | Result |
+|---|---|
+| `{ "rowVersion": "..." }` only | **400** (no editable property) |
+| `{}` | **400** |
+| Neither `professionalBiography` nor `workPhone` present | **400** |
+| Missing, null, malformed or empty UUID `rowVersion` | **400** (syntax) |
+| Unknown JSON member | **400** (strict allowlist; never ignored) |
+| Employment-owned / authoritative directory property (examples: `employeeId`, `employeeNumber`, `displayName`, `workEmail`, `department`, `departmentId`, `jobTitle`, `employmentStatus`, `roles`, identity information) | **400** — rejected, **never ignored** |
+| Missing or inactive target (after authorized load) | **404** |
+| Syntactically valid but stale `rowVersion` (does not match current token) | **409** (not 400) |
+| Editable property present with JSON `null` | Clears that field to SQL `NULL` |
+| Editable property omitted | Unchanged |
+| At least one editable property present; after normalization its value(s) equal stored value(s) | **200** no-op: unchanged `rowVersion`, **no** mutation, **no** audit event |
+
+Do **not** describe `rowVersion` as an editable property. No-op **200** applies only when at least one editable property was present and normalized submitted values already equal stored values. Distinctions: syntactic request validity → **400**; target availability → **404**; current-token mismatch → **409**.
+
+## Lifecycle
+
+- Migration `AddEmployeeProfiles` **backfills one row for every existing employee** (null bio/phone, timestamps, distinct initial `row_version` per row) so every employee has a real concurrency token before editing.
+- Future employee creation provisions the profile through the Profiles-owned contract in the same transaction (commit or roll back together). No outbox for the current modular monolith.
+- Deactivation retains the profile row; active-directory queries hide inactive employees.
+- Profiles are not independently hard-deleted; tracked hard deletes are prohibited.
+
+## Directory projection (physical query shape)
+
+Active directory reads join:
+
+- `employees` (`employment_status = Active`)
+- `INNER JOIN employee_profiles`
+- Active `employee_department_memberships` / `departments` (department may be null)
+- Active `employee_job_assignments` for current title only
+
+V1 API directory fields do **not** expose `employee_number`, roles, committee membership, identity subjects or employment history. List responses omit `row_version`; detail/`me`/successful update responses include `row_version`.
+
+## EF / ownership boundary
+
+- Profiles Domain stores `EmployeeId` as a scalar UUID and **must not** reference Organization Domain.
+- Cross-module FK `employee_profiles.employee_id` → `employees.id` is configured in **central Persistence** after both entities are registered.
+- **No** `Profiles.Persistence` → `Organization.Domain` project dependency.
+- Central Persistence remains the only writable persistence boundary and migrations assembly.
+
+## Ratified V1 HTTP contract (design ratified; implemented)
+
+| Method | Route | Notes |
+|---|---|---|
+| `GET` | `/api/v1/profiles` | Paginated active directory |
+| `GET` | `/api/v1/profiles/me` | Caller detail |
+| `GET` | `/api/v1/profiles/{employeeId}` | Active target; else 404 |
+| `PATCH` | `/api/v1/profiles/me` | Self-edit Profiles-owned fields |
+| `PATCH` | `/api/v1/profiles/{employeeId}` | CEO only; authorize before target load |
+
+Additional API rules:
+
+- Presence-aware PATCH per the PATCH document rules and locked processing order above: editable = `professionalBiography` / `workPhone`; required concurrency = `rowVersion` (not editable); strict allowlist; Employment-owned/directory properties → **400** (never ignored).
+- Syntactically valid PATCH body requires a **syntactically valid** `rowVersion` (present, non-null, well-formed UUID, not empty) **and** at least one editable property. `{ "rowVersion": "..." }` alone, `{}`, and bodies with neither editable field → **400**. Matching the current stored token is **not** part of request-shape validation.
+- Explicit JSON `null` clears an editable field; omitted editable fields unchanged; no-op only when an editable property was present and normalized values equal stored → **200** with unchanged `rowVersion` and **no** audit event.
+- No ETag/If-Match in V1.
+- `page` default 1; `pageSize` default 25; maximum 100.
+- `search` uses the **same** canonical edge-trim set (U+0020, U+0009, U+000A, U+000D) via application `Trim(' ', '\t', '\n', '\r')`. After trim: empty → no search filter; nonempty → maximum **100** Unicode scalar values. Other Unicode whitespace (including U+00A0) is preserved as search content. Escape `%`, `_`, and the selected escape character before literal `ILIKE`; SQL must use an explicit `ESCAPE` clause; search values remain parameters (never SQL interpolation).
+- Optional `departmentId` filter; stable sort by display name then employee id.
+- Status codes: unauthenticated → **401**; authenticated unlinked/inactive caller → **403**; non-CEO cross-edit → **403** before target loading; syntactic / allowlist / missing-editable failures → **400**; missing or inactive target → **404**; well-formed nonempty but stale `rowVersion` → **409** (never described as malformed or invalid syntax).
+
+## Migration ordering (implemented)
+
+1. `20260903050237_InitialInternalFoundation` (implemented)
+2. `20260908212048_AddSharedAuditFoundation` (implemented)
+3. `20260908212823_AddEmployeeProfiles` (implemented)
+
+Inventory: **3** migrations, **3** designers, **1** model snapshot, **1** production `DbContext`, **1** central migration stream.

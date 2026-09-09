@@ -1,8 +1,8 @@
 ---
 title: A Square Canonical Internal Data Model
-version: 1.3
+version: 1.4
 status: locked-logical-model
-last_updated: 2026-09-07
+last_updated: 2026-09-08
 authority: checkpoint-3c-approved
 ---
 
@@ -10,7 +10,7 @@ authority: checkpoint-3c-approved
 
 This document is the approved logical database baseline for the internal A Square company-management system. It translates the locked functional and RBAC requirements into shared PostgreSQL tables, relationships, ownership boundaries and lifecycle constraints before ASP.NET Core implementation begins.
 
-| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify only the 11 dedicated-internal foundation tables. Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
+| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify the 11 dedicated-internal foundation tables; Shared Audit and Profiles V1 physical models are additionally **owner-ratified and implemented** (V1 bio/phone under D-008; photo/skills deferred). Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
 ## 1.1 Included modules
@@ -81,15 +81,15 @@ Each table has one write owner. Other modules reference it through keys or appli
 | Employment Portal          | employees; employee_status_history; employee_job_assignments; employee_department_memberships; employee_role_assignments; employment_change_sets | Profiles, Calendar, Tasks, Chat and audit attribution |
 | Authentication integration | employee_identity_links                                                        | Request identity resolution; Employment onboarding through an approved contract |
 | Authorization foundation   | roles and policy-query contracts                                               | Every protected module                   |
-| Profiles                  | employee_profiles; employee_profile_skills                                     | Directory queries; Calendar participants |
+| Profiles                  | employee_profiles; employee_profile_skills (D-008 Accepted / owner-ratified: skills deferred from V1) | Directory queries; Calendar participants |
 | Calendar                  | calendar_entries; internal/external participants                               | Meeting Details                          |
 | Meeting Details           | meeting_details; discussion points; decisions; action items                    | Tasks through optional link              |
 | Tasks                     | tasks; task_assignments; assignment status history                             | Meeting action-item traceability         |
 | Vendors                   | vendors; contacts; offerings; links                                            | Events workflows                         |
-| File storage              | stored_file_objects                                                            | Repository, Profiles and Chat            |
+| File storage              | stored_file_objects                                                            | Repository, Profiles (future photograph) and Chat |
 | Files Repository          | repository_files; versions; access audit                                       | All active employees                     |
 | Chat                      | conversations; memberships; messages; events; attachments                      | File-storage foundation                  |
-| Shared audit/integration  | audit events; notification outbox where applicable                             | All sensitive modules                    |
+| Shared audit/integration  | shared_audit_events (physical model owner-ratified (design) and implemented); notification outbox where applicable | Sensitive modules via contract-only writes |
 
 # 4. Shared organization and employment foundation
 
@@ -232,6 +232,9 @@ Normal committee composition is three active Department Heads and two active glo
 
 # 5. Employee Profiles
 
+| **V1 physical delivery ([D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md), Accepted / owner-ratified):** Profiles V1 physically stores only `professional_biography` and `work_phone` on `employee_profiles`. Logical photograph and skills requirements below remain approved product requirements **deferred** by D-008 (not cancelled). See [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) (**owner-ratified (design)** and **implemented** for Shared Audit + Profiles V1). Do **not** implement photograph or skills in Profiles V1. |
+|---|
+
 ## 5.1 employee_profiles
 
 Employee-editable profile content. Authoritative employment fields remain outside this table.
@@ -241,11 +244,13 @@ Employee-editable profile content. Authoritative employment fields remain outsid
 | **Column**                   | **Meaning and rule**                                    |
 |------------------------------|---------------------------------------------------------|
 | employee_id                  | Primary key and FK to employees.                        |
-| profile_photo_file_object_id | Nullable FK to a clean private stored_file_objects row. |
-| work_phone                   | Employee-editable work number.                          |
-| professional_biography       | Normalized professional biography.                      |
+| profile_photo_file_object_id | Nullable FK to a clean private stored_file_objects row. **Locked logical requirement; omitted from Profiles V1 physical table by D-008 (Accepted / owner-ratified).** |
+| work_phone                   | Employee-editable work number. **V1 physical field.** |
+| professional_biography       | Normalized professional biography. **V1 physical field.** |
 | created_at, updated_at       | UTC record timestamps.                                  |
 | row_version                  | Optimistic-concurrency token.                           |
+
+V1 physical table must **not** include `updated_by_employee_id`. Profile mutations are audited through Shared Audit (`shared_audit_events`), not an updated-by column on the profile row.
 
 ## 5.2 employee_profile_skills
 
@@ -263,8 +268,20 @@ Flexible normalized skill rows instead of arrays or comma-separated text.
 
 Unique normalized (employee_id, skill_name) prevents duplicates.
 
-| **Directory projection:** The profile read model joins employees, the active employee_job_assignments row, the active department membership, active roles and employee_profiles. Name, work email, current title, department, roles and employment status are not self-service fields. |
-|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+**Deferred from Profiles V1 by D-008 (Accepted / owner-ratified).** Restoration uses a later migration after V1; do not rewrite the Profiles V1 migration. This logical table remains an approved product requirement.
+
+| **Directory projection:** The profile read model joins employees, the active employee_job_assignments row, the active department membership and employee_profiles. Name, work email, current title, department, roles and employment status are not self-service fields. Profiles V1 HTTP responses omit roles, committee membership, identity subjects, employment history and `employee_number`. Active roles may still be loaded for authorization elsewhere and are not exposed on normal Profiles endpoints ([§11.3](#113-locked-employment-behavior)). |
+|---|
+
+## 5.3 shared_audit_events (cross-cutting; Profiles consumer)
+
+Reusable append-only audit store. **Owner:** Shared Audit/Integration. Physical model is **owner-ratified (design)** and **implemented** in [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md).
+
+Logical columns: `id`; `occurred_at`; `correlation_id` (server-generated operation UUID, not an external trace/Ray id); `actor_employee_id`; `module_code`; `action_code`; `resource_type`; opaque nullable `resource_id` (no target-employee FK); `outcome` (`Succeeded` \| `Denied`); nullable `before_snapshot` / `after_snapshot` JSONB (non-null values are JSON objects); nullable `snapshot_schema_version` (NULL when both snapshots are NULL; **NOT NULL and ≥ 1** when either snapshot is present—PostgreSQL CHECK must use an explicit `IS NOT NULL` limb).
+
+Generic table rules do **not** tie `outcome` to snapshot presence. Profiles V1 application-contract rules still require both Profiles-only snapshots for `ProfileSelfUpdated` / `ProfileCeoUpdated`, and both snapshots null for `ProfileUpdateDenied`.
+
+Writes are **contract-only**. Profiles must not write Employment-owned audit/history tables. Profiles V1 snapshot allowlist is only professional biography and work phone.
 
 # 6. Calendar
 
@@ -743,7 +760,8 @@ Metadata-only message audit and private clean attachments.
 | **Source**              | **Relationship** | **Target / invariant**                              |
 |-------------------------|------------------|-----------------------------------------------------|
 | employee_profiles       | 1:1              | employees; profile cannot exist without employee    |
-| employee_profile_skills | many:1           | employee_profiles / employees                       |
+| employee_profile_skills | many:1           | employee_profiles / employees; **deferred from V1 by D-008 (Accepted / owner-ratified)** |
+| shared_audit_events     | many:1 actor     | employees via `actor_employee_id`; opaque `resource_id` has no target FK; physical model owner-ratified (design) and implemented |
 | calendar_entries        | many:1           | creator employee; conditional department            |
 | calendar participants   | many:many        | calendar entries and employees                      |
 | meeting_details         | 1:1              | eligible meeting-type calendar entry; no EventDate or Project |
@@ -751,7 +769,7 @@ Metadata-only message audit and private clean attachments.
 | task_assignments        | many:1           | task and employee; department snapshot retained     |
 | vendor child rows       | many:1           | vendors                                             |
 | repository versions     | many:1           | repository file and stored file object              |
-| profile photo           | 0..1 link        | clean stored file object; not repository visibility |
+| profile photo           | 0..1 link        | clean stored file object; not repository visibility; **deferred from V1 by D-008 (Accepted / owner-ratified)** |
 | chat membership         | many:many        | conversation and employee                           |
 | chat attachment         | many:1           | message and clean stored file object                |
 

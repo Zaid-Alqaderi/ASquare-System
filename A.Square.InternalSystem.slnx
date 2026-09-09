@@ -18,9 +18,21 @@
     <Project Path="src/Modules/Organization/A.Square.InternalSystem.Organization.Infrastructure/A.Square.InternalSystem.Organization.Infrastructure.csproj" />
     <Project Path="src/Modules/Organization/A.Square.InternalSystem.Organization.Persistence/A.Square.InternalSystem.Organization.Persistence.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/SharedAudit/">
+    <Project Path="src/Modules/SharedAudit/A.Square.InternalSystem.SharedAudit.Domain/A.Square.InternalSystem.SharedAudit.Domain.csproj" />
+    <Project Path="src/Modules/SharedAudit/A.Square.InternalSystem.SharedAudit.Persistence/A.Square.InternalSystem.SharedAudit.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Profiles/">
+    <Project Path="src/Modules/Profiles/A.Square.InternalSystem.Profiles.Api/A.Square.InternalSystem.Profiles.Api.csproj" />
+    <Project Path="src/Modules/Profiles/A.Square.InternalSystem.Profiles.Application/A.Square.InternalSystem.Profiles.Application.csproj" />
+    <Project Path="src/Modules/Profiles/A.Square.InternalSystem.Profiles.Domain/A.Square.InternalSystem.Profiles.Domain.csproj" />
+    <Project Path="src/Modules/Profiles/A.Square.InternalSystem.Profiles.Infrastructure/A.Square.InternalSystem.Profiles.Infrastructure.csproj" />
+    <Project Path="src/Modules/Profiles/A.Square.InternalSystem.Profiles.Persistence/A.Square.InternalSystem.Profiles.Persistence.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/A.Square.InternalSystem.ArchitectureTests/A.Square.InternalSystem.ArchitectureTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.FunctionalTests/A.Square.InternalSystem.FunctionalTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.PostgreSqlIntegrationTests/A.Square.InternalSystem.PostgreSqlIntegrationTests.csproj" />
+    <Project Path="tests/A.Square.InternalSystem.Profiles.UnitTests/A.Square.InternalSystem.Profiles.UnitTests.csproj" />
   </Folder>
 </Solution>

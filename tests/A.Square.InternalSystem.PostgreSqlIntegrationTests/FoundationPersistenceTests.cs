@@ -33,7 +33,21 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         }
 
         Assert.Equal(
-            ["departments", "employee_department_memberships", "employee_identity_links", "employee_job_assignments", "employee_role_assignments", "employee_status_history", "employees", "employment_change_sets", "organizational_group_memberships", "organizational_groups", "roles"],
+            [
+                "departments",
+                "employee_department_memberships",
+                "employee_identity_links",
+                "employee_job_assignments",
+                "employee_profiles",
+                "employee_role_assignments",
+                "employee_status_history",
+                "employees",
+                "employment_change_sets",
+                "organizational_group_memberships",
+                "organizational_groups",
+                "roles",
+                "shared_audit_events",
+            ],
             tables);
         Assert.Equal(3, await database.Departments.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(4, await database.Roles.CountAsync(TestContext.Current.CancellationToken));
@@ -86,12 +100,18 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "ck_organizational_groups_code_normalized",
         };
         Assert.All(required, name => Assert.Contains(name, names));
-        Assert.Equal(74, names.Count);
+        Assert.Equal(90, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
             "SELECT \"MigrationId\" FROM internal.__ef_migrations_history ORDER BY \"MigrationId\"");
-        Assert.Equal(["20260903050237_InitialInternalFoundation"], migrationHistory);
+        Assert.Equal(
+            [
+                "20260903050237_InitialInternalFoundation",
+                "20260908212048_AddSharedAuditFoundation",
+                "20260908212823_AddEmployeeProfiles",
+            ],
+            migrationHistory);
 
         var enforcementNames = await ReadSingleTextColumn(
             database,
@@ -99,13 +119,15 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         Assert.Contains("enforce_head_department_membership", enforcementNames);
         Assert.Contains("is_valid_employment_snapshot", enforcementNames);
         Assert.Contains("prevent_foundation_audit_mutation", enforcementNames);
+        Assert.Contains("prevent_shared_audit_mutation", enforcementNames);
         Assert.Contains("trg_employee_role_assignments_head_membership", enforcementNames);
         Assert.Contains("trg_employee_department_memberships_protect_active_head", enforcementNames);
         Assert.Contains("trg_employee_role_assignments_serialize_head_membership", enforcementNames);
         Assert.Contains("trg_employee_department_memberships_serialize_active_head", enforcementNames);
         Assert.Contains("trg_employee_status_history_append_only", enforcementNames);
         Assert.Contains("trg_employment_change_sets_append_only", enforcementNames);
-        Assert.Equal(9, enforcementNames.Count);
+        Assert.Contains("trg_shared_audit_events_append_only", enforcementNames);
+        Assert.Equal(11, enforcementNames.Count);
 
         var statementLevelSerializationTriggers = await ReadSingleTextColumn(
             database,
@@ -116,8 +138,10 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
 
         var safeSearchPaths = await ReadSingleTextColumn(
             database,
-            "SELECT unnest(proconfig) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'internal' AND proname IN ('enforce_head_department_membership', 'is_valid_employment_snapshot', 'prevent_foundation_audit_mutation')");
-        Assert.Equal(["search_path=pg_catalog", "search_path=pg_catalog", "search_path=pg_catalog"], safeSearchPaths.Order(StringComparer.Ordinal));
+            "SELECT unnest(proconfig) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'internal' AND proname IN ('enforce_head_department_membership', 'is_valid_employment_snapshot', 'prevent_foundation_audit_mutation', 'prevent_shared_audit_mutation')");
+        Assert.Equal(
+            ["search_path=pg_catalog", "search_path=pg_catalog", "search_path=pg_catalog", "search_path=pg_catalog"],
+            safeSearchPaths.Order(StringComparer.Ordinal));
     }
 
     [Fact]

@@ -9,6 +9,8 @@ using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.Profiles.Persistence;
+using A.Square.InternalSystem.SharedAudit.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -69,18 +71,42 @@ public sealed partial class FoundationArchitectureTests
     }
 
     [Fact]
-    public void Module_mapping_project_uses_only_the_persistence_abstraction_and_its_domain()
+    public void Module_mapping_projects_use_only_persistence_abstraction_and_own_domain()
     {
         var graph = LoadProductionGraph();
-        var project = graph.Values.Single(item => item.Name == "A.Square.InternalSystem.Organization.Persistence");
+
+        AssertModuleMappingReferences(
+            graph,
+            "A.Square.InternalSystem.Organization.Persistence",
+            "A.Square.InternalSystem.Organization.Domain");
+        AssertModuleMappingReferences(
+            graph,
+            "A.Square.InternalSystem.SharedAudit.Persistence",
+            "A.Square.InternalSystem.SharedAudit.Domain");
+        AssertModuleMappingReferences(
+            graph,
+            "A.Square.InternalSystem.Profiles.Persistence",
+            "A.Square.InternalSystem.Profiles.Domain");
+    }
+
+    private static void AssertModuleMappingReferences(
+        IReadOnlyDictionary<string, ProjectNode> graph,
+        string projectName,
+        string domainName)
+    {
+        var project = graph.Values.Single(item => item.Name == projectName);
         Assert.Equal(
-            [
-                "A.Square.InternalSystem.Organization.Domain",
+            new[]
+            {
+                domainName,
                 "A.Square.InternalSystem.Persistence.Abstractions",
-            ],
+            }.Order(StringComparer.Ordinal),
             project.References.Select(path => graph[path].Name).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(project.References, reference =>
             graph[reference].Name == "A.Square.InternalSystem.Persistence");
+        Assert.DoesNotContain(project.References, reference =>
+            graph[reference].Name == "A.Square.InternalSystem.Organization.Domain" &&
+            !domainName.Equals("A.Square.InternalSystem.Organization.Domain", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -93,19 +119,79 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(Migration)));
+        Assert.Equal(3, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
+
+        var migrationsDirectory = Path.Combine(
+            FindRepositoryRoot(),
+            "src",
+            "Infrastructure",
+            "A.Square.InternalSystem.Persistence",
+            "Migrations");
+        Assert.Equal(3, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
+        Assert.Single(Directory.GetFiles(migrationsDirectory, "*ModelSnapshot.cs"));
+        Assert.Equal(3, Directory.GetFiles(migrationsDirectory, "*.cs")
+            .Count(path =>
+                !path.EndsWith("Designer.cs", StringComparison.OrdinalIgnoreCase) &&
+                !path.EndsWith("ModelSnapshot.cs", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void Shared_audit_writer_consumers_and_profiles_do_not_own_shared_audit_writes()
+    {
+        var graph = LoadProductionGraph();
+        var assemblies = LoadProductionAssemblies(graph);
+        var consumers = FindAssembliesReferencingType(assemblies, typeof(ISharedAuditEventWriter))
+            .Select(assembly => assembly.GetName().Name!)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(["A.Square.InternalSystem.Persistence"], consumers);
+
+        var profilesSources = Directory.GetFiles(
+                Path.Combine(FindRepositoryRoot(), "src", "Modules", "Profiles"),
+                "*.cs",
+                SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            .Select(File.ReadAllText)
+            .ToArray();
+        Assert.DoesNotContain(
+            profilesSources,
+            source => source.Contains("SharedAuditEvents", StringComparison.Ordinal) ||
+                      source.Contains("Set<SharedAuditEvent>", StringComparison.Ordinal) ||
+                      source.Contains("DbSet<SharedAuditEvent>", StringComparison.Ordinal));
+
+        Assert.DoesNotContain(
+            graph.Values.Where(project => project.Name.StartsWith("A.Square.InternalSystem.Profiles.", StringComparison.Ordinal)),
+            project => project.References.Any(reference =>
+                graph[reference].Name is "A.Square.InternalSystem.SharedAudit.Domain"
+                    or "A.Square.InternalSystem.SharedAudit.Persistence"
+                    or "A.Square.InternalSystem.Organization.Domain"));
     }
 
     [Fact]
     public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
     {
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
-        Assert.Collection(approved, contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor));
+        Assert.Equal(3, approved.Length);
+        Assert.Collection(
+            approved,
+            contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor));
+        Assert.Equal(
+            approved.Length,
+            approved.Select(contributor => contributor.GetType().FullName).Distinct(StringComparer.Ordinal).Count());
+
+        // Production Apply() sorts by FullName; pin that deterministic order exactly.
+        Assert.Collection(
+            approved.OrderBy(contributor => contributor.GetType().FullName, StringComparer.Ordinal),
+            contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor));
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(11, productionModel.Model.GetEntityTypes().Count());
+        Assert.Equal(13, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(

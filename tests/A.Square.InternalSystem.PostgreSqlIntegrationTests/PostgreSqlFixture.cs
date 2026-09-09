@@ -1,5 +1,7 @@
 using A.Square.InternalSystem.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -7,6 +9,8 @@ namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 
 public sealed class PostgreSqlFixture : IAsyncLifetime
 {
+    public const string InitialInternalFoundationMigrationId = "20260903050237_InitialInternalFoundation";
+
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("a_square_internal_test_admin")
         .WithUsername("postgres")
@@ -18,7 +22,12 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await _container.DisposeAsync();
 
-    public async Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(CancellationToken cancellationToken)
+    public Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(CancellationToken cancellationToken) =>
+        CreateTestDatabaseAsync(targetMigration: null, cancellationToken);
+
+    public async Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(
+        string? targetMigration,
+        CancellationToken cancellationToken)
     {
         var databaseName = $"a_square_test_{Guid.NewGuid():N}";
         var adminConnectionString = new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
@@ -41,7 +50,8 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         try
         {
             await using var context = testDatabase.CreateDbContext();
-            await context.Database.MigrateAsync(cancellationToken);
+            var migrator = context.Database.GetService<IMigrator>();
+            await migrator.MigrateAsync(targetMigration, cancellationToken);
             return testDatabase;
         }
         catch
@@ -71,6 +81,13 @@ public sealed class PostgreSqlTestDatabase(
             })
             .Options;
         return new InternalSystemDbContext(options, InternalModelConfigurationCatalog.CreateApprovedContributors());
+    }
+
+    public async Task MigrateToAsync(string? targetMigration, CancellationToken cancellationToken)
+    {
+        await using var context = CreateDbContext();
+        var migrator = context.Database.GetService<IMigrator>();
+        await migrator.MigrateAsync(targetMigration, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()

@@ -100,3 +100,167 @@ The remaining non-unique indexes support restrictive foreign-key lookups:
 ## Optimistic concurrency and deletion
 
 `departments.row_version`, `employees.row_version`, and `organizational_groups.row_version` are UUID concurrency tokens renewed on each tracked insert/update. All 11 entities reject tracked hard deletion. Direct SQL deletion is not generally prohibited for every table; historical references are protected by the named restrictive foreign keys, while the two audit tables additionally have append-only database triggers.
+
+---
+
+# Shared Audit constraints (owner-ratified (design); implemented)
+
+Status: **owner-ratified (design)** with [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) and **implemented**. Migration `20260908212048_AddSharedAuditFoundation` generated and applied in disposable PostgreSQL validation. Named objects below are the ratified and implemented inventory for `internal.shared_audit_events`.
+
+## Primary key
+
+| Physical name | Rule |
+|---|---|
+| `pk_shared_audit_events` | UUID primary key on `shared_audit_events.id` |
+
+## Foreign keys
+
+| Physical name | Reference |
+|---|---|
+| `fk_shared_audit_events_actor_employee` | `shared_audit_events.actor_employee_id` → `employees.id` **ON DELETE RESTRICT / NO ACTION** |
+
+There is **no** foreign key on `resource_id` (opaque target UUID).
+
+## Check constraints
+
+| Physical name | Rule |
+|---|---|
+| `ck_shared_audit_events_outcome` | `outcome IN ('Succeeded', 'Denied')` for the currently ratified design version |
+| `ck_shared_audit_events_module_code` | `btrim(module_code) <> ''` |
+| `ck_shared_audit_events_action_code` | `btrim(action_code) <> ''` |
+| `ck_shared_audit_events_resource_type` | `btrim(resource_type) <> ''` |
+| `ck_shared_audit_events_snapshot_objects` | Exact expression below: each snapshot is SQL `NULL` or a JSON **object** |
+| `ck_shared_audit_events_snapshot_schema_version` | Exact null-safe expression below: version is NULL iff both snapshots are NULL; otherwise version is NOT NULL and ≥ 1 |
+
+Exact `ck_shared_audit_events_snapshot_objects` expression:
+
+```sql
+(before_snapshot IS NULL OR jsonb_typeof(before_snapshot) = 'object')
+AND (after_snapshot IS NULL OR jsonb_typeof(after_snapshot) = 'object')
+```
+
+Exact `ck_shared_audit_events_snapshot_schema_version` expression (PostgreSQL CHECK-null-safe; requires an explicit `IS NOT NULL` so a present snapshot cannot pair with a null version):
+
+```sql
+(
+    before_snapshot IS NULL
+    AND after_snapshot IS NULL
+    AND snapshot_schema_version IS NULL
+)
+OR
+(
+    (before_snapshot IS NOT NULL OR after_snapshot IS NOT NULL)
+    AND snapshot_schema_version IS NOT NULL
+    AND snapshot_schema_version >= 1
+)
+```
+
+**Removed / not used:** there is **no** `ck_shared_audit_events_succeeded_snapshots` or `ck_shared_audit_events_denied_snapshots`. Snapshot presence is **not** tied to `outcome` at the table level. Future modules may emit Succeeded rows with one snapshot, both, or neither.
+
+Profiles-specific rules (`ProfileSelfUpdated` / `ProfileCeoUpdated` require both Profiles-only snapshots; `ProfileUpdateDenied` requires both snapshots null) belong to the Shared Audit **application contract** and its tests, not generic PostgreSQL outcome CHECKs. Module-specific snapshot property allowlists (Profiles version `1`: only `professional_biography` and `work_phone`) are likewise application-enforced.
+
+## Indexes
+
+| Physical name | Rule |
+|---|---|
+| `ix_shared_audit_events_occurred_at` | `(occurred_at DESC)` |
+| `ix_shared_audit_events_actor_occurred` | `(actor_employee_id, occurred_at DESC)` |
+| `ix_shared_audit_events_resource` | `(resource_type, resource_id, occurred_at DESC)` where `resource_id IS NOT NULL` |
+| `ix_shared_audit_events_correlation_id` | `(correlation_id)` non-unique |
+
+## Append-only function and trigger
+
+| Object | Rule |
+|---|---|
+| Function `internal.prevent_shared_audit_mutation()` | Rejects ordinary `UPDATE` and `DELETE` with stable SQLSTATE `55000` and an append-only message; created with a **fixed safe** `search_path` (for example `SET search_path = pg_catalog`); body uses schema-qualified catalog references only |
+| Trigger `trg_shared_audit_events_append_only` | `BEFORE UPDATE OR DELETE ON internal.shared_audit_events FOR EACH ROW EXECUTE FUNCTION internal.prevent_shared_audit_mutation()` — **schema-qualified** function reference |
+
+Hardening requirements (mandatory; not application-only):
+
+- Reject **both** `UPDATE` and `DELETE`.
+- Actor FK `fk_shared_audit_events_actor_employee` remains **RESTRICT / NO ACTION**; design must provide **no cascade path** that can delete audit history.
+- PostgreSQL integration tests must prove direct `UPDATE` and `DELETE` fail while the trigger is enabled.
+- Dropping or disabling the function/trigger is permitted **only** through an explicitly reviewed future migration, never by runtime code.
+- Application `InternalSystemDbContext` must also reject tracked modification/deletion of shared audit entities. Runtime must not use table-owner/superuser credentials (same deployment rule as foundation audit triggers).
+
+## Hard-delete policy
+
+Tracked hard deletes of `shared_audit_events` are prohibited. No Profiles V1 audit-read or audit-delete endpoint.
+
+---
+
+# Profiles V1 constraints (owner-ratified (design); implemented)
+
+Status: **owner-ratified (design)** with [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) and [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) (**Accepted / owner-ratified**) and **implemented**. Migration `20260908212823_AddEmployeeProfiles` generated and applied in disposable PostgreSQL validation. Named objects below are the ratified and implemented inventory for `internal.employee_profiles`.
+
+## Primary key
+
+| Physical name | Rule |
+|---|---|
+| `pk_employee_profiles` | UUID primary key on `employee_profiles.employee_id` (also the sole profile identity; one row per employee) |
+
+## Foreign keys
+
+| Physical name | Reference |
+|---|---|
+| `fk_employee_profiles_employee` | `employee_profiles.employee_id` → `employees.id` **ON DELETE RESTRICT / NO ACTION** |
+
+Configured from the **central Persistence** integration boundary after contributors register entities. No `Profiles.Persistence` → `Organization.Domain` dependency.
+
+## Check constraints
+
+| Physical name | Rule |
+|---|---|
+| `ck_employee_profiles_biography_canonical` | `professional_biography IS NULL OR (professional_biography = btrim(professional_biography, E' \t\n\r') AND char_length(professional_biography) BETWEEN 1 AND 2000)` — stored form is post-canonical-trim; `char_length` equals Unicode scalar count (mirrors application `EnumerateRunes()` after the shared edge-trim) |
+| `ck_employee_profiles_work_phone` | Exact expression below |
+
+Exact ratified phone CHECK expression for migration SQL:
+
+```sql
+work_phone IS NULL
+OR (
+  work_phone = btrim(work_phone, E' \t\n\r')
+  AND char_length(work_phone) BETWEEN 1 AND 32
+  AND work_phone ~ '^\+?[0-9 ()-]+$'
+  AND (position('+' in work_phone) = 0 OR position('+' in work_phone) = 1)
+  AND position('+' in substr(work_phone, 2)) = 0
+  AND char_length(regexp_replace(work_phone, '[^0-9]', '', 'g')) BETWEEN 7 AND 15
+)
+```
+
+**Canonical edge-trim (Profiles biography and phone):** Parameterless .NET `Trim()` and PostgreSQL `btrim(value)` are **not** equivalent and must **not** be used as a cross-layer pair. Both layers remove only this identical edge set:
+
+- U+0020 SPACE
+- U+0009 CHARACTER TABULATION
+- U+000A LINE FEED
+- U+000D CARRIAGE RETURN
+
+Application normalization:
+
+```csharp
+value.Trim(' ', '\t', '\n', '\r')
+```
+
+PostgreSQL canonical form / CHECK comparison:
+
+```sql
+btrim(value, E' \t\n\r')
+```
+
+After that trim, an empty result becomes SQL `NULL`. Stored non-null values must equal the canonical-trimmed form. Other Unicode whitespace (including U+00A0 NO-BREAK SPACE) is **not** edge-trimmed: in biography it is preserved and counted as content; in work phone it is rejected by the phone character-set CHECK.
+
+**ASCII digit-class parity:** Count and match **ASCII digits `0-9` only**. Authorize only `Char.IsAsciiDigit` / `char.IsAsciiDigit` or direct comparison from `'0'` through `'9'`. **Prohibit** Regex `\d` and `Char.IsDigit` / `char.IsDigit` (and any other Unicode digit class). PostgreSQL uses `[0-9]` / `[^0-9]` in the same sense.
+
+Empty strings are rejected by the length/`BETWEEN 1 AND …` limbs after application normalization to null. Application validators must mirror this charset, single-leading-plus, ASCII digit-count, and canonical edge-trim rules.
+
+## Indexes
+
+Primary key lookup covers `employee_id`. No additional unique indexes are required for V1. Supporting non-unique indexes are not required beyond the PK for the ratified directory join shape.
+
+## Optimistic concurrency and deletion
+
+`employee_profiles.row_version` is a UUID concurrency token renewed on each tracked insert/update. Tracked hard deletion of profile rows is prohibited. Deactivation retains the row; directory queries filter active employees only. No `updated_by_employee_id` column.
+
+## Migration backfill note
+
+`AddEmployeeProfiles` must insert one conforming row for every existing `employees` row before the migration completes.

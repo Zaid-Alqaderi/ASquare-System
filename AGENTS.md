@@ -100,6 +100,7 @@ Logical tables in `CANONICAL_DATA_MODEL.md` are requirements, not automatic perm
 - Profiles own only self-service profile fields and normalized skills.
 - Employment name, email, title, department, status and roles come from their authoritative owners.
 - Active employees may view the active directory; employees edit only their own permitted profile fields; CEO may edit any profile.
+- **V1 scope note (does not change self/CEO authority):** [D-008](docs/internal-system/decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**. Profiles V1 biography and work phone are **implemented**. Profile photograph and normalized skills remain approved product requirements **deferred** by D-008 (not cancelled). Do **not** implement photograph or skills.
 
 ### Calendar
 

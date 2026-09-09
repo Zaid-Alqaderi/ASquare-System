@@ -2,7 +2,7 @@
 
 ## Status
 
-This directory is the version-controlled source of truth for the A Square internal company-management system. The functional requirements and Checkpoint 3C logical model are locked. D-007 ratifies the dedicated internal database and the implemented shared physical foundation. Public-schema reconciliation remains open for public-integrated features.
+This directory is the version-controlled source of truth for the A Square internal company-management system. The functional requirements and Checkpoint 3C logical model are locked. D-007 ratifies the dedicated internal database and the implemented shared physical foundation. [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: Profiles V1 delivery is biography and work phone only; photograph and normalized skills remain approved product requirements deferred (not cancelled). Shared Audit and Profiles V1 physical models are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation). Public-schema reconciliation remains open for public-integrated features.
 
 ## Authority order
 
@@ -17,23 +17,23 @@ When documents conflict, use this order:
 7. `IMPLEMENTATION_SEQUENCE.md`
 8. Older meeting notes, Word documents, issues and chat messages
 
-No contributor or agent may silently resolve a conflict. Record the conflict and obtain approval.
+No contributor or agent may silently resolve a conflict. Record the conflict and obtain approval. A decision record that is still **pending owner ratification** does not yet supersede Locked documents.
 
 ## Document index
 
 | Document | Purpose | Status |
 |---|---|---|
-| `REQUIREMENTS_BASELINE.md` | All thirteen features and system-wide behavior | Locked |
-| `RBAC_POLICY.md` | Roles, groups, scopes and feature authorization | Locked |
-| `CANONICAL_DATA_MODEL.md` | Logical tables, columns, relationships and invariants | Locked logical model |
-| `PHYSICAL_DATA_MODEL.md` | Implemented 11-table shared foundation and ER diagram | Ratified foundation |
-| `DATABASE_CONSTRAINTS_AND_INDEXES.md` | Named physical foundation enforcement | Ratified foundation |
+| `REQUIREMENTS_BASELINE.md` | All thirteen features and system-wide behavior | Locked (v1.3; D-008 Accepted / owner-ratified; V1 bio/phone **implemented**) |
+| `RBAC_POLICY.md` | Roles, groups, scopes and feature authorization | Locked (v1.3; Profiles §8 notes D-008 Accepted / owner-ratified; V1 bio/phone **implemented**) |
+| `CANONICAL_DATA_MODEL.md` | Logical tables, columns, relationships and invariants | Locked logical model (v1.4; Shared Audit + Profiles V1 design owner-ratified; V1 **implemented**) |
+| `PHYSICAL_DATA_MODEL.md` | Implemented 11-table foundation; Shared Audit + Profiles V1 physical models | Foundation + **Shared Audit + Profiles V1 ratified and implemented** |
+| `DATABASE_CONSTRAINTS_AND_INDEXES.md` | Named physical enforcement | Foundation + **Shared Audit + Profiles V1 ratified and implemented** |
 | `AUTHENTICATION_HANDOFF_CONTRACT.md` | Authentication-adapter and current-employee boundary | Ratified contract |
-| `MIGRATION_STRATEGY.md` | Single internal context and migration stream | Ratified by D-007 |
-| `MODULE_OWNERSHIP.md` | Write owners, dependencies and migration boundaries | Foundation ratified; future tables gated |
+| `MIGRATION_STRATEGY.md` | Single internal context and migration stream | Ratified by D-007; Audit→Profiles order **implemented** (`20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`) |
+| `MODULE_OWNERSHIP.md` | Write owners, dependencies and migration boundaries | Foundation + Shared Audit + Profiles V1 **implemented** |
 | `PUBLIC_SITE_RECONCILIATION.md` | Public-schema inventory and reuse/adaptation decisions | Open gate |
-| `IMPLEMENTATION_SEQUENCE.md` | Branches, checkpoints and acceptance gates | Active plan |
-| `decisions/` | Focused, durable decisions that must not be rediscovered | Locked where marked |
+| `IMPLEMENTATION_SEQUENCE.md` | Branches, checkpoints and acceptance gates | Active plan (Checkpoint 3A Shared Audit + Checkpoint 4 Profiles V1 backend **implemented**; Calendar / Meeting Details **not started**) |
+| `decisions/` | Focused, durable decisions that must not be rediscovered | Locked where marked; D-008 Accepted / owner-ratified |
 
 The non-normative [feature coordination index](../../features/README.md) tracks implementation status, dependencies and evidence without changing these requirements.
 
@@ -74,17 +74,18 @@ The internal system covers:
 - Internal repository: `a2mbyd/ASquare-System`
 - The combined repository contains the Next.js frontend under `frontend/` and the shared .NET 10 modular-monolith foundation under the root solution, `src/`, and `tests/` structure.
 - The shared foundation includes internal persistence, host health endpoints and automated validation.
-- The root `features/` directory contains coordination documentation only. Profiles, Calendar, Meeting Details and the other business features remain unimplemented.
+- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 backend are **implemented**; Calendar, Meeting Details and the other business features remain unimplemented.
 - The public website backend has a separate implemented schema and migration history.
-- The internal foundation has one `InternalSystemDbContext`, one migration stream and 11 tables under `internal`; it contains no business feature endpoints.
+- The internal foundation has one `InternalSystemDbContext`, one migration stream, the 11 foundation tables plus `shared_audit_events` and `employee_profiles` under `internal`, and Profiles endpoints under `/api/v1/profiles`.
 - Public-site reconciliation must be approved before any overlapping public integration or migration is created.
 
 ## Immediate next checkpoint
 
-1. Review and validate the combined code-and-documentation foundation.
-2. Apply `InitialInternalFoundation` only against a disposable PostgreSQL container until shared-environment deployment is separately approved.
+1. Shared Audit + Profiles V1 backend are **implemented**; commit only after owner approval. Do **not** implement photograph or skills (D-008 deferral).
+2. Apply migrations only against disposable PostgreSQL containers until shared-environment deployment is separately approved.
 3. Designate the migration maintainer.
 4. Complete `PUBLIC_SITE_RECONCILIATION.md` before public-integrated work.
-5. Implement feature branches in the approved dependency order without competing contexts or table owners.
+5. Implemented migration order: `20260903050237_InitialInternalFoundation` → `20260908212048_AddSharedAuditFoundation` → `20260908212823_AddEmployeeProfiles` (inventory: **3** migrations, **3** migration designers, **1** model snapshot, **1** production `DbContext`, **1** central migration stream).
+6. Calendar and Meeting Details remain **not started**.
 
-The remaining gate is intentional: no later migration may be generated from the logical model alone, and no internal migration may overlap the public migration stream before reconciliation approval.
+The remaining gate is intentional: no later migration may be generated from the logical model alone, and no internal migration may overlap the public migration stream before reconciliation approval. Shared Audit and Profiles V1 physical documentation in this packet is **owner-ratified (design)** and **implemented**.

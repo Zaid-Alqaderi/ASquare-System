@@ -1,8 +1,8 @@
 ---
 title: A Square Internal System Implementation Sequence
-version: 1.3
+version: 1.5
 status: active-plan
-last_updated: 2026-09-07
+last_updated: 2026-09-09
 ---
 
 # 1. Goal
@@ -14,7 +14,7 @@ Implement the internal system feature by feature while preserving one shared phy
 - Base branch: `main`
 - The combined repository places the Next.js frontend under `frontend/`.
 - The shared .NET 10 foundation uses the root solution, `src/`, and `tests/` structure.
-- The root `features/` directory contains coordination documentation only; the thirteen business features remain `Not started` unless an approved feature update explicitly records otherwise.
+- The root `features/` directory contains coordination documentation only. **Current status:** Shared Audit + Profiles V1 backend are **implemented**; Calendar and Meeting Details are **not started**; other business features remain `Not started` unless an approved feature update explicitly records otherwise.
 - All contributors must synchronize from reviewed `main` before starting a new branch.
 
 # 3. Checkpoints
@@ -65,25 +65,47 @@ Owned by the assigned teammate(s):
 
 Profiles and Calendar must not invent temporary competing versions of these tables.
 
-## Checkpoint 4 — Profiles
+## Checkpoint 3A — Shared Audit foundation (before Profiles) — implemented
 
-Suggested branch: `feat/internal-profiles`
+Prerequisites:
+
+- Shared Audit physical packet in `PHYSICAL_DATA_MODEL.md` and `DATABASE_CONSTRAINTS_AND_INDEXES.md` is **owner-ratified (design)** and **implemented**
+
+Delivered:
+
+1. Implemented `internal.shared_audit_events`, sole Shared Audit/Integration ownership, contract-only writes, append-only triggers and indexes
+2. Implemented Shared Audit domain/contributor/writer behind the application contract
+3. Generated and validated migration `20260908212048_AddSharedAuditFoundation` (disposable PostgreSQL)
+4. Proven Profiles (and others) cannot lawfully write Employment-owned audit tables for shared concerns
+
+Profiles V1 migration work followed Shared Audit in the ratified order.
+
+## Checkpoint 4 — Profiles — implemented (backend V1)
+
+Suggested branch: `feat/internal-profiles` (current coordination branch may be `feat/profiles-calendar-meeting-details`)
 
 Prerequisites:
 
 - Employee, active job-assignment and active department-membership read contracts
 - Authorization context
-- File-object contract if profile photographs ship in this increment
+- Shared Audit foundation (Checkpoint 3A) — implemented
+- [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) — **Accepted / owner-ratified**: biography and work phone only for Profiles V1; photograph and skills deferred (approved future requirements)
+- Profiles V1 physical packet **owner-ratified (design)** and **implemented**
 
-Deliver in slices:
+**V1 scope (D-008; physical packet owner-ratified and implemented):** `employee_profiles` with `professional_biography` and `work_phone` only. No photograph column, no skills table, no `updated_by_employee_id`. No File-storage dependency for that increment. Do **not** implement photograph or skills.
 
-1. Profile and skill domain model/configuration
-2. Active directory read projection
-3. Own-profile update endpoint with field allowlist
-4. CEO profile update behavior
-5. Authorization, concurrency and PostgreSQL tests
+Delivered in slices:
 
-## Checkpoint 5 — Calendar
+1. Profile domain/configuration (bio/phone); central Persistence configures employee FK after contributors register entities
+2. Migration `20260908212823_AddEmployeeProfiles` with backfill of one row per existing employee (did not rewrite `InitialInternalFoundation`)
+3. Active directory read projection (`/api/v1/profiles`, `/me`, `/{employeeId}`)
+4. Presence-aware own-profile PATCH + CEO Profiles-owned update; Shared Audit Succeeded/Denied mapping; same-transaction mutation+audit
+5. Same-transaction Profiles-owned provisioning contract for future employee creation (Employment never writes profiles directly)
+6. Authorization, concurrency, Unicode/phone parity, LIKE escaping, ownership and PostgreSQL tests
+
+Photograph and skills restoration remains a later checkpoint after File-storage (photo) and a later Profiles migration (skills), per D-008.
+
+## Checkpoint 5 — Calendar — not started
 
 Suggested branch: `feat/internal-calendar`
 
@@ -100,7 +122,7 @@ Recurring series remain excluded.
 
 Project entries remain Calendar-owned logical records, not a separate project-management feature or table. Their two-scope physical mapping, date-only constraints, indexes and authorization queries must be ratified with the rest of the Calendar model before a later migration is generated.
 
-## Checkpoint 6 — Meeting Details
+## Checkpoint 6 — Meeting Details — not started
 
 Suggested branch: `feat/internal-meeting-details`
 
@@ -147,3 +169,17 @@ For each approved feature:
 - If a public-site overlap is found, update the reconciliation document before code.
 - Meeting Details depends on Calendar and must not duplicate parent visibility logic.
 - Profiles depend on Employment and must not duplicate authoritative employee fields.
+- Profiles V1 depends on Shared Audit and must not write Employment-owned audit tables.
+- Migration order for this packet (implemented): `20260903050237_InitialInternalFoundation` → `20260908212048_AddSharedAuditFoundation` → `20260908212823_AddEmployeeProfiles`.
+
+# 6. Migration inventory after Shared Audit + Profiles V1 implementation
+
+| Artifact | Count | Actual |
+|---|---|---|
+| Migrations | 3 | `20260903050237_InitialInternalFoundation`, `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles` |
+| Migration designers | 3 | Matching `.Designer.cs` files |
+| Model snapshots | 1 | `InternalSystemDbContextModelSnapshot` |
+| Production `DbContext` | 1 | `InternalSystemDbContext` |
+| Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
+
+**Current status:** Shared Audit + Profiles V1 backend implemented; Calendar / Meeting Details not started. Commit only after owner approval.

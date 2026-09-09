@@ -2,6 +2,7 @@ using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Host;
 using A.Square.InternalSystem.Organization.Api;
 using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Profiles.Api;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,6 +10,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<IExternalRequestIdentityAccessor, UnauthenticatedExternalRequestIdentityAccessor>();
 builder.Services.AddInternalPersistence(builder.Configuration);
 builder.Services.AddOrganizationModule();
+builder.Services.AddProfilesModule();
 
 var app = builder.Build();
 
@@ -21,6 +23,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains(InternalPersistenceExtensions.ReadyHealthCheckTag),
 });
+app.MapProfilesEndpoints();
 
 app.Run();
 

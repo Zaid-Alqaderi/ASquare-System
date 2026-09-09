@@ -16,6 +16,30 @@ Decision record `decisions/D-007-INTERNAL-DATABASE-AND-MIGRATION-BOUNDARY.md` go
 
 Before any later internal migration is generated, its physical model, constraints/indexes, sole table owners, ordering and integration contracts must be reviewed. Published migration history must not be rewritten.
 
+## Shared Audit and Profiles V1 sequence (owner-ratified design; implemented)
+
+Documentation packet status: **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation). Physical models in [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) and constraints in [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md) remain owner-ratified as design and are now implementation-complete for Shared Audit and Profiles V1. [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**.
+
+Exact implemented order:
+
+1. `20260903050237_InitialInternalFoundation` (implemented; do not modify or regenerate)
+2. `20260908212048_AddSharedAuditFoundation` — creates `internal.shared_audit_events` and append-only enforcement
+3. `20260908212823_AddEmployeeProfiles` — creates `internal.employee_profiles`, named constraints, and **backfills one profile row for every existing employee**
+
+Per D-008, Profiles photograph and skills use **later** additive migrations without rewriting Profiles V1 history. Photograph and skills remain approved deferred future requirements.
+
+Implemented inventory:
+
+| Artifact | Count | Actual |
+|---|---|---|
+| Migrations | 3 | `20260903050237_InitialInternalFoundation`, `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles` |
+| Migration designers | 3 | Matching `.Designer.cs` files |
+| Model snapshots | 1 | `InternalSystemDbContextModelSnapshot` |
+| Production `DbContext` | 1 | `InternalSystemDbContext` |
+| Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
+
+Cross-module foreign keys from `employee_profiles.employee_id` (and Shared Audit `actor_employee_id` when configured centrally) are applied in the central Persistence assembly after module contributors register entities. Module mapping projects must not reference the writable central persistence assembly or introduce a `Profiles.Persistence` → `Organization.Domain` dependency.
+
 The pending-model check is:
 
 ```powershell

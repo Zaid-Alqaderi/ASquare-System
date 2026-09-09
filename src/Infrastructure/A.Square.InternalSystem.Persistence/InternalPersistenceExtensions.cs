@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.Profiles.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,10 @@ public static class InternalPersistenceExtensions
 
         services.AddScoped<ICurrentEmployeeContextResolver, DatabaseCurrentEmployeeContextResolver>();
         services.AddScoped<IEmployeeIdentityLinkRequestService, DatabaseEmployeeIdentityLinkRequestService>();
+        services.AddScoped<ISharedAuditEventWriter, SharedAuditEventWriter>();
+        services.AddScoped<IEmployeeProfileProvisioningService, DatabaseEmployeeProfileProvisioningService>();
+        services.AddScoped<IProfileDirectoryService, DatabaseProfileDirectoryService>();
+        services.AddScoped<IProfileUpdateService, DatabaseProfileUpdateService>();
         services.AddHealthChecks()
             .AddDbContextCheck<InternalSystemDbContext>(
                 "internal_database",

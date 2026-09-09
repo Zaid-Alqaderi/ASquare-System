@@ -1,6 +1,8 @@
 using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.Profiles.Domain;
+using A.Square.InternalSystem.SharedAudit.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Persistence;
@@ -20,12 +22,15 @@ public sealed class InternalSystemDbContext(
     public DbSet<OrganizationalGroupMembership> OrganizationalGroupMemberships => Set<OrganizationalGroupMembership>();
     public DbSet<EmployeeStatusHistory> EmployeeStatusHistory => Set<EmployeeStatusHistory>();
     public DbSet<EmploymentChangeSet> EmploymentChangeSets => Set<EmploymentChangeSet>();
+    public DbSet<SharedAuditEvent> SharedAuditEvents => Set<SharedAuditEvent>();
+    public DbSet<EmployeeProfile> EmployeeProfiles => Set<EmployeeProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("internal");
 
         InternalModelConfigurationCatalog.Apply(modelBuilder, configurationContributors);
+        CrossModuleRelationshipConfiguration.Apply(modelBuilder);
 
         ApplySnakeCaseIdentifiers(modelBuilder);
     }
@@ -50,7 +55,8 @@ public sealed class InternalSystemDbContext(
             .FirstOrDefault(entry =>
                 entry.State == EntityState.Modified &&
                 (entry.Entity is EmployeeStatusHistory ||
-                 entry.Entity is A.Square.InternalSystem.Organization.Domain.EmploymentChangeSet));
+                 entry.Entity is EmploymentChangeSet ||
+                 entry.Entity is SharedAuditEvent));
         if (rewrittenAuditRecord is not null)
         {
             throw new InvalidOperationException(
