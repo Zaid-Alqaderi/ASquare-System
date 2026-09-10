@@ -23,6 +23,775 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Activation.EmployeeActivation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_employee_activations");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_identity_employee_activations_employee_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_employee_activations_active_token_hash")
+                        .HasFilter("consumed_at IS NULL");
+
+                    b.ToTable("identity_employee_activations", "internal");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Authorization.EmployeeRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<Guid?>("AssignedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_by_employee_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_employee_roles");
+
+                    b.HasIndex("AssignedByEmployeeId")
+                        .HasDatabaseName("ix_identity_employee_roles_assigned_by_employee_id");
+
+                    b.HasIndex("RoleId")
+                        .HasDatabaseName("ix_identity_employee_roles_role_id");
+
+                    b.HasIndex("EmployeeId", "RoleId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_employee_roles_active_employee_role")
+                        .HasFilter("revoked_at IS NULL");
+
+                    b.ToTable("identity_employee_roles", "internal");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Authorization.Permission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_permissions");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_permissions_normalized_name");
+
+                    b.ToTable("identity_permissions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_identity_permissions_name_normalized", "btrim(name) <> '' AND normalized_name = upper(btrim(name))");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Authorization.Role", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_roles");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_roles_normalized_name");
+
+                    b.ToTable("identity_roles", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_identity_roles_name_normalized", "btrim(name) <> '' AND normalized_name = upper(btrim(name))");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Authorization.RolePermission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("granted_at");
+
+                    b.Property<Guid>("PermissionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("permission_id");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_role_permissions");
+
+                    b.HasIndex("PermissionId")
+                        .HasDatabaseName("ix_identity_role_permissions_permission_id");
+
+                    b.HasIndex("RoleId", "PermissionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_role_permissions_role_permission");
+
+                    b.ToTable("identity_role_permissions", "internal");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Credentials.EmployeeCredential", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("password_hash");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_employee_credentials");
+
+                    b.HasIndex("EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_employee_credentials_active_employee")
+                        .HasFilter("revoked_at IS NULL");
+
+                    b.ToTable("identity_employee_credentials", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_identity_employee_credentials_hash", "btrim(password_hash) <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Employees.Employee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("AuthenticationVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("authentication_version");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("email");
+
+                    b.Property<int>("FailedLoginCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_login_count");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("first_name");
+
+                    b.Property<DateTimeOffset?>("LastLoginAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_login_at");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("last_name");
+
+                    b.Property<int>("LockoutLevel")
+                        .HasColumnType("integer")
+                        .HasColumnName("lockout_level");
+
+                    b.Property<DateTimeOffset?>("LockoutUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lockout_until");
+
+                    b.Property<bool>("MfaEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mfa_enabled");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("normalized_email");
+
+                    b.Property<DateTimeOffset?>("OffboardedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("offboarded_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_employees");
+
+                    b.HasIndex("NormalizedEmail")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_employees_normalized_email");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_identity_employees_status");
+
+                    b.ToTable("identity_employees", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_identity_employees_authentication_version", "authentication_version >= 1");
+                            t.HasCheckConstraint("ck_identity_employees_email_normalized", "btrim(email) <> '' AND normalized_email = upper(btrim(email))");
+                            t.HasCheckConstraint("ck_identity_employees_status", "status IN ('Pending', 'Active', 'Suspended', 'Locked', 'Disabled', 'Offboarded')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.MachineClients.MachineClient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("client_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DisabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("disabled_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_machine_clients");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_machine_clients_client_id");
+
+                    b.ToTable("identity_machine_clients", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_identity_machine_clients_status", "status IN ('Active', 'Disabled')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.MachineClients.MachineClientCredential", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("MachineClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("machine_client_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("secret_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_machine_client_credentials");
+
+                    b.HasIndex("MachineClientId")
+                        .HasDatabaseName("ix_identity_machine_client_credentials_machine_client_id");
+
+                    b.ToTable("identity_machine_client_credentials", "internal");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.MfaChallenge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<Guid?>("EnrollmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrollment_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("FailedAttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_attempt_count");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("purpose");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_mfa_challenges");
+
+                    b.HasIndex("EnrollmentId")
+                        .HasDatabaseName("ix_identity_mfa_challenges_enrollment_id");
+
+                    b.HasIndex("EmployeeId", "CompletedAt", "ExpiresAt")
+                        .HasDatabaseName("ix_identity_mfa_challenges_employee_completion");
+
+                    b.ToTable("identity_mfa_challenges", "internal");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.MfaEnrollment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("MethodType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("method_type");
+
+                    b.Property<string>("ProtectedSecret")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("protected_secret");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_mfa_enrollments");
+
+                    b.HasIndex("EmployeeId", "ConfirmedAt")
+                        .HasDatabaseName("ix_identity_mfa_enrollments_employee_confirmed_at");
+
+                    b.ToTable("identity_mfa_enrollments", "internal");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.MfaMethod", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DisabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("disabled_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_verified");
+
+                    b.Property<string>("MethodType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("method_type");
+
+                    b.Property<string>("ProtectedSecret")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("protected_secret");
+
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verified_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_mfa_methods");
+
+                    b.HasIndex("EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_mfa_methods_active_employee")
+                        .HasFilter("is_verified = TRUE AND disabled_at IS NULL");
+
+                    b.ToTable("identity_mfa_methods", "internal");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.RecoveryCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_recovery_codes");
+
+                    b.HasIndex("EmployeeId", "CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_recovery_codes_employee_code_hash");
+
+                    b.ToTable("identity_recovery_codes", "internal");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.PasswordReset.PasswordResetToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("token_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_password_reset_tokens");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_identity_password_reset_tokens_employee_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_password_reset_tokens_active_token_hash")
+                        .HasFilter("consumed_at IS NULL");
+
+                    b.ToTable("identity_password_reset_tokens", "internal");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Sessions.EmployeeSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("BoundAuthenticationVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bound_authentication_version");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset>("LastActivityAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_activity_at");
+
+                    b.Property<string>("RefreshHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("refresh_hash");
+
+                    b.Property<Guid?>("ReplacedBySessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaced_by_session_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_employee_sessions");
+
+                    b.HasIndex("ReplacedBySessionId")
+                        .HasDatabaseName("ix_identity_employee_sessions_replaced_by_session_id");
+
+                    b.HasIndex("RefreshHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_employee_sessions_active_refresh_hash")
+                        .HasFilter("revoked_at IS NULL");
+
+                    b.HasIndex("EmployeeId", "RevokedAt")
+                        .HasDatabaseName("ix_identity_employee_sessions_employee_revoked_at");
+
+                    b.ToTable("identity_employee_sessions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_identity_employee_sessions_period", "expires_at > created_at");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Workers.Worker", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DisabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("disabled_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("secret_hash");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_identity_workers");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_workers_name");
+
+                    b.HasIndex("SecretHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_workers_secret_hash");
+
+                    b.ToTable("identity_workers", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_identity_workers_name", "btrim(name) <> ''");
+                            t.HasCheckConstraint("ck_identity_workers_secret_hash", "secret_hash ~ '^[a-f0-9]{64}$'");
+                            t.HasCheckConstraint("ck_identity_workers_status", "status IN ('Active', 'Disabled')");
+                        });
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.Department", b =>
                 {
                     b.Property<Guid>("Id")
@@ -768,6 +1537,148 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                             DisplayName = "CEO",
                             NormalizedCode = "CEO"
                         });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Activation.EmployeeActivation", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_employee_activations_employee");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Authorization.EmployeeRole", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_identity_employee_roles_assigned_by_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_employee_roles_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Authorization.Role", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_employee_roles_role");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Authorization.RolePermission", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Authorization.Permission", null)
+                        .WithMany()
+                        .HasForeignKey("PermissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_role_permissions_permission");
+
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Authorization.Role", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_role_permissions_role");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Credentials.EmployeeCredential", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_employee_credentials_employee");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.MachineClients.MachineClientCredential", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.MachineClients.MachineClient", null)
+                        .WithMany()
+                        .HasForeignKey("MachineClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_machine_client_credentials_client");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.MfaChallenge", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_mfa_challenges_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Mfa.MfaEnrollment", null)
+                        .WithMany()
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_identity_mfa_challenges_enrollment");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.MfaEnrollment", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_mfa_enrollments_employee");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.MfaMethod", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_mfa_methods_employee");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.RecoveryCode", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_recovery_codes_employee");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.PasswordReset.PasswordResetToken", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_password_reset_tokens_employee");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Sessions.EmployeeSession", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_employee_sessions_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Identity.Domain.Sessions.EmployeeSession", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacedBySessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_identity_employee_sessions_replaced_by_session");
                 });
 
             modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.Employee", b =>

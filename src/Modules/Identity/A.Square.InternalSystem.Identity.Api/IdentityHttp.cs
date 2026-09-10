@@ -1,4 +1,6 @@
+using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application;
+using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredentials;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -26,6 +28,18 @@ internal static class IdentityHttp
         return controller.ProblemFrom(result.Error!);
     }
 
+    public static ActionResult FromVerifyCredentials(
+        this ControllerBase controller,
+        IdentityResult<VerifyCredentialsResult> result)
+    {
+        if (result.Succeeded)
+        {
+            return controller.Ok(new VerifyCredentialsResponse(result.Value!.MfaPendingProof));
+        }
+
+        return controller.ProblemFrom(result.Error!);
+    }
+
     public static ActionResult CreatedFrom<T>(this ControllerBase controller, IdentityResult<T> result, string location)
     {
         if (result.Succeeded)
@@ -42,7 +56,8 @@ internal static class IdentityHttp
         {
             IdentityErrorCodes.NotFound => StatusCodes.Status404NotFound,
             IdentityErrorCodes.Conflict => StatusCodes.Status409Conflict,
-            IdentityErrorCodes.InvalidCredentials or IdentityErrorCodes.MfaFailed => StatusCodes.Status401Unauthorized,
+            IdentityErrorCodes.InvalidCredentials or IdentityErrorCodes.Unauthorized or IdentityErrorCodes.MfaFailed =>
+                StatusCodes.Status401Unauthorized,
             IdentityErrorCodes.Locked or IdentityErrorCodes.Suspended or IdentityErrorCodes.Disabled
                 or IdentityErrorCodes.Offboarded or IdentityErrorCodes.Pending or IdentityErrorCodes.Revoked =>
                 StatusCodes.Status403Forbidden,

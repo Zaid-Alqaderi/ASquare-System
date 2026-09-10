@@ -1,7 +1,7 @@
+using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application.MachineClients.AuthenticateMachineClient;
 using A.Square.InternalSystem.Identity.Application.MachineClients.RevokeCredential;
 using A.Square.InternalSystem.Identity.Application.MachineClients.RotateCredential;
-using A.Square.InternalSystem.Identity.Api.Requests;
 using Microsoft.AspNetCore.Mvc;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;

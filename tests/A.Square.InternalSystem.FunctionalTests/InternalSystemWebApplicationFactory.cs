@@ -1,19 +1,55 @@
+using A.Square.InternalSystem.Identity.Application;
+using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
+using A.Square.InternalSystem.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 
 namespace A.Square.InternalSystem.FunctionalTests;
 
 public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public const string WorkerName = "identity-worker";
+    public const string WorkerSecret = "functional-test-worker-secret-key";
+
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("a_square_internal_functional_tests")
         .WithUsername("postgres")
         .WithPassword("testcontainers-only")
         .Build();
 
+    private readonly SemaphoreSlim _seedGate = new(1, 1);
+    private bool _identitySeeded;
+
     public async ValueTask InitializeAsync() => await _container.StartAsync(TestContext.Current.CancellationToken);
+
+    public async Task EnsureIdentitySeedAsync(CancellationToken cancellationToken)
+    {
+        await _seedGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_identitySeeded)
+            {
+                return;
+            }
+
+            await using var scope = Services.CreateAsyncScope();
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            await database.Database.MigrateAsync(cancellationToken);
+            await scope.ServiceProvider.GetRequiredService<IdentityWorkerSeeder>()
+                .SeedAsync(WorkerName, WorkerSecret, cancellationToken);
+            await scope.ServiceProvider.GetRequiredService<IdentityEmployeeSeeder>()
+                .SeedAsync(cancellationToken);
+            _identitySeeded = true;
+        }
+        finally
+        {
+            _seedGate.Release();
+        }
+    }
 
     ValueTask IAsyncDisposable.DisposeAsync() => new(DisposeContainerAndFactoryAsync());
 
@@ -24,6 +60,12 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:InternalDatabase"] = _container.GetConnectionString(),
+                [IdentityWorkerSeeder.NameConfigurationKey] = WorkerName,
+                [IdentityWorkerSeeder.SecretConfigurationKey] = WorkerSecret,
+                [MfaPendingProof.PrivateKeyConfigurationKey] = MfaPendingProofTests.CreatePrivateKeyPem(),
+                ["Resend:ApiKey"] = "functional-test-resend-api-key",
+                ["Resend:FromEmail"] = "noreply@a-square.org",
+                ["Resend:FromName"] = "A Square Tests",
             }));
     }
 

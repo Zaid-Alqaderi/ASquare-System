@@ -1,8 +1,8 @@
+using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application.Sessions.CreateSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.RefreshSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.RevokeAllSessions;
 using A.Square.InternalSystem.Identity.Application.Sessions.RevokeSession;
-using A.Square.InternalSystem.Identity.Api.Requests;
 using Microsoft.AspNetCore.Mvc;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;

@@ -1,7 +1,7 @@
+using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application.Authorization.AssignRole;
 using A.Square.InternalSystem.Identity.Application.Authorization.GetPermissions;
 using A.Square.InternalSystem.Identity.Application.Authorization.RemoveRole;
-using A.Square.InternalSystem.Identity.Api.Requests;
 using Microsoft.AspNetCore.Mvc;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;

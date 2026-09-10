@@ -5,7 +5,7 @@ namespace A.Square.InternalSystem.Identity.Application.Authentication.VerifyCred
 
 public sealed record VerifyCredentialsCommand(string Email, string Password);
 
-public sealed record VerifyCredentialsResult(Guid EmployeeId, bool MfaRequired);
+public sealed record VerifyCredentialsResult(Guid EmployeeId, string MfaPendingProof);
 
 public interface IVerifyCredentials
 {
@@ -19,6 +19,7 @@ public sealed class VerifyCredentialsHandler(
     IEmployeeStore employees,
     IEmployeeCredentialStore credentials,
     IPasswordHasher passwordHasher,
+    IMfaPendingProofIssuer mfaPendingProofIssuer,
     TimeProvider timeProvider) : IVerifyCredentials
 {
     public async Task<IdentityResult<VerifyCredentialsResult>> ExecuteAsync(
@@ -68,8 +69,9 @@ public sealed class VerifyCredentialsHandler(
 
         IdentityLockoutPolicy.ClearFailures(employee, now);
         await employees.SaveChangesAsync(cancellationToken);
+        var proof = mfaPendingProofIssuer.Issue(employee.Id, now);
         return IdentityResult<VerifyCredentialsResult>.Success(
-            new VerifyCredentialsResult(employee.Id, employee.MfaEnabled));
+            new VerifyCredentialsResult(employee.Id, proof));
     }
 }
 

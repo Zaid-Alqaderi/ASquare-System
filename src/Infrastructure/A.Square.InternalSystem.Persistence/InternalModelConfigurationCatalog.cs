@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using A.Square.InternalSystem.Identity.Persistence;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ namespace A.Square.InternalSystem.Persistence;
 public static class InternalModelConfigurationCatalog
 {
     public static ImmutableArray<IInternalModelConfigurationContributor> CreateApprovedContributors() =>
-        [new OrganizationModelConfigurationContributor()];
+        [new IdentityModelConfigurationContributor(), new OrganizationModelConfigurationContributor()];
 
     public static void Apply(
         ModelBuilder modelBuilder,

@@ -36,3 +36,21 @@ public interface IMachineClientCredentialVerifier
     string Hash(string secret);
     bool Verify(string secret, string secretHash);
 }
+
+public interface IWorkerSecretHasher
+{
+    string Hash(string secret);
+    bool AreEqual(string leftHash, string rightHash);
+}
+
+public sealed record MfaPendingProofPayload(Guid EmployeeId, string JwtId);
+
+public interface IMfaPendingProofIssuer
+{
+    string Issue(Guid employeeId, DateTimeOffset now);
+}
+
+public interface IMfaPendingProofValidator
+{
+    IdentityResult<MfaPendingProofPayload> Validate(string token, DateTimeOffset now);
+}

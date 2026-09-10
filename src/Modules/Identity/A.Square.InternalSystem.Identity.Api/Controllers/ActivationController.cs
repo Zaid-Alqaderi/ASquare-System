@@ -1,6 +1,6 @@
+using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application.Activation.ActivateEmployee;
 using A.Square.InternalSystem.Identity.Application.Activation.CreateActivation;
-using A.Square.InternalSystem.Identity.Api.Requests;
 using Microsoft.AspNetCore.Mvc;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;

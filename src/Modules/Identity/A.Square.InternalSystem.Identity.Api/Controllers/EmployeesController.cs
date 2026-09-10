@@ -1,10 +1,10 @@
+using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application.Employees.CreateEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.GetEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.OffboardEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.ReactivateEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.SuspendEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.UpdateEmployee;
-using A.Square.InternalSystem.Identity.Api.Requests;
 using Microsoft.AspNetCore.Mvc;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;

@@ -11,4 +11,8 @@ internal sealed class EmployeeQueries(InternalSystemDbContext dbContext) : IEmpl
         dbContext.Set<Employee>().SingleOrDefaultAsync(
             employee => employee.NormalizedEmail == normalizedEmail,
             cancellationToken);
+
+    private static string Normalize(string value) => value.Trim().ToUpperInvariant();
+    private static string NormalizeEmail(string email) => Normalize(email.Split('@')[0]) + "@" + Normalize(email.Split('@')[1]);
+
 }

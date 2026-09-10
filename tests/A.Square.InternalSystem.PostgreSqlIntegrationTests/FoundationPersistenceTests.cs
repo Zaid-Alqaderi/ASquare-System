@@ -16,7 +16,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         _testDatabase is null ? ValueTask.CompletedTask : _testDatabase.DisposeAsync();
 
     [Fact]
-    public async Task Migration_creates_only_the_eleven_foundation_tables_and_deterministic_reference_data()
+    public async Task Migration_creates_foundation_tables_reference_data_and_identity_tables()
     {
         await using var database = _testDatabase.CreateDbContext();
         var connection = (NpgsqlConnection)database.Database.GetDbConnection();
@@ -32,9 +32,42 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             }
         }
 
-        Assert.Equal(
-            ["departments", "employee_department_memberships", "employee_identity_links", "employee_job_assignments", "employee_role_assignments", "employee_status_history", "employees", "employment_change_sets", "organizational_group_memberships", "organizational_groups", "roles"],
-            tables);
+        var foundationTables = new[]
+        {
+            "departments",
+            "employee_department_memberships",
+            "employee_identity_links",
+            "employee_job_assignments",
+            "employee_role_assignments",
+            "employee_status_history",
+            "employees",
+            "employment_change_sets",
+            "organizational_group_memberships",
+            "organizational_groups",
+            "roles",
+        };
+        var identityTables = new[]
+        {
+            "identity_employee_activations",
+            "identity_employee_credentials",
+            "identity_employee_roles",
+            "identity_employee_sessions",
+            "identity_employees",
+            "identity_machine_client_credentials",
+            "identity_machine_clients",
+            "identity_mfa_challenges",
+            "identity_mfa_enrollments",
+            "identity_mfa_methods",
+            "identity_password_reset_tokens",
+            "identity_permissions",
+            "identity_recovery_codes",
+            "identity_role_permissions",
+            "identity_roles",
+            "identity_workers",
+        };
+        Assert.Equal(foundationTables.Concat(identityTables).Order(StringComparer.Ordinal).ToArray(), tables);
+        Assert.Equal(foundationTables, tables.Where(name => !name.StartsWith("identity_", StringComparison.Ordinal)).ToArray());
+        Assert.Equal(identityTables, tables.Where(name => name.StartsWith("identity_", StringComparison.Ordinal)).ToArray());
         Assert.Equal(3, await database.Departments.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(4, await database.Roles.CountAsync(TestContext.Current.CancellationToken));
         Assert.Single(await database.OrganizationalGroups.ToListAsync(TestContext.Current.CancellationToken));
@@ -85,13 +118,34 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "ck_roles_code_normalized",
             "ck_organizational_groups_code_normalized",
         };
+        var requiredIdentity = new[]
+        {
+            "ux_identity_employees_normalized_email",
+            "ux_identity_employee_credentials_active_employee",
+            "ux_identity_roles_normalized_name",
+            "ck_identity_employees_status",
+            "ck_identity_employee_credentials_hash",
+            "pk_identity_workers",
+            "ux_identity_workers_name",
+            "ux_identity_workers_secret_hash",
+            "ck_identity_workers_status",
+        };
         Assert.All(required, name => Assert.Contains(name, names));
-        Assert.Equal(74, names.Count);
+        Assert.All(requiredIdentity, name => Assert.Contains(name, names));
+        Assert.Equal(74, names.Count(name => !IsIdentityModuleSchemaObject(name)));
+        Assert.Equal(69, names.Count(IsIdentityModuleSchemaObject));
+        Assert.Equal(143, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
             "SELECT \"MigrationId\" FROM internal.__ef_migrations_history ORDER BY \"MigrationId\"");
-        Assert.Equal(["20260903050237_InitialInternalFoundation"], migrationHistory);
+        Assert.Equal(
+            [
+                "20260903050237_InitialInternalFoundation",
+                "20260909180000_AddIdentityModule",
+                "20260909190000_AddIdentityWorkers",
+            ],
+            migrationHistory);
 
         var enforcementNames = await ReadSingleTextColumn(
             database,
@@ -334,6 +388,13 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
 
         return result;
     }
+
+    private static bool IsIdentityModuleSchemaObject(string name) =>
+        name.StartsWith("ck_identity_", StringComparison.Ordinal) ||
+        name.StartsWith("fk_identity_", StringComparison.Ordinal) ||
+        name.StartsWith("ix_identity_", StringComparison.Ordinal) ||
+        name.StartsWith("pk_identity_", StringComparison.Ordinal) ||
+        name.StartsWith("ux_identity_", StringComparison.Ordinal);
 
     private static async Task<List<string>> ReadSingleTextColumn(
         A.Square.InternalSystem.Persistence.InternalSystemDbContext database,

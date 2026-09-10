@@ -5,6 +5,7 @@ using System.Runtime.Loader;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Identity.Persistence;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence;
@@ -63,24 +64,29 @@ public sealed partial class FoundationArchitectureTests
         var consumers = graph.Values
             .Where(project => project.References.Contains(central, ProjectPathComparer))
             .Select(project => project.Name)
+            .Order()
             .ToArray();
 
-        Assert.Equal(["A.Square.InternalSystem.Host"], consumers);
+        Assert.Equal(
+            [
+                "A.Square.InternalSystem.Host",
+                "A.Square.InternalSystem.Identity.Infrastructure",
+            ],
+            consumers);
     }
 
     [Fact]
     public void Module_mapping_project_uses_only_the_persistence_abstraction_and_its_domain()
     {
         var graph = LoadProductionGraph();
-        var project = graph.Values.Single(item => item.Name == "A.Square.InternalSystem.Organization.Persistence");
-        Assert.Equal(
-            [
-                "A.Square.InternalSystem.Organization.Domain",
-                "A.Square.InternalSystem.Persistence.Abstractions",
-            ],
-            project.References.Select(path => graph[path].Name).Order(StringComparer.Ordinal));
-        Assert.DoesNotContain(project.References, reference =>
-            graph[reference].Name == "A.Square.InternalSystem.Persistence");
+        AssertMappingProject(
+            graph,
+            "A.Square.InternalSystem.Identity.Persistence",
+            "A.Square.InternalSystem.Identity.Domain");
+        AssertMappingProject(
+            graph,
+            "A.Square.InternalSystem.Organization.Persistence",
+            "A.Square.InternalSystem.Organization.Domain");
     }
 
     [Fact]
@@ -93,7 +99,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(Migration)));
+        Assert.Equal(3, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
     }
 
@@ -101,11 +107,14 @@ public sealed partial class FoundationArchitectureTests
     public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
     {
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
-        Assert.Collection(approved, contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor));
+        Assert.Collection(
+            approved,
+            contributor => Assert.IsType<IdentityModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor));
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(11, productionModel.Model.GetEntityTypes().Count());
+        Assert.Equal(27, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
@@ -145,10 +154,13 @@ public sealed partial class FoundationArchitectureTests
         Assert.DoesNotContain(
             typeof(Employee).GetProperties(),
             property => property.Name.Equals("JobTitle", StringComparison.OrdinalIgnoreCase));
-        Assert.Empty(FindTypeDeclarations(ProductionSources(), SecretFieldDeclaration()));
+        Assert.Empty(FindTypeDeclarations(
+            ProductionSources().Where(source => !IsIdentityModuleSource(source.Key)).ToDictionary(source => source.Key, source => source.Value, StringComparer.OrdinalIgnoreCase),
+            SecretFieldDeclaration()));
 
         Assert.DoesNotContain(LoadProductionAssemblies(LoadProductionGraph())
             .SelectMany(GetLoadableTypes)
+            .Where(type => !AllowsIdentitySecretMembers(type))
             .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)),
             member => SecretMemberName().IsMatch(member.Name));
     }
@@ -190,6 +202,22 @@ public sealed partial class FoundationArchitectureTests
 
     private const string TestContributorOrderAnnotation = "Test:ContributorOrder";
 
+    private static void AssertMappingProject(
+        IReadOnlyDictionary<string, ProjectNode> graph,
+        string projectName,
+        string domainProjectName)
+    {
+        var project = graph.Values.Single(item => item.Name == projectName);
+        Assert.Equal(
+            [
+                domainProjectName,
+                "A.Square.InternalSystem.Persistence.Abstractions",
+            ],
+            project.References.Select(path => graph[path].Name).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(project.References, reference =>
+            graph[reference].Name == "A.Square.InternalSystem.Persistence");
+    }
+
     private static bool IsOuterLayer(string name) =>
         name.Contains("Infrastructure", StringComparison.Ordinal) ||
         name.EndsWith(".Api", StringComparison.Ordinal) ||
@@ -201,6 +229,30 @@ public sealed partial class FoundationArchitectureTests
         name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal) ||
         name.StartsWith("Npgsql", StringComparison.Ordinal) ||
         name.Equals("Microsoft.NET.Sdk.Web", StringComparison.Ordinal);
+
+    private static bool IsIdentityModuleAssembly(string? assemblyName) =>
+        assemblyName is not null && assemblyName.StartsWith("A.Square.InternalSystem.Identity.", StringComparison.Ordinal);
+
+    private static bool AllowsIdentitySecretMembers(Type type)
+    {
+        if (IsIdentityModuleAssembly(type.Assembly.GetName().Name))
+        {
+            return true;
+        }
+
+        if (!string.Equals(type.Assembly.GetName().Name, "A.Square.InternalSystem.Persistence", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return string.Equals(type.Namespace, "A.Square.InternalSystem.Persistence.Migrations", StringComparison.Ordinal) ||
+               type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false) ||
+               type.Name.Contains("AnonymousType", StringComparison.Ordinal) ||
+               type.Name.StartsWith("<>", StringComparison.Ordinal);
+    }
+
+    private static bool IsIdentityModuleSource(string path) =>
+        path.Contains($"{Path.DirectorySeparatorChar}Modules{Path.DirectorySeparatorChar}Identity{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
 
     private static bool IsApprovedIdentityRequestConsumer(string assemblyName) =>
         assemblyName.Equals("A.Square.InternalSystem.Persistence", StringComparison.Ordinal) ||

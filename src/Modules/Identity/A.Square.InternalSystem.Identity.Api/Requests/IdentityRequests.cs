@@ -8,6 +8,8 @@ public sealed record LoginRequest(string Email, string Password);
 
 public sealed record VerifyCredentialsRequest(string Email, string Password);
 
+public sealed record VerifyCredentialsResponse(string MfaPendingProof);
+
 public sealed record ActivateEmployeeRequest(string Token);
 
 public sealed record SetInitialPasswordRequest(string Password);

@@ -3,7 +3,7 @@ using A.Square.InternalSystem.Identity.Domain.Sessions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace A.Square.InternalSystem.Identity.Infrastructure.Persistence.Configurations;
+namespace A.Square.InternalSystem.Identity.Persistence.Configurations;
 
 internal sealed class EmployeeSessionConfiguration : IEntityTypeConfiguration<EmployeeSession>
 {

@@ -6,6 +6,7 @@ public static class IdentityErrorCodes
     public const string Conflict = "identity_conflict";
     public const string InvalidRequest = "identity_invalid_request";
     public const string InvalidCredentials = "identity_invalid_credentials";
+    public const string Unauthorized = "identity_unauthorized";
     public const string Locked = "identity_locked";
     public const string Suspended = "identity_suspended";
     public const string Disabled = "identity_disabled";

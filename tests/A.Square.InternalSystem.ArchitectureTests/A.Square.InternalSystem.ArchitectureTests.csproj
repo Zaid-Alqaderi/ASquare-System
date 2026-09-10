@@ -12,6 +12,11 @@
     <ProjectReference Include="..\..\src\BuildingBlocks\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Persistence\A.Square.InternalSystem.Organization.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Api\A.Square.InternalSystem.Identity.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Application\A.Square.InternalSystem.Identity.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Domain\A.Square.InternalSystem.Identity.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Infrastructure\A.Square.InternalSystem.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Persistence\A.Square.InternalSystem.Identity.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Api\A.Square.InternalSystem.Organization.Api.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Application\A.Square.InternalSystem.Organization.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />

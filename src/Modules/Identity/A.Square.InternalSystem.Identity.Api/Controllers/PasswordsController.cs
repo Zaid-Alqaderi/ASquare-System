@@ -1,8 +1,6 @@
-using A.Square.InternalSystem.Identity.Application.Passwords.ChangePassword;
-using A.Square.InternalSystem.Identity.Application.Passwords.RequestPasswordReset;
-using A.Square.InternalSystem.Identity.Application.Passwords.ResetPassword;
-using A.Square.InternalSystem.Identity.Application.Passwords.SetInitialPassword;
 using A.Square.InternalSystem.Identity.Api.Requests;
+using A.Square.InternalSystem.Identity.Application.Passwords.ChangePassword;
+using A.Square.InternalSystem.Identity.Application.Passwords.SetInitialPassword;
 using Microsoft.AspNetCore.Mvc;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
@@ -11,9 +9,7 @@ namespace A.Square.InternalSystem.Identity.Api.Controllers;
 [Route("api/v1/passwords")]
 public sealed class PasswordsController(
     ISetInitialPassword setInitialPassword,
-    IChangePassword changePassword,
-    IRequestPasswordReset requestPasswordReset,
-    IResetPassword resetPassword) : ControllerBase
+    IChangePassword changePassword) : ControllerBase
 {
     [HttpPost("{employeeId:guid}/initial")]
     public async Task<IActionResult> SetInitialAsync(
@@ -31,17 +27,5 @@ public sealed class PasswordsController(
         CancellationToken cancellationToken) =>
         this.From(await changePassword.ExecuteAsync(
             new ChangePasswordCommand(employeeId, request.CurrentPassword, request.NewPassword),
-            cancellationToken));
-
-    [HttpPost("forgot")]
-    public async Task<IActionResult> ForgotAsync(RequestPasswordResetRequest request, CancellationToken cancellationToken) =>
-        this.From(await requestPasswordReset.ExecuteAsync(
-            new RequestPasswordResetCommand(request.Email),
-            cancellationToken));
-
-    [HttpPost("reset")]
-    public async Task<IActionResult> ResetAsync(ResetPasswordRequest request, CancellationToken cancellationToken) =>
-        this.From(await resetPassword.ExecuteAsync(
-            new ResetPasswordCommand(request.Token, request.NewPassword),
             cancellationToken));
 }

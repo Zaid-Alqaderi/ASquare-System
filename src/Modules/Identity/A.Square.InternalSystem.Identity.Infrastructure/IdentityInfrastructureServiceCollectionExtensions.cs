@@ -1,3 +1,4 @@
+using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Activation.ActivateEmployee;
 using A.Square.InternalSystem.Identity.Application.Activation.CreateActivation;
 using A.Square.InternalSystem.Identity.Application.Authentication.Login;
@@ -29,11 +30,14 @@ using A.Square.InternalSystem.Identity.Application.Sessions.CreateSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.RefreshSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.RevokeAllSessions;
 using A.Square.InternalSystem.Identity.Application.Sessions.RevokeSession;
+using A.Square.InternalSystem.Identity.Application.Workers.AuthenticateWorker;
 using A.Square.InternalSystem.Identity.Infrastructure.Mfa;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Queries;
+using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Stores;
 using A.Square.InternalSystem.Identity.Infrastructure.Security;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure;
@@ -54,8 +58,15 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddSingleton<ISessionTokenProvider>(provider => provider.GetRequiredService<SecureTokenGenerator>());
         services.AddSingleton<ITotpProvider, Rfc6238TotpProvider>();
         services.AddSingleton<IMfaSecretProtector, DataProtectionMfaSecretProtector>();
+        services.AddSingleton<IWorkerSecretHasher, Sha256WorkerSecretHasher>();
+        services.AddSingleton(provider => CreateMfaPendingProofService(provider));
+        services.AddSingleton<IMfaPendingProofIssuer>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
+        services.AddSingleton<IMfaPendingProofValidator>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
 
+        services.AddScoped<IdentityEmployeeSeeder>();
+        services.AddScoped<IdentityWorkerSeeder>();
         services.AddScoped<IEmployeeStore, EmployeeStore>();
+        services.AddScoped<IWorkerStore, WorkerStore>();
         services.AddScoped<IEmployeeQueries, EmployeeQueries>();
         services.AddScoped<IEmployeeCredentialStore, EmployeeCredentialStore>();
         services.AddScoped<IEmployeeSessionStore, EmployeeSessionStore>();
@@ -95,7 +106,28 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<IAuthenticateMachineClient, AuthenticateMachineClientHandler>();
         services.AddScoped<IRotateMachineClientCredential, RotateMachineClientCredentialHandler>();
         services.AddScoped<IRevokeMachineClientCredential, RevokeMachineClientCredentialHandler>();
+        services.AddScoped<IAuthenticateWorker, AuthenticateWorkerHandler>();
 
         return services;
+    }
+
+    private static RsaMfaPendingProofService CreateMfaPendingProofService(IServiceProvider services)
+    {
+        var configuration = services.GetService<IConfiguration>();
+        var configuredPrivate = configuration?[MfaPendingProof.PrivateKeyConfigurationKey]
+            ?? Environment.GetEnvironmentVariable(MfaPendingProof.PrivateKeyConfigurationKey);
+        if (!string.IsNullOrWhiteSpace(configuredPrivate))
+        {
+            return new RsaMfaPendingProofService(configuredPrivate);
+        }
+
+        var (privatePem, publicPem) = MfaPendingProofKeyFiles.TryRead();
+        if (string.IsNullOrWhiteSpace(privatePem) || string.IsNullOrWhiteSpace(publicPem))
+        {
+            throw new InvalidOperationException(
+                $"MFA pending proof keys are required at {MfaPendingProof.PrivateKeyRelativePath} and {MfaPendingProof.PublicKeyRelativePath}.");
+        }
+
+        return new RsaMfaPendingProofService(privatePem, publicPem);
     }
 }
