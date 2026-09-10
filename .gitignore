@@ -34,6 +34,8 @@ secrets.json
 *.pfx
 *.p12
 *.key
+/keys/*.pem
+/keys/*
 
 # Container and database data
 .containers/
