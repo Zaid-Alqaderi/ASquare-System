@@ -8,6 +8,7 @@ export {
 export {
   MFA_CHALLENGE_PATH,
   MFA_CONTINUE_PATH,
-  MFA_FRONTEND_URL,
+  MFA_WORKER_URL,
+  MFA_HANDOFF_PATH,
 } from "./mfa.config";
 export { PASSWORD_MIN_LENGTH } from "./password.config";

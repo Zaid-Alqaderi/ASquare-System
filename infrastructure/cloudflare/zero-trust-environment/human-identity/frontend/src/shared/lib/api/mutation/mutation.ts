@@ -1,5 +1,5 @@
 import { SendJsonPostRequest } from "../client/api.client";
-import { RequestOptions } from "../types/request.types";
+import type { RequestOptions } from "../types/request.types";
 interface MutateOptions<TRequest, TResponse> extends RequestOptions {
   path: string;
   body: TRequest;

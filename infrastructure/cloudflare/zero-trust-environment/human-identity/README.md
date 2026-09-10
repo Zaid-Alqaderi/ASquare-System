@@ -2,14 +2,15 @@
 
 Human credential authentication.
 
-Eventually responsible for:
+This worker:
 
-- employee email/password authentication
-- ACTIVE account-state checks
-- password verification
-- authentication lockouts
-- issuing an MFA_PENDING proof
+- accepts employee email/password on `/auth/login`
+- calls the internal ASP.NET `verify-credentials` API as a machine worker
+- maps account-state and credential errors to the login frontend
+- forwards a backend-issued MFA-pending JWT as `{ result: "MFA_REQUIRED", mfaPendingProof }`
+
+It does **not** sign or verify that JWT. ASP.NET is the sole issuer. The MFA worker is the first verifier. The backend verifies the proof again before creating a session.
 
 It must NOT issue the final Human JWT.
 
-This component is a scaffold only. Authentication is not implemented yet.
+See `docs/security/mfa-pending-proof.md`.

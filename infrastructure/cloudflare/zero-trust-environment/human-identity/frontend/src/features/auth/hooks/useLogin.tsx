@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { LOGIN_MESSAGES } from "@/features/auth/content/login.content";
 import { TRANSPORT_MESSAGES } from "@/features/auth/content/transport.content";
 import { continueToMfaChallenge } from "@/features/auth/helpers/mfa-challenge.helpers";
+import { mapApiError } from "@/features/auth/helpers/map-api-error.helpers";
 import { login } from "@/features/auth/services";
 import {
   loginSchema,
@@ -34,7 +35,12 @@ const useLogin = () => {
       const response = await login(values);
 
       if (response.result === "MFA_REQUIRED") {
-        continueToMfaChallenge(response.mfaPendingProof);
+        try {
+          await continueToMfaChallenge(response.mfaPendingProof);
+        } catch (error) {
+          const mapped = mapApiError(error);
+          setError("root", { message: mapped.message });
+        }
         return;
       }
 

@@ -1,4 +1,4 @@
-import type { AuthHttpResponse, CredentialVerificationResult } from '@/application/auth/auth.types';
+import type { CredentialVerificationResult, StandardHttpResponse } from '@/application/auth/auth.types';
 import { AUTH_MESSAGES } from '@/config/auth.messages';
 
 export function validationErrorResponse() {
@@ -11,18 +11,18 @@ export function validationErrorResponse() {
 	};
 }
 
-export function toAuthHttpResponse(result: CredentialVerificationResult): AuthHttpResponse {
-	if (result === 'VALID') {
+export function VerifyCredentialsToHttpResponse(result: CredentialVerificationResult): StandardHttpResponse {
+	if (result.kind === 'MFA_REQUIRED') {
 		return {
 			status: 200,
 			body: {
-				result: 'SUCCESS',
-				message: '',
+				result: 'MFA_REQUIRED',
+				mfaPendingProof: result.mfaPendingProof,
 			},
 		};
 	}
 
-	if (result === 'ACCOUNT_LOCKED') {
+	if (result.kind === 'ACCOUNT_LOCKED') {
 		return {
 			status: 403,
 			body: {
@@ -32,7 +32,7 @@ export function toAuthHttpResponse(result: CredentialVerificationResult): AuthHt
 		};
 	}
 
-	if (result === 'ACCOUNT_INACTIVE') {
+	if (result.kind === 'ACCOUNT_INACTIVE') {
 		return {
 			status: 403,
 			body: {
@@ -42,7 +42,7 @@ export function toAuthHttpResponse(result: CredentialVerificationResult): AuthHt
 		};
 	}
 
-	if (result === 'UNAVAILABLE') {
+	if (result.kind === 'UNAVAILABLE') {
 		return {
 			status: 500,
 			body: {

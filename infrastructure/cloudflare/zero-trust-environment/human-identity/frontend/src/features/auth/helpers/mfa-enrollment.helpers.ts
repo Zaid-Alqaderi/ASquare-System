@@ -1,10 +1,10 @@
 import {
   MFA_CONTINUE_PATH,
-  MFA_FRONTEND_URL,
+  MFA_WORKER_URL,
 } from "@/features/auth/config";
 
 export function buildMfaEnrollmentUrl(enrollmentProof: string): string {
-  const url = new URL(MFA_CONTINUE_PATH, MFA_FRONTEND_URL);
+  const url = new URL(MFA_CONTINUE_PATH, MFA_WORKER_URL);
   url.searchParams.set("proof", enrollmentProof);
   return url.toString();
 }

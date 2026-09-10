@@ -3,12 +3,25 @@ export interface LoginCredentials {
 	password: string;
 }
 
-export type CredentialVerificationResult = 'VALID' | 'INVALID_CREDENTIALS' | 'ACCOUNT_LOCKED' | 'ACCOUNT_INACTIVE' | 'UNAVAILABLE';
+export type CredentialVerificationResult =
+	| { kind: 'MFA_REQUIRED'; mfaPendingProof: string }
+	| { kind: 'INVALID_CREDENTIALS' }
+	| { kind: 'ACCOUNT_LOCKED' }
+	| { kind: 'ACCOUNT_INACTIVE' }
+	| { kind: 'UNAVAILABLE' };
 
-export interface AuthHttpResponse {
-	status: number;
-	body: {
-		result: string;
-		message: string;
-	};
-}
+export type StandardHttpResponse =
+	| {
+			status: 200;
+			body: {
+				result: 'MFA_REQUIRED';
+				mfaPendingProof: string;
+			};
+	  }
+	| {
+			status: number;
+			body: {
+				result: string;
+				message: string;
+			};
+	  };

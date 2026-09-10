@@ -1,5 +1,7 @@
 export {
   buildMfaChallengeUrl,
+  buildMfaHandoffRequest,
+  buildMfaHandoffUrl,
   continueToMfaChallenge,
 } from "./mfa-challenge.helpers";
 export {

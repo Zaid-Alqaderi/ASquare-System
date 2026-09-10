@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --import ./scripts/register-relative-ts.mjs --test src/shared/lib/api/tests/api.helpers.test.ts src/shared/lib/api/tests/api.guards.test.ts src/shared/lib/api/tests/api.parsers.test.ts src/shared/lib/api/mutation/mutation.test.ts"
+    "test": "node --experimental-strip-types --import ./scripts/register-relative-ts.mjs --test src/shared/lib/api/tests/api.helpers.test.ts src/shared/lib/api/tests/api.guards.test.ts src/shared/lib/api/tests/api.parsers.test.ts src/shared/lib/api/mutation/mutation.test.ts src/features/auth/helpers/mfa-challenge.helpers.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",
