@@ -1,7 +1,8 @@
-export default function Home() {
-  return (
-    <main>
-      <h1>A Square MFA</h1>
-    </main>
-  );
+import { ContinueFromSignIn } from "@/features/mfa/components";
+import { HOME_METADATA } from "@/shared/config";
+
+export const metadata = HOME_METADATA;
+
+export default function HomePage() {
+  return <ContinueFromSignIn />;
 }

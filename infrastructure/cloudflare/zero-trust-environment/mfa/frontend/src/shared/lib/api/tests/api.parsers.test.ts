@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { ApiIntegrityError } from "../errors/api.errors";
+import { parseBeginEnrollmentResponse } from "../parsers/begin-enrollment.parse";
+import { parseCompleteChallengeResponse } from "../parsers/complete-challenge.parse";
+import { parseConfirmEnrollmentResponse } from "../parsers/confirm-enrollment.parse";
+
+describe("parseBeginEnrollmentResponse", () => {
+  it("parses a READY payload", () => {
+    const parsed = parseBeginEnrollmentResponse({
+      result: "READY",
+      enrollmentId: "enroll-1",
+      sharedSecret: "SECRET",
+      challengeId: "challenge-1",
+      otpauthUrl: "otpauth://totp/A%20Square",
+    });
+
+    assert.deepEqual(parsed, {
+      result: "READY",
+      enrollmentId: "enroll-1",
+      sharedSecret: "SECRET",
+      challengeId: "challenge-1",
+      otpauthUrl: "otpauth://totp/A%20Square",
+    });
+  });
+
+  it("parses an INVALID_PROOF payload", () => {
+    const parsed = parseBeginEnrollmentResponse({
+      result: "INVALID_PROOF",
+      message: "Sign in again.",
+    });
+
+    assert.deepEqual(parsed, {
+      result: "INVALID_PROOF",
+      message: "Sign in again.",
+    });
+  });
+
+  it("rejects READY without a secret", () => {
+    assert.throws(
+      () =>
+        parseBeginEnrollmentResponse({
+          result: "READY",
+          enrollmentId: "enroll-1",
+          challengeId: "challenge-1",
+          otpauthUrl: "otpauth://totp/A%20Square",
+        }),
+      (error: unknown) => error instanceof ApiIntegrityError,
+    );
+  });
+});
+
+describe("parseConfirmEnrollmentResponse", () => {
+  it("parses a CONFIRMED payload with eight codes", () => {
+    const recoveryCodes = [
+      "A1B2C3D4E5",
+      "F6G7H8I9J0",
+      "K1L2M3N4O5",
+      "P6Q7R8S9T0",
+      "U1V2W3X4Y5",
+      "Z6A7B8C9D0",
+      "E1F2G3H4I5",
+      "J6K7L8M9N0",
+    ];
+
+    const parsed = parseConfirmEnrollmentResponse({
+      result: "CONFIRMED",
+      recoveryCodes,
+    });
+
+    assert.deepEqual(parsed, { result: "CONFIRMED", recoveryCodes });
+  });
+
+  it("rejects CONFIRMED without eight codes", () => {
+    assert.throws(
+      () =>
+        parseConfirmEnrollmentResponse({
+          result: "CONFIRMED",
+          recoveryCodes: ["A1B2C3D4E5"],
+        }),
+      (error: unknown) => error instanceof ApiIntegrityError,
+    );
+  });
+});
+
+describe("parseCompleteChallengeResponse", () => {
+  it("parses a SIGNED_IN payload", () => {
+    const parsed = parseCompleteChallengeResponse({ result: "SIGNED_IN" });
+
+    assert.deepEqual(parsed, { result: "SIGNED_IN" });
+  });
+
+  it("parses an INVALID_CODE payload", () => {
+    const parsed = parseCompleteChallengeResponse({
+      result: "INVALID_CODE",
+      message: "Try again.",
+    });
+
+    assert.deepEqual(parsed, {
+      result: "INVALID_CODE",
+      message: "Try again.",
+    });
+  });
+
+  it("rejects a non-object payload", () => {
+    assert.throws(
+      () => parseCompleteChallengeResponse(null),
+      (error: unknown) => error instanceof ApiIntegrityError,
+    );
+  });
+});

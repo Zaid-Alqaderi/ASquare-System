@@ -7,5 +7,13 @@
 	"observability": {
 		"enabled": true
 	},
-	"upload_source_maps": true
+	"upload_source_maps": true,
+	"dev": {
+		"port": 8788
+	},
+	"vars": {
+		"HUMAN_IDENTITY_FRONTEND_ORIGIN": "http://localhost:3000",
+		"HUMAN_IDENTITY_LOGIN_URL": "http://localhost:3000/login",
+		"MFA_FRONTEND_ORIGIN": "http://localhost:3001"
+	}
 }
