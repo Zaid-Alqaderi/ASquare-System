@@ -30,6 +30,9 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:InternalDatabase"] = "Host=127.0.0.1;Port=1;Database=unavailable;Username=none;Password=none;Timeout=1;Command Timeout=1",
+                    ["Resend:ApiKey"] = "functional-test-resend-api-key",
+                    ["Resend:FromEmail"] = "noreply@a-square.org",
+                    ["Resend:FromName"] = "A Square Tests",
                 }));
         });
         using var client = unavailableFactory.CreateClient();

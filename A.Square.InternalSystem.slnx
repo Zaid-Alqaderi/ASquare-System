@@ -8,9 +8,17 @@
     <Project Path="src/BuildingBlocks/A.Square.InternalSystem.Persistence.Abstractions/A.Square.InternalSystem.Persistence.Abstractions.csproj" />
   </Folder>
   <Folder Name="/src/Infrastructure/">
+    <Project Path="src/Infrastructure/A.Square.InternalSystem.Email/A.Square.InternalSystem.Email.csproj" />
     <Project Path="src/Infrastructure/A.Square.InternalSystem.Persistence/A.Square.InternalSystem.Persistence.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/A.Square.InternalSystem.Identity.Api/A.Square.InternalSystem.Identity.Api.csproj" />
+    <Project Path="src/Modules/Identity/A.Square.InternalSystem.Identity.Application/A.Square.InternalSystem.Identity.Application.csproj" />
+    <Project Path="src/Modules/Identity/A.Square.InternalSystem.Identity.Domain/A.Square.InternalSystem.Identity.Domain.csproj" />
+    <Project Path="src/Modules/Identity/A.Square.InternalSystem.Identity.Infrastructure/A.Square.InternalSystem.Identity.Infrastructure.csproj" />
+    <Project Path="src/Modules/Identity/A.Square.InternalSystem.Identity.Persistence/A.Square.InternalSystem.Identity.Persistence.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Organization/">
     <Project Path="src/Modules/Organization/A.Square.InternalSystem.Organization.Api/A.Square.InternalSystem.Organization.Api.csproj" />
     <Project Path="src/Modules/Organization/A.Square.InternalSystem.Organization.Application/A.Square.InternalSystem.Organization.Application.csproj" />
