@@ -1,3 +1,4 @@
+using A.Square.InternalSystem.Calendar.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Profiles.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
@@ -25,5 +26,47 @@ internal static class CrossModuleRelationshipConfiguration
             .HasForeignKey(profile => profile.EmployeeId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_employee_profiles_employee");
+
+        modelBuilder.Entity<CalendarEntry>()
+            .HasOne<Department>()
+            .WithMany()
+            .HasForeignKey(entry => entry.DepartmentId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_calendar_entries_department");
+
+        modelBuilder.Entity<CalendarEntry>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(entry => entry.CreatedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_calendar_entries_created_by");
+
+        modelBuilder.Entity<CalendarEntry>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(entry => entry.CancelledByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_calendar_entries_cancelled_by");
+
+        modelBuilder.Entity<CalendarEntry>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(entry => entry.ArchivedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_calendar_entries_archived_by");
+
+        modelBuilder.Entity<CalendarEntryParticipant>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(participant => participant.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_calendar_entry_participants_employee");
+
+        modelBuilder.Entity<CalendarEntryParticipant>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(participant => participant.AddedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_calendar_entry_participants_added_by");
     }
 }

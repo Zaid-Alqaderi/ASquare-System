@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="A.Square.InternalSystem.PostgreSqlIntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -19,5 +22,8 @@
     <ProjectReference Include="..\..\Modules\Profiles\A.Square.InternalSystem.Profiles.Domain\A.Square.InternalSystem.Profiles.Domain.csproj" />
     <ProjectReference Include="..\..\Modules\Profiles\A.Square.InternalSystem.Profiles.Application\A.Square.InternalSystem.Profiles.Application.csproj" />
     <ProjectReference Include="..\..\Modules\Profiles\A.Square.InternalSystem.Profiles.Persistence\A.Square.InternalSystem.Profiles.Persistence.csproj" />
+    <ProjectReference Include="..\..\Modules\Calendar\A.Square.InternalSystem.Calendar.Domain\A.Square.InternalSystem.Calendar.Domain.csproj" />
+    <ProjectReference Include="..\..\Modules\Calendar\A.Square.InternalSystem.Calendar.Application\A.Square.InternalSystem.Calendar.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\Calendar\A.Square.InternalSystem.Calendar.Persistence\A.Square.InternalSystem.Calendar.Persistence.csproj" />
   </ItemGroup>
 </Project>

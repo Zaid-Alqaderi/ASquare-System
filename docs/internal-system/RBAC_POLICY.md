@@ -151,6 +151,9 @@ An employee may not edit their own name, work email, job title, department, role
 - Only the original creator and CEO may modify/archive.
 - Unauthorized employees must not discover the meeting through direct lookup, search, counts, filters, participants, exports or Meeting Details.
 
+| **Clarification ([D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md), Accepted / owner-ratified):** ClientMeeting manage is `CEO OR (original creator AND active Administration Committee membership)`. Internal participant rows do not grant visibility. This clarification governs manage authority for Calendar V1. |
+|---|
+
 ## 9.4 OnSiteMeeting
 
 - CEO alone creates or manages.
@@ -181,7 +184,7 @@ Visibility is inherited exclusively from the parent calendar entry.
 | Parent type | Manage details | View details |
 |---|---|---|
 | `DepartmentMeeting` | Corresponding authorized Head and CEO | Anyone allowed to view parent |
-| `ClientMeeting` | Parent creator and CEO | Anyone allowed to view parent |
+| `ClientMeeting` | CEO OR (parent ClientMeeting creator while that creator remains an active Administration Committee member) (D-009 decision A) | Anyone allowed to view parent |
 | `OnSiteMeeting` | CEO | Anyone allowed to view parent |
 | `EventDate` | Ineligible | Ineligible |
 | `Project` | Ineligible | Ineligible |

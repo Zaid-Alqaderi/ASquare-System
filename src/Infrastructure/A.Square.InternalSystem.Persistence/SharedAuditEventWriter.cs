@@ -1,5 +1,6 @@
 using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.SharedAudit.Domain;
 
@@ -14,6 +15,54 @@ public sealed class SharedAuditEventWriter(InternalSystemDbContext database) : I
             "work_phone",
         };
 
+    private static readonly HashSet<string> CalendarSafeEntryKeys =
+        new(StringComparer.Ordinal)
+        {
+            "entry_type",
+            "title",
+            "project_scope",
+            "department_id",
+            "client_name_snapshot",
+            "is_all_day",
+            "start_date",
+            "end_date",
+            "starts_at",
+            "ends_at",
+            "time_zone_id",
+            "location_type",
+            "status",
+            "created_by_employee_id",
+            "cancelled_by_employee_id",
+            "cancelled_at",
+            "archived_by_employee_id",
+            "archived_at",
+            "has_description",
+            "has_location_text",
+            "has_online_meeting_url",
+        };
+
+    private static readonly HashSet<string> CalendarLifecycleKeys =
+        new(StringComparer.Ordinal)
+        {
+            "entry_type",
+            "title",
+            "status",
+            "created_by_employee_id",
+            "cancelled_by_employee_id",
+            "cancelled_at",
+            "archived_by_employee_id",
+            "archived_at",
+            "has_description",
+            "has_location_text",
+            "has_online_meeting_url",
+        };
+
+    private static readonly HashSet<string> CalendarParticipantsOnlyKeys =
+        new(StringComparer.Ordinal)
+        {
+            "active_participants",
+        };
+
     public Task AppendAsync(SharedAuditEventAppendRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -24,6 +73,10 @@ public sealed class SharedAuditEventWriter(InternalSystemDbContext database) : I
         if (string.Equals(request.ModuleCode, ProfilesAuditCodes.ModuleCode, StringComparison.Ordinal))
         {
             ValidateProfilesContract(request);
+        }
+        else if (string.Equals(request.ModuleCode, CalendarAuditCodes.ModuleCode, StringComparison.Ordinal))
+        {
+            ValidateCalendarContract(request);
         }
 
         var auditEvent = new SharedAuditEvent(
@@ -149,6 +202,158 @@ public sealed class SharedAuditEventWriter(InternalSystemDbContext database) : I
                 throw new ArgumentException(
                     $"Unsupported Profiles action code '{request.ActionCode}'.",
                     nameof(request));
+        }
+    }
+
+    private static void ValidateCalendarContract(SharedAuditEventAppendRequest request)
+    {
+        if (!string.Equals(request.ResourceType, CalendarAuditCodes.ResourceType, StringComparison.Ordinal))
+        {
+            throw new ArgumentException(
+                "Calendar audit events must use the CalendarEntry resource type.",
+                nameof(request));
+        }
+
+        switch (request.ActionCode)
+        {
+            case CalendarAuditCodes.CalendarEntryCreated:
+                EnsureCalendarSucceeded(request);
+                if (request.BeforeSnapshot is not null || request.AfterSnapshot is null)
+                {
+                    throw new ArgumentException(
+                        "CalendarEntryCreated requires null before and a non-null after snapshot.",
+                        nameof(request));
+                }
+
+                EnsureExactKeySet(
+                    request.AfterSnapshot,
+                    CalendarSafeEntryKeys.Append("active_participants").ToHashSet(StringComparer.Ordinal),
+                    "CalendarEntryCreated after");
+                break;
+
+            case CalendarAuditCodes.CalendarEntryUpdated:
+                EnsureCalendarSucceeded(request);
+                if (request.BeforeSnapshot is null || request.AfterSnapshot is null)
+                {
+                    throw new ArgumentException(
+                        "CalendarEntryUpdated requires both before and after snapshots.",
+                        nameof(request));
+                }
+
+                EnsureExactKeySet(request.BeforeSnapshot, CalendarSafeEntryKeys, "CalendarEntryUpdated before");
+                EnsureExactKeySet(
+                    request.AfterSnapshot,
+                    CalendarSafeEntryKeys.Append("changed_fields").ToHashSet(StringComparer.Ordinal),
+                    "CalendarEntryUpdated after");
+                break;
+
+            case CalendarAuditCodes.CalendarEntryCancelled:
+            case CalendarAuditCodes.CalendarEntryArchived:
+            case CalendarAuditCodes.CalendarEntryRestored:
+                EnsureCalendarSucceeded(request);
+                if (request.BeforeSnapshot is null || request.AfterSnapshot is null)
+                {
+                    throw new ArgumentException(
+                        $"{request.ActionCode} requires both before and after snapshots.",
+                        nameof(request));
+                }
+
+                EnsureExactKeySet(request.BeforeSnapshot, CalendarLifecycleKeys, $"{request.ActionCode} before");
+                EnsureExactKeySet(request.AfterSnapshot, CalendarLifecycleKeys, $"{request.ActionCode} after");
+                break;
+
+            case CalendarAuditCodes.CalendarParticipantsChanged:
+                EnsureCalendarSucceeded(request);
+                if (request.BeforeSnapshot is null || request.AfterSnapshot is null)
+                {
+                    throw new ArgumentException(
+                        "CalendarParticipantsChanged requires both before and after snapshots.",
+                        nameof(request));
+                }
+
+                EnsureExactKeySet(
+                    request.BeforeSnapshot,
+                    CalendarParticipantsOnlyKeys,
+                    "CalendarParticipantsChanged before");
+                EnsureExactKeySet(
+                    request.AfterSnapshot,
+                    CalendarParticipantsOnlyKeys,
+                    "CalendarParticipantsChanged after");
+                break;
+
+            case CalendarAuditCodes.CalendarEntryCreateDenied:
+            case CalendarAuditCodes.CalendarEntryManageDenied:
+                if (!string.Equals(request.Outcome, SharedAuditOutcomes.Denied, StringComparison.Ordinal))
+                {
+                    throw new ArgumentException($"{request.ActionCode} requires Denied outcome.", nameof(request));
+                }
+
+                if (request.BeforeSnapshot is not null ||
+                    request.AfterSnapshot is not null ||
+                    request.SnapshotSchemaVersion is not null)
+                {
+                    throw new ArgumentException(
+                        $"{request.ActionCode} requires null snapshots and null schema version.",
+                        nameof(request));
+                }
+
+                if (request.ActionCode == CalendarAuditCodes.CalendarEntryCreateDenied &&
+                    request.ResourceId is not null)
+                {
+                    throw new ArgumentException(
+                        "CalendarEntryCreateDenied requires null resource_id.",
+                        nameof(request));
+                }
+
+                if (request.ActionCode == CalendarAuditCodes.CalendarEntryManageDenied &&
+                    request.ResourceId is null)
+                {
+                    throw new ArgumentException(
+                        "CalendarEntryManageDenied requires an opaque resource_id.",
+                        nameof(request));
+                }
+
+                break;
+
+            default:
+                throw new ArgumentException(
+                    $"Unsupported Calendar action code '{request.ActionCode}'.",
+                    nameof(request));
+        }
+    }
+
+    private static void EnsureCalendarSucceeded(SharedAuditEventAppendRequest request)
+    {
+        if (!string.Equals(request.Outcome, SharedAuditOutcomes.Succeeded, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Calendar success actions require Succeeded outcome.", nameof(request));
+        }
+
+        if (request.SnapshotSchemaVersion != CalendarAuditCodes.SnapshotSchemaVersion)
+        {
+            throw new ArgumentException(
+                "Calendar success actions require snapshot schema version 1.",
+                nameof(request));
+        }
+
+        if (request.ResourceId is null)
+        {
+            throw new ArgumentException("Calendar success actions require a resource_id.", nameof(request));
+        }
+    }
+
+    private static void EnsureExactKeySet(JsonDocument snapshot, HashSet<string> expectedKeys, string label)
+    {
+        var actual = snapshot.RootElement.EnumerateObject()
+            .Select(property => property.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        if (!actual.SetEquals(expectedKeys))
+        {
+            var missing = expectedKeys.Except(actual, StringComparer.Ordinal).Order(StringComparer.Ordinal);
+            var unexpected = actual.Except(expectedKeys, StringComparer.Ordinal).Order(StringComparer.Ordinal);
+            throw new ArgumentException(
+                $"{label} snapshot key set mismatch. Missing: [{string.Join(", ", missing)}]; Unexpected: [{string.Join(", ", unexpected)}].");
         }
     }
 

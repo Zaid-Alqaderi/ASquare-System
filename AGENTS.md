@@ -63,7 +63,7 @@ Logical tables in `CANONICAL_DATA_MODEL.md` are requirements, not automatic perm
 - PostgreSQL is the canonical business-data store.
 - Aggregate identifiers use UUIDs.
 - Database names use lowercase `snake_case`.
-- UTC instants use `timestamptz`; calendar entries retain the applicable time-zone identifier.
+- UTC instants use `timestamptz`; timed Calendar entries retain their applicable IANA time-zone identifier, while all-day entries (including `Project`) use date-only intent and store `time_zone_id = NULL` per D-009 decision G.
 - Normal hard deletion of employees, business records, audit records and histories is prohibited.
 - Historical foreign keys default to `RESTRICT` or `NO ACTION`.
 - Editable aggregates use optimistic concurrency.
@@ -115,6 +115,7 @@ Logical tables in `CANONICAL_DATA_MODEL.md` are requirements, not automatic perm
 - A department Project is visible only to CEO, active global `Administration` role holders and active employees currently in its department. A `CompanyWide` Project is visible to every active employee. Historical department membership grants no visibility.
 - The `Projects` filter returns all and only authorized `Project` entries.
 - Recurring series are deferred from version one.
+- **Physical/behavior packet:** [D-009](docs/internal-system/decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified**. Decisions A–S govern Calendar V1. Calendar backend is **implemented** (module under `src/Modules/Calendar`, migration `20260909194410_AddCalendarEntries`); Meeting Details remains not started; recurrence remains deferred.
 
 ### Meeting Details
 

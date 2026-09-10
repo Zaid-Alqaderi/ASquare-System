@@ -10,7 +10,7 @@ authority: checkpoint-3c-approved
 
 This document is the approved logical database baseline for the internal A Square company-management system. It translates the locked functional and RBAC requirements into shared PostgreSQL tables, relationships, ownership boundaries and lifecycle constraints before ASP.NET Core implementation begins.
 
-| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify the 11 dedicated-internal foundation tables; Shared Audit and Profiles V1 physical models are additionally **owner-ratified and implemented** (V1 bio/phone under D-008; photo/skills deferred). Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
+| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify the 11 dedicated-internal foundation tables; Shared Audit and Profiles V1 physical models are additionally **owner-ratified and implemented** (V1 bio/phone under D-008; photo/skills deferred). Calendar physical tables and V1 behavior clarifications are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented**. Meeting Details remains not started; recurrence remains deferred. Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
 ## 1.1 Included modules
@@ -285,6 +285,9 @@ Writes are **contract-only**. Profiles must not write Employment-owned audit/his
 
 # 6. Calendar
 
+| **Physical ratification gate:** Calendar physical tables and V1 behavior clarifications (including ClientMeeting manage = CEO or creator-while-active-committee, matrix-only visibility, inclusive all-day semantics, and D-009 decisions G (all-day and Project entries store `time_zone_id = NULL`) and M (external participant `removed_at` soft-removal history)) are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Exact CHECKs and indexes are Accepted in [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md). Calendar backend is **implemented**. Meeting Details remains not started; recurrence remains deferred. | |
+|---|---|
+
 ## 6.1 calendar_entries
 
 One aggregate supports DepartmentMeeting, EventDate, Project, ClientMeeting and OnSiteMeeting without storing a user-selected visibility role.
@@ -302,7 +305,7 @@ One aggregate supports DepartmentMeeting, EventDate, Project, ClientMeeting and 
 | is_all_day                             | Selects all-day versus timed representation; must be true for Project.   |
 | start_date, end_date                   | Used only for all-day entries; for Project these are the start and inclusive deadline. |
 | starts_at, ends_at                     | UTC instants used only for timed entries; Project does not use them.     |
-| time_zone_id                           | Original applicable time-zone identifier; null and not applicable for Project dates. |
+| time_zone_id                           | Original applicable IANA time-zone identifier for timed entries; per D-009 decision G, all-day entries (including non-Project all-day types) and Project dates use date-only intent and store `time_zone_id = NULL`. |
 | location_type                          | Physical, Online, Hybrid or Unspecified.                                 |
 | location_text, online_meeting_url      | Conditional location information.                                        |
 | status                                 | Scheduled, Cancelled or Archived.                                        |
@@ -342,6 +345,7 @@ Optional external attendees, primarily for client meetings; they are not employe
 | display_name      | External attendee name.       |
 | organization_name | Optional client organization. |
 | email             | Optional contact email.       |
+| removed_at                     | Historical external-participant removal timestamp. **Introduced by D-009 decision M**; active external participants have `removed_at IS NULL`, and removal is soft-removal with history retained. |
 | created_at        | UTC insertion time.           |
 
 ## 6.4 Type-specific authority
@@ -351,7 +355,7 @@ Optional external attendees, primarily for client meetings; they are not employe
 | Department meeting | Matching Head; CEO          | All active employees        | Creating Head within scope; CEO |
 | Event date         | Events Head; CEO            | All active employees        | Events Head; CEO                |
 | Project            | Matching Head for own Department scope; active global `Administration` role holders and CEO for either scope | Department: CEO, active global `Administration` role holders and current active department members; CompanyWide: every active employee | Matching Head for own Department scope; active global `Administration` role holders and CEO for either scope |
-| Client meeting     | Five committee members; CEO | Five committee members; CEO | Creator; CEO                    |
+| Client meeting     | Five committee members; CEO | Five committee members; CEO | CEO; creator only while the creator remains an active Administration Committee member (D-009 decision A) |
 | On-site meeting    | CEO                         | All active employees        | CEO                             |
 
 For Project entries, manage means create, edit, reschedule and cancel. Cancellation preserves history; ordinary hard deletion is unavailable. A Head cannot manage CompanyWide Projects, Employee alone cannot manage Projects, and global administrator authority comes from an active global `Administration` role assignment held by one of the two global administrators—not from Administration Committee membership.

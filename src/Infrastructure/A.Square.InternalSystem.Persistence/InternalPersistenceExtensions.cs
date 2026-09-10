@@ -1,9 +1,11 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace A.Square.InternalSystem.Persistence;
@@ -36,12 +38,15 @@ public static class InternalPersistenceExtensions
             services.AddSingleton<IInternalModelConfigurationContributor>(contributor);
         }
 
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<ICurrentEmployeeContextResolver, DatabaseCurrentEmployeeContextResolver>();
         services.AddScoped<IEmployeeIdentityLinkRequestService, DatabaseEmployeeIdentityLinkRequestService>();
         services.AddScoped<ISharedAuditEventWriter, SharedAuditEventWriter>();
         services.AddScoped<IEmployeeProfileProvisioningService, DatabaseEmployeeProfileProvisioningService>();
         services.AddScoped<IProfileDirectoryService, DatabaseProfileDirectoryService>();
         services.AddScoped<IProfileUpdateService, DatabaseProfileUpdateService>();
+        services.AddScoped<ICalendarQueryService, DatabaseCalendarQueryService>();
+        services.AddScoped<ICalendarCommandService, DatabaseCalendarCommandService>();
         services.AddHealthChecks()
             .AddDbContextCheck<InternalSystemDbContext>(
                 "internal_database",

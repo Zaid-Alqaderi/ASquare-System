@@ -2,10 +2,10 @@
 
 This model implements the locked logical foundation in the dedicated internal PostgreSQL database established by D-007. All tables use the `internal` schema, UUID primary keys, lowercase `snake_case`, `timestamptz` instants and restrictive historical foreign keys.
 
-| **Packet status:** The 11-table shared foundation below remains **ratified and implemented**. Sections **Shared Audit physical model** and **Profiles V1 physical model** are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation: `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`). [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 biography/work-phone delivery scope; photograph and skills remain approved deferred future requirements. |
+| **Packet status:** The 11-table shared foundation below remains **ratified and implemented**. Sections **Shared Audit physical model** and **Profiles V1 physical model** are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation: `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`). [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 biography/work-phone delivery scope; photograph and skills remain approved deferred future requirements. The **Calendar physical model** section is **Accepted / owner-ratified** per [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and backend **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details remains not started; recurrence remains deferred. |
 |---|
 
-The logical `Project` calendar-entry type is outside this 11-table shared physical foundation. It is a Calendar-owned date range with exclusive Department or CompanyWide scope, not a separate `projects` table or project-management feature. It does not change `InitialInternalFoundation` and cannot be migrated until the complete Calendar physical model, PostgreSQL `date` mapping, constraints, indexes, ownership and migration ordering are ratified.
+The logical `Project` calendar-entry type is outside this 11-table shared physical foundation. It is a Calendar-owned date-range with exclusive Department or CompanyWide scope, not a separate `projects` table or project-management feature. It does not change `InitialInternalFoundation`. Calendar physical tables, PostgreSQL `date` mapping, constraints, indexes, ownership and migration ordering are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); migration `20260909194410_AddCalendarEntries` is **implemented**.
 
 ```mermaid
 erDiagram
@@ -478,3 +478,171 @@ Additional API rules:
 3. `20260908212823_AddEmployeeProfiles` (implemented)
 
 Inventory: **3** migrations, **3** designers, **1** model snapshot, **1** production `DbContext`, **1** central migration stream.
+
+---
+
+# Calendar physical model (Accepted / owner-ratified; implemented)
+
+Status: **Accepted / owner-ratified** via [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Calendar backend is **implemented** (module under `src/Modules/Calendar`, migration `20260909194410_AddCalendarEntries`). Migration inventory is **4 / 4 / 1 / 1 / 1**. Meeting Details remains not started; recurrence remains deferred.
+
+## Sole write owner and access
+
+| Item | Rule |
+|---|---|
+| Tables | `internal.calendar_entries`, `internal.calendar_entry_participants`, `internal.calendar_external_participants` |
+| Sole write owner | **Calendar** |
+| Other modules | Read via application contracts or foreign keys only; must **not** write Calendar tables directly |
+| Meeting Details | Deferred; no parent-details table in this packet |
+
+## Entity-relationship
+
+```mermaid
+erDiagram
+    employees {
+        uuid id PK
+    }
+    departments {
+        uuid id PK
+    }
+    calendar_entries {
+        uuid id PK
+        varchar entry_type
+        varchar title
+        varchar description
+        varchar project_scope
+        uuid department_id FK
+        varchar client_name_snapshot
+        boolean is_all_day
+        date start_date
+        date end_date
+        timestamptz starts_at
+        timestamptz ends_at
+        varchar time_zone_id
+        varchar location_type
+        varchar location_text
+        varchar online_meeting_url
+        varchar status
+        uuid created_by_employee_id FK
+        uuid cancelled_by_employee_id FK
+        timestamptz cancelled_at
+        uuid archived_by_employee_id FK
+        timestamptz archived_at
+        timestamptz created_at
+        timestamptz updated_at
+        uuid row_version
+    }
+    calendar_entry_participants {
+        uuid id PK
+        uuid calendar_entry_id FK
+        uuid employee_id FK
+        varchar participant_role
+        uuid added_by_employee_id FK
+        timestamptz added_at
+        timestamptz removed_at
+    }
+    calendar_external_participants {
+        uuid id PK
+        uuid calendar_entry_id FK
+        varchar display_name
+        varchar organization_name
+        varchar email
+        timestamptz created_at
+        timestamptz removed_at
+    }
+    departments ||--o{ calendar_entries : department_scope
+    employees ||--o{ calendar_entries : created_by
+    employees ||--o{ calendar_entries : cancelled_by
+    employees ||--o{ calendar_entries : archived_by
+    calendar_entries ||--o{ calendar_entry_participants : internals
+    employees ||--o{ calendar_entry_participants : participant
+    employees ||--o{ calendar_entry_participants : added_by
+    calendar_entries ||--o{ calendar_external_participants : externals
+```
+
+## Column dictionaries
+
+### `calendar_entries`
+
+| Column | PostgreSQL type | Null | Max / rule |
+|---|---|---|---|
+| `id` | `uuid` | NOT NULL | Primary key |
+| `entry_type` | `varchar(32)` | NOT NULL | `DepartmentMeeting` \| `EventDate` \| `Project` \| `ClientMeeting` \| `OnSiteMeeting` |
+| `title` | `varchar(200)` | NOT NULL | Canonical trim; length 1–200 |
+| `description` | `varchar(4000)` | NULL | Canonical trim when present; length 1–4000 |
+| `project_scope` | `varchar(32)` | NULL | Project only: `Department` \| `CompanyWide`; else NULL |
+| `department_id` | `uuid` | NULL | Type-specific department rules (see CHECKs) |
+| `client_name_snapshot` | `varchar(200)` | NULL | Required for ClientMeeting; else NULL |
+| `is_all_day` | `boolean` | NOT NULL | All-day vs timed XOR with date/timestamp columns |
+| `start_date` | `date` | NULL | Required when all-day; inclusive range with `end_date` |
+| `end_date` | `date` | NULL | Required when all-day; `end_date >= start_date` |
+| `starts_at` | `timestamptz` | NULL | Required when timed; UTC |
+| `ends_at` | `timestamptz` | NULL | Required when timed; `ends_at > starts_at` |
+| `time_zone_id` | `varchar(64)` | NULL | Required when timed; NULL when all-day / Project |
+| `location_type` | `varchar(32)` | NOT NULL | `Physical` \| `Online` \| `Hybrid` \| `Unspecified` |
+| `location_text` | `varchar(500)` | NULL | Per location-type field rules |
+| `online_meeting_url` | `varchar(2000)` | NULL | Per location-type field rules |
+| `status` | `varchar(32)` | NOT NULL | `Scheduled` \| `Cancelled` \| `Archived` |
+| `created_by_employee_id` | `uuid` | NOT NULL | FK → `employees(id)` |
+| `cancelled_by_employee_id` | `uuid` | NULL | Paired with `cancelled_at` |
+| `cancelled_at` | `timestamptz` | NULL | Paired with `cancelled_by_employee_id` |
+| `archived_by_employee_id` | `uuid` | NULL | Paired with `archived_at` |
+| `archived_at` | `timestamptz` | NULL | Paired with `archived_by_employee_id` |
+| `created_at` | `timestamptz` | NOT NULL | UTC |
+| `updated_at` | `timestamptz` | NOT NULL | UTC |
+| `row_version` | `uuid` | NOT NULL | Optimistic concurrency token |
+
+Events department seed UUID used by EventDate CHECK: `10000000-0000-0000-0000-000000000003`.
+
+### `calendar_entry_participants`
+
+| Column | PostgreSQL type | Null | Max / rule |
+|---|---|---|---|
+| `id` | `uuid` | NOT NULL | Primary key |
+| `calendar_entry_id` | `uuid` | NOT NULL | FK → `calendar_entries(id)` |
+| `employee_id` | `uuid` | NOT NULL | FK → `employees(id)` |
+| `participant_role` | `varchar(32)` | NOT NULL | `Organizer` \| `Attendee` |
+| `added_by_employee_id` | `uuid` | NOT NULL | FK → `employees(id)` |
+| `added_at` | `timestamptz` | NOT NULL | UTC |
+| `removed_at` | `timestamptz` | NULL | Soft-remove only; history retained |
+
+### `calendar_external_participants`
+
+| Column | PostgreSQL type | Null | Max / rule |
+|---|---|---|---|
+| `id` | `uuid` | NOT NULL | Primary key |
+| `calendar_entry_id` | `uuid` | NOT NULL | FK → `calendar_entries(id)` |
+| `display_name` | `varchar(200)` | NOT NULL | Canonical trim; length 1–200 |
+| `organization_name` | `varchar(200)` | NULL | Canonical trim when present; length 1–200 |
+| `email` | `varchar(320)` | NULL | CHECK enforces trim, length 1–320, and `email = lower(email)` only; full syntax is application-owned |
+| `created_at` | `timestamptz` | NOT NULL | UTC |
+| `removed_at` | `timestamptz` | NULL | Soft-remove only; history retained |
+
+## Project forced shape
+
+`Project` is only a Calendar date-range entry — **not** a project-management feature or separate `projects` table:
+
+- Exactly one scope: `Department` (required `department_id`) or `CompanyWide` (`department_id` null).
+- Always `is_all_day = true`; inclusive `start_date` / `end_date`; equality means one day.
+- `starts_at`, `ends_at`, and `time_zone_id` are null.
+- `location_type = Unspecified`; `location_text`, `online_meeting_url`, and `client_name_snapshot` are null.
+- No internal or external participant rows; participant properties forbidden even when empty arrays.
+- No project status, budgets, members, files, tasks, progress tracking, or multi-department association.
+
+## Hard-delete / soft-remove
+
+- Soft lifecycle and soft-remove only on application paths — never physical deletion of Calendar business rows.
+- Entry removal uses **status transitions** (cancel / archive); participant removal uses **`removed_at`**.
+- Central `InternalSystemDbContext` must reject tracked `EntityState.Deleted` for `CalendarEntry`, `CalendarEntryParticipant`, and `CalendarExternalParticipant` (or retain a global delete guard that covers them).
+- Services must **never** call `DbSet.Remove` / `RemoveRange` for these aggregates.
+- Every Calendar FK uses **ON DELETE RESTRICT**.
+
+## Cross-module FK placement
+
+Calendar Domain stores foreign employee/department identifiers as scalar UUIDs and must not create unauthorized module cycles. Cross-module FKs from Calendar tables to `employees` and `departments` are configured in **central Persistence** after contributors register entities. Central Persistence remains the only writable persistence assembly and migrations assembly.
+
+## Links
+
+- Named constraints and indexes: [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md) § Calendar (**Accepted / owner-ratified**; implemented)
+- Behavior and ratification: [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md)
+
+Migration `20260909194410_AddCalendarEntries` is **implemented** under Accepted D-009.

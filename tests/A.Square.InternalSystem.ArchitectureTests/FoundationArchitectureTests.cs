@@ -5,6 +5,7 @@ using System.Runtime.Loader;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Calendar.Persistence;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence;
@@ -87,6 +88,10 @@ public sealed partial class FoundationArchitectureTests
             graph,
             "A.Square.InternalSystem.Profiles.Persistence",
             "A.Square.InternalSystem.Profiles.Domain");
+        AssertModuleMappingReferences(
+            graph,
+            "A.Square.InternalSystem.Calendar.Persistence",
+            "A.Square.InternalSystem.Calendar.Domain");
     }
 
     private static void AssertModuleMappingReferences(
@@ -119,7 +124,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Equal(3, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
+        Assert.Equal(4, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
 
         var migrationsDirectory = Path.Combine(
@@ -128,9 +133,9 @@ public sealed partial class FoundationArchitectureTests
             "Infrastructure",
             "A.Square.InternalSystem.Persistence",
             "Migrations");
-        Assert.Equal(3, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
+        Assert.Equal(4, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
         Assert.Single(Directory.GetFiles(migrationsDirectory, "*ModelSnapshot.cs"));
-        Assert.Equal(3, Directory.GetFiles(migrationsDirectory, "*.cs")
+        Assert.Equal(4, Directory.GetFiles(migrationsDirectory, "*.cs")
             .Count(path =>
                 !path.EndsWith("Designer.cs", StringComparison.OrdinalIgnoreCase) &&
                 !path.EndsWith("ModelSnapshot.cs", StringComparison.OrdinalIgnoreCase)));
@@ -172,12 +177,13 @@ public sealed partial class FoundationArchitectureTests
     public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
     {
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
-        Assert.Equal(3, approved.Length);
+        Assert.Equal(4, approved.Length);
         Assert.Collection(
             approved,
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor),
-            contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor));
+            contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor));
         Assert.Equal(
             approved.Length,
             approved.Select(contributor => contributor.GetType().FullName).Distinct(StringComparer.Ordinal).Count());
@@ -185,13 +191,14 @@ public sealed partial class FoundationArchitectureTests
         // Production Apply() sorts by FullName; pin that deterministic order exactly.
         Assert.Collection(
             approved.OrderBy(contributor => contributor.GetType().FullName, StringComparer.Ordinal),
+            contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor));
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(13, productionModel.Model.GetEntityTypes().Count());
+        Assert.Equal(16, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
@@ -204,6 +211,40 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             productionModel.Model.GetEntityTypes().Select(entity => entity.ClrType).OrderBy(type => type.FullName),
             designContext.Model.GetEntityTypes().Select(entity => entity.ClrType).OrderBy(type => type.FullName));
+
+        var calendarIndexNames = designContext.Model.GetEntityTypes()
+            .Where(entity => entity.GetTableName() is string table &&
+                             table.StartsWith("calendar_", StringComparison.Ordinal))
+            .SelectMany(entity => entity.GetIndexes().Select(index => index.GetDatabaseName() ?? string.Empty))
+            .Concat(
+                designContext.Model.GetEntityTypes()
+                    .Where(entity => entity.GetTableName() is string table &&
+                                     table.StartsWith("calendar_", StringComparison.Ordinal))
+                    .Select(entity => entity.FindPrimaryKey()?.GetName() ?? string.Empty))
+            .Where(name => name.Length > 0)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            new[]
+            {
+                "ix_calendar_entries_all_day_range",
+                "ix_calendar_entries_creator_client",
+                "ix_calendar_entries_department_all_day",
+                "ix_calendar_entries_department_timed",
+                "ix_calendar_entries_project_scope",
+                "ix_calendar_entries_timed_range",
+                "ix_calendar_entries_visibility_type_status",
+                "ix_calendar_external_participants_active",
+                "pk_calendar_entries",
+                "pk_calendar_entry_participants",
+                "pk_calendar_external_participants",
+                "ux_calendar_entry_participants_active_pair",
+            },
+            calendarIndexNames);
+        Assert.DoesNotContain("ix_calendar_entries_archived_by_employee_id", calendarIndexNames);
+        Assert.DoesNotContain("ix_calendar_entries_cancelled_by_employee_id", calendarIndexNames);
+        Assert.DoesNotContain("ix_calendar_entry_participants_added_by_employee_id", calendarIndexNames);
+        Assert.DoesNotContain("ix_calendar_entry_participants_employee_id", calendarIndexNames);
     }
 
     [Fact]

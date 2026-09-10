@@ -21,6 +21,8 @@
     <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Api\A.Square.InternalSystem.Organization.Api.csproj" />
     <ProjectReference Include="..\..\src\Modules\Profiles\A.Square.InternalSystem.Profiles.Api\A.Square.InternalSystem.Profiles.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Calendar\A.Square.InternalSystem.Calendar.Api\A.Square.InternalSystem.Calendar.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Calendar\A.Square.InternalSystem.Calendar.Persistence\A.Square.InternalSystem.Calendar.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Application\A.Square.InternalSystem.Organization.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Infrastructure\A.Square.InternalSystem.Organization.Infrastructure.csproj" />

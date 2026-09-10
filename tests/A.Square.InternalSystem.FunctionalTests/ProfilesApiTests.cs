@@ -652,15 +652,29 @@ public sealed class ProfilesApiTests(InternalSystemWebApplicationFactory factory
 
         if (roleId is not null)
         {
+            var now = DateTimeOffset.UtcNow;
+            if (roleId == FoundationReferenceData.Roles.CeoId)
+            {
+                var activeCeoAssignments = await database.EmployeeRoleAssignments
+                    .Where(assignment =>
+                        assignment.RoleId == FoundationReferenceData.Roles.CeoId &&
+                        assignment.EndedAt == null)
+                    .ToListAsync(TestContext.Current.CancellationToken);
+                foreach (var assignment in activeCeoAssignments)
+                {
+                    assignment.EndedAt = now;
+                }
+            }
+
             database.EmployeeRoleAssignments.Add(new EmployeeRoleAssignment
             {
                 Id = Guid.NewGuid(),
                 EmployeeId = employee.Id,
                 RoleId = roleId.Value,
                 ScopeDepartmentId = null,
-                StartedAt = DateTimeOffset.UtcNow,
+                StartedAt = now,
                 AssignedByEmployeeId = employee.Id,
-                CreatedAt = DateTimeOffset.UtcNow,
+                CreatedAt = now,
             });
         }
 

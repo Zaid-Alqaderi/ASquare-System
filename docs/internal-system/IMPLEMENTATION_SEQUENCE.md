@@ -14,7 +14,7 @@ Implement the internal system feature by feature while preserving one shared phy
 - Base branch: `main`
 - The combined repository places the Next.js frontend under `frontend/`.
 - The shared .NET 10 foundation uses the root solution, `src/`, and `tests/` structure.
-- The root `features/` directory contains coordination documentation only. **Current status:** Shared Audit + Profiles V1 backend are **implemented**; Calendar and Meeting Details are **not started**; other business features remain `Not started` unless an approved feature update explicitly records otherwise.
+- The root `features/` directory contains coordination documentation only. **Current status:** Shared Audit + Profiles V1 + Calendar backends are **implemented**; Meeting Details remains **not started**; other business features remain `Not started` unless an approved feature update explicitly records otherwise.
 - All contributors must synchronize from reviewed `main` before starting a new branch.
 
 # 3. Checkpoints
@@ -105,22 +105,24 @@ Delivered in slices:
 
 Photograph and skills restoration remains a later checkpoint after File-storage (photo) and a later Profiles migration (skills), per D-008.
 
-## Checkpoint 5 — Calendar — not started
+## Checkpoint 5 — Calendar — implemented
 
-Suggested branch: `feat/internal-calendar`
+Suggested branch (coordination): work continues on `feat/profiles-calendar-meeting-details` until Calendar is committed; normative docs previously suggested `feat/internal-calendar`.
 
-Deliver in slices:
+**Documentation gate:** [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and the Calendar sections of [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) / [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md) are **Accepted / owner-ratified**. Calendar backend is **implemented** (module under `src/Modules/Calendar`, migration `20260909194410_AddCalendarEntries`).
+
+Delivered in slices:
 
 1. Calendar entry aggregate and type invariants, including Project's exclusive Department/CompanyWide scope and date-only inclusive start/deadline range
 2. Internal and external participants
 3. Type-specific create/manage policies, including either-scope authority for CEO and active global `Administration` role holders, and own-Department-only Head authority for Project
 4. Visibility-safe list, direct lookup and filters
-5. Cancellation/archive and concurrency
+5. Cancellation/archive/restore and concurrency
 6. Authorization-leakage and PostgreSQL tests
 
-Recurring series remain excluded.
+Recurring series remain excluded. Meeting Details remains not started.
 
-Project entries remain Calendar-owned logical records, not a separate project-management feature or table. Their two-scope physical mapping, date-only constraints, indexes and authorization queries must be ratified with the rest of the Calendar model before a later migration is generated.
+Project entries remain Calendar-owned logical records, not a separate project-management feature or table. Physical mapping, constraints, indexes and authorization queries are owner-ratified in D-009.
 
 ## Checkpoint 6 — Meeting Details — not started
 
@@ -170,16 +172,16 @@ For each approved feature:
 - Meeting Details depends on Calendar and must not duplicate parent visibility logic.
 - Profiles depend on Employment and must not duplicate authoritative employee fields.
 - Profiles V1 depends on Shared Audit and must not write Employment-owned audit tables.
-- Migration order for this packet (implemented): `20260903050237_InitialInternalFoundation` → `20260908212048_AddSharedAuditFoundation` → `20260908212823_AddEmployeeProfiles`.
+- Migration order for this packet (implemented): `20260903050237_InitialInternalFoundation` → `20260908212048_AddSharedAuditFoundation` → `20260908212823_AddEmployeeProfiles` → `20260909194410_AddCalendarEntries`.
 
-# 6. Migration inventory after Shared Audit + Profiles V1 implementation
+# 6. Migration inventory after Shared Audit + Profiles V1 + Calendar implementation
 
 | Artifact | Count | Actual |
 |---|---|---|
-| Migrations | 3 | `20260903050237_InitialInternalFoundation`, `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles` |
-| Migration designers | 3 | Matching `.Designer.cs` files |
+| Migrations | 4 | `20260903050237_InitialInternalFoundation`, `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`, `20260909194410_AddCalendarEntries` |
+| Migration designers | 4 | Matching `.Designer.cs` files |
 | Model snapshots | 1 | `InternalSystemDbContextModelSnapshot` |
 | Production `DbContext` | 1 | `InternalSystemDbContext` |
 | Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
 
-**Current status:** Shared Audit + Profiles V1 backend implemented; Calendar / Meeting Details not started. Commit only after owner approval.
+**Current status:** Shared Audit + Profiles V1 + Calendar backends implemented; Meeting Details not started. Commit only after owner approval.

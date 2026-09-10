@@ -264,3 +264,573 @@ Primary key lookup covers `employee_id`. No additional unique indexes are requir
 ## Migration backfill note
 
 `AddEmployeeProfiles` must insert one conforming row for every existing `employees` row before the migration completes.
+
+---
+
+# Calendar constraints (Accepted / owner-ratified; implemented)
+
+Status: **Accepted / owner-ratified** with [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) and [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Exact SQL is also in D-009 Appendix A; this inventory is the named constraint/index list for the implemented Calendar schema. Meeting Details remains not started; recurrence remains deferred.
+
+## Primary keys
+
+| Physical name | Rule |
+|---|---|
+| `pk_calendar_entries` | UUID primary key on `calendar_entries.id` |
+| `pk_calendar_entry_participants` | UUID primary key on `calendar_entry_participants.id` |
+| `pk_calendar_external_participants` | UUID primary key on `calendar_external_participants.id` |
+
+## Foreign keys
+
+All Calendar foreign keys use **ON DELETE RESTRICT**.
+
+| Physical name | Reference |
+|---|---|
+| `fk_calendar_entries_department` | `calendar_entries.department_id` → `departments.id` **ON DELETE RESTRICT** |
+| `fk_calendar_entries_created_by` | `calendar_entries.created_by_employee_id` → `employees.id` **ON DELETE RESTRICT** |
+| `fk_calendar_entries_cancelled_by` | `calendar_entries.cancelled_by_employee_id` → `employees.id` **ON DELETE RESTRICT** |
+| `fk_calendar_entries_archived_by` | `calendar_entries.archived_by_employee_id` → `employees.id` **ON DELETE RESTRICT** |
+| `fk_calendar_entry_participants_entry` | `calendar_entry_participants.calendar_entry_id` → `calendar_entries.id` **ON DELETE RESTRICT** |
+| `fk_calendar_entry_participants_employee` | `calendar_entry_participants.employee_id` → `employees.id` **ON DELETE RESTRICT** |
+| `fk_calendar_entry_participants_added_by` | `calendar_entry_participants.added_by_employee_id` → `employees.id` **ON DELETE RESTRICT** |
+| `fk_calendar_external_participants_entry` | `calendar_external_participants.calendar_entry_id` → `calendar_entries.id` **ON DELETE RESTRICT** |
+
+Configured from the **central Persistence** integration boundary after contributors register entities.
+
+## Partial unique index
+
+```sql
+CREATE UNIQUE INDEX ux_calendar_entry_participants_active_pair
+  ON internal.calendar_entry_participants (calendar_entry_id, employee_id)
+  WHERE removed_at IS NULL;
+```
+
+This unique partial index is the sole active-pair index on `(calendar_entry_id, employee_id) WHERE removed_at IS NULL`. It enforces uniqueness and satisfies active-pair lookups; a separate non-unique `ix_calendar_entry_participants_active` on the same columns/filter is **not** created (PostgreSQL unique indexes serve ordinary lookups).
+
+## Check constraints
+
+| Physical name | Rule |
+|---|---|
+| `ck_calendar_entries_entry_type` | `entry_type` is one of the five locked Calendar types. |
+| `ck_calendar_entries_status` | `status` is `Scheduled`, `Cancelled`, or `Archived`. |
+| `ck_calendar_entries_location_type` | `location_type` is `Physical`, `Online`, `Hybrid`, or `Unspecified`. |
+| `ck_calendar_entries_project_scope` | Project requires `Department` or `CompanyWide` scope; non-Project requires NULL scope. |
+| `ck_calendar_entries_department_rules` | Type-specific `department_id` presence/absence, including Events UUID for EventDate. |
+| `ck_calendar_entries_client_snapshot` | ClientMeeting requires canonical `client_name_snapshot`; other types forbid it. |
+| `ck_calendar_entries_project_forced_shape` | Project forces all-day date range, Unspecified location, and null timed/location/client fields. |
+| `ck_calendar_entries_all_day_xor_timed` | All-day uses dates and null timed fields; timed uses timestamps + TZ and null dates. |
+| `ck_calendar_entries_date_order` | When both dates present, `end_date >= start_date`. |
+| `ck_calendar_entries_time_order` | When both timestamps present, `ends_at > starts_at`. |
+| `ck_calendar_entries_title_canonical` | Title is non-null, four-character edge-trimmed, length 1–200. |
+| `ck_calendar_entries_description_canonical` | Description is null or four-character edge-trimmed length 1–4000. |
+| `ck_calendar_entries_client_name_canonical` | Client snapshot is null or four-character edge-trimmed length 1–200. |
+| `ck_calendar_entries_time_zone_canonical` | Time zone is null or four-character edge-trimmed length 1–64. |
+| `ck_calendar_entries_location_text_canonical` | Location text is null or four-character edge-trimmed length 1–500. |
+| `ck_calendar_entries_online_url_canonical` | Online URL is null or four-character edge-trimmed length 1–2000. |
+| `ck_calendar_entries_location_fields` | Location type dictates required/forbidden `location_text` and `online_meeting_url`. |
+| `ck_calendar_entries_cancel_pair` | Cancel actor and timestamp are both null or both non-null. |
+| `ck_calendar_entries_archive_pair` | Archive actor and timestamp are both null or both non-null. |
+| `ck_calendar_entries_status_attribution` | Status requires the matching cancel/archive attribution shape. |
+| `ck_calendar_entries_timestamp_chronology` | `updated_at` / cancel / archive chronology relative to `created_at` and each other. |
+| `ck_calendar_entry_participants_role` | Participant role is `Organizer` or `Attendee`. |
+| `ck_calendar_entry_participants_removal_chronology` | When set, `removed_at >= added_at`. |
+| `ck_calendar_external_participants_display_name_canonical` | Display name is non-null, four-character edge-trimmed, length 1–200. |
+| `ck_calendar_external_participants_organization_canonical` | Organization is null or four-character edge-trimmed length 1–200. |
+| `ck_calendar_external_participants_email_canonical` | Email is null or trim + length 1–320 + `email = lower(email)` only. |
+| `ck_calendar_external_participants_removal_chronology` | When set, `removed_at >= created_at`. |
+
+### Exact CHECK SQL (Accepted)
+
+Exact SQL enumerated here and in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) Appendix A. Expressions are null-safe under PostgreSQL three-valued CHECK semantics.
+
+#### `calendar_entries`
+
+```sql
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_entry_type
+  CHECK (
+    entry_type IS NOT NULL
+    AND entry_type IN (
+      'DepartmentMeeting',
+      'EventDate',
+      'Project',
+      'ClientMeeting',
+      'OnSiteMeeting'
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_status
+  CHECK (
+    status IS NOT NULL
+    AND status IN ('Scheduled', 'Cancelled', 'Archived')
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_location_type
+  CHECK (
+    location_type IS NOT NULL
+    AND location_type IN ('Physical', 'Online', 'Hybrid', 'Unspecified')
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_project_scope
+  CHECK (
+    (
+      entry_type = 'Project'
+      AND project_scope IS NOT NULL
+      AND project_scope IN ('Department', 'CompanyWide')
+    )
+    OR
+    (
+      entry_type IS DISTINCT FROM 'Project'
+      AND project_scope IS NULL
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_department_rules
+  CHECK (
+    (
+      entry_type = 'DepartmentMeeting'
+      AND department_id IS NOT NULL
+    )
+    OR
+    (
+      entry_type = 'EventDate'
+      AND department_id IS NOT NULL
+      AND department_id = '10000000-0000-0000-0000-000000000003'::uuid
+    )
+    OR
+    (
+      entry_type = 'Project'
+      AND project_scope = 'Department'
+      AND department_id IS NOT NULL
+    )
+    OR
+    (
+      entry_type = 'Project'
+      AND project_scope = 'CompanyWide'
+      AND department_id IS NULL
+    )
+    OR
+    (
+      entry_type = 'ClientMeeting'
+      AND department_id IS NULL
+    )
+    OR
+    (
+      entry_type = 'OnSiteMeeting'
+      AND department_id IS NULL
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_client_snapshot
+  CHECK (
+    (
+      entry_type = 'ClientMeeting'
+      AND client_name_snapshot IS NOT NULL
+      AND client_name_snapshot = btrim(client_name_snapshot, E' \t\n\r')
+      AND char_length(client_name_snapshot) BETWEEN 1 AND 200
+    )
+    OR
+    (
+      entry_type IS DISTINCT FROM 'ClientMeeting'
+      AND client_name_snapshot IS NULL
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_project_forced_shape
+  CHECK (
+    entry_type IS DISTINCT FROM 'Project'
+    OR
+    (
+      entry_type = 'Project'
+      AND is_all_day IS NOT NULL
+      AND is_all_day = true
+      AND start_date IS NOT NULL
+      AND end_date IS NOT NULL
+      AND starts_at IS NULL
+      AND ends_at IS NULL
+      AND time_zone_id IS NULL
+      AND location_type = 'Unspecified'
+      AND location_text IS NULL
+      AND online_meeting_url IS NULL
+      AND client_name_snapshot IS NULL
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_all_day_xor_timed
+  CHECK (
+    (
+      is_all_day IS NOT NULL
+      AND is_all_day = true
+      AND start_date IS NOT NULL
+      AND end_date IS NOT NULL
+      AND starts_at IS NULL
+      AND ends_at IS NULL
+      AND time_zone_id IS NULL
+    )
+    OR
+    (
+      is_all_day IS NOT NULL
+      AND is_all_day = false
+      AND entry_type IS DISTINCT FROM 'Project'
+      AND start_date IS NULL
+      AND end_date IS NULL
+      AND starts_at IS NOT NULL
+      AND ends_at IS NOT NULL
+      AND time_zone_id IS NOT NULL
+      AND time_zone_id = btrim(time_zone_id, E' \t\n\r')
+      AND char_length(time_zone_id) BETWEEN 1 AND 64
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_date_order
+  CHECK (
+    start_date IS NULL
+    OR end_date IS NULL
+    OR end_date >= start_date
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_time_order
+  CHECK (
+    starts_at IS NULL
+    OR ends_at IS NULL
+    OR ends_at > starts_at
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_title_canonical
+  CHECK (
+    title IS NOT NULL
+    AND title = btrim(title, E' \t\n\r')
+    AND char_length(title) BETWEEN 1 AND 200
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_description_canonical
+  CHECK (
+    description IS NULL
+    OR
+    (
+      description = btrim(description, E' \t\n\r')
+      AND char_length(description) BETWEEN 1 AND 4000
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_client_name_canonical
+  CHECK (
+    client_name_snapshot IS NULL
+    OR
+    (
+      client_name_snapshot = btrim(client_name_snapshot, E' \t\n\r')
+      AND char_length(client_name_snapshot) BETWEEN 1 AND 200
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_time_zone_canonical
+  CHECK (
+    time_zone_id IS NULL
+    OR
+    (
+      time_zone_id = btrim(time_zone_id, E' \t\n\r')
+      AND char_length(time_zone_id) BETWEEN 1 AND 64
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_location_text_canonical
+  CHECK (
+    location_text IS NULL
+    OR
+    (
+      location_text = btrim(location_text, E' \t\n\r')
+      AND char_length(location_text) BETWEEN 1 AND 500
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_online_url_canonical
+  CHECK (
+    online_meeting_url IS NULL
+    OR
+    (
+      online_meeting_url = btrim(online_meeting_url, E' \t\n\r')
+      AND char_length(online_meeting_url) BETWEEN 1 AND 2000
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_location_fields
+  CHECK (
+    (
+      location_type = 'Physical'
+      AND location_text IS NOT NULL
+      AND location_text = btrim(location_text, E' \t\n\r')
+      AND char_length(location_text) BETWEEN 1 AND 500
+      AND online_meeting_url IS NULL
+    )
+    OR
+    (
+      location_type = 'Online'
+      AND online_meeting_url IS NOT NULL
+      AND online_meeting_url = btrim(online_meeting_url, E' \t\n\r')
+      AND char_length(online_meeting_url) BETWEEN 1 AND 2000
+      AND location_text IS NULL
+    )
+    OR
+    (
+      location_type = 'Hybrid'
+      AND location_text IS NOT NULL
+      AND location_text = btrim(location_text, E' \t\n\r')
+      AND char_length(location_text) BETWEEN 1 AND 500
+      AND online_meeting_url IS NOT NULL
+      AND online_meeting_url = btrim(online_meeting_url, E' \t\n\r')
+      AND char_length(online_meeting_url) BETWEEN 1 AND 2000
+    )
+    OR
+    (
+      location_type = 'Unspecified'
+      AND location_text IS NULL
+      AND online_meeting_url IS NULL
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_cancel_pair
+  CHECK (
+    (
+      cancelled_by_employee_id IS NULL
+      AND cancelled_at IS NULL
+    )
+    OR
+    (
+      cancelled_by_employee_id IS NOT NULL
+      AND cancelled_at IS NOT NULL
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_archive_pair
+  CHECK (
+    (
+      archived_by_employee_id IS NULL
+      AND archived_at IS NULL
+    )
+    OR
+    (
+      archived_by_employee_id IS NOT NULL
+      AND archived_at IS NOT NULL
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_status_attribution
+  CHECK (
+    (
+      status = 'Scheduled'
+      AND cancelled_by_employee_id IS NULL
+      AND cancelled_at IS NULL
+      AND archived_by_employee_id IS NULL
+      AND archived_at IS NULL
+    )
+    OR
+    (
+      status = 'Cancelled'
+      AND cancelled_by_employee_id IS NOT NULL
+      AND cancelled_at IS NOT NULL
+      AND archived_by_employee_id IS NULL
+      AND archived_at IS NULL
+    )
+    OR
+    (
+      status = 'Archived'
+      AND archived_by_employee_id IS NOT NULL
+      AND archived_at IS NOT NULL
+      AND (
+        (
+          cancelled_by_employee_id IS NULL
+          AND cancelled_at IS NULL
+        )
+        OR
+        (
+          cancelled_by_employee_id IS NOT NULL
+          AND cancelled_at IS NOT NULL
+        )
+      )
+    )
+  );
+
+ALTER TABLE internal.calendar_entries
+  ADD CONSTRAINT ck_calendar_entries_timestamp_chronology
+  CHECK (
+    created_at IS NOT NULL
+    AND updated_at IS NOT NULL
+    AND updated_at >= created_at
+    AND (
+      cancelled_at IS NULL
+      OR cancelled_at >= created_at
+    )
+    AND (
+      archived_at IS NULL
+      OR archived_at >= created_at
+    )
+    AND (
+      cancelled_at IS NULL
+      OR archived_at IS NULL
+      OR archived_at >= cancelled_at
+    )
+    AND (
+      cancelled_at IS NULL
+      OR updated_at >= cancelled_at
+    )
+    AND (
+      archived_at IS NULL
+      OR updated_at >= archived_at
+    )
+  );
+```
+
+#### Participant CHECKs
+
+```sql
+ALTER TABLE internal.calendar_entry_participants
+  ADD CONSTRAINT ck_calendar_entry_participants_role
+  CHECK (
+    participant_role IS NOT NULL
+    AND participant_role IN ('Organizer', 'Attendee')
+  );
+
+ALTER TABLE internal.calendar_entry_participants
+  ADD CONSTRAINT ck_calendar_entry_participants_removal_chronology
+  CHECK (
+    removed_at IS NULL
+    OR
+    (
+      removed_at IS NOT NULL
+      AND added_at IS NOT NULL
+      AND removed_at >= added_at
+    )
+  );
+
+ALTER TABLE internal.calendar_external_participants
+  ADD CONSTRAINT ck_calendar_external_participants_display_name_canonical
+  CHECK (
+    display_name IS NOT NULL
+    AND display_name = btrim(display_name, E' \t\n\r')
+    AND char_length(display_name) BETWEEN 1 AND 200
+  );
+
+ALTER TABLE internal.calendar_external_participants
+  ADD CONSTRAINT ck_calendar_external_participants_organization_canonical
+  CHECK (
+    organization_name IS NULL
+    OR
+    (
+      organization_name = btrim(organization_name, E' \t\n\r')
+      AND char_length(organization_name) BETWEEN 1 AND 200
+    )
+  );
+
+ALTER TABLE internal.calendar_external_participants
+  ADD CONSTRAINT ck_calendar_external_participants_email_canonical
+  CHECK (
+    email IS NULL
+    OR
+    (
+      email = btrim(email, E' \t\n\r')
+      AND char_length(email) BETWEEN 1 AND 320
+      AND email = lower(email)
+    )
+  );
+
+ALTER TABLE internal.calendar_external_participants
+  ADD CONSTRAINT ck_calendar_external_participants_removal_chronology
+  CHECK (
+    removed_at IS NULL
+    OR
+    (
+      removed_at IS NOT NULL
+      AND created_at IS NOT NULL
+      AND removed_at >= created_at
+    )
+  );
+```
+
+## Query indexes
+
+```sql
+CREATE INDEX ix_calendar_entries_visibility_type_status
+  ON internal.calendar_entries (entry_type, status, id);
+
+CREATE INDEX ix_calendar_entries_all_day_range
+  ON internal.calendar_entries (start_date, end_date)
+  WHERE is_all_day = true;
+
+CREATE INDEX ix_calendar_entries_timed_range
+  ON internal.calendar_entries (starts_at, ends_at)
+  WHERE is_all_day = false;
+
+CREATE INDEX ix_calendar_entries_department_all_day
+  ON internal.calendar_entries (department_id, start_date, end_date)
+  WHERE department_id IS NOT NULL AND is_all_day = true;
+
+CREATE INDEX ix_calendar_entries_department_timed
+  ON internal.calendar_entries (department_id, starts_at, ends_at)
+  WHERE department_id IS NOT NULL AND is_all_day = false;
+
+CREATE INDEX ix_calendar_entries_project_scope
+  ON internal.calendar_entries (project_scope, department_id, status)
+  WHERE entry_type = 'Project';
+
+CREATE INDEX ix_calendar_entries_creator_client
+  ON internal.calendar_entries (created_by_employee_id)
+  WHERE entry_type = 'ClientMeeting';
+
+-- Active internal participant pair lookups use ux_calendar_entry_participants_active_pair
+-- (same columns/filter). Do not also create non-unique ix_calendar_entry_participants_active.
+
+CREATE INDEX ix_calendar_external_participants_active
+  ON internal.calendar_external_participants (calendar_entry_id)
+  WHERE removed_at IS NULL;
+```
+
+No PostgreSQL extensions for V1 search. **No triggers in V1** for Calendar cross-row rules.
+
+## Application-owned cross-row honesty
+
+The following invariants **cannot** be expressed as single-row CHECKs and are **application-owned** in V1 (not database constraints):
+
+| Invariant | V1 enforcement |
+|---|---|
+| Internal participants forbidden for `Project` | Calendar command services only |
+| External participants only for `ClientMeeting` | Calendar command services only |
+| Scheduled meeting-like retains ≥1 active Organizer | Application-owned with parent `row_version` |
+| Newly added internal participant must be Active employee | Application-owned |
+
+Honest boundary:
+
+- Enforced only through Calendar command services on the central writable Persistence application boundary.
+- Participant FKs and row CHECKs do **not** prevent a privileged direct SQL writer from violating these cross-row rules.
+- Direct PostgreSQL tests verify constraints that actually exist (row CHECKs, FKs, partial uniques). Service/API tests verify application-owned rules.
+- Ordinary module code must not receive privileged SQL access that bypasses the boundary.
+- Future DB-trigger enforcement requires a **reviewed migration** and must not be silently added during implementation.
+- **No V1 triggers** for these rules.
+
+Full external-email syntax beyond trim/length/lower is also application-owned.
+
+## Hard-delete policy
+
+- Extend (or retain coverage of) the central `InternalSystemDbContext` hard-delete protection so tracked `EntityState.Deleted` is rejected for `CalendarEntry`, `CalendarEntryParticipant`, and `CalendarExternalParticipant`.
+- Calendar removal operations must use entry **status transitions** (cancel / archive) or participant **`removed_at` soft-removal**.
+- They must **never** call `DbSet.Remove`, `RemoveRange`, or convert soft removal into physical deletion.
+- PostgreSQL/persistence tests: attempted tracked deletion fails and rows remain intact.
+- FKs remain **ON DELETE RESTRICT**.
+- Migration `Down` may drop new schema objects as an explicitly invoked rollback; that is **not** an application hard-delete path.

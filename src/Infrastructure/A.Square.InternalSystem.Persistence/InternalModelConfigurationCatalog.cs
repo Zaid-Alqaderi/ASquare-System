@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using A.Square.InternalSystem.Calendar.Persistence;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Persistence;
@@ -14,6 +15,7 @@ public static class InternalModelConfigurationCatalog
             new OrganizationModelConfigurationContributor(),
             new SharedAuditModelConfigurationContributor(),
             new ProfilesModelConfigurationContributor(),
+            new CalendarModelConfigurationContributor(),
         ];
 
     public static void Apply(

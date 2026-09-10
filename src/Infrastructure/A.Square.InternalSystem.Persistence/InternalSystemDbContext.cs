@@ -1,9 +1,14 @@
+using A.Square.InternalSystem.Calendar.Domain;
+using A.Square.InternalSystem.Calendar.Persistence;
 using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace A.Square.InternalSystem.Persistence;
 
@@ -24,6 +29,9 @@ public sealed class InternalSystemDbContext(
     public DbSet<EmploymentChangeSet> EmploymentChangeSets => Set<EmploymentChangeSet>();
     public DbSet<SharedAuditEvent> SharedAuditEvents => Set<SharedAuditEvent>();
     public DbSet<EmployeeProfile> EmployeeProfiles => Set<EmployeeProfile>();
+    public DbSet<CalendarEntry> CalendarEntries => Set<CalendarEntry>();
+    public DbSet<CalendarEntryParticipant> CalendarEntryParticipants => Set<CalendarEntryParticipant>();
+    public DbSet<CalendarExternalParticipant> CalendarExternalParticipants => Set<CalendarExternalParticipant>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -33,6 +41,13 @@ public sealed class InternalSystemDbContext(
         CrossModuleRelationshipConfiguration.Apply(modelBuilder);
 
         ApplySnakeCaseIdentifiers(modelBuilder);
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Conventions.Replace<ForeignKeyIndexConvention>(
+            serviceProvider => new SuppressUnratifiedCalendarForeignKeyIndexConvention(
+                serviceProvider.GetRequiredService<ProviderConventionSetBuilderDependencies>()));
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

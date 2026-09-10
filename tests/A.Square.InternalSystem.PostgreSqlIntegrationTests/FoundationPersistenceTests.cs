@@ -16,7 +16,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         _testDatabase is null ? ValueTask.CompletedTask : _testDatabase.DisposeAsync();
 
     [Fact]
-    public async Task Migration_creates_only_the_eleven_foundation_tables_and_deterministic_reference_data()
+    public async Task Migration_creates_foundation_audit_profiles_and_calendar_tables_with_deterministic_reference_data()
     {
         await using var database = _testDatabase.CreateDbContext();
         var connection = (NpgsqlConnection)database.Database.GetDbConnection();
@@ -34,6 +34,9 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
 
         Assert.Equal(
             [
+                "calendar_entries",
+                "calendar_entry_participants",
+                "calendar_external_participants",
                 "departments",
                 "employee_department_memberships",
                 "employee_identity_links",
@@ -98,9 +101,16 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "ck_employment_change_sets_no_authentication_secrets",
             "ck_roles_code_normalized",
             "ck_organizational_groups_code_normalized",
+            "pk_calendar_entries",
+            "ck_calendar_entries_entry_type",
+            "ux_calendar_entry_participants_active_pair",
         };
         Assert.All(required, name => Assert.Contains(name, names));
-        Assert.Equal(90, names.Count);
+        Assert.DoesNotContain("ix_calendar_entries_archived_by_employee_id", names);
+        Assert.DoesNotContain("ix_calendar_entries_cancelled_by_employee_id", names);
+        Assert.DoesNotContain("ix_calendar_entry_participants_added_by_employee_id", names);
+        Assert.DoesNotContain("ix_calendar_entry_participants_employee_id", names);
+        Assert.Equal(137, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -110,6 +120,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260903050237_InitialInternalFoundation",
                 "20260908212048_AddSharedAuditFoundation",
                 "20260908212823_AddEmployeeProfiles",
+                "20260909194410_AddCalendarEntries",
             ],
             migrationHistory);
 

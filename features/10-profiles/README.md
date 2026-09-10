@@ -37,7 +37,7 @@ Do **not** implement photograph or skills in Profiles V1 (or in follow-on work u
 | Format | Whitespace format verify OK |
 | Atomic update+audit failure | Disposable `BEFORE INSERT` trigger on `shared_audit_events` forces DB failure; profile mutation rolls back |
 
-Shared Audit (`shared_audit_events`) and Profiles V1 (`employee_profiles`) are **owner-ratified (design)** and **implementation-complete** (migrations generated and applied in disposable PostgreSQL validation). Calendar and Meeting Details are **not started**. Commit only after owner approval.
+Shared Audit (`shared_audit_events`) and Profiles V1 (`employee_profiles`) are **owner-ratified (design)** and **implementation-complete** (migrations generated and applied in disposable PostgreSQL validation). Calendar backend is **implemented**; Meeting Details remains **not started**. Commit only after owner approval.
 
 ## Approved product requirements deferred by D-008
 
@@ -103,7 +103,7 @@ Profiles owns `employee_profiles` (V1: bio/phone). Logical skills and photograph
 - Employee, job-assignment, department, role and authorization read contracts (satisfied for backend V1).
 - Shared Audit + Profiles V1 backend implemented; migrations generated and validated on disposable PostgreSQL.
 - File-object contract only when photographs are restored after the D-008 deferral.
-- Calendar and Meeting Details remain **not started**.
+- Calendar backend is **implemented**; Meeting Details remains **not started**.
 - Commit only after owner approval.
 
 ## Completion evidence recorded

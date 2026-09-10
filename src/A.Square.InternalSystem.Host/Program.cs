@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Calendar.Api;
 using A.Square.InternalSystem.Host;
 using A.Square.InternalSystem.Organization.Api;
 using A.Square.InternalSystem.Persistence;
@@ -11,6 +12,7 @@ builder.Services.AddSingleton<IExternalRequestIdentityAccessor, UnauthenticatedE
 builder.Services.AddInternalPersistence(builder.Configuration);
 builder.Services.AddOrganizationModule();
 builder.Services.AddProfilesModule();
+builder.Services.AddCalendarModule();
 
 var app = builder.Build();
 
@@ -24,6 +26,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
     Predicate = check => check.Tags.Contains(InternalPersistenceExtensions.ReadyHealthCheckTag),
 });
 app.MapProfilesEndpoints();
+app.MapCalendarEndpoints();
 
 app.Run();
 

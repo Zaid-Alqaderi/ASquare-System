@@ -29,10 +29,18 @@
     <Project Path="src/Modules/Profiles/A.Square.InternalSystem.Profiles.Infrastructure/A.Square.InternalSystem.Profiles.Infrastructure.csproj" />
     <Project Path="src/Modules/Profiles/A.Square.InternalSystem.Profiles.Persistence/A.Square.InternalSystem.Profiles.Persistence.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Calendar/">
+    <Project Path="src/Modules/Calendar/A.Square.InternalSystem.Calendar.Api/A.Square.InternalSystem.Calendar.Api.csproj" />
+    <Project Path="src/Modules/Calendar/A.Square.InternalSystem.Calendar.Application/A.Square.InternalSystem.Calendar.Application.csproj" />
+    <Project Path="src/Modules/Calendar/A.Square.InternalSystem.Calendar.Domain/A.Square.InternalSystem.Calendar.Domain.csproj" />
+    <Project Path="src/Modules/Calendar/A.Square.InternalSystem.Calendar.Infrastructure/A.Square.InternalSystem.Calendar.Infrastructure.csproj" />
+    <Project Path="src/Modules/Calendar/A.Square.InternalSystem.Calendar.Persistence/A.Square.InternalSystem.Calendar.Persistence.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/A.Square.InternalSystem.ArchitectureTests/A.Square.InternalSystem.ArchitectureTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.FunctionalTests/A.Square.InternalSystem.FunctionalTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.PostgreSqlIntegrationTests/A.Square.InternalSystem.PostgreSqlIntegrationTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Profiles.UnitTests/A.Square.InternalSystem.Profiles.UnitTests.csproj" />
+    <Project Path="tests/A.Square.InternalSystem.Calendar.UnitTests/A.Square.InternalSystem.Calendar.UnitTests.csproj" />
   </Folder>
 </Solution>

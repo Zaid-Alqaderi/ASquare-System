@@ -9,7 +9,7 @@ Decision record `decisions/D-007-INTERNAL-DATABASE-AND-MIGRATION-BOUNDARY.md` go
 - Feature owners supply EF mappings from a configuration-only module project through `IInternalModelConfigurationContributor`. That project may reference only the small `A.Square.InternalSystem.Persistence.Abstractions` EF contract and its owning Domain project; it must not reference the writable central persistence assembly.
 - The central persistence assembly explicitly references and registers every approved contributor, applies them in deterministic type-name order, and remains the only context, migrations assembly and model snapshot. Feature modules do not create competing contexts or histories.
 - `InitialInternalFoundation` contains only the 11 shared foundation tables and deterministic non-personal reference rows.
-- The logical Calendar-owned `Project` date range, its Department/CompanyWide scope and future PostgreSQL `date` fields do not alter `InitialInternalFoundation`; no `projects` table is authorized, and the complete Calendar physical model remains gated until later ratification.
+- The logical Calendar-owned `Project` date range, its Department/CompanyWide scope and future PostgreSQL `date` fields do not alter `InitialInternalFoundation`; no `projects` table is authorized. The complete Calendar physical model is **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); migration `20260909194410_AddCalendarEntries` is **implemented**.
 - Migrations are tested against disposable PostgreSQL containers. This package does not apply them to developer, shared, staging or production databases.
 - Repository-local generated EF migration-inspection SQL must be written under `artifacts/migration-scripts/`; operating-system temporary directories may also be used. Temporary output must be removed after inspection when practical. Deliberate SQL source intended for version control must be stored outside the ignored artifacts directory, and arbitrary `*.sql` files are not globally ignored.
 - Public website databases, contexts, tables and migrations are never included. Public-facing integrations remain gated by `PUBLIC_SITE_RECONCILIATION.md`.
@@ -45,3 +45,24 @@ The pending-model check is:
 ```powershell
 dotnet ef migrations has-pending-model-changes --project src/Infrastructure/A.Square.InternalSystem.Persistence/A.Square.InternalSystem.Persistence.csproj --no-build --configuration Release
 ```
+
+## Calendar sequence (Accepted / owner-ratified; implemented)
+
+Documentation packet status: **Accepted / owner-ratified** via [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md), with matching Accepted sections in [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) and [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md). Calendar backend and migration `20260909194410_AddCalendarEntries` are **implemented**.
+
+Additive order (does not change migrations 1–3):
+
+1. `20260903050237_InitialInternalFoundation` (implemented; do not modify)
+2. `20260908212048_AddSharedAuditFoundation` (implemented; do not modify)
+3. `20260908212823_AddEmployeeProfiles` (implemented; do not modify)
+4. `20260909194410_AddCalendarEntries` (implemented) — `internal.calendar_entries`, `calendar_entry_participants`, `calendar_external_participants`, named constraints/indexes, central cross-module FKs
+
+| Artifact | Count | Actual |
+|---|---|---|
+| Migrations | 4 | `20260903050237_InitialInternalFoundation`, `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`, `20260909194410_AddCalendarEntries` |
+| Migration designers | 4 | Matching `.Designer.cs` files |
+| Model snapshots | 1 | `InternalSystemDbContextModelSnapshot` |
+| Production `DbContext` | 1 | `InternalSystemDbContext` |
+| Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
+
+Meeting Details remains a later migration after Calendar contracts are merged. Recurrence remains deferred.

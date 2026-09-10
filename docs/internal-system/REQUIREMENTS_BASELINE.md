@@ -21,7 +21,7 @@ This document consolidates the functional behavior and authorization decisions a
 
 - Authentication and the Cloudflare Access boundary are implemented by another team member; this document defines the backend identity handoff and authorization behavior that ASP.NET Core must enforce.
 
-- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit and Profiles V1 (biography + work phone under D-008) are **implemented**; photograph and skills remain deferred. Later feature physical models still require focused approval before implementation or migration.
+- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit and Profiles V1 (biography + work phone under D-008) are **implemented**; photograph and skills remain deferred. Calendar physical model and behavior are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details remains not started; recurrence remains deferred. Other later feature physical models still require focused approval before implementation or migration.
 
 ## Current implementation context
 
@@ -106,7 +106,7 @@ Sensitive create, update, archive, restore, approval, status, role, download and
 
 ## 3.8 UTC storage
 
-All timestamps are stored in UTC. Calendar entries also retain their applicable time-zone identifier.
+All timestamps are stored in UTC. Timed Calendar entries retain their applicable IANA time-zone identifier, while all-day entries (including Projects) use date-only intent and store `time_zone_id = NULL` per D-009 decision G.
 
 ## 3.9 Optimistic concurrency
 
@@ -138,7 +138,7 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 | Department meetings | All active employees                               | CEO; matching Head                            | Creator/CEO within rules    |
 | Event dates         | All active employees                               | CEO + Events Head                             | Same managers               |
 | Project entries     | Department: current department members, active global `Administration` role holders and CEO; CompanyWide: all active employees | CEO and active global `Administration` role holders for either scope; matching Head for own Department scope | Same scope as create; cancellation preserves history |
-| Client meetings     | CEO + all five committee members                   | CEO + all five committee members              | Creator + CEO modify        |
+| Client meetings     | CEO + all five committee members                   | CEO + all five committee members              | CEO OR (creator while the creator remains an active Administration Committee member) modify (D-009 decision A) |
 | On-site meetings    | All active employees                               | CEO only                                      | CEO only                    |
 | Meeting Details     | Inherited from parent calendar entry               | Parent-specific manager                       | Parent-specific manager     |
 | Profiles            | All active employees: directory fields             | Self-service fields; CEO all (V1 bio/phone scope: D-008 Accepted / owner-ratified) | Employment fields: CEO only |
@@ -234,11 +234,14 @@ Only the CEO may approve, reject, progress, assign or otherwise modify a career 
 
 *Approved Requirements Wave 3*
 
+| **Physical ratification gate:** Calendar physical model and V1 behavior clarifications (including D-009 decision A for ClientMeeting manage/view after committee-membership loss, and D-009 decision G that all-day entries (including Projects) store `time_zone_id = NULL`) are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Calendar backend is **implemented**. Meeting Details remains not started; recurrence remains deferred. | |
+|---|---|
+
 ## 6.1 Calendar entry model
 
 The calendar uses one shared foundation with five entry types: DepartmentMeeting, EventDate, Project, ClientMeeting and OnSiteMeeting.
 
-- Required information includes title, description, type, start/end date and time, time-zone identifier, location or online link, applicable department, organizer/creator, timestamps, cancellation/archive information and concurrency token.
+- Required information includes title, description, type, location or online link where applicable, applicable department where required by type, organizer/creator, timestamps, cancellation/archive information and concurrency token. Timed entries require start/end UTC instants and the applicable IANA time-zone identifier; all-day entries (including non-Project all-day entries) use inclusive start/end dates and store `time_zone_id = NULL`; Project entries are date-only and store `time_zone_id = NULL` (D-009 decision G).
 
 - A Project entry is only a Calendar date range, not a separate project-management feature or authoritative project-management record. It remains owned by Calendar and is represented through `calendar_entries`; no `projects` table is created.
 
@@ -261,7 +264,7 @@ The calendar uses one shared foundation with five entry types: DepartmentMeeting
 | Department meeting | Matching Head; CEO         | All active employees       | Creating Head or CEO; Head cannot cross departments |
 | Event date         | Events Head; CEO           | All active employees       | Events Head or CEO                                  |
 | Project            | Matching Head for own Department scope; active global `Administration` role holders and CEO for either scope | Department: CEO, active global `Administration` role holders and active employees currently in that department; CompanyWide: every active employee | Matching Head for own Department scope; active global `Administration` role holders and CEO for either scope |
-| Client meeting     | All committee members; CEO | All committee members; CEO | Meeting creator or CEO                              |
+| Client meeting     | All committee members; CEO | All committee members; CEO | CEO OR (creator AND creator remains an active Administration Committee member) (D-009 decision A) |
 | On-site meeting    | CEO                        | All active employees       | CEO                                                 |
 
 For Project entries, manage means create, edit, reschedule and cancel. Cancellation preserves the entry historically; ordinary hard deletion is unavailable. A Head cannot manage CompanyWide Projects. Employee alone cannot manage Projects. Global administrator authority comes from an active global `Administration` role assignment held by one of the two global administrators, never from Administration Committee membership.
@@ -299,7 +302,7 @@ A Department Project is not visible to employees or Heads from another departmen
 | **Parent entry**   | **Who may manage Meeting Details** | **Who may view**                          |
 |--------------------|------------------------------------|-------------------------------------------|
 | Department meeting | Corresponding Head and CEO         | Anyone allowed to view the meeting        |
-| Client meeting     | Meeting creator and CEO            | Anyone allowed to view the client meeting |
+| Client meeting     | CEO OR (meeting creator AND meeting creator remains an active Administration Committee member) (D-009 decision A) | Anyone allowed to view the client meeting |
 | On-site meeting    | CEO                                | All active employees                      |
 
 ## 7.3 Information captured

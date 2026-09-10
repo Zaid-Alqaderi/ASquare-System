@@ -1,7 +1,7 @@
 ---
 title: A Square Internal System Module and Table Ownership
 version: 1.4
-status: shared-foundation-ratified; shared-audit-and-profiles-v1-implemented
+status: shared-foundation-ratified; shared-audit-profiles-v1-and-calendar-implemented
 last_updated: 2026-09-09
 ---
 
@@ -9,7 +9,7 @@ last_updated: 2026-09-09
 
 Every physical table and migration has one write owner. A dependent module may read through an application contract or reference an owner-issued key, but must not update another module's table directly.
 
-The 11 shared-foundation table owners are ratified and implemented. Shared Audit (`shared_audit_events`) and Profiles V1 (`employee_profiles`) physical models are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation). Logical names for other later feature tables remain gated until their physical models are approved. [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 photograph/skills deferral governs Profiles V1 delivery scope.
+The 11 shared-foundation table owners are ratified and implemented. Shared Audit (`shared_audit_events`) and Profiles V1 (`employee_profiles`) physical models are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation). Calendar physical tables are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details remains not started; recurrence remains deferred. [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 photograph/skills deferral governs Profiles V1 delivery scope.
 
 # 2. Ownership matrix
 
@@ -21,7 +21,7 @@ The 11 shared-foundation table owners are ratified and implemented. Shared Audit
 | Authorization foundation | `roles` and policy-query contracts | Every protected module |
 | **Shared Audit/Integration** | **`shared_audit_events`** (owner-ratified and **implemented**; migration `20260908212048_AddSharedAuditFoundation`) | Profiles V1 and later sensitive modules via **contract-only** writes |
 | Profiles | `employee_profiles` (V1 owner-ratified and **implemented**; migration `20260908212823_AddEmployeeProfiles`); logical `employee_profile_skills` and photograph relationship remain approved requirements deferred from V1 by [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) (Accepted / owner-ratified) | Directory, participant display projections |
-| Calendar | `calendar_entries`, `calendar_entry_participants`, `calendar_external_participants` | Meeting Details |
+| Calendar | `calendar_entries`, `calendar_entry_participants`, `calendar_external_participants` (**Accepted** physical model in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260909194410_AddCalendarEntries`) | Meeting Details |
 | Meeting Details | `meeting_details`, `meeting_discussion_points`, `meeting_decisions`, `meeting_action_items` | Tasks through optional explicit link |
 | Tasks | `tasks`, `task_assignments`, `task_assignment_status_history` | Meeting action-item traceability |
 | Vendors | `vendors`, `vendor_contacts`, `vendor_service_offerings`, `vendor_links` | Events workflows |
@@ -51,15 +51,18 @@ D-007 ratifies one `InternalSystemDbContext`, the `A.Square.InternalSystem.Persi
 
 Before a later migration, ratify its physical fields, named constraints/indexes, sole owners, sequence and contracts. Feature authors provide mappings through an owner-specific configuration-only project implementing `IInternalModelConfigurationContributor`. Those projects reference the EF-only persistence abstraction and their own Domain model, never the writable `A.Square.InternalSystem.Persistence` assembly. The central assembly explicitly composes approved contributors and remains the sole context, snapshot and migration stream. The migration maintainer designation remains an operational assignment to record before shared-environment deployment.
 
-## Implemented migration stream (Shared Audit + Profiles V1)
+## Implemented migration stream (Shared Audit + Profiles V1 + Calendar)
 
 1. `20260903050237_InitialInternalFoundation` (implemented)
 2. `20260908212048_AddSharedAuditFoundation` (implemented)
 3. `20260908212823_AddEmployeeProfiles` (implemented)
+4. `20260909194410_AddCalendarEntries` (implemented)
 
-Inventory: 3 migrations, 3 designers, 1 model snapshot, 1 production `DbContext`, 1 central migration stream.
+Inventory: **4** migrations, **4** designers, **1** model snapshot, **1** production `DbContext`, **1** central migration stream. Do not rewrite or regenerate migrations 1–4.
 
-# 5. Proposed dependency order
+Meeting Details remains not started (later migration after Calendar contracts are merged). Recurrence remains deferred.
+
+# 5. Dependency order
 
 1. Shared Organization, Employment, Authorization and authentication-link foundation
 2. Authentication provider adapter supplied through the approved handoff contract
@@ -67,8 +70,8 @@ Inventory: 3 migrations, 3 designers, 1 model snapshot, 1 production `DbContext`
 4. **Shared Audit foundation** (`shared_audit_events`) before Profiles V1 — **implemented**
 5. **Profiles V1** (`employee_profiles` bio/phone only per D-008 Accepted / owner-ratified; photograph/skills deferred approved requirements) — **implemented** (backend)
 6. File-storage foundation before Profiles photograph restoration
-7. Calendar — not started
-8. Meeting Details — not started
+7. Calendar — physical/behavior packet **Accepted** ([D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md)); backend and `20260909194410_AddCalendarEntries` **implemented**
+8. Meeting Details — not started (after Calendar contracts are merged)
 9. Tasks and optional action-item link
 10. Remaining modules according to their dependencies
 
