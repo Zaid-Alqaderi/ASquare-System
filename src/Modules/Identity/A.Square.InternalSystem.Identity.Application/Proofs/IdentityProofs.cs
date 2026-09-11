@@ -1,0 +1,14 @@
+namespace A.Square.InternalSystem.Identity.Application;
+
+public static class IdentityProofs
+{
+    public const string Issuer = MfaPendingProof.Issuer;
+    public const string PurposeClaim = MfaPendingProof.PurposeClaim;
+    public const string ActivationIdClaim = "activation_id";
+
+    public const string EmployeeActivationPurpose = "employee_activation";
+    public const string EmployeeActivationAudience = "identity-backend";
+
+    public const string MfaEnrollmentPurpose = "mfa_enrollment";
+    public const string MfaEnrollmentAudience = "mfa-worker";
+}

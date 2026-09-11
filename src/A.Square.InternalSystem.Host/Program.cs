@@ -1,6 +1,7 @@
 using A.Square.InternalSystem.Application.Abstractions;
-using A.Square.InternalSystem.Email;
+using global::A.Square.InternalSystem.Email;
 using A.Square.InternalSystem.Host;
+using A.Square.InternalSystem.Host.Configuration;
 using A.Square.InternalSystem.Identity.Api;
 using A.Square.InternalSystem.Identity.Infrastructure;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
@@ -17,10 +18,11 @@ if (builder.Environment.IsDevelopment())
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<IExternalRequestIdentityAccessor, UnauthenticatedExternalRequestIdentityAccessor>();
 builder.Services.AddInternalPersistence(builder.Configuration);
-builder.Services.AddEmailInfrastructure(builder.Configuration);
+builder.Services.AddEmailInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddOrganizationModule();
 builder.Services.AddIdentityInfrastructure();
-builder.Services.AddControllers().AddApplicationPart(typeof(IdentityApiAssemblyMarker).Assembly);
+builder.Services.AddInternalFrontendCors(builder.Configuration, builder.Environment);
+builder.Services.AddIdentityApiControllers();
 
 var app = builder.Build();
 
@@ -30,12 +32,18 @@ if (app.Environment.IsDevelopment())
     var services = scope.ServiceProvider;
     await services.GetRequiredService<IdentityEmployeeSeeder>()
         .SeedAsync();
-    await services.GetRequiredService<IdentityWorkerSeeder>()
-        .SeedAsync();
+    var workers = services.GetRequiredService<IdentityWorkerSeeder>();
+    await workers.SeedAsync(
+        IdentityWorkerSeeder.IdentityWorkerName,
+        Environment.GetEnvironmentVariable(IdentityWorkerSeeder.SecretConfigurationKey));
+    await workers.SeedAsync(
+        IdentityWorkerSeeder.MfaWorkerName,
+        Environment.GetEnvironmentVariable("MFA_WORKER_SECRET_KEY"));
 
 }
 
 app.UseExceptionHandler();
+app.UseCors();
 app.UseWorkerAuthentication();
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {

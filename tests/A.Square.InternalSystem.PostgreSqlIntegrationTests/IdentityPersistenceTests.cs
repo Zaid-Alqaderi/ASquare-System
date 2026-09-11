@@ -2,6 +2,7 @@ using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredentials;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Application.Workers.AuthenticateWorker;
+using A.Square.InternalSystem.Identity.Application.Workers.RotateWorkerSecret;
 using A.Square.InternalSystem.Identity.Domain.Credentials;
 using A.Square.InternalSystem.Identity.Domain.Employees;
 using A.Square.InternalSystem.Identity.Domain.Workers;
@@ -189,6 +190,59 @@ public sealed class IdentityPersistenceTests(PostgreSqlFixture fixture) : IAsync
             var disabled = await authenticate.ExecuteAsync(secret, cancellationToken);
             Assert.False(disabled.Succeeded);
             Assert.Equal(IdentityErrorCodes.Unauthorized, disabled.Error!.Code);
+        }
+    }
+
+    [Fact]
+    public async Task Rotate_worker_secret_uses_csprng_and_keeps_previous_secret_until_overlap_expires()
+    {
+        var services = CreateIdentityServices();
+        await using var provider = services.BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        const string original = "rotate-worker-original-secret";
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IdentityWorkerSeeder>()
+                .SeedAsync("rotate-worker", original, cancellationToken);
+        }
+
+        string rotated;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var workers = scope.ServiceProvider.GetRequiredService<IWorkerStore>();
+            var worker = await workers.GetByNameAsync("rotate-worker", cancellationToken);
+            var rotate = scope.ServiceProvider.GetRequiredService<IRotateWorkerSecret>();
+            var result = await rotate.ExecuteAsync(worker!.Id, cancellationToken);
+            Assert.True(result.Succeeded);
+            rotated = result.Value!.Secret;
+            Assert.NotEqual(original, rotated);
+            Assert.InRange(rotated.Length, 32, 64);
+            Assert.False(long.TryParse(rotated, out _));
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var authenticate = scope.ServiceProvider.GetRequiredService<IAuthenticateWorker>();
+            Assert.True((await authenticate.ExecuteAsync(original, cancellationToken)).Succeeded);
+            Assert.True((await authenticate.ExecuteAsync(rotated, cancellationToken)).Succeeded);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            var worker = await database.Set<Worker>().SingleAsync(
+                candidate => candidate.Name == "rotate-worker",
+                cancellationToken);
+            worker.PreviousSecretExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var authenticate = scope.ServiceProvider.GetRequiredService<IAuthenticateWorker>();
+            Assert.False((await authenticate.ExecuteAsync(original, cancellationToken)).Succeeded);
+            Assert.True((await authenticate.ExecuteAsync(rotated, cancellationToken)).Succeeded);
         }
     }
 

@@ -1,89 +1,55 @@
 "use client";
 
-import Link from "next/link";
 import { PasswordRequirements } from "./PasswordRequirements";
-import { LOGIN_ROUTE } from "@/features/auth/config";
+import { ActivateAccountUnavailable } from "./ActivateAccountUnavailable";
 import { ACTIVATE_ACCOUNT_MESSAGES } from "@/features/auth/content/activate-account.content";
-import { TOKEN_MESSAGES } from "@/features/auth/content/token.content";
+import { TRANSPORT_MESSAGES } from "@/features/auth/content/transport.content";
 import useActivateAccount from "@/features/auth/hooks/useActivateAccount";
 import {
   AuthCard,
   FormError,
-  FormSuccess,
   PasswordField,
   SubmitButton,
 } from "@/shared/components/ui";
 
-export function ActivateAccount() {
-  const {
-    register,
-    handleSubmit,
-    errors,
-    isSubmitting,
-    onSubmit,
-    tokenState,
-    enrollmentProof,
-    onContinueToMfaEnrollment,
-  } = useActivateAccount();
+export function ActivateAccount({ token }: { token?: string }) {
+  const { register, handleSubmit, errors, isSubmitting, onSubmit, view } =
+    useActivateAccount(token);
 
-  if (enrollmentProof) {
+  if (view === "validating") {
     return (
-      <AuthCard title="Account activated">
-        <FormSuccess
-          title="Password created"
-          message={ACTIVATE_ACCOUNT_MESSAGES.success}
-        >
-          <button
-            type="button"
-            className="inline-flex w-full min-h-11 cursor-pointer items-center justify-center rounded-lg border-0 bg-asquare-primary px-4 py-3 font-semibold text-on-primary no-underline transition-colors duration-200 hover:bg-asquare-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40 disabled:cursor-not-allowed disabled:opacity-70"
-            onClick={onContinueToMfaEnrollment}
-          >
-            Continue to MFA enrollment
-          </button>
-        </FormSuccess>
+      <AuthCard title="Activate your account" description="Step 1 of 2">
+        <p className="m-0 text-[0.975rem] text-muted" role="status">
+          {ACTIVATE_ACCOUNT_MESSAGES.validating}
+        </p>
       </AuthCard>
     );
   }
 
-  if (tokenState === "expired" || tokenState === "invalid") {
+  if (view === "unavailable") {
     return (
-      <AuthCard
-        title="Activate account"
-        description="This activation link cannot be used."
-        footer={
-          <p>
-            <Link
-              className="w-fit font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40"
-              href={LOGIN_ROUTE}
-            >
-              Back to sign in
-            </Link>
-          </p>
-        }
-      >
-        <FormError
-          message={
-            tokenState === "expired"
-              ? TOKEN_MESSAGES.expired
-              : TOKEN_MESSAGES.invalid
-          }
-        />
-      </AuthCard>
+      <ActivateAccountUnavailable
+        description="The activation service is unavailable."
+        message={TRANSPORT_MESSAGES.networkError}
+      />
     );
+  }
+
+  if (view === "invalid") {
+    return <ActivateAccountUnavailable />;
   }
 
   return (
     <AuthCard
-      title="Activate account"
-      description="Create your password to finish activating your A Square account."
-      footer={<p>After activation you will continue to MFA enrollment.</p>}
+      title="Activate your account"
+      description={`${ACTIVATE_ACCOUNT_MESSAGES.stepOf}. ${ACTIVATE_ACCOUNT_MESSAGES.createPassword}`}
     >
       <form className="grid gap-5" onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormError message={errors.root?.message} />
 
         <PasswordField
           id="activate-password"
-          label="Password"
+          label="New password"
           autoComplete="new-password"
           error={errors.password?.message}
           disabled={isSubmitting}
@@ -103,8 +69,11 @@ export function ActivateAccount() {
           {...register("confirmPassword")}
         />
 
-        <SubmitButton loading={isSubmitting} loadingLabel="Activating…">
-          Activate account
+        <SubmitButton
+          loading={isSubmitting}
+          loadingLabel={ACTIVATE_ACCOUNT_MESSAGES.continuing}
+        >
+          {ACTIVATE_ACCOUNT_MESSAGES.continue}
         </SubmitButton>
       </form>
     </AuthCard>

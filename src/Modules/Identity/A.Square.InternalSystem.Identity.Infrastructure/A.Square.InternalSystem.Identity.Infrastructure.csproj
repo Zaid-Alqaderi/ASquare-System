@@ -12,6 +12,7 @@
     <InternalsVisibleTo Include="A.Square.InternalSystem.FunctionalTests" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\..\Infrastructure\A.Square.InternalSystem.Email\A.Square.InternalSystem.Email.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
     <ProjectReference Include="..\..\..\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
     <ProjectReference Include="..\A.Square.InternalSystem.Identity.Application\A.Square.InternalSystem.Identity.Application.csproj" />

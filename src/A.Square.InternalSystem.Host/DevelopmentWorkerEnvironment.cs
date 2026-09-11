@@ -4,16 +4,10 @@ namespace A.Square.InternalSystem.Host;
 
 internal static class DevelopmentWorkerEnvironment
 {
-    private static readonly HashSet<string> WorkerKeys =
-    [
-        IdentityWorkerSeeder.NameConfigurationKey,
-        IdentityWorkerSeeder.SecretConfigurationKey,
-    ];
-
     public static void Apply(string contentRootPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(contentRootPath);
-        var envPath = Path.GetFullPath(Path.Combine(
+        var identityEnv = Path.GetFullPath(Path.Combine(
             contentRootPath,
             "..",
             "..",
@@ -23,6 +17,31 @@ internal static class DevelopmentWorkerEnvironment
             "human-identity",
             "worker",
             ".env"));
-        LocalDotEnv.ApplyFile(envPath, WorkerKeys);
+        var mfaVars = Path.GetFullPath(Path.Combine(
+            contentRootPath,
+            "..",
+            "..",
+            "infrastructure",
+            "cloudflare",
+            "zero-trust-environment",
+            "mfa",
+            "worker",
+            ".dev.vars"));
+
+        Environment.SetEnvironmentVariable(
+            IdentityWorkerSeeder.NameConfigurationKey,
+            IdentityWorkerSeeder.IdentityWorkerName);
+        var identitySecret = LocalDotEnv.ReadKey(identityEnv, IdentityWorkerSeeder.SecretConfigurationKey);
+        if (!string.IsNullOrWhiteSpace(identitySecret)
+            && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(IdentityWorkerSeeder.SecretConfigurationKey)))
+        {
+            Environment.SetEnvironmentVariable(IdentityWorkerSeeder.SecretConfigurationKey, identitySecret);
+        }
+
+        var mfaSecret = LocalDotEnv.ReadKey(mfaVars, IdentityWorkerSeeder.SecretConfigurationKey);
+        if (!string.IsNullOrWhiteSpace(mfaSecret))
+        {
+            Environment.SetEnvironmentVariable("MFA_WORKER_SECRET_KEY", mfaSecret);
+        }
     }
 }

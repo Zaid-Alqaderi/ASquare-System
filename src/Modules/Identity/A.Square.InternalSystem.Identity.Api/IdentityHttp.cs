@@ -1,6 +1,10 @@
 using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application;
+using A.Square.InternalSystem.Identity.Application.Activation.CompleteActivation;
+using A.Square.InternalSystem.Identity.Application.Activation.ValidateActivation;
 using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredentials;
+using A.Square.InternalSystem.Identity.Application.Mfa.Enrollment;
+using A.Square.InternalSystem.Identity.Application.Workers.RotateWorkerSecret;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -40,6 +44,92 @@ internal static class IdentityHttp
         return controller.ProblemFrom(result.Error!);
     }
 
+    public static ActionResult FromValidateActivation(
+        this ControllerBase controller,
+        IdentityResult<ValidateActivationResult> result)
+    {
+        if (result.Succeeded)
+        {
+            return controller.Ok(new ValidateActivationResponse(
+                "ACTIVATION_VALID",
+                result.Value!.Email,
+                result.Value.ActivationProof));
+        }
+
+        return controller.ProblemFrom(result.Error!);
+    }
+
+    public static ActionResult FromCompleteActivation(
+        this ControllerBase controller,
+        IdentityResult<CompleteActivationResult> result)
+    {
+        if (result.Succeeded)
+        {
+            return controller.Ok(new CompleteActivationResponse(
+                "MFA_ENROLLMENT_REQUIRED",
+                result.Value!.MfaEnrollmentToken));
+        }
+
+        return controller.ProblemFrom(result.Error!);
+    }
+
+    public static ActionResult FromValidateMfaEnrollment(
+        this ControllerBase controller,
+        IdentityResult<ValidateMfaEnrollmentTokenResult> result)
+    {
+        if (result.Succeeded)
+        {
+            return controller.Ok(new ValidateMfaEnrollmentResponse(
+                "ENROLLMENT_VALID",
+                result.Value!.EnrollmentProof));
+        }
+
+        return controller.ProblemFrom(result.Error!);
+    }
+
+    public static ActionResult FromSetupMfaEnrollment(
+        this ControllerBase controller,
+        IdentityResult<SetupMfaEnrollmentResult> result)
+    {
+        if (result.Succeeded)
+        {
+            return controller.Ok(new SetupMfaEnrollmentResponse(
+                "READY",
+                result.Value!.EnrollmentId,
+                result.Value.SharedSecret,
+                result.Value.ChallengeId,
+                result.Value.OtpauthUrl));
+        }
+
+        return controller.ProblemFrom(result.Error!);
+    }
+
+    public static ActionResult FromCompleteMfaEnrollment(
+        this ControllerBase controller,
+        IdentityResult<CompleteMfaEnrollmentResult> result)
+    {
+        if (result.Succeeded)
+        {
+            return controller.Ok(new CompleteMfaEnrollmentResponse(
+                "CONFIRMED",
+                result.Value!.RecoveryCodes));
+        }
+
+        return controller.ProblemFrom(result.Error!);
+    }
+
+    public static ActionResult FromRotateWorkerSecret(
+        this ControllerBase controller,
+        IdentityResult<RotateWorkerSecretResult> result)
+    {
+        if (result.Succeeded)
+        {
+            return controller.Ok(new RotateWorkerSecretResponse(result.Value!.Secret));
+        }
+
+        return controller.ProblemFrom(result.Error!);
+    }
+
     public static ActionResult CreatedFrom<T>(this ControllerBase controller, IdentityResult<T> result, string location)
     {
         if (result.Succeeded)
@@ -59,10 +149,12 @@ internal static class IdentityHttp
             IdentityErrorCodes.InvalidCredentials or IdentityErrorCodes.Unauthorized or IdentityErrorCodes.MfaFailed =>
                 StatusCodes.Status401Unauthorized,
             IdentityErrorCodes.Locked or IdentityErrorCodes.Suspended or IdentityErrorCodes.Disabled
-                or IdentityErrorCodes.Offboarded or IdentityErrorCodes.Pending or IdentityErrorCodes.Revoked =>
+                or IdentityErrorCodes.Offboarded or IdentityErrorCodes.Pending or IdentityErrorCodes.Revoked
+                or IdentityErrorCodes.Forbidden =>
                 StatusCodes.Status403Forbidden,
             IdentityErrorCodes.MfaRequired => StatusCodes.Status401Unauthorized,
             IdentityErrorCodes.Expired => StatusCodes.Status410Gone,
+            IdentityErrorCodes.InvalidActivation or IdentityErrorCodes.InvalidEnrollment => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status400BadRequest,
         };
 

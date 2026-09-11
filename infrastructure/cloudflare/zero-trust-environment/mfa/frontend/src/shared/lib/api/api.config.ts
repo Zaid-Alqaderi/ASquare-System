@@ -4,6 +4,9 @@ export const API_PATHS = {
   beginEnrollment: "/mfa/enrollments/begin",
   confirmEnrollment: "/mfa/enrollments/confirm",
   completeChallenge: "/mfa/challenges/complete",
+  validateEnrollment: "/enrollment/validate",
+  setupEnrollment: "/enrollment/setup",
+  completeEnrollment: "/enrollment/complete",
 } as const;
 
 export function isMfaMockEnabled() {

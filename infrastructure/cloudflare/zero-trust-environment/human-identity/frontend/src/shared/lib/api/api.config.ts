@@ -4,5 +4,6 @@ export const API_PATHS = {
   login: "/auth/login",
   forgotPassword: "/auth/forgot-password",
   resetPassword: "/auth/reset-password",
-  activateAccount: "/auth/activate",
+  validateActivation: "/activation/validate",
+  completeActivation: "/activation/complete",
 } as const;

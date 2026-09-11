@@ -8,6 +8,7 @@ import {
   users,
   vendors,
 } from "../../data";
+import { DraftEmployeesPage } from "@/features/draft-activation";
 import { CalendarPage } from "../CalendarPage";
 import { PageIcon } from "../PageIcon";
 import { WebsiteManagement } from "../WebsiteManagement";
@@ -88,7 +89,10 @@ export function FeaturePage({ page }: { page: string }) {
       >
         <div className="grid gap-4 p-5 md:grid-cols-2">
           {projects.map((p) => (
-            <div className="rounded-lg border border-asquare-border p-4" key={p.id}>
+            <div
+              className="rounded-lg border border-asquare-border p-4"
+              key={p.id}
+            >
               <div className="flex justify-between">
                 <div>
                   <p className="font-semibold">{p.name}</p>
@@ -164,7 +168,8 @@ export function FeaturePage({ page }: { page: string }) {
       </Panel>
     );
   if (page === "website-management") return <WebsiteManagement />;
-  if (page === "employees" || page === "monitoring")
+  if (page === "employees") return <DraftEmployeesPage />;
+  if (page === "monitoring")
     return (
       <Panel
         title={
@@ -205,7 +210,9 @@ export function FeaturePage({ page }: { page: string }) {
                     {friendly[u.department].replace(" Department", "")}
                   </td>
                   <td className="text-muted">{u.title}</td>
-                  <td className="font-semibold text-asquare-primary">{u.points}</td>
+                  <td className="font-semibold text-asquare-primary">
+                    {u.points}
+                  </td>
                   <td>
                     {u.leave ? (
                       <Badge tone="amber">On leave</Badge>
@@ -228,7 +235,10 @@ export function FeaturePage({ page }: { page: string }) {
       >
         <div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-3">
           {vendors.map((v) => (
-            <div className="rounded-lg border border-asquare-border p-4" key={v.id}>
+            <div
+              className="rounded-lg border border-asquare-border p-4"
+              key={v.id}
+            >
               <div className="flex justify-between">
                 <p className="font-semibold">{v.name}</p>
                 <Badge tone="teal">{v.status}</Badge>
@@ -328,10 +338,16 @@ function TaskTable({
 }) {
   return (
     <Panel
-      title={<PageTitle page="tasks">{full ? "Task management" : "Department tasks"}</PageTitle>}
+      title={
+        <PageTitle page="tasks">
+          {full ? "Task management" : "Department tasks"}
+        </PageTitle>
+      }
       sub={full ? "Filter and follow work across every department" : undefined}
       action={
-        <button className="text-xs font-semibold text-asquare-primary">Filter</button>
+        <button className="text-xs font-semibold text-asquare-primary">
+          Filter
+        </button>
       }
     >
       <div className="overflow-x-auto">
@@ -348,7 +364,10 @@ function TaskTable({
           </thead>
           <tbody>
             {rows.map((x) => (
-              <tr className="border-b border-asquare-border last:border-0" key={x.id}>
+              <tr
+                className="border-b border-asquare-border last:border-0"
+                key={x.id}
+              >
                 <td className="px-5 py-4">
                   <p className="font-medium">{x.title}</p>
                   <p className="text-xs text-subtle">
@@ -375,7 +394,13 @@ function TaskTable({
     </Panel>
   );
 }
-function PageTitle({ page, children }: { page: string; children: React.ReactNode }) {
+function PageTitle({
+  page,
+  children,
+}: {
+  page: string;
+  children: React.ReactNode;
+}) {
   return (
     <span className="flex items-center gap-2">
       <PageIcon page={page} className="text-lg" />

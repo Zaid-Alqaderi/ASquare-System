@@ -15,9 +15,9 @@ import {
 import { MissingProofCard } from "../MissingProofCard";
 import { SignInLink } from "../SignInLink";
 
-export function Enroll() {
+export function Enroll({ token }: { token?: string }) {
   const {
-    proof,
+    view,
     step,
     setupError,
     sharedSecret,
@@ -28,9 +28,19 @@ export function Enroll() {
     continueToConfirm,
     onConfirm,
     onFinish,
-  } = useEnroll();
+  } = useEnroll(token);
 
-  if (!proof) {
+  if (view === "validating") {
+    return (
+      <AuthCard title={ENROLL_MESSAGES.setupTitle}>
+        <p className="m-0 text-sm text-muted" role="status">
+          {ENROLL_MESSAGES.validating}
+        </p>
+      </AuthCard>
+    );
+  }
+
+  if (view === "invalid") {
     return <MissingProofCard title={ENROLL_MESSAGES.setupTitle} />;
   }
 

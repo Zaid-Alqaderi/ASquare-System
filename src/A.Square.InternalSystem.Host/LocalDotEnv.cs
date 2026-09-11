@@ -94,6 +94,26 @@ internal static class LocalDotEnv
         }
     }
 
+    public static string? ReadKey(string path, string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        foreach (var (candidate, value) in Parse(path))
+        {
+            if (string.Equals(candidate, key, StringComparison.Ordinal))
+            {
+                return value;
+            }
+        }
+
+        return null;
+    }
+
     private static string Unquote(string value)
     {
         if (value.Length >= 2 &&

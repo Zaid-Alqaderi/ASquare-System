@@ -12,6 +12,33 @@ public sealed record VerifyCredentialsResponse(string MfaPendingProof);
 
 public sealed record ActivateEmployeeRequest(string Token);
 
+public sealed record ValidateActivationRequest(string Token);
+
+public sealed record CompleteActivationRequest(string ActivationProof, string Password);
+
+public sealed record ValidateActivationResponse(string Result, string Email, string ActivationProof);
+
+public sealed record CompleteActivationResponse(string Result, string MfaEnrollmentToken);
+
+public sealed record ValidateMfaEnrollmentRequest(string Token);
+
+public sealed record SetupMfaEnrollmentRequest(string EnrollmentProof);
+
+public sealed record CompleteMfaEnrollmentRequest(string EnrollmentProof, string Code);
+
+public sealed record ValidateMfaEnrollmentResponse(string Result, string EnrollmentProof);
+
+public sealed record SetupMfaEnrollmentResponse(
+    string Result,
+    Guid EnrollmentId,
+    string SharedSecret,
+    Guid ChallengeId,
+    string OtpauthUrl);
+
+public sealed record CompleteMfaEnrollmentResponse(string Result, IReadOnlyList<string> RecoveryCodes);
+
+public sealed record RotateWorkerSecretResponse(string NewSecret);
+
 public sealed record SetInitialPasswordRequest(string Password);
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);

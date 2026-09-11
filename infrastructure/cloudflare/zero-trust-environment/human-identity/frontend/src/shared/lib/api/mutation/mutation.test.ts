@@ -63,6 +63,33 @@ describe("mutate", () => {
     const headers = new Headers(capturedInit?.headers);
     assert.equal(headers.get("Content-Type"), "application/json");
     assert.equal(headers.get("Accept"), "application/json");
+    assert.equal(capturedInit?.credentials, "include");
+  });
+
+  it("posts same-origin paths without joining the Worker base URL", async () => {
+    env.NODE_ENV = "development";
+    env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL = "https://identity.example.test";
+
+    let capturedUrl: string | undefined;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      capturedUrl = String(input);
+      return new Response(
+        JSON.stringify({
+          result: "MFA_ENROLLMENT_REQUIRED",
+          mfaEnrollmentToken: "token-1",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    await mutate<{ password: string }, unknown>({
+      path: "/activation/complete",
+      body: { password: "CorrectHorse-12" },
+      sameOrigin: true,
+      parse: (payload) => payload,
+    });
+
+    assert.equal(capturedUrl, "/activation/complete");
   });
 
   it("parses a 4xx JSON body instead of throwing", async () => {

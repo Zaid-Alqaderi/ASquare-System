@@ -10,7 +10,7 @@ export const SITE_METADATA: Metadata = {
 };
 
 export const LOGIN_METADATA: Metadata = {
-  title: "Sign in",
+  title: "Login",
 };
 
 export const FORGOT_PASSWORD_METADATA: Metadata = {

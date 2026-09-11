@@ -1,5 +1,5 @@
 export const LOGIN_MESSAGES = {
-  genericError: "Unable to sign in with the provided credentials.",
+  genericError: "Unable to login with the provided credentials.",
   accountLocked:
     "This account is temporarily locked. Contact an administrator if you need help.",
   accountInactive:

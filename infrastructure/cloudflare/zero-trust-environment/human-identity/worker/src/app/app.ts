@@ -1,5 +1,6 @@
 import express from 'express';
 import { corsMiddleware } from '../presentation/http/middleware/cors.middleware';
+import { activationRoutes } from '../presentation/http/routes/activation.routes';
 import { authRoutes } from '../presentation/http/routes/auth.routes';
 import { healthRoutes } from '../presentation/http/routes/health.routes';
 
@@ -10,6 +11,7 @@ export function createHttpApp() {
 	app.use(corsMiddleware);
 	app.use(healthRoutes);
 	app.use('/auth', authRoutes);
+	app.use('/activation', activationRoutes);
 
 	return app;
 }

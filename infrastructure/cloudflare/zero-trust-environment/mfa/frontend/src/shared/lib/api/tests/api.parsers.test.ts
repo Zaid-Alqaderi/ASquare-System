@@ -4,6 +4,7 @@ import { ApiIntegrityError } from "../errors/api.errors";
 import { parseBeginEnrollmentResponse } from "../parsers/begin-enrollment.parse";
 import { parseCompleteChallengeResponse } from "../parsers/complete-challenge.parse";
 import { parseConfirmEnrollmentResponse } from "../parsers/confirm-enrollment.parse";
+import { parseValidateEnrollmentResponse } from "../parsers/validate-enrollment.parse";
 
 describe("parseBeginEnrollmentResponse", () => {
   it("parses a READY payload", () => {
@@ -27,12 +28,12 @@ describe("parseBeginEnrollmentResponse", () => {
   it("parses an INVALID_PROOF payload", () => {
     const parsed = parseBeginEnrollmentResponse({
       result: "INVALID_PROOF",
-      message: "Sign in again.",
+      message: "Login again.",
     });
 
     assert.deepEqual(parsed, {
       result: "INVALID_PROOF",
-      message: "Sign in again.",
+      message: "Login again.",
     });
   });
 
@@ -78,6 +79,31 @@ describe("parseConfirmEnrollmentResponse", () => {
           result: "CONFIRMED",
           recoveryCodes: ["A1B2C3D4E5"],
         }),
+      (error: unknown) => error instanceof ApiIntegrityError,
+    );
+  });
+});
+
+describe("parseValidateEnrollmentResponse", () => {
+  it("parses an ENROLLMENT_VALID payload", () => {
+    const parsed = parseValidateEnrollmentResponse(
+      { result: "ENROLLMENT_VALID" },
+      200,
+    );
+
+    assert.deepEqual(parsed, { result: "ENROLLMENT_VALID" });
+  });
+
+  it("rejects ENROLLMENT_VALID when enrollmentProof is present", () => {
+    assert.throws(
+      () =>
+        parseValidateEnrollmentResponse(
+          {
+            result: "ENROLLMENT_VALID",
+            enrollmentProof: "jwt",
+          },
+          200,
+        ),
       (error: unknown) => error instanceof ApiIntegrityError,
     );
   });

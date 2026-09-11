@@ -1,4 +1,6 @@
+using A.Square.InternalSystem.Identity.Application.Employees.ListEmployees;
 using A.Square.InternalSystem.Identity.Application.Ports;
+using A.Square.InternalSystem.Identity.Domain.Activation;
 using A.Square.InternalSystem.Identity.Domain.Employees;
 using A.Square.InternalSystem.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +14,30 @@ internal sealed class EmployeeQueries(InternalSystemDbContext dbContext) : IEmpl
             employee => employee.NormalizedEmail == normalizedEmail,
             cancellationToken);
 
-    private static string Normalize(string value) => value.Trim().ToUpperInvariant();
-    private static string NormalizeEmail(string email) => Normalize(email.Split('@')[0]) + "@" + Normalize(email.Split('@')[1]);
+    public async Task<IReadOnlyList<EmployeeDirectoryItem>> ListDirectoryAsync(CancellationToken cancellationToken)
+    {
+        var employees = await dbContext.Set<Employee>()
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+        var latestSent = await dbContext.Set<EmployeeActivation>()
+            .AsNoTracking()
+            .GroupBy(activation => activation.EmployeeId)
+            .Select(group => new { EmployeeId = group.Key, SentAt = group.Max(activation => activation.CreatedAt) })
+            .ToDictionaryAsync(row => row.EmployeeId, row => row.SentAt, cancellationToken);
 
+        return employees
+            .Select(employee => new EmployeeDirectoryItem(
+                employee.Id,
+                employee.Email,
+                employee.FirstName,
+                employee.LastName,
+                employee.Status,
+                employee.DepartmentId,
+                latestSent.TryGetValue(employee.Id, out var sentAt) ? sentAt : null))
+            .OrderByDescending(item => item.LastActivationSentAt.HasValue)
+            .ThenByDescending(item => item.LastActivationSentAt)
+            .ThenBy(item => item.LastName)
+            .ThenBy(item => item.FirstName)
+            .ToList();
+    }
 }

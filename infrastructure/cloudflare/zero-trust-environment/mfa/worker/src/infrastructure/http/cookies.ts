@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import { MFA_PENDING_PROOF } from '../config/env';
+import { MFA_ENROLLMENT_PROOF_COOKIE, MFA_PENDING_PROOF } from '../config/env';
 
 export function isHttpsRequest(request: Request): boolean {
 	return request.secure || request.protocol === 'https' || request.get('x-forwarded-proto') === 'https';
@@ -27,8 +27,8 @@ export function readCookie(cookieHeader: string | undefined, name: string): stri
 	return undefined;
 }
 
-function cookieBase(secure: boolean): string[] {
-	const parts = ['HttpOnly', 'Path=/', 'SameSite=Lax'];
+function cookieBase(secure: boolean, sameSite: 'Lax' | 'Strict'): string[] {
+	const parts = ['HttpOnly', 'Path=/', `SameSite=${sameSite}`];
 	if (secure) {
 		parts.push('Secure');
 	}
@@ -36,9 +36,21 @@ function cookieBase(secure: boolean): string[] {
 }
 
 export function serializeMfaPendingCookie(token: string, maxAgeSeconds: number, secure: boolean): string {
-	return [`${MFA_PENDING_PROOF.COOKIE_NAME}=${encodeURIComponent(token)}`, ...cookieBase(secure), `Max-Age=${maxAgeSeconds}`].join('; ');
+	return [`${MFA_PENDING_PROOF.COOKIE_NAME}=${encodeURIComponent(token)}`, ...cookieBase(secure, 'Lax'), `Max-Age=${maxAgeSeconds}`].join('; ');
 }
 
 export function serializeClearedMfaPendingCookie(secure: boolean): string {
-	return [`${MFA_PENDING_PROOF.COOKIE_NAME}=`, ...cookieBase(secure), 'Max-Age=0'].join('; ');
+	return [`${MFA_PENDING_PROOF.COOKIE_NAME}=`, ...cookieBase(secure, 'Lax'), 'Max-Age=0'].join('; ');
+}
+
+export function serializeMfaEnrollmentProofCookie(token: string, secure: boolean): string {
+	return [
+		`${MFA_ENROLLMENT_PROOF_COOKIE.NAME}=${encodeURIComponent(token)}`,
+		...cookieBase(secure, 'Lax'),
+		`Max-Age=${MFA_ENROLLMENT_PROOF_COOKIE.MAX_AGE_SECONDS}`,
+	].join('; ');
+}
+
+export function serializeClearedMfaEnrollmentProofCookie(secure: boolean): string {
+	return [`${MFA_ENROLLMENT_PROOF_COOKIE.NAME}=`, ...cookieBase(secure, 'Lax'), 'Max-Age=0'].join('; ');
 }

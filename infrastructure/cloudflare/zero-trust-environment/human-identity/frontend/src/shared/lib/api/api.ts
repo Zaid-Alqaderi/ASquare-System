@@ -1,12 +1,17 @@
 import { API_PATHS } from "./api.config";
 import { mutate } from "./mutation";
-import { parseActivateAccountResponse } from "./parsers/activate-account.parse";
+import {
+  parseCompleteActivationResponse,
+  parseValidateActivationResponse,
+} from "./parsers/activate-account.parse";
 import { parseForgotPasswordResponse } from "./parsers/forgot-password.parse";
 import { parseLoginResponse } from "./parsers/login.parse";
 import { parseResetPasswordResponse } from "./parsers/reset-password.parse";
 import type {
-  ActivateAccountRequest,
-  ActivateAccountResponse,
+  CompleteActivationRequest,
+  CompleteActivationResponse,
+  ValidateActivationRequest,
+  ValidateActivationResponse,
 } from "./types/activate-account.types";
 import type {
   ForgotPasswordRequest,
@@ -45,14 +50,26 @@ export const api = {
         parse: parseResetPasswordResponse,
         ...options,
       }),
-    activateAccount: (
-      body: ActivateAccountRequest,
+    validateActivation: (
+      body: ValidateActivationRequest,
       options: RequestOptions = {},
     ) =>
-      mutate<ActivateAccountRequest, ActivateAccountResponse>({
-        path: API_PATHS.activateAccount,
+      mutate<ValidateActivationRequest, ValidateActivationResponse>({
+        path: API_PATHS.validateActivation,
         body,
-        parse: parseActivateAccountResponse,
+        parse: parseValidateActivationResponse,
+        sameOrigin: true,
+        ...options,
+      }),
+    completeActivation: (
+      body: CompleteActivationRequest,
+      options: RequestOptions = {},
+    ) =>
+      mutate<CompleteActivationRequest, CompleteActivationResponse>({
+        path: API_PATHS.completeActivation,
+        body,
+        parse: parseCompleteActivationResponse,
+        sameOrigin: true,
         ...options,
       }),
   },

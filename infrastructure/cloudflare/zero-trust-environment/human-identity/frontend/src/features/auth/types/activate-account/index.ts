@@ -1,6 +1,9 @@
 export type {
-  ActivateAccountErrorResponse,
-  ActivateAccountRequest,
-  ActivateAccountResponse,
-  ActivateAccountSuccessResponse,
+  ActivationErrorResponse,
+  CompleteActivationRequest,
+  CompleteActivationResponse,
+  CompleteActivationSuccessResponse,
+  ValidateActivationRequest,
+  ValidateActivationResponse,
+  ValidateActivationSuccessResponse,
 } from "./activate-account.types";

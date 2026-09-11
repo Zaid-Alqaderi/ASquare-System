@@ -1,5 +1,5 @@
 import { ApiIntegrityError, ApiUnavailableError } from "../errors/api.errors";
-import { joinApiUrl } from "./api-client.helpers";
+import { resolveRequestUrl } from "./api-client.helpers";
 import type { RequestOptions } from "../types/request.types";
 
 export interface JsonPostResult {
@@ -31,7 +31,7 @@ export async function SendJsonPostRequest(
 ): Promise<JsonPostResult> {
   let response: Response;
 
-  const url = joinApiUrl(path);
+  const url = resolveRequestUrl(path, options.sameOrigin);
 
   try {
     response = await fetch(url, {

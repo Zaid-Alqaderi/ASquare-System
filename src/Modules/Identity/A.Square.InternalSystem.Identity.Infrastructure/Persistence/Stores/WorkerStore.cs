@@ -13,11 +13,20 @@ internal sealed class WorkerStore(InternalSystemDbContext dbContext) : IWorkerSt
         return Task.CompletedTask;
     }
 
-    public Task<Worker?> GetActiveBySecretHashAsync(string secretHash, CancellationToken cancellationToken) =>
+    public Task<Worker?> GetByIdAsync(Guid workerId, CancellationToken cancellationToken) =>
+        dbContext.Set<Worker>().SingleOrDefaultAsync(worker => worker.Id == workerId, cancellationToken);
+
+    public Task<Worker?> GetActiveBySecretHashAsync(
+        string secretHash,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
         dbContext.Set<Worker>().SingleOrDefaultAsync(
-            worker => worker.SecretHash == secretHash
-                && worker.Status == WorkerStatus.Active
-                && worker.DisabledAt == null,
+            worker => worker.Status == WorkerStatus.Active
+                && worker.DisabledAt == null
+                && (worker.SecretHash == secretHash
+                    || (worker.PreviousSecretHash == secretHash
+                        && worker.PreviousSecretExpiresAt != null
+                        && worker.PreviousSecretExpiresAt > now)),
             cancellationToken);
 
     public Task<Worker?> GetByNameAsync(string name, CancellationToken cancellationToken) =>

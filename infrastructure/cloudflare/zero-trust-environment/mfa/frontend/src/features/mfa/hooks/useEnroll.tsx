@@ -1,12 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { useSearchParams } from "next/navigation";
+import { ENROLLMENT_ROUTE, HUMAN_IDENTITY_LOGIN_URL } from "@/features/mfa/config";
 import { ENROLL_MESSAGES } from "@/features/mfa/content/enroll.content";
-import { readProofParam } from "@/features/mfa/helpers/proof.helpers";
-import { beginEnrollment, confirmEnrollment } from "@/features/mfa/services";
+import {
+  completeEnrollment,
+  setupEnrollment,
+  validateEnrollment,
+} from "@/features/mfa/services";
 import {
   recoverySavedSchema,
   totpSchema,
@@ -15,18 +19,15 @@ import {
 } from "@/features/mfa/validation";
 
 export type EnrollStep = "loading" | "setup" | "confirm" | "recovery" | "complete";
+type EnrollView = "validating" | "invalid" | "enrollment";
 
-const useEnroll = () => {
-  const searchParams = useSearchParams();
-  const proof = useMemo(
-    () => readProofParam(searchParams.get("proof")),
-    [searchParams],
-  );
-  const [step, setStep] = useState<EnrollStep>(proof ? "loading" : "setup");
+const useEnroll = (token?: string) => {
+  const router = useRouter();
+  const [view, setView] = useState<EnrollView>(token ? "validating" : "enrollment");
+  const [step, setStep] = useState<EnrollStep>("loading");
   const [setupError, setSetupError] = useState<string | null>(null);
   const [sharedSecret, setSharedSecret] = useState("");
   const [otpauthUrl, setOtpauthUrl] = useState("");
-  const [challengeId, setChallengeId] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
 
   const confirmForm = useForm<TotpFormValues>({
@@ -40,13 +41,43 @@ const useEnroll = () => {
   });
 
   useEffect(() => {
-    if (!proof) {
+    if (!token) {
       return;
     }
 
     let cancelled = false;
 
-    beginEnrollment({ proof }).then((response) => {
+    void (async () => {
+      const response = await validateEnrollment({ token });
+      if (cancelled) {
+        return;
+      }
+
+      if (response.result === "ENROLLMENT_VALID") {
+        setView("enrollment");
+        setStep("loading");
+        router.replace(ENROLLMENT_ROUTE);
+        router.refresh();
+        return;
+      }
+
+      setView("invalid");
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router, token]);
+
+  useEffect(() => {
+    if (token || view !== "enrollment") {
+      return;
+    }
+
+    let cancelled = false;
+
+    void (async () => {
+      const response = await setupEnrollment();
       if (cancelled) {
         return;
       }
@@ -54,7 +85,6 @@ const useEnroll = () => {
       if (response.result === "READY") {
         setSharedSecret(response.sharedSecret);
         setOtpauthUrl(response.otpauthUrl);
-        setChallengeId(response.challengeId);
         setSetupError(null);
         setStep("setup");
         return;
@@ -62,12 +92,12 @@ const useEnroll = () => {
 
       setSetupError(response.message || ENROLL_MESSAGES.genericError);
       setStep("setup");
-    });
+    })();
 
     return () => {
       cancelled = true;
     };
-  }, [proof]);
+  }, [token, view]);
 
   const continueToConfirm = useCallback(() => {
     confirmForm.clearErrors();
@@ -76,20 +106,20 @@ const useEnroll = () => {
 
   const onConfirm = useCallback(
     async (values: TotpFormValues) => {
-      if (!proof) {
-        return;
-      }
-
       confirmForm.clearErrors("root");
-      const response = await confirmEnrollment({
-        proof,
-        challengeId,
-        code: values.code,
-      });
+      const response = await completeEnrollment(values.code);
 
       if (response.result === "CONFIRMED") {
         setRecoveryCodes(response.recoveryCodes);
         setStep("recovery");
+        return;
+      }
+
+      if (
+        response.result === "INVALID_PROOF" ||
+        response.result === "ENROLLMENT_PROOF_MISSING"
+      ) {
+        setView("invalid");
         return;
       }
 
@@ -98,15 +128,15 @@ const useEnroll = () => {
       });
       confirmForm.setValue("code", "");
     },
-    [challengeId, confirmForm, proof],
+    [confirmForm],
   );
 
   const onFinish = useCallback(() => {
-    setStep("complete");
+    window.location.assign(HUMAN_IDENTITY_LOGIN_URL);
   }, []);
 
   return {
-    proof,
+    view,
     step,
     setupError,
     sharedSecret,

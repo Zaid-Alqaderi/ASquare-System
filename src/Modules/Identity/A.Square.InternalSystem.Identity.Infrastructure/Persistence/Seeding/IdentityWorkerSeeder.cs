@@ -1,3 +1,4 @@
+using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Workers;
 using A.Square.InternalSystem.Persistence;
@@ -11,7 +12,9 @@ public sealed class IdentityWorkerSeeder(
     TimeProvider timeProvider)
 {
     public static readonly Guid IdentityWorkerId = Guid.Parse("40000000-0000-0000-0000-000000000010");
-    public const string IdentityWorkerName = "identity-worker";
+    public static readonly Guid MfaWorkerId = Guid.Parse("40000000-0000-0000-0000-000000000011");
+    public const string IdentityWorkerName = IdentityWorkers.HumanIdentity;
+    public const string MfaWorkerName = IdentityWorkers.Mfa;
     public const string NameConfigurationKey = "WORKER_NAME";
     public const string SecretConfigurationKey = "WORKER_SECRET_KEY";
 
@@ -29,20 +32,34 @@ public sealed class IdentityWorkerSeeder(
         }
 
         var trimmedName = name.Trim();
-        if (await dbContext.Set<Worker>().AnyAsync(worker => worker.Name == trimmedName, cancellationToken))
+        var hash = secretHasher.Hash(secret);
+        var now = timeProvider.GetUtcNow();
+        var existing = await dbContext.Set<Worker>()
+            .SingleOrDefaultAsync(worker => worker.Name == trimmedName, cancellationToken);
+        if (existing is not null)
         {
+            if (existing.SecretHash == hash
+                && existing.PreviousSecretHash is null
+                && existing.PreviousSecretExpiresAt is null)
+            {
+                return;
+            }
+
+            existing.SecretHash = hash;
+            existing.PreviousSecretHash = null;
+            existing.PreviousSecretExpiresAt = null;
+            existing.UpdatedAt = now;
+            await dbContext.SaveChangesAsync(cancellationToken);
             return;
         }
 
-        var now = timeProvider.GetUtcNow();
-        var id = string.Equals(trimmedName, IdentityWorkerName, StringComparison.Ordinal)
-            ? IdentityWorkerId
-            : Guid.NewGuid();
-        dbContext.Set<Worker>().Add(IdentityWorkerFactory.CreateActive(
-            trimmedName,
-            secretHasher.Hash(secret),
-            now,
-            id));
+        var id = trimmedName switch
+        {
+            IdentityWorkerName => IdentityWorkerId,
+            MfaWorkerName => MfaWorkerId,
+            _ => Guid.NewGuid(),
+        };
+        dbContext.Set<Worker>().Add(IdentityWorkerFactory.CreateActive(trimmedName, hash, now, id));
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 }

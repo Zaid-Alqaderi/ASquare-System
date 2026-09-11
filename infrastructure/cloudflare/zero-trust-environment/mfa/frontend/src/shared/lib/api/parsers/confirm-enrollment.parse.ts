@@ -10,6 +10,7 @@ import type { ConfirmEnrollmentResponse } from "../types/confirm-enrollment.type
 const CONFIRM_ENROLLMENT_ERROR_RESULTS = [
   "INVALID_CODE",
   "INVALID_PROOF",
+  "ENROLLMENT_PROOF_MISSING",
   "VALIDATION_ERROR",
   "SERVER_ERROR",
 ] as const;

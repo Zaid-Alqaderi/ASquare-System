@@ -21,13 +21,24 @@ public sealed class CreateEmployeeHandler(
         CreateEmployeeCommand command,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(command.Email) ||
-            string.IsNullOrWhiteSpace(command.FirstName) ||
-            string.IsNullOrWhiteSpace(command.LastName))
+        if (!IdentityEmail.IsWorkEmail(command.Email)
+            || !IdentityPersonName.IsValid(command.FirstName)
+            || !IdentityPersonName.IsValid(command.LastName))
+        {
+            var message = !IdentityEmail.IsWorkEmail(command.Email)
+                ? IdentityEmail.InvalidWorkEmailMessage
+                : IdentityPersonName.FailureMessage;
+            return IdentityResult<CreateEmployeeResult>.Failure(IdentityErrorCodes.InvalidRequest, message);
+        }
+
+        var departmentId = command.DepartmentId is null || command.DepartmentId == Guid.Empty
+            ? null
+            : command.DepartmentId;
+        if (!IdentityKnownDepartments.IsAllowed(departmentId))
         {
             return IdentityResult<CreateEmployeeResult>.Failure(
                 IdentityErrorCodes.InvalidRequest,
-                "Email, first name and last name are required.");
+                IdentityKnownDepartments.InvalidDepartmentMessage);
         }
 
         var normalizedEmail = IdentityEmail.Normalize(command.Email);
@@ -47,7 +58,7 @@ public sealed class CreateEmployeeHandler(
             FirstName = command.FirstName.Trim(),
             LastName = command.LastName.Trim(),
             Status = EmployeeStatus.Pending,
-            DepartmentId = command.DepartmentId,
+            DepartmentId = departmentId,
             AuthenticationVersion = 1,
             CreatedAt = now,
             UpdatedAt = now,

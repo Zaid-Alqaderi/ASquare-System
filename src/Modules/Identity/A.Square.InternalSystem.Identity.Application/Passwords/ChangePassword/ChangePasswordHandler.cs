@@ -21,9 +21,9 @@ public sealed class ChangePasswordHandler(
         ChangePasswordCommand command,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(command.NewPassword) || command.NewPassword.Length < 12)
+        if (!IdentityPasswordRules.IsValid(command.NewPassword))
         {
-            return IdentityResult.Failure(IdentityErrorCodes.InvalidRequest, "Password must be at least 12 characters.");
+            return IdentityResult.Failure(IdentityErrorCodes.InvalidRequest, IdentityPasswordRules.FailureMessage);
         }
 
         var employee = await employees.GetByIdAsync(command.EmployeeId, cancellationToken);

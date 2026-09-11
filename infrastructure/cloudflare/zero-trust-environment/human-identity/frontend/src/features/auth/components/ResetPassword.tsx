@@ -30,9 +30,9 @@ export function ResetPassword() {
     [searchParams],
   );
 
-  const [tokenState, setTokenState] = useState<
-    "ready" | "expired" | "invalid"
-  >(token ? "ready" : "invalid");
+  const [tokenState, setTokenState] = useState<"ready" | "expired" | "invalid">(
+    token ? "ready" : "invalid",
+  );
   const [isSuccess, setIsSuccess] = useState(false);
 
   const {
@@ -94,12 +94,12 @@ export function ResetPassword() {
   if (isSuccess) {
     return (
       <AuthCard title="Password updated">
-        <FormSuccess
-          title="Success"
-          message={RESET_PASSWORD_MESSAGES.success}
-        >
-          <Link className="inline-flex w-full min-h-11 cursor-pointer items-center justify-center rounded-lg border-0 bg-asquare-primary px-4 py-3 font-semibold text-on-primary no-underline transition-colors duration-200 hover:bg-asquare-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40 disabled:cursor-not-allowed disabled:opacity-70" href={LOGIN_ROUTE}>
-            Continue to sign in
+        <FormSuccess title="Success" message={RESET_PASSWORD_MESSAGES.success}>
+          <Link
+            className="inline-flex w-full min-h-11 cursor-pointer items-center justify-center rounded-lg border-0 bg-asquare-primary px-4 py-3 font-semibold text-on-primary no-underline transition-colors duration-200 hover:bg-asquare-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40 disabled:cursor-not-allowed disabled:opacity-70"
+            href={LOGIN_ROUTE}
+          >
+            Continue to login
           </Link>
         </FormSuccess>
       </AuthCard>
@@ -113,7 +113,10 @@ export function ResetPassword() {
         description="This reset link cannot be used."
         footer={
           <p>
-            <Link className="w-fit font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40" href={FORGOT_PASSWORD_ROUTE}>
+            <Link
+              className="w-fit font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40"
+              href={FORGOT_PASSWORD_ROUTE}
+            >
               Request a new reset link
             </Link>
           </p>
@@ -136,8 +139,11 @@ export function ResetPassword() {
       description="Choose a new password for your A Square account."
       footer={
         <p>
-          <Link className="w-fit font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40" href={LOGIN_ROUTE}>
-            Back to sign in
+          <Link
+            className="w-fit font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40"
+            href={LOGIN_ROUTE}
+          >
+            Back to login
           </Link>
         </p>
       }
@@ -167,10 +173,7 @@ export function ResetPassword() {
           {...register("confirmPassword")}
         />
 
-        <SubmitButton
-          loading={isSubmitting}
-          loadingLabel="Updating password…"
-        >
+        <SubmitButton loading={isSubmitting} loadingLabel="Updating password…">
           Update password
         </SubmitButton>
       </form>

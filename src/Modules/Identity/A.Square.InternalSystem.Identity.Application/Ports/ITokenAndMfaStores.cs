@@ -7,8 +7,19 @@ namespace A.Square.InternalSystem.Identity.Application.Ports;
 public interface IEmployeeActivationStore
 {
     Task AddAsync(EmployeeActivation activation, CancellationToken cancellationToken);
+    Task<EmployeeActivation?> GetByIdAsync(Guid activationId, CancellationToken cancellationToken);
     Task<EmployeeActivation?> GetActiveByTokenHashAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken);
     Task InvalidateOutstandingAsync(Guid employeeId, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<DateTimeOffset?> GetLatestCreatedAtAsync(Guid employeeId, CancellationToken cancellationToken);
+    Task<int> ConsumeIfActiveAsync(Guid activationId, DateTimeOffset now, CancellationToken cancellationToken);
+}
+
+public interface IMfaEnrollmentTokenStore
+{
+    Task AddAsync(MfaEnrollmentToken token, CancellationToken cancellationToken);
+    Task<MfaEnrollmentToken?> GetActiveByTokenHashAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken);
+    Task InvalidateOutstandingAsync(Guid employeeId, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<int> ConsumeOutstandingIfActiveAsync(Guid employeeId, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 public interface IPasswordResetTokenStore
@@ -26,6 +37,15 @@ public interface IMfaStore
     Task<MfaMethod?> GetVerifiedMethodAsync(Guid employeeId, CancellationToken cancellationToken);
     Task AddChallengeAsync(MfaChallenge challenge, CancellationToken cancellationToken);
     Task<MfaChallenge?> GetChallengeByIdAsync(Guid challengeId, CancellationToken cancellationToken);
+    Task<MfaChallenge?> GetActiveEnrollmentChallengeByEmployeeIdAsync(
+        Guid employeeId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
+    Task<int> CompleteOtherOutstandingEnrollmentChallengesAsync(
+        Guid employeeId,
+        Guid keepChallengeId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
     Task AddRecoveryCodesAsync(IReadOnlyList<RecoveryCode> codes, CancellationToken cancellationToken);
     Task<IReadOnlyList<RecoveryCode>> ListUnusedRecoveryCodesAsync(Guid employeeId, CancellationToken cancellationToken);
     Task DisableMethodsAsync(Guid employeeId, DateTimeOffset now, CancellationToken cancellationToken);

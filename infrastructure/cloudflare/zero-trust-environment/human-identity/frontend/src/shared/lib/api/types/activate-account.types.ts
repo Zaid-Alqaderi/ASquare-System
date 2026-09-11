@@ -1,24 +1,35 @@
-export interface ActivateAccountRequest {
+export interface ValidateActivationRequest {
   token: string;
+}
+
+export interface ValidateActivationSuccessResponse {
+  result: "ACTIVATION_VALID";
+  email: string;
+}
+
+export interface CompleteActivationRequest {
   password: string;
 }
 
-export interface ActivateAccountSuccessResponse {
-  result: "SUCCESS";
-  enrollmentProof: string;
-  message: string;
+export interface CompleteActivationSuccessResponse {
+  result: "MFA_ENROLLMENT_REQUIRED";
+  mfaEnrollmentToken: string;
 }
 
-export interface ActivateAccountErrorResponse {
+export interface ActivationErrorResponse {
   result:
-    | "TOKEN_EXPIRED"
-    | "TOKEN_INVALID"
+    | "INVALID_ACTIVATION"
+    | "ACTIVATION_PROOF_MISSING"
     | "VALIDATION_ERROR"
     | "NETWORK_ERROR"
     | "SERVER_ERROR";
   message: string;
 }
 
-export type ActivateAccountResponse =
-  | ActivateAccountSuccessResponse
-  | ActivateAccountErrorResponse;
+export type ValidateActivationResponse =
+  | ValidateActivationSuccessResponse
+  | ActivationErrorResponse;
+
+export type CompleteActivationResponse =
+  | CompleteActivationSuccessResponse
+  | ActivationErrorResponse;

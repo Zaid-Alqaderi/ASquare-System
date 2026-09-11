@@ -50,3 +50,16 @@ export const joinApiUrl = (path: string) => {
 
   return new URL(url, `${getApiBaseUrl()}/`);
 };
+
+export const resolveRequestUrl = (path: string, sameOrigin = false) => {
+  if (!sameOrigin) {
+    return joinApiUrl(path);
+  }
+
+  const url = path?.replace(/\/$/, "");
+  if (!url || !url.startsWith("/")) {
+    throw new ApiUnavailableError();
+  }
+
+  return url;
+};

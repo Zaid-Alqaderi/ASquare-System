@@ -12,6 +12,15 @@ export interface ResetPasswordRequest {
 	newPassword: string;
 }
 
+export interface ValidateActivationRequest {
+	token: string;
+}
+
+export interface CompleteActivationRequest {
+	activationProof: string;
+	password: string;
+}
+
 export interface VerifyCredentialsSuccessBody {
 	mfaPendingProof: string;
 }

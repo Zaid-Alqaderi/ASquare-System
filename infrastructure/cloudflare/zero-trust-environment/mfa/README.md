@@ -25,3 +25,5 @@ Local origins:
 - Human Identity frontend: `http://localhost:3000`
 - MFA Worker public origin: `http://localhost:8788`
 - MFA Next.js private upstream: `http://localhost:3001`
+
+Activation enrollment uses `POST /enrollment/validate|setup|complete` on the MFA Worker. Set `BACKEND_BASE_URL` and a **distinct** `WORKER_SECRET_KEY` for `WORKER_NAME=mfa-worker`. Do not reuse the Human Identity worker secret.

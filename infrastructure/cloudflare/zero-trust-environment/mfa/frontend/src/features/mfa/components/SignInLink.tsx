@@ -5,7 +5,7 @@ interface SignInLinkProps {
   children?: ReactNode;
 }
 
-export function SignInLink({ children = "Back to sign in" }: SignInLinkProps) {
+export function SignInLink({ children = "Back to login" }: SignInLinkProps) {
   return (
     <a
       className="w-fit font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40"

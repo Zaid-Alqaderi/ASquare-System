@@ -55,6 +55,11 @@ internal sealed class EmployeeActivationStore(InternalSystemDbContext dbContext)
         return Task.CompletedTask;
     }
 
+    public Task<EmployeeActivation?> GetByIdAsync(Guid activationId, CancellationToken cancellationToken) =>
+        dbContext.Set<EmployeeActivation>().SingleOrDefaultAsync(
+            activation => activation.Id == activationId,
+            cancellationToken);
+
     public Task<EmployeeActivation?> GetActiveByTokenHashAsync(
         string tokenHash,
         DateTimeOffset now,
@@ -75,6 +80,63 @@ internal sealed class EmployeeActivationStore(InternalSystemDbContext dbContext)
             activation.ConsumedAt = now;
         }
     }
+
+    public Task<DateTimeOffset?> GetLatestCreatedAtAsync(Guid employeeId, CancellationToken cancellationToken) =>
+        dbContext.Set<EmployeeActivation>()
+            .Where(activation => activation.EmployeeId == employeeId)
+            .Select(activation => (DateTimeOffset?)activation.CreatedAt)
+            .MaxAsync(cancellationToken);
+
+    public Task<int> ConsumeIfActiveAsync(Guid activationId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        dbContext.Set<EmployeeActivation>()
+            .Where(activation =>
+                activation.Id == activationId
+                && activation.ConsumedAt == null
+                && activation.ExpiresAt > now)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(activation => activation.ConsumedAt, now),
+                cancellationToken);
+}
+
+internal sealed class MfaEnrollmentTokenStore(InternalSystemDbContext dbContext) : IMfaEnrollmentTokenStore
+{
+    public Task AddAsync(MfaEnrollmentToken token, CancellationToken cancellationToken)
+    {
+        dbContext.Set<MfaEnrollmentToken>().Add(token);
+        return Task.CompletedTask;
+    }
+
+    public Task<MfaEnrollmentToken?> GetActiveByTokenHashAsync(
+        string tokenHash,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        dbContext.Set<MfaEnrollmentToken>().SingleOrDefaultAsync(
+            token => token.TokenHash == tokenHash && token.ConsumedAt == null && token.ExpiresAt > now,
+            cancellationToken);
+
+    public async Task InvalidateOutstandingAsync(Guid employeeId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var outstanding = await dbContext.Set<MfaEnrollmentToken>()
+            .Where(token => token.EmployeeId == employeeId && token.ConsumedAt == null)
+            .ToListAsync(cancellationToken);
+        foreach (var token in outstanding)
+        {
+            token.ConsumedAt = now;
+        }
+    }
+
+    public Task<int> ConsumeOutstandingIfActiveAsync(
+        Guid employeeId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        dbContext.Set<MfaEnrollmentToken>()
+            .Where(token =>
+                token.EmployeeId == employeeId
+                && token.ConsumedAt == null
+                && token.ExpiresAt > now)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(token => token.ConsumedAt, now),
+                cancellationToken);
 }
 
 internal sealed class PasswordResetTokenStore(InternalSystemDbContext dbContext) : IPasswordResetTokenStore
@@ -135,6 +197,35 @@ internal sealed class MfaStore(InternalSystemDbContext dbContext) : IMfaStore
 
     public Task<MfaChallenge?> GetChallengeByIdAsync(Guid challengeId, CancellationToken cancellationToken) =>
         dbContext.Set<MfaChallenge>().SingleOrDefaultAsync(challenge => challenge.Id == challengeId, cancellationToken);
+
+    public Task<MfaChallenge?> GetActiveEnrollmentChallengeByEmployeeIdAsync(
+        Guid employeeId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        dbContext.Set<MfaChallenge>()
+            .Where(challenge =>
+                challenge.EmployeeId == employeeId
+                && challenge.Purpose == MfaChallengePurpose.Enrollment
+                && challenge.CompletedAt == null
+                && challenge.ExpiresAt > now
+                && challenge.EnrollmentId != null)
+            .OrderByDescending(challenge => challenge.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<int> CompleteOtherOutstandingEnrollmentChallengesAsync(
+        Guid employeeId,
+        Guid keepChallengeId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        dbContext.Set<MfaChallenge>()
+            .Where(challenge =>
+                challenge.EmployeeId == employeeId
+                && challenge.Id != keepChallengeId
+                && challenge.Purpose == MfaChallengePurpose.Enrollment
+                && challenge.CompletedAt == null)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(challenge => challenge.CompletedAt, now),
+                cancellationToken);
 
     public Task AddRecoveryCodesAsync(IReadOnlyList<RecoveryCode> codes, CancellationToken cancellationToken)
     {

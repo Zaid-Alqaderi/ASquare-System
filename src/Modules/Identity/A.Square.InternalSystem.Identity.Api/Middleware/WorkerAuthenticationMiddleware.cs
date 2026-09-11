@@ -2,15 +2,33 @@ using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Workers.AuthenticateWorker;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Hosting;
 
 namespace A.Square.InternalSystem.Identity.Api;
 
-public sealed class WorkerAuthenticationMiddleware(RequestDelegate next)
+public sealed class WorkerAuthenticationMiddleware(RequestDelegate next, IHostEnvironment environment)
 {
     public async Task InvokeAsync(HttpContext context, IAuthenticateWorker authenticateWorker)
     {
-        if (context.Request.Path.StartsWithSegments("/health")
-            || !context.Request.Path.StartsWithSegments("/internal-api"))
+        if (context.Request.Path.StartsWithSegments("/health"))
+        {
+            await next(context);
+            return;
+        }
+
+        if (context.Request.Path.StartsWithSegments("/api/v1"))
+        {
+            if (environment.IsDevelopment() && IsDevelopmentOnboardingPath(context.Request.Path))
+            {
+                await next(context);
+                return;
+            }
+
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        if (!context.Request.Path.StartsWithSegments("/internal-api"))
         {
             await next(context);
             return;
@@ -31,6 +49,12 @@ public sealed class WorkerAuthenticationMiddleware(RequestDelegate next)
 
         context.Items[WorkerAuthenticationItems.WorkerId] = result.Value.WorkerId;
         context.Items[WorkerAuthenticationItems.WorkerName] = result.Value.Name;
+        if (!WorkerRouteAccess.IsAllowed(result.Value.Name, context.Request.Path))
+        {
+            await WriteForbiddenAsync(context);
+            return;
+        }
+
         await next(context);
     }
 
@@ -46,6 +70,21 @@ public sealed class WorkerAuthenticationMiddleware(RequestDelegate next)
 
         token = header[prefix.Length..].Trim();
         return token.Length > 0;
+    }
+
+    private static bool IsDevelopmentOnboardingPath(PathString path) =>
+        path.StartsWithSegments("/api/v1/employees")
+        || path.StartsWithSegments("/api/v1/activation");
+
+    private static Task WriteForbiddenAsync(HttpContext context)
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return context.Response.WriteAsJsonAsync(new ProblemDetails
+        {
+            Status = StatusCodes.Status403Forbidden,
+            Title = IdentityErrorCodes.Forbidden,
+            Detail = "This worker is not authorized for this operation.",
+        });
     }
 
     private static Task WriteUnauthorizedAsync(HttpContext context)

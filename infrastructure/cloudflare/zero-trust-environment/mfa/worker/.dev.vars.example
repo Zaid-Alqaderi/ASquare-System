@@ -2,6 +2,7 @@ HUMAN_IDENTITY_FRONTEND_ORIGIN=http://localhost:3000
 HUMAN_IDENTITY_LOGIN_URL=http://localhost:3000/login
 MFA_FRONTEND_ORIGIN=http://localhost:3001
 BACKEND_BASE_URL=http://127.0.0.1:8080
+WORKER_NAME=mfa-worker
 WORKER_SECRET_KEY=
 # PEM from keys/mfa-pending-proof-public.pem. Do not use the private key.
 MFA_PENDING_PUBLIC_KEY=

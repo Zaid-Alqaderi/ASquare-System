@@ -52,8 +52,11 @@ export function ForgotPassword() {
       description="Enter your work email. We will send reset instructions if an account exists."
       footer={
         <p>
-          <Link className="w-fit font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40" href={LOGIN_ROUTE}>
-            Back to sign in
+          <Link
+            className="w-fit font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40"
+            href={LOGIN_ROUTE}
+          >
+            Back to login
           </Link>
         </p>
       }
@@ -63,12 +66,19 @@ export function ForgotPassword() {
           title="Check your email"
           message={FORGOT_PASSWORD_MESSAGES.success}
         >
-          <Link className="w-fit font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40" href={LOGIN_ROUTE}>
-            Return to sign in
+          <Link
+            className="w-fit font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40"
+            href={LOGIN_ROUTE}
+          >
+            Return to login
           </Link>
         </FormSuccess>
       ) : (
-        <form className="grid gap-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form
+          className="grid gap-5"
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+        >
           <FormError message={errors.root?.message} />
 
           <FormField
@@ -84,10 +94,7 @@ export function ForgotPassword() {
             {...register("email")}
           />
 
-          <SubmitButton
-            loading={isSubmitting}
-            loadingLabel="Sending…"
-          >
+          <SubmitButton loading={isSubmitting} loadingLabel="Sending…">
             Send reset instructions
           </SubmitButton>
         </form>

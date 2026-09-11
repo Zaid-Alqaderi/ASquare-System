@@ -17,9 +17,8 @@ export const MOCK_SHARED_SECRET = "JBSWY3DPEHPK3PXP";
 export const MOCK_ENROLLMENT_ID = "00000000-0000-4000-8000-000000000001";
 export const MOCK_CHALLENGE_ID = "00000000-0000-4000-8000-000000000002";
 export const MOCK_INVALID_PROOF_MESSAGE =
-  "This verification session is no longer valid. Sign in again to continue.";
-export const MOCK_INVALID_CODE_MESSAGE =
-  "That code is incorrect. Try again.";
+  "This verification session is no longer valid. Login again to continue.";
+export const MOCK_INVALID_CODE_MESSAGE = "That code is incorrect. Try again.";
 export const MOCK_RECOVERY_CODES = [
   "A1B2C3D4E5",
   "F6G7H8I9J0",

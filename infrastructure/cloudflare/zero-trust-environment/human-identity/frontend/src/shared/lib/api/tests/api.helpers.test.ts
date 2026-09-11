@@ -3,6 +3,7 @@ import { afterEach, describe, it } from "node:test";
 import {
   getApiBaseUrl,
   joinApiUrl,
+  resolveRequestUrl,
 } from "../client/api-client.helpers";
 import { ApiConfigurationError } from "../errors/api.errors";
 
@@ -90,5 +91,27 @@ describe("joinApiUrl", () => {
 
     const url = joinApiUrl("/auth/login/");
     assert.equal(url.href, "http://localhost:8787/auth/login");
+  });
+});
+
+describe("resolveRequestUrl", () => {
+  it("returns a relative path when sameOrigin is true", () => {
+    env.NODE_ENV = "development";
+    env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL = "https://identity.example.test";
+
+    assert.equal(
+      resolveRequestUrl("/activation/complete", true),
+      "/activation/complete",
+    );
+  });
+
+  it("joins the Worker origin when sameOrigin is false", () => {
+    env.NODE_ENV = "development";
+    env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL = "https://identity.example.test";
+
+    assert.equal(
+      String(resolveRequestUrl("/activation/complete")),
+      "https://identity.example.test/activation/complete",
+    );
   });
 });

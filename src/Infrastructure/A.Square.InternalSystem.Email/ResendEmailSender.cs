@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Resend;
 
@@ -5,7 +7,9 @@ namespace A.Square.InternalSystem.Email;
 
 public sealed class ResendEmailSender(
     IResend resend,
-    IOptions<ResendOptions> options) : IEmailSender
+    IOptions<ResendOptions> options,
+    IHostEnvironment environment,
+    ILogger<ResendEmailSender> logger) : IEmailSender
 {
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
@@ -18,16 +22,32 @@ public sealed class ResendEmailSender(
         }
 
         var settings = options.Value;
+        var recipient = ResolveRecipient(message.ToEmail, settings);
         await resend.EmailSendAsync(
             new Resend.EmailMessage
             {
                 From = FormatFrom(settings),
-                To = message.ToEmail,
+                To = recipient,
                 Subject = message.Subject,
                 HtmlBody = message.HtmlBody,
                 TextBody = message.TextBody,
             },
             cancellationToken);
+    }
+
+    private string ResolveRecipient(string actualRecipient, ResendOptions settings)
+    {
+        if (!environment.IsDevelopment())
+        {
+            return actualRecipient;
+        }
+
+        var developmentRecipient = settings.DevelopmentRecipient.Trim();
+        logger.LogInformation(
+            "Development email redirect: {OriginalRecipient} -> {DevelopmentRecipient}",
+            actualRecipient,
+            developmentRecipient);
+        return developmentRecipient;
     }
 
     private static string FormatFrom(ResendOptions settings) =>

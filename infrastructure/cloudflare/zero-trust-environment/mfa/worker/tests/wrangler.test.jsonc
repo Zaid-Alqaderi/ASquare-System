@@ -9,6 +9,7 @@
 		"HUMAN_IDENTITY_LOGIN_URL": "http://localhost:3000/login",
 		"MFA_FRONTEND_ORIGIN": "http://127.0.0.1:18788",
 		"BACKEND_BASE_URL": "http://127.0.0.1:18080",
+		"WORKER_NAME": "mfa-worker",
 		"WORKER_SECRET_KEY": "test-worker-secret",
 		"MFA_PENDING_PUBLIC_KEY": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv6/UyBQBl1lGNQrkZzkQ\niqgndrfx/vfQF7LKFU8uHKKX/sI2ZHnlGrTcdjDiqEl24rxw94rEiFsomig8JY+K\nt/Yokv2NKlqf50VF2UEydw06x5hcFssLxj+OmPaZh5yYXni0dYKmmP07B4FrXGri\nD0erxyBnwg9chzPW+mbP4fFI+oK004p2w3+A3rypsbeunGhUFOC+7Ttk5gye5ku6\niX9CaSLflo4iabxE9nhX/dPWNiVDBfOWyey/1zFKnn/hq88LuJjrW6Fa/rTGZgAd\nRvY57lKT3Fmlkv+se9DNeHkHs8hzOmA9j2jvlxGyoHpNY+5sSTq6j8z7f0LOwK8l\nqwIDAQAB\n-----END PUBLIC KEY-----"
 	}

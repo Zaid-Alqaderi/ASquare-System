@@ -1,5 +1,6 @@
 import { SendJsonPostRequest } from "../client/api.client";
 import type { RequestOptions } from "../types/request.types";
+
 interface MutateOptions<TRequest, TResponse> extends RequestOptions {
   path: string;
   body: TRequest;
@@ -11,8 +12,8 @@ export async function mutate<TRequest, TResponse>({
   path,
   body,
   parse,
-  signal,
+  ...options
 }: MutateOptions<TRequest, TResponse>): Promise<TResponse> {
-  const response = await SendJsonPostRequest(path, body, { signal });
+  const response = await SendJsonPostRequest(path, body, options);
   return parse(response.body, response.status);
 }

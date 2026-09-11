@@ -13,6 +13,7 @@ export interface ConfirmEnrollmentErrorResponse {
   result:
     | "INVALID_CODE"
     | "INVALID_PROOF"
+    | "ENROLLMENT_PROOF_MISSING"
     | "VALIDATION_ERROR"
     | "NETWORK_ERROR"
     | "SERVER_ERROR";

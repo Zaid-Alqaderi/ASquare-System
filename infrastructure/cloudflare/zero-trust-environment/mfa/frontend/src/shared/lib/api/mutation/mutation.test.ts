@@ -65,6 +65,29 @@ describe("mutate", () => {
     assert.equal(headers.get("Accept"), "application/json");
   });
 
+  it("posts same-origin paths without joining the Worker base URL", async () => {
+    env.NODE_ENV = "development";
+    env.NEXT_PUBLIC_MFA_API_URL = "https://mfa.example.test";
+
+    let capturedUrl: string | undefined;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      capturedUrl = String(input);
+      return new Response(JSON.stringify({ result: "ENROLLMENT_VALID" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    await mutate<{ token: string }, unknown>({
+      path: "/enrollment/validate",
+      body: { token: "opaque-token" },
+      sameOrigin: true,
+      parse: (payload) => payload,
+    });
+
+    assert.equal(capturedUrl, "/enrollment/validate");
+  });
+
   it("parses a 4xx JSON body instead of throwing", async () => {
     env.NODE_ENV = "development";
     env.NEXT_PUBLIC_MFA_API_URL = "https://mfa.example.test";

@@ -1,6 +1,8 @@
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Activation.ActivateEmployee;
+using A.Square.InternalSystem.Identity.Application.Activation.CompleteActivation;
 using A.Square.InternalSystem.Identity.Application.Activation.CreateActivation;
+using A.Square.InternalSystem.Identity.Application.Activation.ValidateActivation;
 using A.Square.InternalSystem.Identity.Application.Authentication.Login;
 using A.Square.InternalSystem.Identity.Application.Authentication.Logout;
 using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredentials;
@@ -9,6 +11,7 @@ using A.Square.InternalSystem.Identity.Application.Authorization.GetPermissions;
 using A.Square.InternalSystem.Identity.Application.Authorization.RemoveRole;
 using A.Square.InternalSystem.Identity.Application.Employees.CreateEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.GetEmployee;
+using A.Square.InternalSystem.Identity.Application.Employees.ListEmployees;
 using A.Square.InternalSystem.Identity.Application.Employees.OffboardEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.ReactivateEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.SuspendEmployee;
@@ -20,6 +23,7 @@ using A.Square.InternalSystem.Identity.Application.Mfa.BeginEnrollment;
 using A.Square.InternalSystem.Identity.Application.Mfa.Challenge;
 using A.Square.InternalSystem.Identity.Application.Mfa.ConfirmEnrollment;
 using A.Square.InternalSystem.Identity.Application.Mfa.DisableMfa;
+using A.Square.InternalSystem.Identity.Application.Mfa.Enrollment;
 using A.Square.InternalSystem.Identity.Application.Mfa.RegenerateRecoveryCodes;
 using A.Square.InternalSystem.Identity.Application.Passwords.ChangePassword;
 using A.Square.InternalSystem.Identity.Application.Passwords.RequestPasswordReset;
@@ -31,7 +35,9 @@ using A.Square.InternalSystem.Identity.Application.Sessions.RefreshSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.RevokeAllSessions;
 using A.Square.InternalSystem.Identity.Application.Sessions.RevokeSession;
 using A.Square.InternalSystem.Identity.Application.Workers.AuthenticateWorker;
+using A.Square.InternalSystem.Identity.Application.Workers.RotateWorkerSecret;
 using A.Square.InternalSystem.Identity.Infrastructure.Mfa;
+using A.Square.InternalSystem.Identity.Infrastructure.Persistence;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Queries;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Stores;
@@ -62,6 +68,11 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddSingleton(provider => CreateMfaPendingProofService(provider));
         services.AddSingleton<IMfaPendingProofIssuer>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
         services.AddSingleton<IMfaPendingProofValidator>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
+        services.AddSingleton<ISignedProofIssuer>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
+        services.AddSingleton<ISignedProofValidator>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
+        services.AddSingleton<IActivationUrlBuilder, ActivationUrlBuilder>();
+        services.AddScoped<IActivationEmailSender, ActivationEmailSender>();
+        services.AddScoped<IIdentityTransaction, IdentityTransaction>();
 
         services.AddScoped<IdentityEmployeeSeeder>();
         services.AddScoped<IdentityWorkerSeeder>();
@@ -71,12 +82,14 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<IEmployeeCredentialStore, EmployeeCredentialStore>();
         services.AddScoped<IEmployeeSessionStore, EmployeeSessionStore>();
         services.AddScoped<IEmployeeActivationStore, EmployeeActivationStore>();
+        services.AddScoped<IMfaEnrollmentTokenStore, MfaEnrollmentTokenStore>();
         services.AddScoped<IPasswordResetTokenStore, PasswordResetTokenStore>();
         services.AddScoped<IMfaStore, MfaStore>();
         services.AddScoped<IAuthorizationStore, AuthorizationStore>();
         services.AddScoped<IMachineClientStore, MachineClientStore>();
 
         services.AddScoped<ICreateEmployee, CreateEmployeeHandler>();
+        services.AddScoped<IListEmployees, ListEmployeesHandler>();
         services.AddScoped<IGetEmployee, GetEmployeeHandler>();
         services.AddScoped<IUpdateEmployee, UpdateEmployeeHandler>();
         services.AddScoped<ISuspendEmployee, SuspendEmployeeHandler>();
@@ -86,6 +99,8 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<ILogin, LoginHandler>();
         services.AddScoped<ILogout, LogoutHandler>();
         services.AddScoped<ICreateActivation, CreateActivationHandler>();
+        services.AddScoped<IValidateActivation, ValidateActivationHandler>();
+        services.AddScoped<ICompleteActivation, CompleteActivationHandler>();
         services.AddScoped<IActivateEmployee, ActivateEmployeeHandler>();
         services.AddScoped<ISetInitialPassword, SetInitialPasswordHandler>();
         services.AddScoped<IChangePassword, ChangePasswordHandler>();
@@ -93,6 +108,9 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<IResetPassword, ResetPasswordHandler>();
         services.AddScoped<IBeginMfaEnrollment, BeginMfaEnrollmentHandler>();
         services.AddScoped<IConfirmMfaEnrollment, ConfirmMfaEnrollmentHandler>();
+        services.AddScoped<IValidateMfaEnrollmentToken, ValidateMfaEnrollmentTokenHandler>();
+        services.AddScoped<ISetupMfaEnrollment, SetupMfaEnrollmentHandler>();
+        services.AddScoped<ICompleteMfaEnrollment, CompleteMfaEnrollmentHandler>();
         services.AddScoped<ICompleteMfaChallenge, CompleteMfaChallengeHandler>();
         services.AddScoped<IDisableMfa, DisableMfaHandler>();
         services.AddScoped<IRegenerateRecoveryCodes, RegenerateRecoveryCodesHandler>();
@@ -107,6 +125,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<IRotateMachineClientCredential, RotateMachineClientCredentialHandler>();
         services.AddScoped<IRevokeMachineClientCredential, RevokeMachineClientCredentialHandler>();
         services.AddScoped<IAuthenticateWorker, AuthenticateWorkerHandler>();
+        services.AddScoped<IRotateWorkerSecret, RotateWorkerSecretHandler>();
 
         return services;
     }

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { ApiIntegrityError } from "../errors/api.errors";
 import { parseLoginResponse } from "../parsers/login.parse";
 import { parseResetPasswordResponse } from "../parsers/reset-password.parse";
-import { parseActivateAccountResponse } from "../parsers/activate-account.parse";
+import { parseCompleteActivationResponse, parseValidateActivationResponse } from "../parsers/activate-account.parse";
 import { parseForgotPasswordResponse } from "../parsers/forgot-password.parse";
 
 describe("parseLoginResponse", () => {
@@ -79,29 +79,112 @@ describe("parseResetPasswordResponse", () => {
   });
 });
 
-describe("parseActivateAccountResponse", () => {
-  it("parses a SUCCESS payload", () => {
-    const parsed = parseActivateAccountResponse(
+describe("parseValidateActivationResponse", () => {
+  it("parses an ACTIVATION_VALID payload", () => {
+    const parsed = parseValidateActivationResponse(
       {
-        result: "SUCCESS",
-        enrollmentProof: "enroll-1",
-        message: "Account activated.",
+        result: "ACTIVATION_VALID",
+        email: "employee@a-square.org",
       },
       200,
     );
 
     assert.deepEqual(parsed, {
-      result: "SUCCESS",
-      enrollmentProof: "enroll-1",
-      message: "Account activated.",
+      result: "ACTIVATION_VALID",
+      email: "employee@a-square.org",
     });
   });
 
-  it("rejects SUCCESS without an enrollment proof", () => {
+  it("parses an INVALID_ACTIVATION payload", () => {
+    const parsed = parseValidateActivationResponse(
+      {
+        result: "INVALID_ACTIVATION",
+        message: "This activation link is invalid or has expired.",
+      },
+      400,
+    );
+
+    assert.deepEqual(parsed, {
+      result: "INVALID_ACTIVATION",
+      message: "This activation link is invalid or has expired.",
+    });
+  });
+
+  it("rejects ACTIVATION_VALID when activationProof is present", () => {
     assert.throws(
       () =>
-        parseActivateAccountResponse(
-          { result: "SUCCESS", message: "Account activated." },
+        parseValidateActivationResponse(
+          {
+            result: "ACTIVATION_VALID",
+            email: "employee@a-square.org",
+            activationProof: "proof-1",
+          },
+          200,
+        ),
+      (error: unknown) => error instanceof ApiIntegrityError,
+    );
+  });
+});
+
+describe("parseCompleteActivationResponse", () => {
+  it("parses an MFA_ENROLLMENT_REQUIRED payload", () => {
+    const parsed = parseCompleteActivationResponse(
+      {
+        result: "MFA_ENROLLMENT_REQUIRED",
+        mfaEnrollmentToken: "enroll-1",
+      },
+      200,
+    );
+
+    assert.deepEqual(parsed, {
+      result: "MFA_ENROLLMENT_REQUIRED",
+      mfaEnrollmentToken: "enroll-1",
+    });
+  });
+
+  it("parses an ACTIVATION_PROOF_MISSING payload", () => {
+    const parsed = parseCompleteActivationResponse(
+      {
+        result: "ACTIVATION_PROOF_MISSING",
+        message: "This activation link is invalid or has expired.",
+      },
+      400,
+    );
+
+    assert.deepEqual(parsed, {
+      result: "ACTIVATION_PROOF_MISSING",
+      message: "This activation link is invalid or has expired.",
+    });
+  });
+
+  it("rejects MFA_ENROLLMENT_REQUIRED without a token", () => {
+    assert.throws(
+      () => parseCompleteActivationResponse({ result: "MFA_ENROLLMENT_REQUIRED" }, 200),
+      (error: unknown) => error instanceof ApiIntegrityError,
+    );
+  });
+
+  it("rejects MFA_ENROLLMENT_REQUIRED when an enrollment proof is present", () => {
+    assert.throws(
+      () =>
+        parseCompleteActivationResponse(
+          {
+            result: "MFA_ENROLLMENT_REQUIRED",
+            mfaEnrollmentToken: "enroll-1",
+            mfaEnrollmentProof: "jwt",
+          },
+          200,
+        ),
+      (error: unknown) => error instanceof ApiIntegrityError,
+    );
+    assert.throws(
+      () =>
+        parseCompleteActivationResponse(
+          {
+            result: "MFA_ENROLLMENT_REQUIRED",
+            mfaEnrollmentToken: "enroll-1",
+            enrollmentProof: "jwt",
+          },
           200,
         ),
       (error: unknown) => error instanceof ApiIntegrityError,

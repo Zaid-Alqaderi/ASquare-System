@@ -7,7 +7,12 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure.Security;
 
-internal sealed class RsaMfaPendingProofService : IMfaPendingProofIssuer, IMfaPendingProofValidator, IDisposable
+internal sealed class RsaMfaPendingProofService :
+    IMfaPendingProofIssuer,
+    IMfaPendingProofValidator,
+    ISignedProofIssuer,
+    ISignedProofValidator,
+    IDisposable
 {
     private readonly RSA _signingRsa;
     private readonly RSA? _validationRsa;
@@ -39,79 +44,71 @@ internal sealed class RsaMfaPendingProofService : IMfaPendingProofIssuer, IMfaPe
         _validationKey = new RsaSecurityKey(_validationRsa);
     }
 
-    public string Issue(Guid employeeId, DateTimeOffset now)
+    public string Issue(Guid employeeId, DateTimeOffset now) =>
+        IssueCore(employeeId, now, MfaPendingProof.Purpose, MfaPendingProof.Audience, IdentityDurations.MfaChallenge);
+
+    public string IssueEmployeeActivation(Guid employeeId, Guid activationId, DateTimeOffset now)
     {
-        if (employeeId == Guid.Empty)
+        if (activationId == Guid.Empty)
         {
-            throw new ArgumentException("Employee id is required.", nameof(employeeId));
+            throw new ArgumentException("Activation id is required.", nameof(activationId));
         }
 
-        var issuedAt = now.UtcDateTime;
-        var descriptor = new SecurityTokenDescriptor
-        {
-            Issuer = MfaPendingProof.Issuer,
-            Audience = MfaPendingProof.Audience,
-            Subject = new ClaimsIdentity(
-            [
-                new Claim(JwtRegisteredClaimNames.Sub, employeeId.ToString()),
-                new Claim(MfaPendingProof.PurposeClaim, MfaPendingProof.Purpose),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-            ]),
-            NotBefore = issuedAt,
-            IssuedAt = issuedAt,
-            Expires = issuedAt.Add(IdentityDurations.MfaChallenge),
-            SigningCredentials = new SigningCredentials(_signingKey, SecurityAlgorithms.RsaSha256),
-        };
-
-        return _handler.CreateToken(descriptor);
+        return IssueCore(
+            employeeId,
+            now,
+            IdentityProofs.EmployeeActivationPurpose,
+            IdentityProofs.EmployeeActivationAudience,
+            IdentityDurations.ActivationProof,
+            new Claim(IdentityProofs.ActivationIdClaim, activationId.ToString()));
     }
+
+    public string IssueMfaEnrollment(Guid employeeId, DateTimeOffset now) =>
+        IssueCore(
+            employeeId,
+            now,
+            IdentityProofs.MfaEnrollmentPurpose,
+            IdentityProofs.MfaEnrollmentAudience,
+            IdentityDurations.MfaEnrollment);
 
     public IdentityResult<MfaPendingProofPayload> Validate(string token, DateTimeOffset now)
     {
-        if (string.IsNullOrWhiteSpace(token))
+        var result = ValidateCore(
+            token,
+            now,
+            MfaPendingProof.Purpose,
+            MfaPendingProof.Audience,
+            requireActivationId: false,
+            "The MFA pending proof is invalid.",
+            "The MFA pending proof has expired.");
+        if (!result.Succeeded)
         {
-            return IdentityResult<MfaPendingProofPayload>.Failure(
-                IdentityErrorCodes.Unauthorized,
-                "The MFA pending proof is invalid.");
+            return IdentityResult<MfaPendingProofPayload>.Failure(result.Error!.Code, result.Error.Message);
         }
 
-        var result = _handler.ValidateTokenAsync(token, CreateValidationParameters(now)).GetAwaiter().GetResult();
-        if (!result.IsValid || result.SecurityToken is not JsonWebToken jwt)
-        {
-            var expired = result.Exception is SecurityTokenExpiredException
-                || result.Exception is SecurityTokenInvalidLifetimeException
-                || result.Exception?.InnerException is SecurityTokenExpiredException
-                || result.Exception?.InnerException is SecurityTokenInvalidLifetimeException;
-            return IdentityResult<MfaPendingProofPayload>.Failure(
-                expired ? IdentityErrorCodes.Expired : IdentityErrorCodes.Unauthorized,
-                expired ? "The MFA pending proof has expired." : "The MFA pending proof is invalid.");
-        }
-
-        if (!jwt.TryGetPayloadValue(MfaPendingProof.PurposeClaim, out string? purpose)
-            || purpose != MfaPendingProof.Purpose)
-        {
-            return IdentityResult<MfaPendingProofPayload>.Failure(
-                IdentityErrorCodes.Unauthorized,
-                "The MFA pending proof is invalid.");
-        }
-
-        if (!Guid.TryParse(jwt.Subject, out var employeeId) || employeeId == Guid.Empty)
-        {
-            return IdentityResult<MfaPendingProofPayload>.Failure(
-                IdentityErrorCodes.Unauthorized,
-                "The MFA pending proof is invalid.");
-        }
-
-        var jwtId = jwt.Id;
-        if (string.IsNullOrWhiteSpace(jwtId))
-        {
-            return IdentityResult<MfaPendingProofPayload>.Failure(
-                IdentityErrorCodes.Unauthorized,
-                "The MFA pending proof is invalid.");
-        }
-
-        return IdentityResult<MfaPendingProofPayload>.Success(new MfaPendingProofPayload(employeeId, jwtId));
+        return IdentityResult<MfaPendingProofPayload>.Success(
+            new MfaPendingProofPayload(result.Value!.EmployeeId, result.Value.JwtId));
     }
+
+    public IdentityResult<SignedProofPayload> ValidateEmployeeActivation(string token, DateTimeOffset now) =>
+        ValidateCore(
+            token,
+            now,
+            IdentityProofs.EmployeeActivationPurpose,
+            IdentityProofs.EmployeeActivationAudience,
+            requireActivationId: true,
+            "The activation proof is invalid.",
+            "The activation proof has expired.");
+
+    public IdentityResult<SignedProofPayload> ValidateMfaEnrollment(string token, DateTimeOffset now) =>
+        ValidateCore(
+            token,
+            now,
+            IdentityProofs.MfaEnrollmentPurpose,
+            IdentityProofs.MfaEnrollmentAudience,
+            requireActivationId: false,
+            "The MFA enrollment proof is invalid.",
+            "The MFA enrollment proof has expired.");
 
     public void Dispose()
     {
@@ -119,7 +116,105 @@ internal sealed class RsaMfaPendingProofService : IMfaPendingProofIssuer, IMfaPe
         _validationRsa?.Dispose();
     }
 
-    private TokenValidationParameters CreateValidationParameters(DateTimeOffset now)
+    private string IssueCore(
+        Guid employeeId,
+        DateTimeOffset now,
+        string purpose,
+        string audience,
+        TimeSpan lifetime,
+        params Claim[] extraClaims)
+    {
+        if (employeeId == Guid.Empty)
+        {
+            throw new ArgumentException("Employee id is required.", nameof(employeeId));
+        }
+
+        var issuedAt = now.UtcDateTime;
+        var claims = new List<Claim>
+        {
+            new(JwtRegisteredClaimNames.Sub, employeeId.ToString()),
+            new(MfaPendingProof.PurposeClaim, purpose),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+        };
+        claims.AddRange(extraClaims);
+
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Issuer = MfaPendingProof.Issuer,
+            Audience = audience,
+            Subject = new ClaimsIdentity(claims),
+            NotBefore = issuedAt,
+            IssuedAt = issuedAt,
+            Expires = issuedAt.Add(lifetime),
+            SigningCredentials = new SigningCredentials(_signingKey, SecurityAlgorithms.RsaSha256),
+        };
+
+        return _handler.CreateToken(descriptor);
+    }
+
+    private IdentityResult<SignedProofPayload> ValidateCore(
+        string token,
+        DateTimeOffset now,
+        string expectedPurpose,
+        string expectedAudience,
+        bool requireActivationId,
+        string invalidMessage,
+        string expiredMessage)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return IdentityResult<SignedProofPayload>.Failure(IdentityErrorCodes.Unauthorized, invalidMessage);
+        }
+
+        var result = _handler.ValidateTokenAsync(token, CreateValidationParameters(now, expectedAudience))
+            .GetAwaiter()
+            .GetResult();
+        if (!result.IsValid || result.SecurityToken is not JsonWebToken jwt)
+        {
+            var expired = result.Exception is SecurityTokenExpiredException
+                || result.Exception is SecurityTokenInvalidLifetimeException
+                || result.Exception?.InnerException is SecurityTokenExpiredException
+                || result.Exception?.InnerException is SecurityTokenInvalidLifetimeException;
+            return IdentityResult<SignedProofPayload>.Failure(
+                expired ? IdentityErrorCodes.Expired : IdentityErrorCodes.Unauthorized,
+                expired ? expiredMessage : invalidMessage);
+        }
+
+        if (!jwt.TryGetPayloadValue(MfaPendingProof.PurposeClaim, out string? purpose)
+            || purpose != expectedPurpose)
+        {
+            return IdentityResult<SignedProofPayload>.Failure(IdentityErrorCodes.Unauthorized, invalidMessage);
+        }
+
+        if (!Guid.TryParse(jwt.Subject, out var employeeId) || employeeId == Guid.Empty)
+        {
+            return IdentityResult<SignedProofPayload>.Failure(IdentityErrorCodes.Unauthorized, invalidMessage);
+        }
+
+        var jwtId = jwt.Id;
+        if (string.IsNullOrWhiteSpace(jwtId))
+        {
+            return IdentityResult<SignedProofPayload>.Failure(IdentityErrorCodes.Unauthorized, invalidMessage);
+        }
+
+        Guid? activationId = null;
+        if (requireActivationId)
+        {
+            if (!jwt.TryGetPayloadValue(IdentityProofs.ActivationIdClaim, out string? activationIdValue)
+                || !Guid.TryParse(activationIdValue, out var parsedActivationId)
+                || parsedActivationId == Guid.Empty)
+            {
+                return IdentityResult<SignedProofPayload>.Failure(IdentityErrorCodes.Unauthorized, invalidMessage);
+            }
+
+            activationId = parsedActivationId;
+        }
+
+        return IdentityResult<SignedProofPayload>.Success(
+            new SignedProofPayload(employeeId, jwtId, expectedPurpose, activationId));
+    }
+
+    private TokenValidationParameters CreateValidationParameters(DateTimeOffset now, string audience)
     {
         var utcNow = now.UtcDateTime;
         return new TokenValidationParameters
@@ -127,7 +222,7 @@ internal sealed class RsaMfaPendingProofService : IMfaPendingProofIssuer, IMfaPe
             ValidateIssuer = true,
             ValidIssuer = MfaPendingProof.Issuer,
             ValidateAudience = true,
-            ValidAudience = MfaPendingProof.Audience,
+            ValidAudience = audience,
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = _validationKey,
             ValidateLifetime = true,

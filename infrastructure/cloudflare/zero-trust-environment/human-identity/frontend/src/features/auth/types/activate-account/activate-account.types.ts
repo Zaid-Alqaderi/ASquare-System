@@ -1,6 +1,9 @@
 export type {
-  ActivateAccountErrorResponse,
-  ActivateAccountRequest,
-  ActivateAccountResponse,
-  ActivateAccountSuccessResponse,
+  ActivationErrorResponse,
+  CompleteActivationRequest,
+  CompleteActivationResponse,
+  CompleteActivationSuccessResponse,
+  ValidateActivationRequest,
+  ValidateActivationResponse,
+  ValidateActivationSuccessResponse,
 } from "@/shared/lib/api/types";

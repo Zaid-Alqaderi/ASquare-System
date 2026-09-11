@@ -22,5 +22,6 @@ export const ENROLL_MESSAGES = {
   successMessage:
     "Enrollment is complete. Session establishment will connect here when the MFA worker is ready.",
   loading: "Preparing authenticator setup…",
+  validating: "Validating enrollment link…",
   genericError: "Authenticator setup could not be completed. Try again.",
 } as const;

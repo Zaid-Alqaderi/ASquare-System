@@ -24,12 +24,7 @@ beforeEach(() => {
 	backendShouldFail = false;
 
 	globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-		const url =
-			typeof input === 'string'
-				? input
-				: input instanceof URL
-					? input.href
-					: input.url;
+		const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
 		if (url.includes(BACKEND_PATH)) {
 			if (backendShouldFail) {
@@ -88,7 +83,7 @@ describe('POST /mfa/challenges/complete', () => {
 		expect(response.status).toBe(401);
 		expect(await response.json()).toEqual({
 			result: 'INVALID_PROOF',
-			message: 'Your verification session expired. Sign in again.',
+			message: 'Your verification session expired. Login again.',
 		});
 	});
 
@@ -105,7 +100,7 @@ describe('POST /mfa/challenges/complete', () => {
 		expect(response.status).toBe(401);
 		expect(await response.json()).toEqual({
 			result: 'INVALID_PROOF',
-			message: 'Your verification session expired. Sign in again.',
+			message: 'Your verification session expired. Login again.',
 		});
 	});
 

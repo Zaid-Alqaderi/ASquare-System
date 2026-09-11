@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Employees;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
@@ -20,50 +21,107 @@ public sealed class BeginMfaEnrollmentHandler(
     IMfaStore mfa,
     ITotpProvider totp,
     IMfaSecretProtector protector,
+    IIdentityTransaction transactions,
     TimeProvider timeProvider) : IBeginMfaEnrollment
 {
-    public async Task<IdentityResult<BeginMfaEnrollmentResult>> ExecuteAsync(
+    public Task<IdentityResult<BeginMfaEnrollmentResult>> ExecuteAsync(
         BeginMfaEnrollmentCommand command,
+        CancellationToken cancellationToken) =>
+        transactions.ExecuteAsync(async ct =>
+        {
+            var employee = await employees.GetByIdForUpdateAsync(command.EmployeeId, ct);
+            if (employee is null)
+            {
+                return (false, IdentityResult<BeginMfaEnrollmentResult>.Failure(
+                    IdentityErrorCodes.NotFound,
+                    "Employee was not found."));
+            }
+
+            if (employee.Status is EmployeeStatus.Disabled or EmployeeStatus.Offboarded)
+            {
+                return (false, IdentityResult<BeginMfaEnrollmentResult>.Failure(
+                    IdentityErrorCodes.Disabled,
+                    "MFA cannot be enrolled for this account."));
+            }
+
+            var now = timeProvider.GetUtcNow();
+            var reused = await TryReuseOutstandingAsync(employee.Id, now, ct);
+            if (reused is not null)
+            {
+                await mfa.CompleteOtherOutstandingEnrollmentChallengesAsync(
+                    employee.Id,
+                    reused.ChallengeId,
+                    now,
+                    ct);
+                return (true, IdentityResult<BeginMfaEnrollmentResult>.Success(reused));
+            }
+
+            var secret = totp.CreateSecret();
+            var enrollment = new MfaEnrollment
+            {
+                Id = Guid.NewGuid(),
+                EmployeeId = employee.Id,
+                MethodType = MfaMethodType.Totp,
+                ProtectedSecret = protector.Protect(secret),
+                CreatedAt = now,
+                ExpiresAt = now.Add(IdentityDurations.MfaEnrollment),
+            };
+            var challenge = new MfaChallenge
+            {
+                Id = Guid.NewGuid(),
+                EmployeeId = employee.Id,
+                EnrollmentId = enrollment.Id,
+                Purpose = MfaChallengePurpose.Enrollment,
+                CreatedAt = now,
+                ExpiresAt = enrollment.ExpiresAt,
+            };
+
+            await mfa.AddEnrollmentAsync(enrollment, ct);
+            await mfa.AddChallengeAsync(challenge, ct);
+            await employees.SaveChangesAsync(ct);
+            await mfa.CompleteOtherOutstandingEnrollmentChallengesAsync(employee.Id, challenge.Id, now, ct);
+            return (true, IdentityResult<BeginMfaEnrollmentResult>.Success(
+                new BeginMfaEnrollmentResult(enrollment.Id, totp.FormatSecret(secret), challenge.Id)));
+        }, cancellationToken);
+
+    private async Task<BeginMfaEnrollmentResult?> TryReuseOutstandingAsync(
+        Guid employeeId,
+        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var employee = await employees.GetByIdAsync(command.EmployeeId, cancellationToken);
-        if (employee is null)
+        var challenge = await mfa.GetActiveEnrollmentChallengeByEmployeeIdAsync(
+            employeeId,
+            now,
+            cancellationToken);
+        if (challenge is null || challenge.EnrollmentId is null)
         {
-            return IdentityResult<BeginMfaEnrollmentResult>.Failure(IdentityErrorCodes.NotFound, "Employee was not found.");
+            return null;
         }
 
-        if (employee.Status is EmployeeStatus.Disabled or EmployeeStatus.Offboarded)
+        var enrollment = await mfa.GetEnrollmentByIdAsync(challenge.EnrollmentId.Value, cancellationToken);
+        if (enrollment is null || enrollment.ConfirmedAt is not null || enrollment.ExpiresAt <= now)
         {
-            return IdentityResult<BeginMfaEnrollmentResult>.Failure(
-                IdentityErrorCodes.Disabled,
-                "MFA cannot be enrolled for this account.");
+            await mfa.CompleteOtherOutstandingEnrollmentChallengesAsync(
+                employeeId,
+                Guid.Empty,
+                now,
+                cancellationToken);
+            return null;
         }
 
-        var now = timeProvider.GetUtcNow();
-        var secret = totp.CreateSecret();
-        var enrollment = new MfaEnrollment
+        try
         {
-            Id = Guid.NewGuid(),
-            EmployeeId = employee.Id,
-            MethodType = MfaMethodType.Totp,
-            ProtectedSecret = protector.Protect(secret),
-            CreatedAt = now,
-            ExpiresAt = now.Add(IdentityDurations.MfaEnrollment),
-        };
-        var challenge = new MfaChallenge
+            var secret = protector.Unprotect(enrollment.ProtectedSecret);
+            return new BeginMfaEnrollmentResult(enrollment.Id, totp.FormatSecret(secret), challenge.Id);
+        }
+        catch (Exception exception) when (exception is CryptographicException or FormatException or ArgumentException)
         {
-            Id = Guid.NewGuid(),
-            EmployeeId = employee.Id,
-            EnrollmentId = enrollment.Id,
-            Purpose = MfaChallengePurpose.Enrollment,
-            CreatedAt = now,
-            ExpiresAt = enrollment.ExpiresAt,
-        };
-
-        await mfa.AddEnrollmentAsync(enrollment, cancellationToken);
-        await mfa.AddChallengeAsync(challenge, cancellationToken);
-        await employees.SaveChangesAsync(cancellationToken);
-        return IdentityResult<BeginMfaEnrollmentResult>.Success(
-            new BeginMfaEnrollmentResult(enrollment.Id, totp.FormatSecret(secret), challenge.Id));
+            await mfa.CompleteOtherOutstandingEnrollmentChallengesAsync(
+                employeeId,
+                Guid.Empty,
+                now,
+                cancellationToken);
+            return null;
+        }
     }
 }

@@ -1,4 +1,5 @@
 import { getRequestUrl } from './internal-api.helpers';
+import { getWorkerSecret } from './worker-secret';
 import { parseJsonSafely } from '../../shared/utils/safe-json';
 
 export interface JsonPostResult {
@@ -8,10 +9,7 @@ export interface JsonPostResult {
 
 export async function SendPostJsonRequest(route: string, body: unknown): Promise<JsonPostResult> {
 	const url = getRequestUrl(route);
-	const workerSecretKey = process.env.WORKER_SECRET_KEY;
-	if (!workerSecretKey) {
-		throw new Error('WORKER_SECRET_KEY is not set');
-	}
+	const workerSecretKey = getWorkerSecret();
 
 	const response = await fetch(url, {
 		method: 'POST',

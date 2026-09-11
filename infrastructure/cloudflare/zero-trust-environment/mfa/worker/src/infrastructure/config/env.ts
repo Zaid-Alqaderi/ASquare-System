@@ -8,6 +8,11 @@ export const MFA_PENDING_PROOF = {
 	ALGORITHM: 'RS256',
 } as const;
 
+export const MFA_ENROLLMENT_PROOF_COOKIE = {
+	NAME: 'mfa_enrollment_proof',
+	MAX_AGE_SECONDS: 900,
+} as const;
+
 function readEnv(name: string, fallback: string): string {
 	const value = process.env[name]?.trim();
 	return value && value.length > 0 ? value : fallback;

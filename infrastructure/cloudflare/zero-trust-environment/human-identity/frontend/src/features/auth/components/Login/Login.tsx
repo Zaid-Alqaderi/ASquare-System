@@ -17,7 +17,7 @@ export function Login() {
 
   return (
     <AuthCard
-      title="Sign in"
+      title="Login"
       description="Authenticate with your A Square work credentials."
       footer={<LoginFooter />}
     >
@@ -60,7 +60,7 @@ export function Login() {
             loading={isSubmitting}
             loadingLabel="Signing in…"
           >
-            Sign in
+            Login
           </SubmitButton>
         </div>
       </form>

@@ -14,6 +14,8 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
 {
     public const string WorkerName = "identity-worker";
     public const string WorkerSecret = "functional-test-worker-secret-key";
+    public const string MfaWorkerName = "mfa-worker";
+    public const string MfaWorkerSecret = "functional-test-mfa-worker-secret-key";
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("a_square_internal_functional_tests")
@@ -41,6 +43,8 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
             await database.Database.MigrateAsync(cancellationToken);
             await scope.ServiceProvider.GetRequiredService<IdentityWorkerSeeder>()
                 .SeedAsync(WorkerName, WorkerSecret, cancellationToken);
+            await scope.ServiceProvider.GetRequiredService<IdentityWorkerSeeder>()
+                .SeedAsync(MfaWorkerName, MfaWorkerSecret, cancellationToken);
             await scope.ServiceProvider.GetRequiredService<IdentityEmployeeSeeder>()
                 .SeedAsync(cancellationToken);
             _identitySeeded = true;

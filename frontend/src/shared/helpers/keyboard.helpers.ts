@@ -3,7 +3,7 @@ export function isSearchShortcut(event: KeyboardEvent): boolean {
     return false;
   }
 
-  const isK = event.code === "KeyK" || event.key.toLowerCase() === "k";
+  const isK = event.code === "KeyK" || event.key?.toLowerCase() === "k";
 
   if (!isK) return false;
 

@@ -1,5 +1,5 @@
 import { ApiIntegrityError, ApiUnavailableError } from "../errors/api.errors";
-import { joinApiUrl } from "./api-client.helpers";
+import { resolveRequestUrl } from "./api-client.helpers";
 import type { RequestOptions } from "../types/request.types";
 
 export interface JsonPostResult {
@@ -33,7 +33,7 @@ export async function SendJsonPostRequest(
   let response: Response;
 
   try {
-    response = await fetch(joinApiUrl(path), {
+    response = await fetch(resolveRequestUrl(path, options.sameOrigin), {
       method: "POST",
       headers: {
         Accept: "application/json",
@@ -41,7 +41,7 @@ export async function SendJsonPostRequest(
       },
       body: JSON.stringify(body),
       signal: options.signal,
-      credentials: "omit",
+      credentials: "include",
       cache: "no-store",
     });
   } catch {
