@@ -269,7 +269,7 @@ Primary key lookup covers `employee_id`. No additional unique indexes are requir
 
 # Calendar constraints (Accepted / owner-ratified; implemented)
 
-Status: **Accepted / owner-ratified** with [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) and [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Exact SQL is also in D-009 Appendix A; this inventory is the named constraint/index list for the implemented Calendar schema. Meeting Details remains not started; recurrence remains deferred.
+Status: **Accepted / owner-ratified** with [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) and [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Exact SQL is also in D-009 Appendix A; this inventory is the named constraint/index list for the implemented Calendar schema. Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`); [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified**. Inventory: **5 / 5 / 1 / 1 / 1**. Recurrence remains deferred.
 
 ## Primary keys
 
@@ -834,3 +834,9 @@ Full external-email syntax beyond trim/length/lower is also application-owned.
 - PostgreSQL/persistence tests: attempted tracked deletion fails and rows remain intact.
 - FKs remain **ON DELETE RESTRICT**.
 - Migration `Down` may drop new schema objects as an explicitly invoked rollback; that is **not** an application hard-delete path.
+
+---
+
+# Meeting Details constraints (Accepted / owner-ratified)
+
+Status: **Accepted / owner-ratified** via [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`). Exact CHECK SQL (using `btrim(value, E' \t\n\r')` for the four-code-point edge-trim alphabet), PK/unique/partial-unique names, FK names, suppressed convention indexes, and application-owned rules are listed in D-010. Inventory: **5 / 5 / 1 / 1 / 1**. **Revision-history limitation (MD-16):** updating summary/notes overwrites live values; Shared Audit does not store raw text; V1 cannot reconstruct earlier summary/note versions.

@@ -1,6 +1,6 @@
 using A.Square.InternalSystem.Calendar.Domain;
-using A.Square.InternalSystem.Calendar.Persistence;
 using A.Square.InternalSystem.Domain.Abstractions;
+using A.Square.InternalSystem.MeetingDetails.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Domain;
@@ -32,6 +32,10 @@ public sealed class InternalSystemDbContext(
     public DbSet<CalendarEntry> CalendarEntries => Set<CalendarEntry>();
     public DbSet<CalendarEntryParticipant> CalendarEntryParticipants => Set<CalendarEntryParticipant>();
     public DbSet<CalendarExternalParticipant> CalendarExternalParticipants => Set<CalendarExternalParticipant>();
+    public DbSet<MeetingDetailsAggregate> MeetingDetails => Set<MeetingDetailsAggregate>();
+    public DbSet<MeetingDiscussionPoint> MeetingDiscussionPoints => Set<MeetingDiscussionPoint>();
+    public DbSet<MeetingDecision> MeetingDecisions => Set<MeetingDecision>();
+    public DbSet<MeetingActionItem> MeetingActionItems => Set<MeetingActionItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -46,7 +50,7 @@ public sealed class InternalSystemDbContext(
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Conventions.Replace<ForeignKeyIndexConvention>(
-            serviceProvider => new SuppressUnratifiedCalendarForeignKeyIndexConvention(
+            serviceProvider => new SuppressUnratifiedForeignKeyIndexConvention(
                 serviceProvider.GetRequiredService<ProviderConventionSetBuilderDependencies>()));
     }
 

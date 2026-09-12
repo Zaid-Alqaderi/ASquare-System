@@ -13,7 +13,7 @@ This root `features/` directory is a non-normative coordination index for the th
 - `src/Modules/`: ASP.NET Core production modules.
 - `tests/`: ASP.NET Core automated tests.
 
-The shared foundation supplies common architecture, persistence, identity-handoff contracts and health checks. Shared Audit, Profiles V1, and Calendar backends are **implemented**. Meeting Details and other business features remain unimplemented unless their status below says otherwise.
+The shared foundation supplies common architecture, persistence, identity-handoff contracts and health checks. Shared Audit, Profiles V1, Calendar, and Meeting Details backends are **implemented** ([D-010](../docs/internal-system/decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified**; migration `20260910165614_AddMeetingDetails`; inventory **5 / 5 / 1 / 1 / 1**). Other business features remain unimplemented unless their status below says otherwise.
 
 ## Feature index
 
@@ -29,7 +29,7 @@ The shared foundation supplies common architecture, persistence, identity-handof
 | 08 | Vendors Directory | [Open](08-vendors-directory/README.md) | Not started | Vendors | No public overlap currently identified |
 | 09 | Files Repository | [Open](09-files-repository/README.md) | Not started | Files Repository, using File-storage foundation | Public attachment reuse/adaptation remains gated if introduced |
 | 10 | Profiles | [Open](10-profiles/README.md) | **Implemented** (V1 bio/phone backend per D-008) | Profiles | No public overlap currently identified |
-| 11 | Meeting Details | [Open](11-meeting-details/README.md) | Not started | Meeting Details | No public overlap currently identified |
+| 11 | Meeting Details | [Open](11-meeting-details/README.md) | **Implemented** (backend; [D-010](../docs/internal-system/decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified**; migration `20260910165614_AddMeetingDetails`) | Meeting Details | No public overlap currently identified |
 | 12 | Employment Portal | [Open](12-employment-portal/README.md) | Not started | Employment Portal; identity operations remain Authentication integration-owned | No public overlap currently identified |
 | 13 | Chat System | [Open](13-chat-system/README.md) | Not started | Chat, using File-storage foundation for attachments | No public overlap currently identified |
 

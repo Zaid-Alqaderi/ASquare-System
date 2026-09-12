@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Persistence;
+using A.Square.InternalSystem.MeetingDetails.Persistence;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence;
@@ -92,6 +93,10 @@ public sealed partial class FoundationArchitectureTests
             graph,
             "A.Square.InternalSystem.Calendar.Persistence",
             "A.Square.InternalSystem.Calendar.Domain");
+        AssertModuleMappingReferences(
+            graph,
+            "A.Square.InternalSystem.MeetingDetails.Persistence",
+            "A.Square.InternalSystem.MeetingDetails.Domain");
     }
 
     private static void AssertModuleMappingReferences(
@@ -124,7 +129,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Equal(4, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
+        Assert.Equal(5, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
 
         var migrationsDirectory = Path.Combine(
@@ -133,9 +138,9 @@ public sealed partial class FoundationArchitectureTests
             "Infrastructure",
             "A.Square.InternalSystem.Persistence",
             "Migrations");
-        Assert.Equal(4, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
+        Assert.Equal(5, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
         Assert.Single(Directory.GetFiles(migrationsDirectory, "*ModelSnapshot.cs"));
-        Assert.Equal(4, Directory.GetFiles(migrationsDirectory, "*.cs")
+        Assert.Equal(5, Directory.GetFiles(migrationsDirectory, "*.cs")
             .Count(path =>
                 !path.EndsWith("Designer.cs", StringComparison.OrdinalIgnoreCase) &&
                 !path.EndsWith("ModelSnapshot.cs", StringComparison.OrdinalIgnoreCase)));
@@ -177,13 +182,14 @@ public sealed partial class FoundationArchitectureTests
     public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
     {
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
-        Assert.Equal(4, approved.Length);
+        Assert.Equal(5, approved.Length);
         Assert.Collection(
             approved,
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
-            contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor));
+            contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor));
         Assert.Equal(
             approved.Length,
             approved.Select(contributor => contributor.GetType().FullName).Distinct(StringComparer.Ordinal).Count());
@@ -192,13 +198,14 @@ public sealed partial class FoundationArchitectureTests
         Assert.Collection(
             approved.OrderBy(contributor => contributor.GetType().FullName, StringComparer.Ordinal),
             contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor));
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(16, productionModel.Model.GetEntityTypes().Count());
+        Assert.Equal(20, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
@@ -245,6 +252,34 @@ public sealed partial class FoundationArchitectureTests
         Assert.DoesNotContain("ix_calendar_entries_cancelled_by_employee_id", calendarIndexNames);
         Assert.DoesNotContain("ix_calendar_entry_participants_added_by_employee_id", calendarIndexNames);
         Assert.DoesNotContain("ix_calendar_entry_participants_employee_id", calendarIndexNames);
+
+        var meetingDetailsIndexNames = designContext.Model.GetEntityTypes()
+            .Where(entity => entity.GetTableName() is string table &&
+                             table.StartsWith("meeting_", StringComparison.Ordinal))
+            .SelectMany(entity => entity.GetIndexes().Select(index => index.GetDatabaseName() ?? string.Empty))
+            .Concat(
+                designContext.Model.GetEntityTypes()
+                    .Where(entity => entity.GetTableName() is string table &&
+                                     table.StartsWith("meeting_", StringComparison.Ordinal))
+                    .Select(entity => entity.FindPrimaryKey()?.GetName() ?? string.Empty))
+            .Where(name => name.Length > 0)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            new[]
+            {
+                "pk_meeting_action_items",
+                "pk_meeting_decisions",
+                "pk_meeting_details",
+                "pk_meeting_discussion_points",
+                "uq_meeting_details_calendar_entry_id",
+                "ux_meeting_action_items_active_order",
+                "ux_meeting_decisions_active_order",
+                "ux_meeting_discussion_points_active_order",
+            },
+            meetingDetailsIndexNames);
+        Assert.DoesNotContain("ix_meeting_details_recorded_by_employee_id", meetingDetailsIndexNames);
+        Assert.DoesNotContain("ix_meeting_action_items_owner_employee_id", meetingDetailsIndexNames);
     }
 
     [Fact]

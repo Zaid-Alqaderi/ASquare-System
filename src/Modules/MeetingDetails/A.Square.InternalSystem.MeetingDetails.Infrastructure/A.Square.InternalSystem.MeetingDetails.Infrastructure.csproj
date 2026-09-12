@@ -1,0 +1,10 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.MeetingDetails.Application\A.Square.InternalSystem.MeetingDetails.Application.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.MeetingDetails.Domain\A.Square.InternalSystem.MeetingDetails.Domain.csproj" />
+  </ItemGroup>
+</Project>

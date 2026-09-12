@@ -1,6 +1,7 @@
 using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Application;
+using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.SharedAudit.Domain;
 
@@ -63,6 +64,20 @@ public sealed class SharedAuditEventWriter(InternalSystemDbContext database) : I
             "active_participants",
         };
 
+    private static readonly HashSet<string> MeetingDetailsStateKeys =
+        new(StringComparer.Ordinal)
+        {
+            "calendar_entry_id",
+            "meeting_details_id",
+            "entry_type",
+            "has_summary",
+            "has_additional_notes",
+            "discussion_point_count",
+            "decision_count",
+            "action_item_count",
+            "recorded_by_employee_id",
+        };
+
     public Task AppendAsync(SharedAuditEventAppendRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -77,6 +92,10 @@ public sealed class SharedAuditEventWriter(InternalSystemDbContext database) : I
         else if (string.Equals(request.ModuleCode, CalendarAuditCodes.ModuleCode, StringComparison.Ordinal))
         {
             ValidateCalendarContract(request);
+        }
+        else if (string.Equals(request.ModuleCode, MeetingDetailsAuditCodes.ModuleCode, StringComparison.Ordinal))
+        {
+            ValidateMeetingDetailsContract(request);
         }
 
         var auditEvent = new SharedAuditEvent(
@@ -319,6 +338,153 @@ public sealed class SharedAuditEventWriter(InternalSystemDbContext database) : I
                 throw new ArgumentException(
                     $"Unsupported Calendar action code '{request.ActionCode}'.",
                     nameof(request));
+        }
+    }
+
+    private static void ValidateMeetingDetailsContract(SharedAuditEventAppendRequest request)
+    {
+        if (!string.Equals(request.ResourceType, MeetingDetailsAuditCodes.ResourceType, StringComparison.Ordinal))
+        {
+            throw new ArgumentException(
+                "Meeting Details audit events must use the MeetingDetails resource type.",
+                nameof(request));
+        }
+
+        switch (request.ActionCode)
+        {
+            case MeetingDetailsAuditCodes.MeetingDetailsCreated:
+                EnsureMeetingDetailsSucceeded(request);
+                if (request.BeforeSnapshot is not null || request.AfterSnapshot is null)
+                {
+                    throw new ArgumentException(
+                        "MeetingDetailsCreated requires null before and a non-null after snapshot.",
+                        nameof(request));
+                }
+
+                EnsureExactKeySet(request.AfterSnapshot, MeetingDetailsStateKeys, "MeetingDetailsCreated after");
+                EnsureNoChangedFields(request.AfterSnapshot, "MeetingDetailsCreated after");
+                break;
+
+            case MeetingDetailsAuditCodes.MeetingDetailsUpdated:
+                EnsureMeetingDetailsSucceeded(request);
+                if (request.BeforeSnapshot is null || request.AfterSnapshot is null)
+                {
+                    throw new ArgumentException(
+                        "MeetingDetailsUpdated requires both before and after snapshots.",
+                        nameof(request));
+                }
+
+                EnsureExactKeySet(request.BeforeSnapshot, MeetingDetailsStateKeys, "MeetingDetailsUpdated before");
+                EnsureExactKeySet(
+                    request.AfterSnapshot,
+                    MeetingDetailsStateKeys.Append("changed_fields").ToHashSet(StringComparer.Ordinal),
+                    "MeetingDetailsUpdated after");
+                EnsureValidChangedFields(request.AfterSnapshot);
+                break;
+
+            case MeetingDetailsAuditCodes.MeetingDetailsManageDenied:
+                if (!string.Equals(request.Outcome, SharedAuditOutcomes.Denied, StringComparison.Ordinal))
+                {
+                    throw new ArgumentException(
+                        "MeetingDetailsManageDenied requires Denied outcome.",
+                        nameof(request));
+                }
+
+                if (request.BeforeSnapshot is not null ||
+                    request.AfterSnapshot is not null ||
+                    request.SnapshotSchemaVersion is not null)
+                {
+                    throw new ArgumentException(
+                        "MeetingDetailsManageDenied requires null snapshots and null schema version.",
+                        nameof(request));
+                }
+
+                if (request.ResourceId is null)
+                {
+                    throw new ArgumentException(
+                        "MeetingDetailsManageDenied requires an opaque resource_id.",
+                        nameof(request));
+                }
+
+                break;
+
+            default:
+                throw new ArgumentException(
+                    $"Unsupported Meeting Details action code '{request.ActionCode}'.",
+                    nameof(request));
+        }
+    }
+
+    private static void EnsureMeetingDetailsSucceeded(SharedAuditEventAppendRequest request)
+    {
+        if (!string.Equals(request.Outcome, SharedAuditOutcomes.Succeeded, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Meeting Details success actions require Succeeded outcome.", nameof(request));
+        }
+
+        if (request.SnapshotSchemaVersion != MeetingDetailsAuditCodes.SnapshotSchemaVersion)
+        {
+            throw new ArgumentException(
+                "Meeting Details success actions require snapshot schema version 1.",
+                nameof(request));
+        }
+
+        if (request.ResourceId is null)
+        {
+            throw new ArgumentException("Meeting Details success actions require a resource_id.", nameof(request));
+        }
+    }
+
+    private static void EnsureNoChangedFields(JsonDocument snapshot, string label)
+    {
+        if (snapshot.RootElement.TryGetProperty("changed_fields", out _))
+        {
+            throw new ArgumentException($"{label} must not include changed_fields.", nameof(snapshot));
+        }
+    }
+
+    private static void EnsureValidChangedFields(JsonDocument afterSnapshot)
+    {
+        if (!afterSnapshot.RootElement.TryGetProperty("changed_fields", out var changedFields) ||
+            changedFields.ValueKind != JsonValueKind.Array)
+        {
+            throw new ArgumentException("MeetingDetailsUpdated after snapshot requires changed_fields array.");
+        }
+
+        var values = changedFields.EnumerateArray()
+            .Select(element =>
+            {
+                if (element.ValueKind != JsonValueKind.String || element.GetString() is not { } value)
+                {
+                    throw new ArgumentException("changed_fields entries must be strings.");
+                }
+
+                return value;
+            })
+            .ToArray();
+
+        if (values.Length == 0)
+        {
+            throw new ArgumentException("changed_fields must be non-empty.");
+        }
+
+        if (values.Distinct(StringComparer.Ordinal).Count() != values.Length)
+        {
+            throw new ArgumentException("changed_fields must be unique.");
+        }
+
+        var sorted = values.OrderBy(value => value, StringComparer.Ordinal).ToArray();
+        if (!values.SequenceEqual(sorted, StringComparer.Ordinal))
+        {
+            throw new ArgumentException("changed_fields must be ordinally sorted.");
+        }
+
+        foreach (var value in values)
+        {
+            if (!MeetingDetailsAuditChangedFields.Allowed.Contains(value))
+            {
+                throw new ArgumentException($"changed_fields value '{value}' is not allowed.");
+            }
         }
     }
 

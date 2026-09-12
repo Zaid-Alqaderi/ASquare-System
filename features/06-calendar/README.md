@@ -2,7 +2,7 @@
 
 **Status:** **Implemented** (backend; D-009 **Accepted / owner-ratified**)
 
-> Coordination only. Calendar behavior, RBAC and physical-model decisions remain governed by the normative documents. D-009 remains Accepted / owner-ratified. Calendar backend is implemented under `src/Modules/Calendar` with migration `20260909194410_AddCalendarEntries`. Meeting Details remains not started; recurrence remains deferred.
+> Coordination only. Calendar behavior, RBAC and physical-model decisions remain governed by the normative documents. D-009 remains Accepted / owner-ratified. Calendar backend is implemented under `src/Modules/Calendar` with migration `20260909194410_AddCalendarEntries`. Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`); recurrence remains deferred.
 
 ## Purpose
 
@@ -20,7 +20,7 @@ Coordinate the shared internal calendar and its type-derived authorization witho
 - No recurring series in version one and no user-selected visibility role.
 - Project is a `calendar_entries` type, never a `projects` table or project-management feature; no project status, budgets, members, files, tasks, progress or multiple-department association.
 - `EventDate` and `Project` cannot have Meeting Details.
-- Meeting Details remains **not started** (depends on stable Calendar contracts).
+- Meeting Details backend is **implemented** under Accepted D-010 (depends on stable Calendar contracts; migration `20260910165614_AddMeetingDetails`).
 - Migration `20260909194410_AddCalendarEntries` is **implemented**.
 
 ## Authorization summary
@@ -44,7 +44,7 @@ Calendar owns `calendar_entries` and its participant tables. Project scope is ex
 ## Dependencies and unresolved gates
 
 - Shared employment, authorization, Shared Audit and Profiles contracts are implemented.
-- D-009 is Accepted / owner-ratified; Calendar backend is **implemented**; Meeting Details remains not started; recurrence remains deferred.
+- D-009 is Accepted / owner-ratified; Calendar backend is **implemented**; Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`); recurrence remains deferred.
 - Preserve the dependency contract required by Meeting Details.
 
 ## Required completion evidence

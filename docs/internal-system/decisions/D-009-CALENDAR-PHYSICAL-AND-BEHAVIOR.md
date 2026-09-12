@@ -10,7 +10,8 @@ This record is **Accepted / owner-ratified** and governs Calendar V1 physical mo
 
 Calendar backend implementation is **complete** under Checkpoint 5: production module under `src/Modules/Calendar`, central migration `20260909194410_AddCalendarEntries`, and migration inventory **4 / 4 / 1 / 1 / 1**. D-009 status remains **Accepted / owner-ratified**.
 
-- Meeting Details and recurring series remain **deferred** from this increment (Meeting Details **not started**).
+- Recurring series remain **deferred** from the Calendar increment.
+- Meeting Details was subsequently ratified by [D-010](D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) and is **implemented** in the current branch increment under D-010 (MD-1 through MD-27). D-010 governs Meeting Details behavior; D-009’s Calendar decisions A–S remain unchanged and Meeting Details was not part of migration `20260909194410_AddCalendarEntries`.
 - Shared Audit and Profiles V1 remain **implemented**.
 - Do not weaken Profiles, Shared Audit, Organization, security, or architecture protections.
 
@@ -20,11 +21,11 @@ Calendar V1 supports exactly five `entry_type` values:
 
 | `entry_type` | Role |
 |---|---|
-| `DepartmentMeeting` | Department-scoped meeting; eligible Meeting Details parent (Meeting Details deferred) |
+| `DepartmentMeeting` | Department-scoped meeting; eligible Meeting Details parent (Meeting Details governed by D-010) |
 | `EventDate` | Events-department date/meeting marker; Meeting Details ineligible |
 | `Project` | Date-range Calendar marker only — **not** a project-management feature or separate `projects` table |
-| `ClientMeeting` | Confidential client meeting; eligible Meeting Details parent (deferred) |
-| `OnSiteMeeting` | CEO-managed on-site meeting; eligible Meeting Details parent (deferred) |
+| `ClientMeeting` | Confidential client meeting; eligible Meeting Details parent (Meeting Details governed by D-010) |
+| `OnSiteMeeting` | CEO-managed on-site meeting; eligible Meeting Details parent (Meeting Details governed by D-010) |
 
 Visibility is **type-derived**. Clients never select a visibility role. The `All` filter returns all and only entries visible to the caller.
 
@@ -677,14 +678,13 @@ Implementation after ratification must cover:
 
 - Calendar physical tables, CHECKs, indexes, FKs, API contracts, audit codes, and enforcement-boundary honesty in this record remain the ratified target; Calendar backend implementation is **complete**.
 - Migration `20260909194410_AddCalendarEntries` is **implemented** under Accepted / owner-ratified status.
-- Meeting Details and recurrence remain deferred; Meeting Details remains **not started**.
+- Recurrence remains deferred from Calendar V1.
+- Meeting Details is governed by Accepted D-010 and is **implemented** in the current branch increment; it was not part of the Calendar migration `20260909194410_AddCalendarEntries`. D-009 Calendar decisions A–S are unchanged.
 - Agents must not silently add Calendar triggers, rewrite published migration history, or treat participant membership as ClientMeeting visibility.
-- Architecture migration-count tests use inventory **4 / 4 / 1 / 1 / 1**; Shared Audit writer includes a Calendar branch without breaking Profiles.
-- Meeting Details later depends on stable parent Calendar contracts; this increment stops before Meeting Details.
+- Architecture migration-count tests for the Calendar increment used inventory **4 / 4 / 1 / 1 / 1**; Shared Audit writer includes a Calendar branch without breaking Profiles. Meeting Details adds a later central migration under D-010.
 
 ## Deferred items
 
-- Meeting Details module and parent linkage
 - Recurring series
 - Tasks auto-creation from Calendar/action items
 - Calendar sync; Google/Microsoft connectors; notifications; ICS

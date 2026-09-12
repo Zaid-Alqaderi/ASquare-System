@@ -115,15 +115,16 @@ Logical tables in `CANONICAL_DATA_MODEL.md` are requirements, not automatic perm
 - A department Project is visible only to CEO, active global `Administration` role holders and active employees currently in its department. A `CompanyWide` Project is visible to every active employee. Historical department membership grants no visibility.
 - The `Projects` filter returns all and only authorized `Project` entries.
 - Recurring series are deferred from version one.
-- **Physical/behavior packet:** [D-009](docs/internal-system/decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified**. Decisions A–S govern Calendar V1. Calendar backend is **implemented** (module under `src/Modules/Calendar`, migration `20260909194410_AddCalendarEntries`); Meeting Details remains not started; recurrence remains deferred.
+- **Physical/behavior packet:** [D-009](docs/internal-system/decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified**. Decisions A–S govern Calendar V1. Calendar backend is **implemented** (module under `src/Modules/Calendar`, migration `20260909194410_AddCalendarEntries`); Meeting Details backend is **implemented** (module under `src/Modules/MeetingDetails`, migration `20260910165614_AddMeetingDetails`); recurrence remains deferred.
 
 ### Meeting Details
 
 - A maximum of one main details record belongs to an eligible calendar entry.
 - Eligible parents: `DepartmentMeeting`, `ClientMeeting`, `OnSiteMeeting`.
-- `EventDate` and `Project` are ineligible.
+- `EventDate` and `Project` are ineligible. (`Event` is the human/product label for the Calendar value `EventDate`.)
 - Visibility is inherited exclusively from the parent calendar entry.
-- Creating an action item does not automatically create a Task; linking a later authorized Task is explicit.
+- Creating an action item does not automatically create a Task; V1 does not include a Task link column.
+- **Physical/behavior packet:** [D-010](docs/internal-system/decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (MD-1 through MD-27). Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`). Do not modify migrations 1–4.
 
 ## 9. Required quality checks
 

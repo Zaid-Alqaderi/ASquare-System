@@ -1,6 +1,7 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Api;
 using A.Square.InternalSystem.Host;
+using A.Square.InternalSystem.MeetingDetails.Api;
 using A.Square.InternalSystem.Organization.Api;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Profiles.Api;
@@ -13,6 +14,7 @@ builder.Services.AddInternalPersistence(builder.Configuration);
 builder.Services.AddOrganizationModule();
 builder.Services.AddProfilesModule();
 builder.Services.AddCalendarModule();
+builder.Services.AddMeetingDetailsModule();
 
 var app = builder.Build();
 
@@ -27,6 +29,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 });
 app.MapProfilesEndpoints();
 app.MapCalendarEndpoints();
+app.MapMeetingDetailsEndpoints();
 
 app.Run();
 

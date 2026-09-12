@@ -189,6 +189,9 @@ Visibility is inherited exclusively from the parent calendar entry.
 | `EventDate` | Ineligible | Ineligible |
 | `Project` | Ineligible | Ineligible |
 
+| **Accepted D-010:** DepartmentMeeting details manage is **CEO or any current active Head of the parent department** (not Calendar creating-Head-only). ClientMeeting **view** remains CEO or active Administration Committee only per [D-005](decisions/D-005-CALENDAR-AND-MEETING-VISIBILITY.md) and the governing Calendar visibility matrix; participants grant no view. ClientMeeting **manage** remains CEO or creator-while-active-committee per D-009 decision A. OnSiteMeeting manage remains CEO only. Action-item ownership grants no visibility. Hidden/nonexistent parents return identical empty 404. Visible `EventDate`/`Project` → 409. Full lifecycle, API, locking, and audit: [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`). |
+|---|
+
 # 11. Tasks
 
 - One task may have multiple independent assignment rows.

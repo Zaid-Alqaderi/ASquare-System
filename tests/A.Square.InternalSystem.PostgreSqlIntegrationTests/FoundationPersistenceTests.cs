@@ -16,7 +16,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         _testDatabase is null ? ValueTask.CompletedTask : _testDatabase.DisposeAsync();
 
     [Fact]
-    public async Task Migration_creates_foundation_audit_profiles_and_calendar_tables_with_deterministic_reference_data()
+    public async Task Migration_creates_foundation_audit_profiles_calendar_and_meeting_details_tables_with_deterministic_reference_data()
     {
         await using var database = _testDatabase.CreateDbContext();
         var connection = (NpgsqlConnection)database.Database.GetDbConnection();
@@ -46,6 +46,10 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "employee_status_history",
                 "employees",
                 "employment_change_sets",
+                "meeting_action_items",
+                "meeting_decisions",
+                "meeting_details",
+                "meeting_discussion_points",
                 "organizational_group_memberships",
                 "organizational_groups",
                 "roles",
@@ -104,13 +108,27 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "pk_calendar_entries",
             "ck_calendar_entries_entry_type",
             "ux_calendar_entry_participants_active_pair",
+            "pk_meeting_details",
+            "pk_meeting_discussion_points",
+            "pk_meeting_decisions",
+            "pk_meeting_action_items",
+            "uq_meeting_details_calendar_entry_id",
+            "ux_meeting_discussion_points_active_order",
+            "ux_meeting_decisions_active_order",
+            "ux_meeting_action_items_active_order",
+            "ck_meeting_details_updated_at_order",
+            "fk_meeting_details_calendar_entry",
+            "fk_meeting_details_recorded_by_employee",
+            "fk_meeting_action_items_owner_employee",
         };
         Assert.All(required, name => Assert.Contains(name, names));
         Assert.DoesNotContain("ix_calendar_entries_archived_by_employee_id", names);
         Assert.DoesNotContain("ix_calendar_entries_cancelled_by_employee_id", names);
         Assert.DoesNotContain("ix_calendar_entry_participants_added_by_employee_id", names);
         Assert.DoesNotContain("ix_calendar_entry_participants_employee_id", names);
-        Assert.Equal(137, names.Count);
+        Assert.DoesNotContain("ix_meeting_details_recorded_by_employee_id", names);
+        Assert.DoesNotContain("ix_meeting_action_items_owner_employee_id", names);
+        Assert.Equal(163, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -121,6 +139,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260908212048_AddSharedAuditFoundation",
                 "20260908212823_AddEmployeeProfiles",
                 "20260909194410_AddCalendarEntries",
+                "20260910165614_AddMeetingDetails",
             ],
             migrationHistory);
 

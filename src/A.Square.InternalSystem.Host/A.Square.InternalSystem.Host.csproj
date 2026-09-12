@@ -5,5 +5,6 @@
     <ProjectReference Include="..\Modules\Organization\A.Square.InternalSystem.Organization.Api\A.Square.InternalSystem.Organization.Api.csproj" />
     <ProjectReference Include="..\Modules\Profiles\A.Square.InternalSystem.Profiles.Api\A.Square.InternalSystem.Profiles.Api.csproj" />
     <ProjectReference Include="..\Modules\Calendar\A.Square.InternalSystem.Calendar.Api\A.Square.InternalSystem.Calendar.Api.csproj" />
+    <ProjectReference Include="..\Modules\MeetingDetails\A.Square.InternalSystem.MeetingDetails.Api\A.Square.InternalSystem.MeetingDetails.Api.csproj" />
   </ItemGroup>
 </Project>

@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Application;
+using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Application;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,7 @@ public static class InternalPersistenceExtensions
                 npgsql.MigrationsAssembly(typeof(InternalSystemDbContext).Assembly.FullName);
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", "internal");
             });
+            options.AddInterceptors(new MeetingDetailsForUpdateCommandInterceptor());
         });
         foreach (var contributor in InternalModelConfigurationCatalog.CreateApprovedContributors())
         {
@@ -47,6 +49,9 @@ public static class InternalPersistenceExtensions
         services.AddScoped<IProfileUpdateService, DatabaseProfileUpdateService>();
         services.AddScoped<ICalendarQueryService, DatabaseCalendarQueryService>();
         services.AddScoped<ICalendarCommandService, DatabaseCalendarCommandService>();
+        services.AddScoped<ICalendarMeetingDetailsParentAccess, DatabaseCalendarMeetingDetailsParentAccess>();
+        services.AddScoped<IMeetingDetailsQueryService, DatabaseMeetingDetailsQueryService>();
+        services.AddScoped<IMeetingDetailsCommandService, DatabaseMeetingDetailsCommandService>();
         services.AddHealthChecks()
             .AddDbContextCheck<InternalSystemDbContext>(
                 "internal_database",

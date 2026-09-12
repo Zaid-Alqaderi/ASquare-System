@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.Calendar.Domain;
+using A.Square.InternalSystem.MeetingDetails.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Profiles.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
@@ -68,5 +69,26 @@ internal static class CrossModuleRelationshipConfiguration
             .HasForeignKey(participant => participant.AddedByEmployeeId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_calendar_entry_participants_added_by");
+
+        modelBuilder.Entity<MeetingDetailsAggregate>()
+            .HasOne<CalendarEntry>()
+            .WithMany()
+            .HasForeignKey(details => details.CalendarEntryId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_meeting_details_calendar_entry");
+
+        modelBuilder.Entity<MeetingDetailsAggregate>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(details => details.RecordedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_meeting_details_recorded_by_employee");
+
+        modelBuilder.Entity<MeetingActionItem>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(item => item.OwnerEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_meeting_action_items_owner_employee");
     }
 }

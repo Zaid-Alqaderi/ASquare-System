@@ -1,0 +1,52 @@
+using A.Square.InternalSystem.Calendar.Domain;
+using A.Square.InternalSystem.MeetingDetails.Domain;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions.Infrastructure;
+
+namespace A.Square.InternalSystem.Persistence;
+
+/// <summary>
+/// Prevents EF from creating convention indexes on foreign keys that D-009 / D-010 did not ratify.
+/// </summary>
+internal sealed class SuppressUnratifiedForeignKeyIndexConvention : ForeignKeyIndexConvention
+{
+    public SuppressUnratifiedForeignKeyIndexConvention(ProviderConventionSetBuilderDependencies dependencies)
+        : base(dependencies)
+    {
+    }
+
+    protected override IConventionIndex? CreateIndex(
+        IReadOnlyList<IConventionProperty> properties,
+        bool unique,
+        IConventionEntityTypeBuilder entityTypeBuilder)
+    {
+        if (ShouldSuppress(entityTypeBuilder.Metadata.ClrType, properties))
+        {
+            return null;
+        }
+
+        return base.CreateIndex(properties, unique, entityTypeBuilder);
+    }
+
+    private static bool ShouldSuppress(Type? entityType, IReadOnlyList<IConventionProperty> properties)
+    {
+        if (properties.Count != 1)
+        {
+            return false;
+        }
+
+        var propertyName = properties[0].Name;
+        return (entityType == typeof(CalendarEntry) &&
+                propertyName is nameof(CalendarEntry.ArchivedByEmployeeId)
+                    or nameof(CalendarEntry.CancelledByEmployeeId))
+            || (entityType == typeof(CalendarEntryParticipant) &&
+                propertyName is nameof(CalendarEntryParticipant.AddedByEmployeeId)
+                    or nameof(CalendarEntryParticipant.EmployeeId))
+            || (entityType == typeof(MeetingDetailsAggregate) &&
+                propertyName == nameof(MeetingDetailsAggregate.RecordedByEmployeeId))
+            || (entityType == typeof(MeetingActionItem) &&
+                propertyName == nameof(MeetingActionItem.OwnerEmployeeId));
+    }
+}

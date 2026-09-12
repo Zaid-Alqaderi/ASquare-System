@@ -2,7 +2,7 @@
 title: A Square Internal System Implementation Sequence
 version: 1.5
 status: active-plan
-last_updated: 2026-09-09
+last_updated: 2026-09-10
 ---
 
 # 1. Goal
@@ -14,7 +14,7 @@ Implement the internal system feature by feature while preserving one shared phy
 - Base branch: `main`
 - The combined repository places the Next.js frontend under `frontend/`.
 - The shared .NET 10 foundation uses the root solution, `src/`, and `tests/` structure.
-- The root `features/` directory contains coordination documentation only. **Current status:** Shared Audit + Profiles V1 + Calendar backends are **implemented**; Meeting Details remains **not started**; other business features remain `Not started` unless an approved feature update explicitly records otherwise.
+- The root `features/` directory contains coordination documentation only. **Current status:** Shared Audit + Profiles V1 + Calendar + Meeting Details backends are **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`; inventory **5 / 5 / 1 / 1 / 1**); other business features remain `Not started` unless an approved feature update explicitly records otherwise.
 - All contributors must synchronize from reviewed `main` before starting a new branch.
 
 # 3. Checkpoints
@@ -120,24 +120,29 @@ Delivered in slices:
 5. Cancellation/archive/restore and concurrency
 6. Authorization-leakage and PostgreSQL tests
 
-Recurring series remain excluded. Meeting Details remains not started.
+Recurring series remain excluded. Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`).
 
 Project entries remain Calendar-owned logical records, not a separate project-management feature or table. Physical mapping, constraints, indexes and authorization queries are owner-ratified in D-009.
 
-## Checkpoint 6 — Meeting Details — not started
+## Checkpoint 6 — Meeting Details — implemented
 
-Suggested branch: `feat/internal-meeting-details`
+Suggested branch: `feat/internal-meeting-details` (or continue on the combined profiles/calendar branch only when explicitly authorized).
 
-Start only after Calendar contracts are merged.
+| **Accepted D-010:** Physical model, behavior MD-1–MD-27, migration gate, and non-disclosure/locking rules are governed by [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`). Inventory: **5 / 5 / 1 / 1 / 1**. **Revision-history limitation (MD-16):** updating summary/notes overwrites live values; Shared Audit does not store raw text; V1 cannot reconstruct earlier summary/note versions. |
+|---|
 
-Deliver in slices:
+D-010 is Accepted / owner-ratified; Calendar contracts are available. Meeting Details backend delivery is complete under Checkpoint 6.
 
-1. One-to-one eligible parent relationship
-2. Summary/additional notes
-3. Ordered discussion points and decisions
-4. Action items
-5. Optional explicit task link contract
-6. Parent-inherited authorization and non-disclosure tests
+Delivered slices:
+
+1. One-to-one eligible parent relationship with visibility-qualified locking
+2. Summary/additional notes and mandatory composed `parent` response
+3. Ordered discussion points and decisions (soft-removal replace)
+4. Action items (`due_date`, active owner-at-write; no Task link in V1)
+5. Parent-inherited authorization, ManageDenied, and non-disclosure tests
+6. Shared Audit minimized snapshots and one-save soft-replacement proof
+
+V1 does **not** include an optional Task link, attendance, attachments, independent child endpoints, or hard deletion of the details aggregate.
 
 ## Checkpoint 7 — Integration and release gates
 
@@ -172,16 +177,16 @@ For each approved feature:
 - Meeting Details depends on Calendar and must not duplicate parent visibility logic.
 - Profiles depend on Employment and must not duplicate authoritative employee fields.
 - Profiles V1 depends on Shared Audit and must not write Employment-owned audit tables.
-- Migration order for this packet (implemented): `20260903050237_InitialInternalFoundation` → `20260908212048_AddSharedAuditFoundation` → `20260908212823_AddEmployeeProfiles` → `20260909194410_AddCalendarEntries`.
+- Migration order for this packet (implemented): `20260903050237_InitialInternalFoundation` → `20260908212048_AddSharedAuditFoundation` → `20260908212823_AddEmployeeProfiles` → `20260909194410_AddCalendarEntries` → `20260910165614_AddMeetingDetails`.
 
-# 6. Migration inventory after Shared Audit + Profiles V1 + Calendar implementation
+# 6. Migration inventory after Shared Audit + Profiles V1 + Calendar + Meeting Details implementation
 
 | Artifact | Count | Actual |
 |---|---|---|
-| Migrations | 4 | `20260903050237_InitialInternalFoundation`, `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`, `20260909194410_AddCalendarEntries` |
-| Migration designers | 4 | Matching `.Designer.cs` files |
+| Migrations | 5 | `20260903050237_InitialInternalFoundation`, `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`, `20260909194410_AddCalendarEntries`, `20260910165614_AddMeetingDetails` |
+| Migration designers | 5 | Matching `.Designer.cs` files |
 | Model snapshots | 1 | `InternalSystemDbContextModelSnapshot` |
 | Production `DbContext` | 1 | `InternalSystemDbContext` |
 | Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
 
-**Current status:** Shared Audit + Profiles V1 + Calendar backends implemented; Meeting Details not started. Commit only after owner approval.
+**Current status:** Shared Audit + Profiles V1 + Calendar + Meeting Details backends implemented; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified**; inventory **5 / 5 / 1 / 1 / 1**. Commit only after owner approval.

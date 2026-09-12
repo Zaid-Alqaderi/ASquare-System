@@ -21,13 +21,13 @@ This document consolidates the functional behavior and authorization decisions a
 
 - Authentication and the Cloudflare Access boundary are implemented by another team member; this document defines the backend identity handoff and authorization behavior that ASP.NET Core must enforce.
 
-- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit and Profiles V1 (biography + work phone under D-008) are **implemented**; photograph and skills remain deferred. Calendar physical model and behavior are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details remains not started; recurrence remains deferred. Other later feature physical models still require focused approval before implementation or migration.
+- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit and Profiles V1 (biography + work phone under D-008) are **implemented**; photograph and skills remain deferred. Calendar physical model and behavior are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`); recurrence remains deferred. Other later feature physical models still require focused approval before implementation or migration.
 
 ## Current implementation context
 
 - The combined `a2mbyd/ASquare-System` repository contains the Next.js frontend under `frontend/` and the shared ASP.NET Core foundation under the root solution, `src/`, and `tests/` structure.
 
-- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 backend are **implemented**; Calendar, Meeting Details and the other business features remain unimplemented.
+- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 + Calendar + Meeting Details backends are **implemented**. [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`; inventory **5 / 5 / 1 / 1 / 1**). Other business features remain unimplemented unless explicitly updated.
 
 - An exported snapshot of the public website backend has been inspected and includes `PublicWebsiteDbContext`, its EF Core migration history and the Departments, Services, Careers, Company Content, Portfolio and Submissions modules.
 
@@ -234,7 +234,7 @@ Only the CEO may approve, reject, progress, assign or otherwise modify a career 
 
 *Approved Requirements Wave 3*
 
-| **Physical ratification gate:** Calendar physical model and V1 behavior clarifications (including D-009 decision A for ClientMeeting manage/view after committee-membership loss, and D-009 decision G that all-day entries (including Projects) store `time_zone_id = NULL`) are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Calendar backend is **implemented**. Meeting Details remains not started; recurrence remains deferred. | |
+| **Physical ratification gate:** Calendar physical model and V1 behavior clarifications (including D-009 decision A for ClientMeeting manage/view after committee-membership loss, and D-009 decision G that all-day entries (including Projects) store `time_zone_id = NULL`) are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Calendar backend is **implemented**. Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`); recurrence remains deferred. | |
 |---|---|
 
 ## 6.1 Calendar entry model
@@ -305,6 +305,9 @@ A Department Project is not visible to employees or Heads from another departmen
 | Client meeting     | CEO OR (meeting creator AND meeting creator remains an active Administration Committee member) (D-009 decision A) | Anyone allowed to view the client meeting |
 | On-site meeting    | CEO                                | All active employees                      |
 
+| **Accepted D-010:** DepartmentMeeting details manage is **CEO or any current active Head of the parent entry’s department** (creator status is irrelevant; former Head loses manage; successor Head gains manage). This intentionally differs from Calendar entry manage (creating Head while still Head). ClientMeeting **view** remains CEO or active Administration Committee only per [D-005](decisions/D-005-CALENDAR-AND-MEETING-VISIBILITY.md) and the governing Calendar visibility matrix (participants grant no view). ClientMeeting **manage** remains CEO or creator-while-active-committee per D-009 decision A (committee-membership loss removes creator manage/view). OnSiteMeeting manage remains CEO only. Action-item ownership grants no visibility. See [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). |
+|---|
+
 ## 7.3 Information captured
 
 - Meeting-date reference
@@ -322,6 +325,9 @@ A Department Project is not visible to employees or Heads from another departmen
 - Concurrency token
 
 Each eligible meeting-type calendar entry has one main Meeting Details record. Discussion points, decisions and action items may become structured child records during database design when that improves querying and task integration.
+
+| **Accepted D-010:** Meeting-date/title/schedule and other Calendar fields are **composed** through the Calendar parent-access contract (`ICalendarMeetingDetailsParentAccess` in Calendar.Application; central Persistence implements it), not stored on Meeting Details. Structured children are the V1 physical model (`meeting_discussion_points`, `meeting_decisions`, `meeting_action_items`) with soft-removal history. Action-item due field is date-only `due_date` (not `due_at`); V1 has no `linked_task_id`. `recorded_by_employee_id` is set once from the authenticated POST actor and is immutable thereafter. Lifecycle, API, audit (`outcome` Succeeded/Denied), locking, and validation are governed by [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`). **Revision-history limitation (MD-16):** updating summary/notes overwrites live values; Shared Audit does not store raw text; V1 cannot reconstruct earlier summary/note versions. |
+|---|
 
 # 8. Employee Profiles
 

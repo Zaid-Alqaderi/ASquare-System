@@ -65,4 +65,24 @@ Additive order (does not change migrations 1–3):
 | Production `DbContext` | 1 | `InternalSystemDbContext` |
 | Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
 
-Meeting Details remains a later migration after Calendar contracts are merged. Recurrence remains deferred.
+## Meeting Details sequence (Accepted / owner-ratified; implemented)
+
+Documentation packet status: **Accepted / owner-ratified** via [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md), with matching Accepted sections in [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) and [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md). Meeting Details backend and migration `20260910165614_AddMeetingDetails` are **implemented**.
+
+Additive order (does not change migrations 1–4):
+
+1. `20260903050237_InitialInternalFoundation` (implemented; do not modify)
+2. `20260908212048_AddSharedAuditFoundation` (implemented; do not modify)
+3. `20260908212823_AddEmployeeProfiles` (implemented; do not modify)
+4. `20260909194410_AddCalendarEntries` (implemented; do not modify)
+5. `20260910165614_AddMeetingDetails` (implemented) — `internal.meeting_details`, `meeting_discussion_points`, `meeting_decisions`, `meeting_action_items`, named constraints/indexes, central cross-module FKs
+
+| Artifact | Count | Actual |
+|---|---|---|
+| Migrations | 5 | `20260903050237_InitialInternalFoundation`, `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`, `20260909194410_AddCalendarEntries`, `20260910165614_AddMeetingDetails` |
+| Migration designers | 5 | Matching `.Designer.cs` files |
+| Model snapshots | 1 | `InternalSystemDbContextModelSnapshot` |
+| Production `DbContext` | 1 | `InternalSystemDbContext` |
+| Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
+
+Meeting Details backend is **implemented**. [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified**. Migration `20260910165614_AddMeetingDetails` is validated; migrations 1–4 remain unchanged. Inventory: **5 / 5 / 1 / 1 / 1**. Recurrence remains deferred. **Revision-history limitation (MD-16):** updating summary/notes overwrites live values; Shared Audit does not store raw text; V1 cannot reconstruct earlier summary/note versions.

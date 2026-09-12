@@ -2,7 +2,7 @@
 
 This model implements the locked logical foundation in the dedicated internal PostgreSQL database established by D-007. All tables use the `internal` schema, UUID primary keys, lowercase `snake_case`, `timestamptz` instants and restrictive historical foreign keys.
 
-| **Packet status:** The 11-table shared foundation below remains **ratified and implemented**. Sections **Shared Audit physical model** and **Profiles V1 physical model** are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation: `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`). [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 biography/work-phone delivery scope; photograph and skills remain approved deferred future requirements. The **Calendar physical model** section is **Accepted / owner-ratified** per [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and backend **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details remains not started; recurrence remains deferred. |
+| **Packet status:** The 11-table shared foundation below remains **ratified and implemented**. Sections **Shared Audit physical model** and **Profiles V1 physical model** are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation: `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`). [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 biography/work-phone delivery scope; photograph and skills remain approved deferred future requirements. The **Calendar physical model** section is **Accepted / owner-ratified** per [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and backend **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`; inventory **5 / 5 / 1 / 1 / 1**). Recurrence remains deferred. |
 |---|
 
 The logical `Project` calendar-entry type is outside this 11-table shared physical foundation. It is a Calendar-owned date-range with exclusive Department or CompanyWide scope, not a separate `projects` table or project-management feature. It does not change `InitialInternalFoundation`. Calendar physical tables, PostgreSQL `date` mapping, constraints, indexes, ownership and migration ordering are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); migration `20260909194410_AddCalendarEntries` is **implemented**.
@@ -483,7 +483,7 @@ Inventory: **3** migrations, **3** designers, **1** model snapshot, **1** produc
 
 # Calendar physical model (Accepted / owner-ratified; implemented)
 
-Status: **Accepted / owner-ratified** via [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Calendar backend is **implemented** (module under `src/Modules/Calendar`, migration `20260909194410_AddCalendarEntries`). Migration inventory is **4 / 4 / 1 / 1 / 1**. Meeting Details remains not started; recurrence remains deferred.
+Status: **Accepted / owner-ratified** via [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Calendar backend is **implemented** (module under `src/Modules/Calendar`, migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`). Inventory: **5 / 5 / 1 / 1 / 1**. Recurrence remains deferred.
 
 ## Sole write owner and access
 
@@ -492,7 +492,7 @@ Status: **Accepted / owner-ratified** via [D-009](decisions/D-009-CALENDAR-PHYSI
 | Tables | `internal.calendar_entries`, `internal.calendar_entry_participants`, `internal.calendar_external_participants` |
 | Sole write owner | **Calendar** |
 | Other modules | Read via application contracts or foreign keys only; must **not** write Calendar tables directly |
-| Meeting Details | Deferred; no parent-details table in this packet |
+| Meeting Details | **Implemented**; Accepted physical model in [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md); migration `20260910165614_AddMeetingDetails` |
 
 ## Entity-relationship
 
@@ -646,3 +646,26 @@ Calendar Domain stores foreign employee/department identifiers as scalar UUIDs a
 - Behavior and ratification: [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md)
 
 Migration `20260909194410_AddCalendarEntries` is **implemented** under Accepted D-009.
+
+---
+
+# Meeting Details physical model (Accepted / owner-ratified; implemented)
+
+Status: **Accepted / owner-ratified** via [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). Meeting Details backend is **implemented** (module under `src/Modules/MeetingDetails`, migration `20260910165614_AddMeetingDetails`). Inventory: **5 / 5 / 1 / 1 / 1**. **Revision-history limitation (MD-16):** updating summary/notes overwrites live values; Shared Audit does not store raw text; V1 cannot reconstruct earlier summary/note versions.
+
+## Sole write owner and access
+
+| Item | Rule |
+|---|---|
+| Tables | `internal.meeting_details`, `internal.meeting_discussion_points`, `internal.meeting_decisions`, `internal.meeting_action_items` |
+| Sole write owner | **Meeting Details** |
+| Calendar | Owns parent entries; Meeting Details must not write Calendar tables or duplicate Calendar fields |
+| Parent-access contract | `ICalendarMeetingDetailsParentAccess` in Calendar.Application; central Persistence implements it |
+| Cross-module FKs | Central `CrossModuleRelationshipConfiguration`: details→calendar entry, recorded-by→employee, action owner→employee (all Restrict) |
+| Same-module FKs | Meeting Details contributor: children→`meeting_details` |
+| `recorded_by_employee_id` | Set once from authenticated POST actor; immutable thereafter; not a JSON input |
+| Shared Audit outcomes (action contracts) | `MeetingDetailsCreated`/`MeetingDetailsUpdated` → `Succeeded`; `MeetingDetailsManageDenied` → `Denied` (not generic DB CHECKs) |
+
+## Columns (summary)
+
+Exact column types, nullability, CHECKs, indexes, soft-removal, API, locking, and audit are defined in [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). Migration `20260910165614_AddMeetingDetails` is **implemented**; do not modify migrations 1–4.

@@ -10,7 +10,7 @@ authority: checkpoint-3c-approved
 
 This document is the approved logical database baseline for the internal A Square company-management system. It translates the locked functional and RBAC requirements into shared PostgreSQL tables, relationships, ownership boundaries and lifecycle constraints before ASP.NET Core implementation begins.
 
-| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify the 11 dedicated-internal foundation tables; Shared Audit and Profiles V1 physical models are additionally **owner-ratified and implemented** (V1 bio/phone under D-008; photo/skills deferred). Calendar physical tables and V1 behavior clarifications are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented**. Meeting Details remains not started; recurrence remains deferred. Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
+| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify the 11 dedicated-internal foundation tables; Shared Audit and Profiles V1 physical models are additionally **owner-ratified and implemented** (V1 bio/phone under D-008; photo/skills deferred). Calendar physical tables and V1 behavior clarifications are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented**. Meeting Details backend is **implemented**. [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`; inventory **5 / 5 / 1 / 1 / 1**). Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
 ## 1.1 Included modules
@@ -83,7 +83,7 @@ Each table has one write owner. Other modules reference it through keys or appli
 | Authorization foundation   | roles and policy-query contracts                                               | Every protected module                   |
 | Profiles                  | employee_profiles; employee_profile_skills (D-008 Accepted / owner-ratified: skills deferred from V1) | Directory queries; Calendar participants |
 | Calendar                  | calendar_entries; internal/external participants                               | Meeting Details                          |
-| Meeting Details           | meeting_details; discussion points; decisions; action items                    | Tasks through optional link              |
+| Meeting Details           | meeting_details; discussion points; decisions; action items                    | Tasks through optional link (deferred from Meeting Details V1 physical per Accepted D-010) |
 | Tasks                     | tasks; task_assignments; assignment status history                             | Meeting action-item traceability         |
 | Vendors                   | vendors; contacts; offerings; links                                            | Events workflows                         |
 | File storage              | stored_file_objects                                                            | Repository, Profiles (future photograph) and Chat |
@@ -285,7 +285,7 @@ Writes are **contract-only**. Profiles must not write Employment-owned audit/his
 
 # 6. Calendar
 
-| **Physical ratification gate:** Calendar physical tables and V1 behavior clarifications (including ClientMeeting manage = CEO or creator-while-active-committee, matrix-only visibility, inclusive all-day semantics, and D-009 decisions G (all-day and Project entries store `time_zone_id = NULL`) and M (external participant `removed_at` soft-removal history)) are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Exact CHECKs and indexes are Accepted in [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md). Calendar backend is **implemented**. Meeting Details remains not started; recurrence remains deferred. | |
+| **Physical ratification gate:** Calendar physical tables and V1 behavior clarifications (including ClientMeeting manage = CEO or creator-while-active-committee, matrix-only visibility, inclusive all-day semantics, and D-009 decisions G (all-day and Project entries store `time_zone_id = NULL`) and M (external participant `removed_at` soft-removal history)) are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Exact CHECKs and indexes are Accepted in [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md). Calendar backend is **implemented**. Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`); recurrence remains deferred. | |
 |---|---|
 
 ## 6.1 calendar_entries
@@ -366,6 +366,9 @@ The All filter means all entries visible to the current employee. It must not re
 
 # 7. Meeting Details
 
+| **Accepted D-010:** Physical columns, soft-removal, date-only `due_date`, deferred Task link, validation, API, locking, and audit are governed by [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`; inventory **5 / 5 / 1 / 1 / 1**). **Revision-history limitation (MD-16):** updating summary/notes overwrites live values; Shared Audit does not store raw text; V1 cannot reconstruct earlier summary/note versions. |
+|---|
+
 ## 7.1 meeting_details
 
 One-to-one meeting record. Visibility is inherited exclusively from its parent calendar entry.
@@ -381,7 +384,10 @@ One-to-one meeting record. Visibility is inherited exclusively from its parent c
 | recorded_by_employee_id             | Original recorder.                                                |
 | created_at, updated_at, row_version | Timestamps and concurrency token.                                 |
 
-EventDate and Project cannot receive Meeting Details. This invariant is enforced transactionally and covered by integration tests.
+EventDate and Project cannot receive Meeting Details. This invariant is enforced transactionally and covered by integration tests. (`Event` is the product label for Calendar value `EventDate`.)
+
+| **Accepted D-010:** Eligibility remains application-owned inside the locking transaction; the FK proves parent existence only, not eligible type. `recorded_by_employee_id` is set once from the authenticated POST actor, is immutable thereafter, is not accepted in POST/PATCH JSON, remains preserved if that employee later becomes inactive, and is returned only as `recordedByEmployeeId` (no employee display data). |
+|---|
 
 ## 7.2 meeting_discussion_points and meeting_decisions
 
@@ -397,9 +403,12 @@ Structured, ordered child records for reference and searching.
 | display_order      | Stable presentation order.         |
 | created_at         | UTC insertion time.                |
 
+| **Accepted D-010:** Add nullable `removed_at` for soft-removal history. Active rows have `removed_at IS NULL`. V1 responses return active rows only. Clients do not submit `displayOrder`; array position assigns zero-based order on replace. |
+|---|
+
 ## 7.3 meeting_action_items
 
-Structured follow-up item that may optionally be linked to a formal task.
+Structured follow-up item. Creating a meeting action item does not automatically create a Task.
 
 **Owner:** Meeting Details
 
@@ -409,12 +418,15 @@ Structured follow-up item that may optionally be linked to a formal task.
 | meeting_details_id        | Parent Meeting Details.        |
 | description               | Required follow-up action.     |
 | owner_employee_id         | Optional responsible employee. |
-| due_at                    | Optional deadline.             |
-| linked_task_id            | Optional FK to tasks.          |
+| due_at                    | Optional deadline (logical name in Locked model). |
+| linked_task_id            | Optional FK to tasks (logical future link). |
 | display_order, created_at | Ordering and insertion time.   |
 
 | **Locked conversion rule:** Creating a meeting action item does not automatically create a Task. A later authorized action may create and link a formal Task without losing the meeting origin. |
 |-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+| **Accepted D-010 V1 physical alignment:** Use PostgreSQL `due_date` (`date`) instead of `due_at`/`timestamptz`. Omit `linked_task_id` from the first Meeting Details migration (Task link deferred until Tasks exists). Add nullable `removed_at`. Non-null `ownerEmployeeId` must be a well-formed non-empty UUID string; non-string/malformed/empty UUID and missing/inactive employees share the same fixed 400 detail (`Action-item owner must reference an active employee.`). Assignment grants no visibility; later inactivity preserves the historical FK. Canonical edge trim uses exactly U+0020/U+0009/U+000A/U+000D (any number of consecutive edge occurrences); parameterless `Trim()`/`btrim` forbidden. |
+|---|
 
 # 8. Task Management
 
