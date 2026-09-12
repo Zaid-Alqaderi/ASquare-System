@@ -116,6 +116,16 @@ describe("parseCompleteChallengeResponse", () => {
     assert.deepEqual(parsed, { result: "SIGNED_IN" });
   });
 
+  it("ignores tokens on a SIGNED_IN payload", () => {
+    const parsed = parseCompleteChallengeResponse({
+      result: "SIGNED_IN",
+      accessToken: "access-token",
+      refreshToken: "refresh-token",
+    });
+
+    assert.deepEqual(parsed, { result: "SIGNED_IN" });
+  });
+
   it("parses an INVALID_CODE payload", () => {
     const parsed = parseCompleteChallengeResponse({
       result: "INVALID_CODE",
@@ -126,6 +136,37 @@ describe("parseCompleteChallengeResponse", () => {
       result: "INVALID_CODE",
       message: "Try again.",
     });
+  });
+
+  it("parses PENDING_MISSING and WORKER_AUTH_FAILED", () => {
+    assert.deepEqual(
+      parseCompleteChallengeResponse({
+        result: "PENDING_MISSING",
+        message: "Sign in again.",
+      }),
+      { result: "PENDING_MISSING", message: "Sign in again." },
+    );
+    assert.deepEqual(
+      parseCompleteChallengeResponse({
+        result: "WORKER_AUTH_FAILED",
+        message: "Worker auth failed.",
+      }),
+      { result: "WORKER_AUTH_FAILED", message: "Worker auth failed." },
+    );
+    assert.deepEqual(
+      parseCompleteChallengeResponse({
+        result: "EXPIRED",
+        message: "Expired.",
+      }),
+      { result: "EXPIRED", message: "Expired." },
+    );
+    assert.deepEqual(
+      parseCompleteChallengeResponse({
+        result: "UNAVAILABLE",
+        message: "Unavailable.",
+      }),
+      { result: "UNAVAILABLE", message: "Unavailable." },
+    );
   });
 
   it("rejects a non-object payload", () => {

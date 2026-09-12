@@ -15,7 +15,7 @@ internal static class InternalFrontendOrigins
 
         if (environment.IsDevelopment())
         {
-            foreach (var port in new[] { 3000, 3001, 3002 })
+            foreach (var port in new[] { 3000, 3001, 3002, 8788 })
             {
                 origins.Add($"http://localhost:{port}");
                 origins.Add($"http://127.0.0.1:{port}");

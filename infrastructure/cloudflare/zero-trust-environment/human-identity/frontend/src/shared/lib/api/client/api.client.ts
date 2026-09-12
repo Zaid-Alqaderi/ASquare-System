@@ -55,3 +55,31 @@ export async function SendJsonPostRequest(
     body: payload,
   };
 }
+
+export async function SendJsonGetRequest(
+  path: string,
+  options: RequestOptions = {},
+): Promise<JsonPostResult> {
+  let response: Response;
+
+  try {
+    response = await fetch(resolveRequestUrl(path, options.sameOrigin), {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+      },
+      signal: options.signal,
+      credentials: "include",
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiUnavailableError();
+  }
+
+  const payload = await readJsonBody(response);
+
+  return {
+    status: response.status,
+    body: payload,
+  };
+}

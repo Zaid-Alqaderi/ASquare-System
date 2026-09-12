@@ -28,6 +28,13 @@ export function parseLoginResponse(
     };
   }
 
+  if (payload.result === "ALREADY_AUTHENTICATED") {
+    return {
+      result: "ALREADY_AUTHENTICATED",
+      continueUrl: requireString(payload.continueUrl, "continueUrl"),
+    };
+  }
+
   const result = requireResult(payload.result, LOGIN_ERROR_RESULTS);
 
   return {

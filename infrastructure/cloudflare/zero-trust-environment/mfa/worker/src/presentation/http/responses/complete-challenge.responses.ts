@@ -16,36 +16,34 @@ export function CompleteChallengeToHttpResponse(result: CompleteChallengeResult)
 		return {
 			status: 200,
 			body: {
-				result: 'SIGNED_IN',
+				result: 'SIGNED_IN' as const,
 			},
 		};
 	}
 
-	if (result.kind === 'INVALID_CODE') {
-		return {
-			status: 401,
-			body: {
-				result: 'INVALID_CODE',
-				message: MFA_MESSAGES.invalidCode,
-			},
-		};
-	}
+	const statusByKind: Record<Exclude<CompleteChallengeResult['kind'], 'SIGNED_IN'>, number> = {
+		INVALID_CODE: 401,
+		INVALID_PROOF: 401,
+		PENDING_MISSING: 401,
+		EXPIRED: 410,
+		WORKER_AUTH_FAILED: 502,
+		UNAVAILABLE: 503,
+	};
 
-	if (result.kind === 'INVALID_PROOF') {
-		return {
-			status: 401,
-			body: {
-				result: 'INVALID_PROOF',
-				message: MFA_MESSAGES.invalidProof,
-			},
-		};
-	}
+	const messageByKind: Record<Exclude<CompleteChallengeResult['kind'], 'SIGNED_IN'>, string> = {
+		INVALID_CODE: MFA_MESSAGES.invalidCode,
+		INVALID_PROOF: MFA_MESSAGES.invalidProof,
+		PENDING_MISSING: MFA_MESSAGES.pendingMissing,
+		EXPIRED: MFA_MESSAGES.expired,
+		WORKER_AUTH_FAILED: MFA_MESSAGES.workerAuthFailed,
+		UNAVAILABLE: MFA_MESSAGES.unavailable,
+	};
 
 	return {
-		status: 500,
+		status: statusByKind[result.kind],
 		body: {
-			result: 'SERVER_ERROR',
-			message: MFA_MESSAGES.serverError,
+			result: result.kind,
+			message: messageByKind[result.kind],
 		},
 	};
 }

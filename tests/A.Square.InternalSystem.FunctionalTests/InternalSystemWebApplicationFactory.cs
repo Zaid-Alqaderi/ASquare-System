@@ -42,9 +42,12 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
             var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
             await database.Database.MigrateAsync(cancellationToken);
             await scope.ServiceProvider.GetRequiredService<IdentityWorkerSeeder>()
-                .SeedAsync(WorkerName, WorkerSecret, cancellationToken);
-            await scope.ServiceProvider.GetRequiredService<IdentityWorkerSeeder>()
-                .SeedAsync(MfaWorkerName, MfaWorkerSecret, cancellationToken);
+                .SeedAsync(
+                    [
+                        new IdentityWorkerSeed(WorkerName, WorkerSecret),
+                        new IdentityWorkerSeed(MfaWorkerName, MfaWorkerSecret),
+                    ],
+                    cancellationToken);
             await scope.ServiceProvider.GetRequiredService<IdentityEmployeeSeeder>()
                 .SeedAsync(cancellationToken);
             _identitySeeded = true;

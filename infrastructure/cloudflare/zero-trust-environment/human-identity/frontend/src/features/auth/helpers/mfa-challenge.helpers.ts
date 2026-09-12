@@ -35,7 +35,6 @@ export async function continueToMfaChallenge(
 
   try {
     response = await fetch(buildMfaHandoffRequest(mfaPendingProof));
-    console.log("continueToMfaChallenge response", response);
   } catch {
     throw new ApiUnavailableError();
   }

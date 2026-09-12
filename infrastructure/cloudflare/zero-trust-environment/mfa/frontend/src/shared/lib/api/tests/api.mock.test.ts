@@ -57,7 +57,6 @@ describe("mockConfirmEnrollment", () => {
 describe("mockCompleteChallenge", () => {
   it("accepts the happy-path TOTP", async () => {
     const response = await mockCompleteChallenge({
-      proof: "preview",
       code: MOCK_TOTP_CODE,
     });
 
@@ -66,7 +65,6 @@ describe("mockCompleteChallenge", () => {
 
   it("accepts the happy-path recovery code", async () => {
     const response = await mockCompleteChallenge({
-      proof: "preview",
       code: MOCK_RECOVERY_CODE.toLowerCase(),
     });
 
@@ -75,7 +73,6 @@ describe("mockCompleteChallenge", () => {
 
   it("rejects an unknown code", async () => {
     const response = await mockCompleteChallenge({
-      proof: "preview",
       code: "999999",
     });
 

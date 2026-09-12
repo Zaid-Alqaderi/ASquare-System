@@ -3,6 +3,8 @@ using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Activation.CompleteActivation;
 using A.Square.InternalSystem.Identity.Application.Activation.ValidateActivation;
 using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredentials;
+using A.Square.InternalSystem.Identity.Application.Employees.GetEmployee;
+using A.Square.InternalSystem.Identity.Application.Mfa.Challenge;
 using A.Square.InternalSystem.Identity.Application.Mfa.Enrollment;
 using A.Square.InternalSystem.Identity.Application.Workers.RotateWorkerSecret;
 using Microsoft.AspNetCore.Http;
@@ -113,6 +115,38 @@ internal static class IdentityHttp
             return controller.Ok(new CompleteMfaEnrollmentResponse(
                 "CONFIRMED",
                 result.Value!.RecoveryCodes));
+        }
+
+        return controller.ProblemFrom(result.Error!);
+    }
+
+    public static ActionResult FromCompleteMfaChallenge(
+        this ControllerBase controller,
+        IdentityResult<CompleteMfaChallengeResult> result)
+    {
+        if (result.Succeeded)
+        {
+            return controller.Ok(new CompleteMfaChallengeResponse(
+                result.Value!.SessionId,
+                result.Value.RefreshToken,
+                result.Value.AccessToken));
+        }
+
+        return controller.ProblemFrom(result.Error!);
+    }
+
+    public static ActionResult FromCurrentEmployee(
+        this ControllerBase controller,
+        IdentityResult<EmployeeDetails> result)
+    {
+        if (result.Succeeded)
+        {
+            return controller.Ok(new CurrentEmployeeResponse(
+                result.Value!.EmployeeId,
+                result.Value.Email,
+                result.Value.FirstName,
+                result.Value.LastName,
+                result.Value.Status.ToString()));
         }
 
         return controller.ProblemFrom(result.Error!);

@@ -15,5 +15,13 @@ export const IDENTITY_PROBLEM_TITLES = {
 	INVALID_REQUEST: 'identity_invalid_request',
 	INVALID_CREDENTIALS: 'identity_invalid_credentials',
 	UNAUTHORIZED: 'identity_unauthorized',
+	EXPIRED: 'identity_expired',
+	PENDING: 'identity_pending',
+	LOCKED: 'identity_locked',
+	SUSPENDED: 'identity_suspended',
+	DISABLED: 'identity_disabled',
+	OFFBOARDED: 'identity_offboarded',
+	REVOKED: 'identity_revoked',
 	INVALID_ENROLLMENT: 'identity_invalid_enrollment',
+	FORBIDDEN: 'identity_forbidden',
 } as const;

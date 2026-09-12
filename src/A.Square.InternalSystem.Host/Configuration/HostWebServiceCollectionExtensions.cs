@@ -18,7 +18,8 @@ internal static class HostWebServiceCollectionExtensions
             options.AddDefaultPolicy(policy =>
                 policy.WithOrigins(InternalFrontendOrigins.Resolve(configuration, environment))
                     .WithMethods("GET", "POST", "OPTIONS")
-                    .AllowAnyHeader());
+                    .AllowAnyHeader()
+                    .AllowCredentials());
         });
 
         return services;

@@ -1,4 +1,4 @@
-import { importSPKI, jwtVerify } from 'jose';
+import { errors, importSPKI, jwtVerify } from 'jose';
 import { getMfaPendingPublicKey, MFA_PENDING_PROOF } from '../config/env';
 
 export type VerifiedMfaPendingProof = {
@@ -6,6 +6,11 @@ export type VerifiedMfaPendingProof = {
 	expiresAt: number;
 	maxAgeSeconds: number;
 };
+
+export type InspectedMfaPendingProof =
+	| ({ kind: 'valid' } & VerifiedMfaPendingProof)
+	| { kind: 'expired' }
+	| { kind: 'invalid' };
 
 let cachedPem: string | undefined;
 let cachedKey: CryptoKey | undefined;
@@ -21,9 +26,12 @@ async function getPublicKey(): Promise<CryptoKey> {
 	return cachedKey;
 }
 
-export async function verifyMfaPendingProof(token: string, now = Math.floor(Date.now() / 1000)): Promise<VerifiedMfaPendingProof | null> {
+export async function inspectMfaPendingProof(
+	token: string,
+	now = Math.floor(Date.now() / 1000),
+): Promise<InspectedMfaPendingProof> {
 	if (!token) {
-		return null;
+		return { kind: 'invalid' };
 	}
 
 	try {
@@ -35,24 +43,37 @@ export async function verifyMfaPendingProof(token: string, now = Math.floor(Date
 		});
 
 		if (payload.purpose !== MFA_PENDING_PROOF.PURPOSE) {
-			return null;
+			return { kind: 'invalid' };
 		}
 
 		if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) {
-			return null;
+			return { kind: 'invalid' };
 		}
 
 		const remainingSeconds = Math.floor(payload.exp) - now;
 		if (remainingSeconds <= 0) {
-			return null;
+			return { kind: 'expired' };
 		}
 
 		return {
+			kind: 'valid',
 			token,
 			expiresAt: payload.exp,
 			maxAgeSeconds: Math.min(remainingSeconds, MFA_PENDING_PROOF.MAX_COOKIE_AGE_SECONDS),
 		};
-	} catch {
-		return null;
+	} catch (error) {
+		if (error instanceof errors.JWTExpired) {
+			return { kind: 'expired' };
+		}
+
+		return { kind: 'invalid' };
 	}
+}
+
+export async function verifyMfaPendingProof(
+	token: string,
+	now = Math.floor(Date.now() / 1000),
+): Promise<VerifiedMfaPendingProof | null> {
+	const inspected = await inspectMfaPendingProof(token, now);
+	return inspected.kind === 'valid' ? inspected : null;
 }

@@ -1,10 +1,16 @@
 import type { Request, Response } from 'express';
 import { readMfaPendingCookieState } from '../../../application/mfa-pending/read-pending-state';
-import { getHumanIdentityLoginUrl } from '../../../infrastructure/config/env';
+import { getHumanIdentityLoginUrl, getMainFrontendUrl } from '../../../infrastructure/config/env';
 import { proxyMfaFrontend } from '../../../infrastructure/frontend/mfa-frontend.proxy';
+import { hasValidIdentityAccess } from '../../../infrastructure/host/browser-session';
 import { isHttpsRequest, serializeClearedMfaPendingCookie } from '../../../infrastructure/http/cookies';
 
 export async function challengeController(request: Request, response: Response) {
+	if (await hasValidIdentityAccess(request.headers.cookie)) {
+		response.redirect(302, getMainFrontendUrl());
+		return;
+	}
+
 	const state = await readMfaPendingCookieState(request.headers.cookie);
 
 	if (state.kind === 'missing') {

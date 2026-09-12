@@ -4,44 +4,67 @@ namespace A.Square.InternalSystem.Host;
 
 internal static class DevelopmentWorkerEnvironment
 {
-    public static void Apply(string contentRootPath)
+    private static readonly string[] WorkerSecretFiles = [".env", ".dev.vars"];
+
+    public static IReadOnlyList<IdentityWorkerSeed> LoadWorkers(string contentRootPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(contentRootPath);
-        var identityEnv = Path.GetFullPath(Path.Combine(
+        var zeroTrustRoot = Path.GetFullPath(Path.Combine(
             contentRootPath,
             "..",
             "..",
             "infrastructure",
             "cloudflare",
-            "zero-trust-environment",
-            "human-identity",
-            "worker",
-            ".env"));
-        var mfaVars = Path.GetFullPath(Path.Combine(
-            contentRootPath,
-            "..",
-            "..",
-            "infrastructure",
-            "cloudflare",
-            "zero-trust-environment",
-            "mfa",
-            "worker",
-            ".dev.vars"));
-
-        Environment.SetEnvironmentVariable(
-            IdentityWorkerSeeder.NameConfigurationKey,
-            IdentityWorkerSeeder.IdentityWorkerName);
-        var identitySecret = LocalDotEnv.ReadKey(identityEnv, IdentityWorkerSeeder.SecretConfigurationKey);
-        if (!string.IsNullOrWhiteSpace(identitySecret)
-            && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(IdentityWorkerSeeder.SecretConfigurationKey)))
+            "zero-trust-environment"));
+        if (!Directory.Exists(zeroTrustRoot))
         {
-            Environment.SetEnvironmentVariable(IdentityWorkerSeeder.SecretConfigurationKey, identitySecret);
+            return [];
         }
 
-        var mfaSecret = LocalDotEnv.ReadKey(mfaVars, IdentityWorkerSeeder.SecretConfigurationKey);
-        if (!string.IsNullOrWhiteSpace(mfaSecret))
+        var workers = new Dictionary<string, IdentityWorkerSeed>(StringComparer.Ordinal);
+        foreach (var componentDirectory in Directory.GetDirectories(zeroTrustRoot))
         {
-            Environment.SetEnvironmentVariable("MFA_WORKER_SECRET_KEY", mfaSecret);
+            var workerDirectory = Path.Combine(componentDirectory, "worker");
+            var seed = ReadWorker(workerDirectory);
+            if (seed is null)
+            {
+                continue;
+            }
+
+            workers.TryAdd(seed.Value.Name, seed.Value);
         }
+
+        return workers.Values
+            .OrderBy(worker => worker.Name, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    private static IdentityWorkerSeed? ReadWorker(string workerDirectory)
+    {
+        if (!Directory.Exists(workerDirectory))
+        {
+            return null;
+        }
+
+        string? name = null;
+        string? secret = null;
+        foreach (var fileName in WorkerSecretFiles)
+        {
+            var path = Path.Combine(workerDirectory, fileName);
+            name ??= ReadTrimmed(path, IdentityWorkerSeeder.NameConfigurationKey);
+            secret ??= ReadTrimmed(path, IdentityWorkerSeeder.SecretConfigurationKey);
+            if (name is not null && secret is not null)
+            {
+                return new IdentityWorkerSeed(name, secret);
+            }
+        }
+
+        return null;
+    }
+
+    private static string? ReadTrimmed(string path, string key)
+    {
+        var value = LocalDotEnv.ReadKey(path, key);
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 }

@@ -30,6 +30,10 @@ export function getMfaFrontendOrigin(): string {
 	return readEnv('MFA_FRONTEND_ORIGIN', 'http://localhost:3001').replace(/\/+$/, '');
 }
 
+export function getMainFrontendUrl(): string {
+	return readEnv('MAIN_FRONTEND_URL', 'http://localhost:3002').replace(/\/+$/, '');
+}
+
 export function getMfaPendingPublicKey(): string {
 	const value = process.env.MFA_PENDING_PUBLIC_KEY?.trim();
 	if (!value) {

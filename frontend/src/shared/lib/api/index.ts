@@ -4,10 +4,12 @@ export {
   listEmployees,
   createEmployee,
   sendActivation,
+  getCurrentEmployee,
 } from "./internal-api";
 export type {
   EmployeeDirectoryItem,
   EmployeeStatus,
   CreateEmployeeInput,
   CreateEmployeeResult,
+  CurrentEmployee,
 } from "./internal-api";

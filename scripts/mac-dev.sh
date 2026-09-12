@@ -1,13 +1,23 @@
 #!/bin/bash
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+MFA_FRONTEND="$ROOT/infrastructure/cloudflare/zero-trust-environment/mfa/frontend"
+IDENTITY_FRONTEND="$ROOT/infrastructure/cloudflare/zero-trust-environment/human-identity/frontend"
+
+if [ ! -f "$MFA_FRONTEND/.env.local" ] && [ -f "$MFA_FRONTEND/.env.example" ]; then
+    cp "$MFA_FRONTEND/.env.example" "$MFA_FRONTEND/.env.local"
+fi
+
+if [ ! -f "$IDENTITY_FRONTEND/.env.local" ] && [ -f "$IDENTITY_FRONTEND/.env.example" ]; then
+    cp "$IDENTITY_FRONTEND/.env.example" "$IDENTITY_FRONTEND/.env.local"
+fi
 
 osascript <<EOF
 tell application "Terminal"
     activate
 
-    -- Backend
-    do script "cd '$ROOT' && dotnet run --project src/A.Square.InternalSystem.Host --urls http://127.0.0.1:8080"
+    -- Backend listens on localhost (browser cookies) and 127.0.0.1 (workers).
+    do script "cd '$ROOT' && dotnet run --project src/A.Square.InternalSystem.Host --urls 'http://localhost:8080;http://127.0.0.1:8080'"
 
     delay 2
 
@@ -24,6 +34,6 @@ tell application "Terminal"
     do script "cd '$ROOT/infrastructure/cloudflare/zero-trust-environment/human-identity/frontend' && npm run dev" in front window
 
     -- Main Frontend
-    do script "cd '$ROOT/frontend' && npm run dev -- --port 3002" in front window
+    do script "cd '$ROOT/frontend' && npm run dev" in front window
 end tell
 EOF

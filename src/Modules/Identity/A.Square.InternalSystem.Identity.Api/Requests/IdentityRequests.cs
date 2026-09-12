@@ -49,6 +49,19 @@ public sealed record ResetPasswordRequest(string Token, string NewPassword);
 
 public sealed record ConfirmMfaRequest(Guid ChallengeId, string Code);
 
+public sealed record CompleteMfaChallengeRequest(string MfaPendingProof, string Code);
+
+public sealed record CompleteMfaChallengeResponse(Guid SessionId, string RefreshToken, string AccessToken);
+
+public sealed record EstablishBrowserSessionRequest(string AccessToken, string RefreshToken);
+
+public sealed record CurrentEmployeeResponse(
+    Guid EmployeeId,
+    string Email,
+    string FirstName,
+    string LastName,
+    string Status);
+
 public sealed record DisableMfaRequest(string Password);
 
 public sealed record RefreshSessionRequest(string RefreshToken);

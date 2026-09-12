@@ -10,6 +10,7 @@ export function createHttpApp() {
 	const app = express();
 
 	app.use(express.json());
+	app.use(express.urlencoded({ extended: false }));
 	app.use(healthRoutes);
 	app.use('/api/handoff', handoffRoutes);
 	app.use('/mfa', mfaRoutes);

@@ -146,6 +146,55 @@ public sealed class IdentityPersistenceTests(PostgreSqlFixture fixture) : IAsync
     }
 
     [Fact]
+    public async Task Identity_worker_seeder_seeds_all_workers_together()
+    {
+        var services = CreateIdentityServices();
+        await using var provider = services.BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        const string identitySecret = "local-dev-identity-worker-secret";
+        const string mfaSecret = "local-dev-mfa-worker-secret";
+        const string extraSecret = "local-dev-extra-worker-secret";
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var seeder = scope.ServiceProvider.GetRequiredService<IdentityWorkerSeeder>();
+            await seeder.SeedAsync(
+                [
+                    new IdentityWorkerSeed(IdentityWorkerSeeder.IdentityWorkerName, identitySecret),
+                    new IdentityWorkerSeed(IdentityWorkerSeeder.MfaWorkerName, mfaSecret),
+                    new IdentityWorkerSeed(" ", "ignored"),
+                    new IdentityWorkerSeed("extra-worker", extraSecret),
+                ],
+                cancellationToken);
+            await seeder.SeedAsync(
+                [
+                    new IdentityWorkerSeed(IdentityWorkerSeeder.IdentityWorkerName, identitySecret),
+                    new IdentityWorkerSeed(IdentityWorkerSeeder.MfaWorkerName, mfaSecret),
+                    new IdentityWorkerSeed("extra-worker", extraSecret),
+                ],
+                cancellationToken);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            var hasher = scope.ServiceProvider.GetRequiredService<IWorkerSecretHasher>();
+            var workers = await database.Set<Worker>()
+                .OrderBy(worker => worker.Name)
+                .ToListAsync(cancellationToken);
+            Assert.Equal(3, workers.Count);
+            Assert.Equal("extra-worker", workers[0].Name);
+            Assert.Equal(hasher.Hash(extraSecret), workers[0].SecretHash);
+            Assert.Equal(IdentityWorkerSeeder.IdentityWorkerName, workers[1].Name);
+            Assert.Equal(IdentityWorkerSeeder.IdentityWorkerId, workers[1].Id);
+            Assert.Equal(hasher.Hash(identitySecret), workers[1].SecretHash);
+            Assert.Equal(IdentityWorkerSeeder.MfaWorkerName, workers[2].Name);
+            Assert.Equal(IdentityWorkerSeeder.MfaWorkerId, workers[2].Id);
+            Assert.Equal(hasher.Hash(mfaSecret), workers[2].SecretHash);
+        }
+    }
+
+    [Fact]
     public async Task Authenticate_worker_accepts_active_secret_and_rejects_wrong_or_disabled_bearers()
     {
         var services = CreateIdentityServices();

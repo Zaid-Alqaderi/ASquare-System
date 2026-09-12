@@ -106,6 +106,16 @@ public sealed class WorkerAuthenticationTests(InternalSystemWebApplicationFactor
             cancellationToken);
         Assert.NotEqual(HttpStatusCode.Unauthorized, mfaAllowed.StatusCode);
         Assert.NotEqual(HttpStatusCode.Forbidden, mfaAllowed.StatusCode);
+
+        var challengeAllowed = await mfaClient.PostAsJsonAsync(
+            "/internal-api/v1/mfa/challenges/complete",
+            new { mfaPendingProof = "not-a-proof", code = "123456" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, challengeAllowed.StatusCode);
+        Assert.Equal(IdentityErrorCodes.Unauthorized, await ReadProblemTitleAsync(challengeAllowed, cancellationToken));
+        Assert.Equal(
+            "The MFA pending proof is invalid.",
+            await ReadProblemDetailAsync(challengeAllowed, cancellationToken));
     }
 
     [Fact]
@@ -144,5 +154,13 @@ public sealed class WorkerAuthenticationTests(InternalSystemWebApplicationFactor
     {
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         return document.RootElement.TryGetProperty("title", out var title) ? title.GetString() : null;
+    }
+
+    private static async Task<string?> ReadProblemDetailAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        return document.RootElement.TryGetProperty("detail", out var detail) ? detail.GetString() : null;
     }
 }

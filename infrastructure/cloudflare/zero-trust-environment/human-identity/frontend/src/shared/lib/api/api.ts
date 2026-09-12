@@ -1,5 +1,5 @@
 import { API_PATHS } from "./api.config";
-import { mutate } from "./mutation";
+import { mutate, query } from "./mutation";
 import {
   parseCompleteActivationResponse,
   parseValidateActivationResponse,
@@ -7,6 +7,7 @@ import {
 import { parseForgotPasswordResponse } from "./parsers/forgot-password.parse";
 import { parseLoginResponse } from "./parsers/login.parse";
 import { parseResetPasswordResponse } from "./parsers/reset-password.parse";
+import { parseAuthSessionResponse } from "./parsers/session.parse";
 import type {
   CompleteActivationRequest,
   CompleteActivationResponse,
@@ -23,6 +24,7 @@ import type {
   ResetPasswordRequest,
   ResetPasswordResponse,
 } from "./types/reset-password.types";
+import type { AuthSessionResponse } from "./types/session.types";
 
 export const api = {
   auth: {
@@ -31,6 +33,12 @@ export const api = {
         path: API_PATHS.login,
         body,
         parse: parseLoginResponse,
+        ...options,
+      }),
+    session: (options: RequestOptions = {}) =>
+      query<AuthSessionResponse>({
+        path: API_PATHS.session,
+        parse: parseAuthSessionResponse,
         ...options,
       }),
     forgotPassword: (

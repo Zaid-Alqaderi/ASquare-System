@@ -13,7 +13,12 @@ import useLogin from "@/features/auth/hooks/useLogin";
 import LoginFooter from "./Login.Footer";
 
 export function Login() {
-  const { register, handleSubmit, errors, isSubmitting, onSubmit } = useLogin();
+  const { register, handleSubmit, errors, isSubmitting, onSubmit, sessionState } =
+    useLogin();
+
+  if (sessionState !== "anonymous") {
+    return null;
+  }
 
   return (
     <AuthCard

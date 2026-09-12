@@ -1,5 +1,6 @@
 export {
   HUMAN_IDENTITY_LOGIN_URL,
+  MAIN_FRONTEND_URL,
 } from "./identity.config";
 export {
   MFA_ENROLLMENT_PROOF_COOKIE_NAME,

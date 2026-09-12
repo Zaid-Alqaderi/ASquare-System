@@ -4,9 +4,12 @@ export type CompleteChallengeInput = {
 };
 
 export type CompleteChallengeResult =
-	| { kind: 'SIGNED_IN' }
+	| { kind: 'SIGNED_IN'; accessToken: string; refreshToken: string }
 	| { kind: 'INVALID_CODE' }
 	| { kind: 'INVALID_PROOF' }
+	| { kind: 'PENDING_MISSING' }
+	| { kind: 'EXPIRED' }
+	| { kind: 'WORKER_AUTH_FAILED' }
 	| { kind: 'UNAVAILABLE' };
 
 export type StandardHttpResponse =

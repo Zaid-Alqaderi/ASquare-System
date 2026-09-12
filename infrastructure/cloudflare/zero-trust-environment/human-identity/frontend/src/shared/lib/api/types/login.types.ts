@@ -8,6 +8,11 @@ export interface LoginSuccessResponse {
   mfaPendingProof: string;
 }
 
+export interface LoginAlreadyAuthenticatedResponse {
+  result: "ALREADY_AUTHENTICATED";
+  continueUrl: string;
+}
+
 export interface LoginErrorResponse {
   result:
     | "INVALID_CREDENTIALS"
@@ -19,4 +24,7 @@ export interface LoginErrorResponse {
   message: string;
 }
 
-export type LoginResponse = LoginSuccessResponse | LoginErrorResponse;
+export type LoginResponse =
+  | LoginSuccessResponse
+  | LoginAlreadyAuthenticatedResponse
+  | LoginErrorResponse;

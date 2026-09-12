@@ -31,6 +31,7 @@ using A.Square.InternalSystem.Identity.Application.Passwords.ResetPassword;
 using A.Square.InternalSystem.Identity.Application.Passwords.SetInitialPassword;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Application.Sessions.CreateSession;
+using A.Square.InternalSystem.Identity.Application.Sessions.EstablishBrowserSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.RefreshSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.RevokeAllSessions;
 using A.Square.InternalSystem.Identity.Application.Sessions.RevokeSession;
@@ -68,6 +69,8 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddSingleton(provider => CreateMfaPendingProofService(provider));
         services.AddSingleton<IMfaPendingProofIssuer>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
         services.AddSingleton<IMfaPendingProofValidator>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
+        services.AddSingleton<IHumanAccessTokenIssuer>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
+        services.AddSingleton<IHumanAccessTokenValidator>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
         services.AddSingleton<ISignedProofIssuer>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
         services.AddSingleton<ISignedProofValidator>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
         services.AddSingleton<IActivationUrlBuilder, ActivationUrlBuilder>();
@@ -112,6 +115,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<ISetupMfaEnrollment, SetupMfaEnrollmentHandler>();
         services.AddScoped<ICompleteMfaEnrollment, CompleteMfaEnrollmentHandler>();
         services.AddScoped<ICompleteMfaChallenge, CompleteMfaChallengeHandler>();
+        services.AddScoped<IEstablishBrowserSession, EstablishBrowserSessionHandler>();
         services.AddScoped<IDisableMfa, DisableMfaHandler>();
         services.AddScoped<IRegenerateRecoveryCodes, RegenerateRecoveryCodesHandler>();
         services.AddScoped<ICreateSession, CreateSessionHandler>();

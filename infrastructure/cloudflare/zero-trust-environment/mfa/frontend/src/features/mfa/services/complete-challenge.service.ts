@@ -9,10 +9,10 @@ export async function completeChallenge(
   request: CompleteChallengeRequest,
 ): Promise<CompleteChallengeResponse> {
   try {
-    return await api.mfa.completeChallenge({
-      proof: request.proof,
-      code: request.code,
-    });
+    return await api.mfa.completeChallenge(
+      { code: request.code },
+      { sameOrigin: true },
+    );
   } catch (error) {
     return mapApiError(error);
   }

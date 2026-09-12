@@ -5,6 +5,7 @@ import { parseLoginResponse } from "../parsers/login.parse";
 import { parseResetPasswordResponse } from "../parsers/reset-password.parse";
 import { parseCompleteActivationResponse, parseValidateActivationResponse } from "../parsers/activate-account.parse";
 import { parseForgotPasswordResponse } from "../parsers/forgot-password.parse";
+import { parseAuthSessionResponse } from "../parsers/session.parse";
 
 describe("parseLoginResponse", () => {
   it("parses an MFA_REQUIRED payload", () => {
@@ -16,6 +17,21 @@ describe("parseLoginResponse", () => {
     assert.deepEqual(parsed, {
       result: "MFA_REQUIRED",
       mfaPendingProof: "proof-1",
+    });
+  });
+
+  it("parses an ALREADY_AUTHENTICATED payload", () => {
+    const parsed = parseLoginResponse(
+      {
+        result: "ALREADY_AUTHENTICATED",
+        continueUrl: "http://localhost:8788/challenge",
+      },
+      200,
+    );
+
+    assert.deepEqual(parsed, {
+      result: "ALREADY_AUTHENTICATED",
+      continueUrl: "http://localhost:8788/challenge",
     });
   });
 
@@ -189,6 +205,28 @@ describe("parseCompleteActivationResponse", () => {
         ),
       (error: unknown) => error instanceof ApiIntegrityError,
     );
+  });
+});
+
+describe("parseAuthSessionResponse", () => {
+  it("parses AUTHENTICATED", () => {
+    const parsed = parseAuthSessionResponse(
+      {
+        result: "AUTHENTICATED",
+        continueUrl: "http://localhost:8788/challenge",
+      },
+      200,
+    );
+
+    assert.deepEqual(parsed, {
+      result: "AUTHENTICATED",
+      continueUrl: "http://localhost:8788/challenge",
+    });
+  });
+
+  it("parses UNAUTHENTICATED", () => {
+    const parsed = parseAuthSessionResponse({ result: "UNAUTHENTICATED" }, 200);
+    assert.deepEqual(parsed, { result: "UNAUTHENTICATED" });
   });
 });
 

@@ -1,4 +1,5 @@
 export type {
+  LoginAlreadyAuthenticatedResponse,
   LoginErrorResponse,
   LoginRequest,
   LoginResponse,

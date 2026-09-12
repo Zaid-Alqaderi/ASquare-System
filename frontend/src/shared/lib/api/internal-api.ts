@@ -43,6 +43,14 @@ export interface CreateEmployeeResult {
   status: EmployeeStatus;
 }
 
+export interface CurrentEmployee {
+  employeeId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  status: EmployeeStatus;
+}
+
 const STATUS_BY_NUMBER: EmployeeStatus[] = [
   "Pending",
   "Active",
@@ -83,11 +91,24 @@ export async function sendActivation(employeeId: string): Promise<void> {
   });
 }
 
+export async function getCurrentEmployee(): Promise<CurrentEmployee> {
+  const payload = await requestJson<unknown>("/api/v1/me");
+  const row = asRecord(payload);
+  return {
+    employeeId: requiredString(row.employeeId, "employeeId"),
+    email: requiredString(row.email, "email"),
+    firstName: requiredString(row.firstName, "firstName"),
+    lastName: requiredString(row.lastName, "lastName"),
+    status: parseStatus(row.status),
+  };
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${INTERNAL_API_URL}${path}`, {
       ...init,
+      credentials: "include",
       headers: {
         Accept: "application/json",
         ...(init?.body ? { "Content-Type": "application/json" } : {}),

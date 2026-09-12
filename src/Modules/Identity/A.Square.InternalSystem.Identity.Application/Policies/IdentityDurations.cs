@@ -9,6 +9,7 @@ public static class IdentityDurations
     public static readonly TimeSpan Session = TimeSpan.FromDays(14);
     public static readonly TimeSpan MfaEnrollment = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan MfaChallenge = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan HumanAccess = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan WorkerSecretRotation = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan WorkerSecretOverlap = TimeSpan.FromMinutes(15);
 }

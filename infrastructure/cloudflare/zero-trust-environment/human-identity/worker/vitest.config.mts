@@ -9,7 +9,7 @@ const src = path.resolve(root, 'src');
 export default defineConfig({
 	plugins: [
 		cloudflareTest({
-			wrangler: { configPath: './wrangler.jsonc' },
+			wrangler: { configPath: './tests/wrangler.test.jsonc' },
 		}),
 	],
 	resolve: {

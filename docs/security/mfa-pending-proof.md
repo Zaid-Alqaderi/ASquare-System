@@ -1,6 +1,6 @@
 # MFA Pending Proof
 
-Status: implemented for password verification and proof issuance. MFA-worker verification and OTP completion remain a later slice.
+Status: implemented for password verification, proof issuance, MFA-worker verification, and OTP completion.
 
 This document is the audit record for the MFA-pending JWT: why it exists, who signs it, who must not verify it, who verifies it first, and who remains the final authority.
 
@@ -11,8 +11,8 @@ Human login is split across four components:
 - **Credential check + issuer (ASP.NET Identity backend):** verify email/password and account state; sign a short-lived RS256 JWT; return `{ mfaPendingProof }`.
 - **Transport (Human Identity worker):** authenticate itself to the backend with a worker bearer secret; forward success or mapped errors to the login frontend; do not verify, decode, or inspect the JWT.
 - **Browser (Human Identity frontend):** on `MFA_REQUIRED`, POST the proof to the MFA Worker `/api/handoff` with `Authorization: Bearer <mfaPendingProof>`, then `window.location.assign` to `GET /challenge`.
-- **First verifier (MFA worker):** verify the JWT with the backend public key, set an HttpOnly `mfa_pending` cookie, and gate `GET /challenge`. OTP completion against ASP.NET remains later.
-- **Final authority (ASP.NET Identity backend):** verify the JWT again, verify the OTP, and create the session. Never trust only a worker.
+- **First verifier (MFA worker):** verify the JWT with the backend public key, set an HttpOnly `mfa_pending` cookie, and gate `GET /challenge`.
+- **Final authority (ASP.NET Identity backend):** verify the JWT again, verify the OTP or recovery code, create the session, and issue a short-lived Human JWT plus opaque refresh token. Never trust only a worker.
 
 The Identity worker holds `WORKER_SECRET_KEY` so it can call `/internal-api`. It does not read `keys/mfa-pending-proof-private.pem` or `keys/mfa-pending-proof-public.pem`. Cryptographic verification at the Identity worker would duplicate work already guaranteed by HTTPS between worker and backend, and it would put the public key on a component that is not the JWT audience.
 
@@ -36,17 +36,19 @@ sequenceDiagram
     Frontend->>MfaWorker: POST /api/handoff Authorization Bearer proof
     MfaWorker-->>Frontend: 204 Set-Cookie mfa_pending
     Frontend->>MfaWorker: GET /challenge
-    Note over MfaWorker,Backend: OTP completion remains a later slice
     MfaFrontend->>MfaWorker: OTP plus mfaPendingProof
     MfaWorker->>MfaWorker: Verify JWT with public key
-    MfaWorker->>Backend: Verify OTP with proof
+    MfaWorker->>Backend: POST /internal-api/v1/mfa/challenges/complete
     Backend->>Backend: Verify JWT then OTP
-    Backend-->>MfaWorker: Session
+    Backend-->>MfaWorker: Session plus Human JWT and refresh token
+    MfaFrontend->>Backend: POST /api/v1/session/establish
+    Backend-->>MfaFrontend: Set-Cookie identity_access identity_refresh
+    MfaFrontend->>MfaFrontend: Redirect to main frontend
 ```
 
 This slice implements the path from frontend login through Identity worker to `verify-credentials` and back as `MFA_REQUIRED`.
 
-Human Identity continue is now two steps on the MFA Worker public origin (different origin from the login app, same site in production under `a-square.org`): `POST /api/handoff` transfers the verified MFA-pending JWT into an HttpOnly cookie; `GET /challenge` is the browser navigation to the MFA application. `fetch` POST is not navigation. OTP completion remains a later slice.
+Human Identity continue is now two steps on the MFA Worker public origin (different origin from the login app, same site in production under `a-square.org`): `POST /api/handoff` transfers the verified MFA-pending JWT into an HttpOnly cookie; `GET /challenge` is the browser navigation to the MFA application. `fetch` POST is not navigation. OTP completion posts `{ mfaPendingProof, code }` to `/internal-api/v1/mfa/challenges/complete`. After success, the MFA frontend establishes Host cookies and redirects to the main frontend. Access Portal is not inserted yet.
 
 ## 3. JWT structure
 
@@ -161,11 +163,11 @@ Success response to the frontend:
 
 ### MFA worker
 
-Verify with the public key: signature, expiration, issuer `identity-backend`, audience `mfa-worker`, purpose `mfa-login`. Use a clock skew no greater than 30 seconds. Handoff stores that verified state in an HttpOnly cookie. OTP completion against the backend remains a later slice.
+Verify with the public key: signature, expiration, issuer `identity-backend`, audience `mfa-worker`, purpose `mfa-login`. Use a clock skew no greater than 30 seconds. Handoff stores that verified state in an HttpOnly cookie. OTP completion posts `{ mfaPendingProof, code }` to `/internal-api/v1/mfa/challenges/complete`. The worker does not mint Human JWTs.
 
-### ASP.NET backend (final authority, validator implemented now, HTTP complete-MFA later)
+### ASP.NET backend (final authority)
 
-`IMfaPendingProofValidator.Validate(token, now)` repeats the same checks. Completing OTP must call this before creating a session. A worker saying the proof is valid is not sufficient.
+`IMfaPendingProofValidator.Validate(token, now)` repeats the same checks before TOTP or recovery-code verification. Completing OTP then creates `identity_employee_sessions`, returns an opaque refresh token, and issues a 15-minute Human JWT (`purpose=human_access`, `aud=internal-host`). A worker saying the proof is valid is not sufficient.
 
 ## 9. Expiration strategy
 
@@ -188,8 +190,7 @@ IdentityModel’s default clock skew is five minutes. On a five-minute token tha
 
 - Persist `jti` (database or Redis) and reject replays so a proof is single-use.
 - Bind the proof to the MFA challenge row after enrollment/challenge APIs exist.
-- MFA worker: public-key verify, then worker-authenticated internal complete-MFA API (today `MfaController` is still under `/api/v1/mfa`).
-- Backend complete-MFA: validate JWT, then TOTP/recovery code, then session.
+- Insert Access Portal between MFA success and the main frontend; replace the temporary Host Human JWT accessor with Cloudflare Access.
 - Enrollment vs challenge for employees with `MfaEnabled = false` (including the seeded `a2mby@a-square.org` user). Password success still issues a proof; the MFA frontend must later decide enroll vs challenge.
 - Consider Ed25519 if library support is standardized across Host and Workers.
 

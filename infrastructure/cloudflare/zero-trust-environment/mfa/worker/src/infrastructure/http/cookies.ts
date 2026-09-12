@@ -54,3 +54,24 @@ export function serializeMfaEnrollmentProofCookie(token: string, secure: boolean
 export function serializeClearedMfaEnrollmentProofCookie(secure: boolean): string {
 	return [`${MFA_ENROLLMENT_PROOF_COOKIE.NAME}=`, ...cookieBase(secure, 'Lax'), 'Max-Age=0'].join('; ');
 }
+
+export const IDENTITY_ACCESS_COOKIE = 'identity_access';
+export const IDENTITY_REFRESH_COOKIE = 'identity_refresh';
+const IDENTITY_ACCESS_MAX_AGE_SECONDS = 15 * 60;
+const IDENTITY_REFRESH_MAX_AGE_SECONDS = 14 * 24 * 60 * 60;
+
+export function serializeIdentityAccessCookie(token: string, secure: boolean): string {
+	return [
+		`${IDENTITY_ACCESS_COOKIE}=${encodeURIComponent(token)}`,
+		...cookieBase(secure, 'Lax'),
+		`Max-Age=${IDENTITY_ACCESS_MAX_AGE_SECONDS}`,
+	].join('; ');
+}
+
+export function serializeIdentityRefreshCookie(token: string, secure: boolean): string {
+	return [
+		`${IDENTITY_REFRESH_COOKIE}=${encodeURIComponent(token)}`,
+		...cookieBase(secure, 'Lax'),
+		`Max-Age=${IDENTITY_REFRESH_MAX_AGE_SECONDS}`,
+	].join('; ');
+}

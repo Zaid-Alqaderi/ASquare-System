@@ -10,6 +10,8 @@ namespace A.Square.InternalSystem.Identity.Infrastructure.Security;
 internal sealed class RsaMfaPendingProofService :
     IMfaPendingProofIssuer,
     IMfaPendingProofValidator,
+    IHumanAccessTokenIssuer,
+    IHumanAccessTokenValidator,
     ISignedProofIssuer,
     ISignedProofValidator,
     IDisposable
@@ -46,6 +48,14 @@ internal sealed class RsaMfaPendingProofService :
 
     public string Issue(Guid employeeId, DateTimeOffset now) =>
         IssueCore(employeeId, now, MfaPendingProof.Purpose, MfaPendingProof.Audience, IdentityDurations.MfaChallenge);
+
+    string IHumanAccessTokenIssuer.Issue(Guid employeeId, DateTimeOffset now) =>
+        IssueCore(
+            employeeId,
+            now,
+            IdentityProofs.HumanAccessPurpose,
+            IdentityProofs.HumanAccessAudience,
+            IdentityDurations.HumanAccess);
 
     public string IssueEmployeeActivation(Guid employeeId, Guid activationId, DateTimeOffset now)
     {
@@ -88,6 +98,25 @@ internal sealed class RsaMfaPendingProofService :
 
         return IdentityResult<MfaPendingProofPayload>.Success(
             new MfaPendingProofPayload(result.Value!.EmployeeId, result.Value.JwtId));
+    }
+
+    IdentityResult<HumanAccessPayload> IHumanAccessTokenValidator.Validate(string token, DateTimeOffset now)
+    {
+        var result = ValidateCore(
+            token,
+            now,
+            IdentityProofs.HumanAccessPurpose,
+            IdentityProofs.HumanAccessAudience,
+            requireActivationId: false,
+            "The access token is invalid.",
+            "The access token has expired.");
+        if (!result.Succeeded)
+        {
+            return IdentityResult<HumanAccessPayload>.Failure(result.Error!.Code, result.Error.Message);
+        }
+
+        return IdentityResult<HumanAccessPayload>.Success(
+            new HumanAccessPayload(result.Value!.EmployeeId, result.Value.JwtId));
     }
 
     public IdentityResult<SignedProofPayload> ValidateEmployeeActivation(string token, DateTimeOffset now) =>

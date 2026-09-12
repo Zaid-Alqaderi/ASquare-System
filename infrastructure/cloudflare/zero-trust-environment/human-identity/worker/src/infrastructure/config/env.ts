@@ -6,3 +6,8 @@ function readEnv(name: string, fallback: string): string {
 export function getHumanIdentityFrontendOrigin(): string {
 	return readEnv('HUMAN_IDENTITY_FRONTEND_ORIGIN', 'http://localhost:3000');
 }
+
+export function getMfaChallengeUrl(): string {
+	const origin = readEnv('MFA_WORKER_ORIGIN', 'http://localhost:8788').replace(/\/+$/, '');
+	return `${origin}/challenge`;
+}

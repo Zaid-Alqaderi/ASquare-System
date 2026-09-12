@@ -14,11 +14,19 @@ export const CHALLENGE_MESSAGES = {
   recoveryInvalid: "Enter a 10-character recovery code.",
   submitTotp: "Verify",
   submitRecovery: "Use recovery code",
-  verifying: "Verifying…",
+  verifying: "Verifying code...",
   useRecovery: "Use a recovery code instead",
   useTotp: "Use authenticator code",
-  successTitle: "Identity verified",
-  successMessage:
-    "Authentication is complete. Session establishment will connect here when the MFA worker is ready.",
+  successTitle: "Authentication successful",
+  successMessage: "Authentication successful. Redirecting...",
+  sessionError: "Signed in, but the session could not be established. Try again.",
+  invalidCode: "The authentication code is incorrect.",
+  expiredSession: "Your login session has expired. Please sign in again.",
+  pendingMissing: "Your verification session is missing. Please sign in again.",
+  invalidProof: "Your verification session is no longer valid. Please sign in again.",
+  workerAuthFailed:
+    "The authentication service could not authenticate with the backend.",
+  unavailable: "Unable to reach the authentication service.",
+  serverError: "Something went wrong. Try again shortly.",
   genericError: "That code could not be verified. Try again.",
 } as const;

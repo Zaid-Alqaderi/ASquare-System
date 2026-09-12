@@ -18,7 +18,8 @@ public sealed class WorkerAuthenticationMiddleware(RequestDelegate next, IHostEn
 
         if (context.Request.Path.StartsWithSegments("/api/v1"))
         {
-            if (environment.IsDevelopment() && IsDevelopmentOnboardingPath(context.Request.Path))
+            if (IsTemporaryBrowserAuthPath(context.Request.Path)
+                || (environment.IsDevelopment() && IsDevelopmentOnboardingPath(context.Request.Path)))
             {
                 await next(context);
                 return;
@@ -70,6 +71,13 @@ public sealed class WorkerAuthenticationMiddleware(RequestDelegate next, IHostEn
 
         token = header[prefix.Length..].Trim();
         return token.Length > 0;
+    }
+
+    private static bool IsTemporaryBrowserAuthPath(PathString path)
+    {
+        var value = path.Value;
+        return string.Equals(value, "/api/v1/session/establish", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "/api/v1/me", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsDevelopmentOnboardingPath(PathString path) =>

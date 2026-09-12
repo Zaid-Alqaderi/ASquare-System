@@ -11,4 +11,7 @@ public static class IdentityProofs
 
     public const string MfaEnrollmentPurpose = "mfa_enrollment";
     public const string MfaEnrollmentAudience = "mfa-worker";
+
+    public const string HumanAccessPurpose = "human_access";
+    public const string HumanAccessAudience = "internal-host";
 }

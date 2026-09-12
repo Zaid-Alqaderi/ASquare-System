@@ -5,7 +5,12 @@ import type { CompleteChallengeResponse } from "../types/complete-challenge.type
 const COMPLETE_CHALLENGE_ERROR_RESULTS = [
   "INVALID_CODE",
   "INVALID_PROOF",
+  "PENDING_MISSING",
+  "EXPIRED",
+  "WORKER_AUTH_FAILED",
+  "UNAVAILABLE",
   "VALIDATION_ERROR",
+  "NETWORK_ERROR",
   "SERVER_ERROR",
 ] as const;
 

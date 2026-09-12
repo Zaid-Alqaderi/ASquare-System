@@ -65,6 +65,7 @@ export const api = {
             path: API_PATHS.completeChallenge,
             body,
             parse: parseCompleteChallengeResponse,
+            sameOrigin: true,
             ...options,
           }),
     validateEnrollment: (

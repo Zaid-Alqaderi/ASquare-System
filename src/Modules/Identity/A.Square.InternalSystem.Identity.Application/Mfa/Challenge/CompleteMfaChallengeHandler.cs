@@ -1,11 +1,15 @@
+using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredentials;
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Mfa;
 
 namespace A.Square.InternalSystem.Identity.Application.Mfa.Challenge;
 
-public sealed record CompleteMfaChallengeCommand(Guid ChallengeId, string Code);
+public sealed record CompleteMfaChallengeCommand(string MfaPendingProof, string Code);
 
-public sealed record CompleteMfaChallengeResult(Guid EmployeeId, Guid SessionId, string RefreshToken);
+public sealed record CompleteMfaChallengeResult(
+    Guid EmployeeId,
+    Guid SessionId,
+    string RefreshToken,
+    string AccessToken);
 
 public interface ICompleteMfaChallenge
 {
@@ -22,29 +26,49 @@ public sealed class CompleteMfaChallengeHandler(
     IMfaSecretProtector protector,
     ISecureTokenGenerator tokens,
     ISessionTokenProvider sessionTokens,
+    IMfaPendingProofValidator proofs,
+    IHumanAccessTokenIssuer accessTokens,
     TimeProvider timeProvider) : ICompleteMfaChallenge
 {
     public async Task<IdentityResult<CompleteMfaChallengeResult>> ExecuteAsync(
         CompleteMfaChallengeCommand command,
         CancellationToken cancellationToken)
     {
-        var now = timeProvider.GetUtcNow();
-        var challenge = await mfa.GetChallengeByIdAsync(command.ChallengeId, cancellationToken);
-        if (challenge is null ||
-            challenge.Purpose != MfaChallengePurpose.Authentication ||
-            challenge.CompletedAt is not null ||
-            challenge.ExpiresAt <= now ||
-            challenge.FailedAttemptCount >= 5)
+        if (string.IsNullOrWhiteSpace(command.Code))
         {
             return IdentityResult<CompleteMfaChallengeResult>.Failure(
-                IdentityErrorCodes.Expired,
-                "The MFA challenge is invalid or expired.");
+                IdentityErrorCodes.InvalidRequest,
+                "The MFA code is required.");
         }
 
-        var employee = await employees.GetByIdAsync(challenge.EmployeeId, cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var proof = proofs.Validate(command.MfaPendingProof, now);
+        if (!proof.Succeeded || proof.Value is null)
+        {
+            return IdentityResult<CompleteMfaChallengeResult>.Failure(
+                proof.Error!.Code,
+                proof.Error.Message);
+        }
+
+        var employee = await employees.GetByIdAsync(proof.Value.EmployeeId, cancellationToken);
         if (employee is null)
         {
-            return IdentityResult<CompleteMfaChallengeResult>.Failure(IdentityErrorCodes.NotFound, "Employee was not found.");
+            return IdentityResult<CompleteMfaChallengeResult>.Failure(
+                IdentityErrorCodes.Unauthorized,
+                "The MFA pending proof is invalid.");
+        }
+
+        var blocked = AccountGate.Evaluate(employee, now);
+        if (blocked is not null)
+        {
+            return IdentityResult<CompleteMfaChallengeResult>.Failure(blocked.Code, blocked.Message);
+        }
+
+        if (IdentityLockoutPolicy.IsTemporarilyLockedOut(employee, now))
+        {
+            return IdentityResult<CompleteMfaChallengeResult>.Failure(
+                IdentityErrorCodes.Locked,
+                "The account is temporarily locked.");
         }
 
         var method = await mfa.GetVerifiedMethodAsync(employee.Id, cancellationToken);
@@ -55,7 +79,7 @@ public sealed class CompleteMfaChallengeHandler(
 
         if (!totpValid && matchingRecovery is null)
         {
-            challenge.FailedAttemptCount++;
+            IdentityLockoutPolicy.RecordFailedPasswordAttempt(employee, now);
             await employees.SaveChangesAsync(cancellationToken);
             return IdentityResult<CompleteMfaChallengeResult>.Failure(
                 IdentityErrorCodes.MfaFailed,
@@ -67,7 +91,7 @@ public sealed class CompleteMfaChallengeHandler(
             matchingRecovery.UsedAt = now;
         }
 
-        challenge.CompletedAt = now;
+        IdentityLockoutPolicy.ClearFailures(employee, now);
         var issued = sessionTokens.Create();
         var session = SessionFactory.Create(employee.Id, employee.AuthenticationVersion, issued.TokenHash, now);
         employee.LastLoginAt = now;
@@ -75,6 +99,10 @@ public sealed class CompleteMfaChallengeHandler(
         await sessions.AddAsync(session, cancellationToken);
         await employees.SaveChangesAsync(cancellationToken);
         return IdentityResult<CompleteMfaChallengeResult>.Success(
-            new CompleteMfaChallengeResult(employee.Id, session.Id, issued.Token));
+            new CompleteMfaChallengeResult(
+                employee.Id,
+                session.Id,
+                issued.Token,
+                accessTokens.Issue(employee.Id, now)));
     }
 }

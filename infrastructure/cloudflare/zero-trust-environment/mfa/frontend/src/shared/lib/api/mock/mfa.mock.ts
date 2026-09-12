@@ -87,13 +87,6 @@ export async function mockConfirmEnrollment(
 export async function mockCompleteChallenge(
   body: CompleteChallengeRequest,
 ): Promise<CompleteChallengeResponse> {
-  if (!hasProof(body.proof)) {
-    return {
-      result: "INVALID_PROOF",
-      message: MOCK_INVALID_PROOF_MESSAGE,
-    };
-  }
-
   const code = normalizeCode(body.code);
 
   if (code === MOCK_TOTP_CODE || code === MOCK_RECOVERY_CODE) {

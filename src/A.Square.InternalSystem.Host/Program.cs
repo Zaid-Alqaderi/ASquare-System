@@ -11,12 +11,9 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 LocalDotEnv.ApplyRepoFile();
 var builder = WebApplication.CreateBuilder(args);
-if (builder.Environment.IsDevelopment())
-{
-    DevelopmentWorkerEnvironment.Apply(builder.Environment.ContentRootPath);
-}
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddProblemDetails();
-builder.Services.AddSingleton<IExternalRequestIdentityAccessor, UnauthenticatedExternalRequestIdentityAccessor>();
+builder.Services.AddSingleton<IExternalRequestIdentityAccessor, TemporaryHumanJwtExternalRequestIdentityAccessor>();
 builder.Services.AddInternalPersistence(builder.Configuration);
 builder.Services.AddEmailInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddOrganizationModule();
@@ -32,14 +29,8 @@ if (app.Environment.IsDevelopment())
     var services = scope.ServiceProvider;
     await services.GetRequiredService<IdentityEmployeeSeeder>()
         .SeedAsync();
-    var workers = services.GetRequiredService<IdentityWorkerSeeder>();
-    await workers.SeedAsync(
-        IdentityWorkerSeeder.IdentityWorkerName,
-        Environment.GetEnvironmentVariable(IdentityWorkerSeeder.SecretConfigurationKey));
-    await workers.SeedAsync(
-        IdentityWorkerSeeder.MfaWorkerName,
-        Environment.GetEnvironmentVariable("MFA_WORKER_SECRET_KEY"));
-
+    await services.GetRequiredService<IdentityWorkerSeeder>()
+        .SeedAsync(DevelopmentWorkerEnvironment.LoadWorkers(app.Environment.ContentRootPath));
 }
 
 app.UseExceptionHandler();

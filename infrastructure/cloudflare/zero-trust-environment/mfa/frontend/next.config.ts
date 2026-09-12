@@ -6,8 +6,18 @@ const workerOrigin = (
   process.env.NEXT_PUBLIC_MFA_API_URL?.trim() || "http://localhost:8788"
 ).replace(/\/$/, "");
 
+const frontendOrigin = (
+  process.env.MFA_FRONTEND_ORIGIN?.trim() || "http://localhost:3001"
+).replace(/\/$/, "");
+
 const nextConfig: NextConfig = {
   agentRules: false,
+  ...(process.env.NODE_ENV !== "production"
+    ? {
+        assetPrefix: frontendOrigin,
+        allowedDevOrigins: ["localhost", "127.0.0.1"],
+      }
+    : {}),
   turbopack: {
     root: path.dirname(fileURLToPath(import.meta.url)),
   },

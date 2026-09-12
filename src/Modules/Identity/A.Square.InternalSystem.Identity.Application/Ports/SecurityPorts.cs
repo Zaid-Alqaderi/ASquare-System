@@ -45,6 +45,8 @@ public interface IWorkerSecretHasher
 
 public sealed record MfaPendingProofPayload(Guid EmployeeId, string JwtId);
 
+public sealed record HumanAccessPayload(Guid EmployeeId, string JwtId);
+
 public interface IMfaPendingProofIssuer
 {
     string Issue(Guid employeeId, DateTimeOffset now);
@@ -53,6 +55,16 @@ public interface IMfaPendingProofIssuer
 public interface IMfaPendingProofValidator
 {
     IdentityResult<MfaPendingProofPayload> Validate(string token, DateTimeOffset now);
+}
+
+public interface IHumanAccessTokenIssuer
+{
+    string Issue(Guid employeeId, DateTimeOffset now);
+}
+
+public interface IHumanAccessTokenValidator
+{
+    IdentityResult<HumanAccessPayload> Validate(string token, DateTimeOffset now);
 }
 
 public sealed record SignedProofPayload(Guid EmployeeId, string JwtId, string Purpose, Guid? ActivationId);

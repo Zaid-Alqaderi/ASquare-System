@@ -88,6 +88,37 @@ describe("mutate", () => {
     assert.equal(capturedUrl, "/enrollment/validate");
   });
 
+  it("posts complete-challenge as JSON { code } on the same origin", async () => {
+    env.NODE_ENV = "development";
+    env.NEXT_PUBLIC_MFA_API_URL = "https://mfa.example.test";
+
+    let capturedUrl: string | undefined;
+    let capturedInit: RequestInit | undefined;
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      capturedUrl = String(input);
+      capturedInit = init;
+      return new Response(JSON.stringify({ result: "SIGNED_IN" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    await mutate<{ code: string }, unknown>({
+      path: "/mfa/challenges/complete",
+      body: { code: "123456" },
+      sameOrigin: true,
+      parse: (payload) => payload,
+    });
+
+    assert.equal(capturedUrl, "/mfa/challenges/complete");
+    assert.equal(capturedInit?.method, "POST");
+    assert.equal(capturedInit?.body, JSON.stringify({ code: "123456" }));
+    assert.equal(new URL("http://localhost/mfa/challenges/complete").search, "");
+  });
+
   it("parses a 4xx JSON body instead of throwing", async () => {
     env.NODE_ENV = "development";
     env.NEXT_PUBLIC_MFA_API_URL = "https://mfa.example.test";

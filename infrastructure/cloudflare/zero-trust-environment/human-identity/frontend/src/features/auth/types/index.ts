@@ -12,6 +12,7 @@ export type {
   ForgotPasswordResponse,
 } from "./forgot-password";
 export type {
+  LoginAlreadyAuthenticatedResponse,
   LoginErrorResponse,
   LoginRequest,
   LoginResponse,

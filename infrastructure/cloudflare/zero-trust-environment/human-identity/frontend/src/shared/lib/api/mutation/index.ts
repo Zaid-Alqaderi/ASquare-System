@@ -1,1 +1,1 @@
-export { mutate } from "./mutation";
+export { mutate, query } from "./mutation";

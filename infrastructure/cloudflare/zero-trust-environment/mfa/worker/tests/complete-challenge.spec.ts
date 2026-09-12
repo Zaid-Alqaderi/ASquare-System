@@ -32,10 +32,20 @@ beforeEach(() => {
 			}
 
 			const headers = new Headers(init?.headers);
+			const rawBody = init?.body ? String(init.body) : undefined;
+			let body: unknown = undefined;
+			if (rawBody) {
+				try {
+					body = JSON.parse(rawBody);
+				} catch {
+					body = rawBody;
+				}
+			}
+
 			capturedBackend = {
 				url: new URL(url).pathname,
 				authorization: headers.get('Authorization'),
-				body: init?.body ? JSON.parse(String(init.body)) : undefined,
+				body,
 			};
 
 			return new Response(JSON.stringify(backendBody), {
@@ -70,7 +80,7 @@ describe('POST /mfa/challenges/complete', () => {
 		});
 	});
 
-	it('returns INVALID_PROOF when cookie and body proof are missing', async () => {
+	it('returns PENDING_MISSING when cookie and body proof are missing', async () => {
 		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
@@ -82,8 +92,8 @@ describe('POST /mfa/challenges/complete', () => {
 
 		expect(response.status).toBe(401);
 		expect(await response.json()).toEqual({
-			result: 'INVALID_PROOF',
-			message: 'Your verification session expired. Login again.',
+			result: 'PENDING_MISSING',
+			message: 'Your verification session is missing. Please sign in again.',
 		});
 	});
 
@@ -100,13 +110,36 @@ describe('POST /mfa/challenges/complete', () => {
 		expect(response.status).toBe(401);
 		expect(await response.json()).toEqual({
 			result: 'INVALID_PROOF',
-			message: 'Your verification session expired. Login again.',
+			message: 'Your verification session is no longer valid. Please sign in again.',
 		});
+	});
+
+	it('returns EXPIRED for an expired body proof', async () => {
+		const proof = await signTestMfaPendingProof({ expiresInSeconds: -120 });
+		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify({ code: '123456', proof }),
+		});
+
+		expect(response.status).toBe(410);
+		expect(await response.json()).toEqual({
+			result: 'EXPIRED',
+			message: 'Your login session has expired. Please sign in again.',
+		});
+		expect(capturedBackend).toBeUndefined();
 	});
 
 	it('returns SIGNED_IN and clears the cookie when the backend accepts the code', async () => {
 		backendStatus = 200;
-		backendBody = {};
+		backendBody = {
+			sessionId: '11111111-1111-4111-8111-111111111111',
+			refreshToken: 'refresh-token',
+			accessToken: 'access-token',
+		};
 
 		const proof = await signTestMfaPendingProof();
 		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
@@ -120,9 +153,19 @@ describe('POST /mfa/challenges/complete', () => {
 		});
 
 		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual({ result: 'SIGNED_IN' });
+		expect(await response.json()).toEqual({
+			result: 'SIGNED_IN',
+		});
 
+		const access = readSetCookie(response, 'identity_access');
+		const refresh = readSetCookie(response, 'identity_refresh');
 		const cleared = readSetCookie(response, 'mfa_pending');
+		expect(access).toBeDefined();
+		expect(refresh).toBeDefined();
+		expect(readCookieAttribute(access!, 'HttpOnly')).toBe('true');
+		expect(readCookieAttribute(refresh!, 'HttpOnly')).toBe('true');
+		expect(readCookieAttribute(access!, 'Max-Age')).toBe('900');
+		expect(readCookieAttribute(refresh!, 'Max-Age')).toBe('1209600');
 		expect(cleared).toBeDefined();
 		expect(readCookieAttribute(cleared!, 'Max-Age')).toBe('0');
 
@@ -151,7 +194,7 @@ describe('POST /mfa/challenges/complete', () => {
 		expect(response.status).toBe(401);
 		expect(await response.json()).toEqual({
 			result: 'INVALID_CODE',
-			message: 'That code could not be verified. Try again.',
+			message: 'The authentication code is incorrect.',
 		});
 		expect(capturedBackend?.body).toEqual({
 			mfaPendingProof: proof,
@@ -159,7 +202,84 @@ describe('POST /mfa/challenges/complete', () => {
 		});
 	});
 
-	it('returns SERVER_ERROR when the backend is unavailable', async () => {
+	it('returns WORKER_AUTH_FAILED when Identity rejects the worker secret', async () => {
+		backendStatus = 401;
+		backendBody = {
+			title: 'identity_unauthorized',
+			detail: 'Worker authentication is required.',
+		};
+
+		const proof = await signTestMfaPendingProof();
+		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify({ code: '123456', proof }),
+		});
+
+		expect(response.status).toBe(502);
+		expect(await response.json()).toEqual({
+			result: 'WORKER_AUTH_FAILED',
+			message: 'The authentication service could not authenticate with the backend.',
+		});
+	});
+
+	it('returns EXPIRED when Identity reports identity_expired', async () => {
+		backendStatus = 401;
+		backendBody = { title: 'identity_expired' };
+
+		const proof = await signTestMfaPendingProof();
+		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify({ code: '123456', proof }),
+		});
+
+		expect(response.status).toBe(410);
+		expect(await response.json()).toEqual({
+			result: 'EXPIRED',
+			message: 'Your login session has expired. Please sign in again.',
+		});
+	});
+
+	it('accepts urlencoded code with the pending cookie', async () => {
+		backendStatus = 200;
+		backendBody = {
+			sessionId: '11111111-1111-4111-8111-111111111111',
+			refreshToken: 'refresh-token',
+			accessToken: 'access-token',
+		};
+
+		const proof = await signTestMfaPendingProof();
+		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/x-www-form-urlencoded',
+				Cookie: `mfa_pending=${encodeURIComponent(proof)}`,
+			},
+			body: 'code=123456',
+		});
+
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			result: 'SIGNED_IN',
+		});
+		expect(readSetCookie(response, 'identity_access')).toBeDefined();
+		expect(readSetCookie(response, 'identity_refresh')).toBeDefined();
+		expect(capturedBackend?.authorization).toBe(`Bearer ${WORKER_SECRET}`);
+		expect(capturedBackend?.body).toEqual({
+			mfaPendingProof: proof,
+			code: '123456',
+		});
+	});
+
+	it('returns UNAVAILABLE when the backend is unreachable', async () => {
 		backendShouldFail = true;
 
 		const proof = await signTestMfaPendingProof();
@@ -172,10 +292,10 @@ describe('POST /mfa/challenges/complete', () => {
 			body: JSON.stringify({ code: '123456', proof }),
 		});
 
-		expect(response.status).toBe(500);
+		expect(response.status).toBe(503);
 		expect(await response.json()).toEqual({
-			result: 'SERVER_ERROR',
-			message: 'Something went wrong on our side. Try again shortly.',
+			result: 'UNAVAILABLE',
+			message: 'Unable to reach the authentication service.',
 		});
 	});
 });
