@@ -69,7 +69,12 @@ public sealed partial class FoundationArchitectureTests
             .Select(project => project.Name)
             .ToArray();
 
-        Assert.Equal(["A.Square.InternalSystem.Host"], consumers);
+        Assert.Equal(
+            [
+                "A.Square.InternalSystem.Bootstrap.Cli",
+                "A.Square.InternalSystem.Host",
+            ],
+            consumers.OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
 
     [Fact]
@@ -280,6 +285,16 @@ public sealed partial class FoundationArchitectureTests
             meetingDetailsIndexNames);
         Assert.DoesNotContain("ix_meeting_details_recorded_by_employee_id", meetingDetailsIndexNames);
         Assert.DoesNotContain("ix_meeting_action_items_owner_employee_id", meetingDetailsIndexNames);
+    }
+
+    [Fact]
+    public void Employment_application_does_not_reference_central_persistence()
+    {
+        var graph = LoadProductionGraph();
+        var employment = graph.Values.Single(project => project.Name == "A.Square.InternalSystem.Employment.Application");
+        Assert.DoesNotContain(
+            employment.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.Persistence");
     }
 
     [Fact]

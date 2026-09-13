@@ -34,6 +34,13 @@ secrets.json
 *.p12
 *.key
 
+# Company bootstrap local manifests (real workforce data; never commit)
+tools/bootstrap/manifests/*.local.json
+**/company.manifest.local.json
+
+# Development database backups
+artifacts/dev-db-backups/
+
 # Container and database data
 .containers/
 docker-data/

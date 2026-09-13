@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "companyCode": "EXAMPLE_CO",
+  "employees": [
+    {
+      "employeeId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+      "employeeNumber": "E-EXAMPLE-001",
+      "displayName": "Alex Example",
+      "workEmail": "alex.example@example.invalid",
+      "employmentStatus": "Active",
+      "hiredAt": "2026-01-05T00:00:00Z",
+      "activatedAt": "2026-01-06T00:00:00Z",
+      "isBootstrapCeo": true,
+      "jobAssignment": {
+        "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1",
+        "jobTitle": "Chief Executive Officer",
+        "startedAt": "2026-01-06T00:00:00Z"
+      },
+      "departmentMembership": null,
+      "roleAssignments": [
+        {
+          "id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc1",
+          "roleCode": "CEO",
+          "scopeDepartmentCode": null,
+          "startedAt": "2026-01-06T00:00:00Z"
+        }
+      ],
+      "organizationalGroupMemberships": [],
+      "statusHistory": {
+        "id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd1",
+        "previousStatus": "PendingOnboarding",
+        "newStatus": "Active",
+        "changedAt": "2026-01-06T00:00:00Z"
+      },
+      "changeSet": {
+        "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1",
+        "operationType": "Hire",
+        "performedAt": "2026-01-06T00:00:00Z"
+      }
+    },
+    {
+      "employeeId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+      "employeeNumber": "E-EXAMPLE-002",
+      "displayName": "Blair Example",
+      "workEmail": "blair.example@example.invalid",
+      "employmentStatus": "Active",
+      "hiredAt": "2026-02-01T00:00:00Z",
+      "activatedAt": "2026-02-02T00:00:00Z",
+      "isBootstrapCeo": false,
+      "jobAssignment": {
+        "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+        "jobTitle": "Software Engineer",
+        "startedAt": "2026-02-02T00:00:00Z"
+      },
+      "departmentMembership": {
+        "id": "ffffffff-ffff-4fff-8fff-fffffffffff2",
+        "departmentCode": "IT_SOLUTIONS",
+        "startedAt": "2026-02-02T00:00:00Z"
+      },
+      "roleAssignments": [
+        {
+          "id": "cccccccc-cccc-4ccc-8ccc-ccccccccccc2",
+          "roleCode": "Employee",
+          "scopeDepartmentCode": null,
+          "startedAt": "2026-02-02T00:00:00Z"
+        }
+      ],
+      "organizationalGroupMemberships": [],
+      "statusHistory": {
+        "id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd2",
+        "previousStatus": "PendingOnboarding",
+        "newStatus": "Active",
+        "changedAt": "2026-02-02T00:00:00Z"
+      },
+      "changeSet": {
+        "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2",
+        "operationType": "Hire",
+        "performedAt": "2026-02-02T00:00:00Z"
+      }
+    }
+  ],
+  "identityLinks": []
+}

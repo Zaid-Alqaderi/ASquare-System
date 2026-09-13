@@ -39,6 +39,7 @@ Employment Portal owns employee and dated employment-assignment tables. Authenti
 - Use the ratified authentication handoff and foundation ownership contracts.
 - Ratify any feature additions to the physical model, exact constraints/indexes and migration ordering before a later migration.
 - Preserve the reviewed bootstrap/succession process and one-active-assignment constraints.
+- [D-011](../../docs/internal-system/decisions/D-011-COMPANY-BOOTSTRAP-AND-DEV-DATABASE.md) may introduce Employment-owned **bootstrap Application contracts** and Persistence orchestration for Development/non-production workforce preparation. That work does **not** deliver Employment Portal HTTP/UI and does **not** change this feature status from Not started.
 
 ## Required completion evidence
 

@@ -25,6 +25,7 @@
     <ProjectReference Include="..\..\src\Modules\MeetingDetails\A.Square.InternalSystem.MeetingDetails.Application\A.Square.InternalSystem.MeetingDetails.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\MeetingDetails\A.Square.InternalSystem.MeetingDetails.Domain\A.Square.InternalSystem.MeetingDetails.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\SharedAudit\A.Square.InternalSystem.SharedAudit.Domain\A.Square.InternalSystem.SharedAudit.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Employment\A.Square.InternalSystem.Employment.Application\A.Square.InternalSystem.Employment.Application.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
   </ItemGroup>
 </Project>

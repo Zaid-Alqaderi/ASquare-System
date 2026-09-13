@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Application;
+using A.Square.InternalSystem.Employment.Application;
 using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Application;
@@ -52,6 +53,9 @@ public static class InternalPersistenceExtensions
         services.AddScoped<ICalendarMeetingDetailsParentAccess, DatabaseCalendarMeetingDetailsParentAccess>();
         services.AddScoped<IMeetingDetailsQueryService, DatabaseMeetingDetailsQueryService>();
         services.AddScoped<IMeetingDetailsCommandService, DatabaseMeetingDetailsCommandService>();
+        services.AddScoped<ICompanyWorkforceBootstrapService, DatabaseCompanyWorkforceBootstrapService>();
+        services.AddScoped<ICompanyIdentityLinkBootstrapService, DatabaseCompanyIdentityLinkBootstrapService>();
+        services.AddScoped<IDevelopmentSampleDataService, DatabaseDevelopmentSampleDataService>();
         services.AddHealthChecks()
             .AddDbContextCheck<InternalSystemDbContext>(
                 "internal_database",
