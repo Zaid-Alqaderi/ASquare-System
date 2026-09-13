@@ -214,7 +214,7 @@ public sealed class SharedAuditFoundationTests(PostgreSqlFixture fixture) : IAsy
         await using var database = _testDatabase.CreateDbContext();
         var actor = await SeedEmployeeAsync(database);
         var writer = new SharedAuditEventWriter(database);
-        var resourceId = Guid.NewGuid();
+        var resourceId = actor;
 
         await Assert.ThrowsAsync<ArgumentException>(() => writer.AppendAsync(
             new SharedAuditEventAppendRequest(

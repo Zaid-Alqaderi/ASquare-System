@@ -583,7 +583,7 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
             0,
             0,
             actor.Id,
-            ["additional_notes", "summary"]);
+            ["additional_notes"]);
         await writer.AppendAsync(
             new SharedAuditEventAppendRequest(
                 Guid.NewGuid(),
