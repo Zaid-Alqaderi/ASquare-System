@@ -1,10 +1,10 @@
 {
-  "name": "asquare-human-identity",
+  "name": "asquare-human-identity-api",
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "wrangler dev",
-    "start": "wrangler dev",
+    "dev": "wrangler dev --env local",
+    "start": "wrangler dev --env local",
     "deploy": "wrangler deploy",
     "generate-types": "wrangler types",
     "type-check": "wrangler types && tsc --noEmit",

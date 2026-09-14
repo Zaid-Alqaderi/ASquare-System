@@ -10,10 +10,10 @@ export function createHttpApp() {
 
 	app.use(express.json());
 	app.use(corsMiddleware);
-	app.use(healthRoutes);
-	app.use('/auth', authRoutes);
-	app.use('/activation', activationRoutes);
-	app.use('/reset-password', resetPasswordRoutes);
+	app.use('/api', healthRoutes);
+	app.use('/api/auth', authRoutes);
+	app.use('/api/activation', activationRoutes);
+	app.use('/api/reset-password', resetPasswordRoutes);
 
 	return app;
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('password reset routes', () => {
 	it('returns VALIDATION_ERROR when forgot-password email is invalid', async () => {
-		const response = await SELF.fetch('https://example.com/auth/forgot-password', {
+		const response = await SELF.fetch('https://example.com/api/auth/forgot-password', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -22,7 +22,7 @@ describe('password reset routes', () => {
 	});
 
 	it('returns TOKEN_INVALID when complete is missing the proof cookie', async () => {
-		const response = await SELF.fetch('https://example.com/reset-password/complete', {
+		const response = await SELF.fetch('https://example.com/api/reset-password/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -41,7 +41,7 @@ describe('password reset routes', () => {
 	});
 
 	it('rejects a client-supplied passwordResetProof in the complete body', async () => {
-		const response = await SELF.fetch('https://example.com/reset-password/complete', {
+		const response = await SELF.fetch('https://example.com/api/reset-password/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -61,7 +61,7 @@ describe('password reset routes', () => {
 	});
 
 	it('redirects invalid validate tokens to forgot-password', async () => {
-		const response = await SELF.fetch('https://example.com/reset-password/validate?token=not-real', {
+		const response = await SELF.fetch('https://example.com/api/reset-password/validate?token=not-real', {
 			method: 'GET',
 			redirect: 'manual',
 		});

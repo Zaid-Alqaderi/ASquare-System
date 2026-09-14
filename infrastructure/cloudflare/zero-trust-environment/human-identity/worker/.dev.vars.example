@@ -1,6 +1,7 @@
+# Local Wrangler vars — loaded by `wrangler dev`. Copy to `.dev.vars` and fill secrets.
+# Do not commit `.dev.vars`.
 BACKEND_BASE_URL=http://127.0.0.1:8080
 WORKER_NAME=identity-worker
 WORKER_SECRET_KEY=
 HUMAN_IDENTITY_FRONTEND_ORIGIN=http://localhost:3000
 MFA_WORKER_ORIGIN=http://localhost:8788
-

@@ -30,9 +30,9 @@ afterEach(() => {
 	globalThis.fetch = originalFetch;
 });
 
-describe('GET /auth/session', () => {
+describe('GET /api/auth/session', () => {
 	it('returns UNAUTHENTICATED when identity_access is missing', async () => {
-		const response = await SELF.fetch('https://example.com/auth/session', {
+		const response = await SELF.fetch('https://example.com/api/auth/session', {
 			headers: { Accept: 'application/json' },
 		});
 
@@ -42,7 +42,7 @@ describe('GET /auth/session', () => {
 
 	it('returns AUTHENTICATED when Host /api/v1/me accepts identity_access', async () => {
 		meStatus = 200;
-		const response = await SELF.fetch('https://example.com/auth/session', {
+		const response = await SELF.fetch('https://example.com/api/auth/session', {
 			headers: {
 				Accept: 'application/json',
 				Cookie: 'identity_access=valid-access',
@@ -58,10 +58,10 @@ describe('GET /auth/session', () => {
 	});
 });
 
-describe('POST /auth/login pass-through', () => {
+describe('POST /api/auth/login pass-through', () => {
 	it('skips password verification when identity_access is valid', async () => {
 		meStatus = 200;
-		const response = await SELF.fetch('https://example.com/auth/login', {
+		const response = await SELF.fetch('https://example.com/api/auth/login', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -82,7 +82,7 @@ describe('POST /auth/login pass-through', () => {
 	});
 
 	it('keeps the current login flow when identity_access is missing', async () => {
-		const response = await SELF.fetch('https://example.com/auth/login', {
+		const response = await SELF.fetch('https://example.com/api/auth/login', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',

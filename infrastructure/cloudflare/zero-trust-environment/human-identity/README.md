@@ -4,7 +4,7 @@ Human credential authentication.
 
 This worker:
 
-- accepts employee email/password on `/auth/login`
+- accepts employee email/password on `/api/auth/login`
 - calls the internal ASP.NET `verify-credentials` API as a machine worker
 - maps account-state and credential errors to the login frontend
 - forwards a backend-issued MFA-pending JWT as `{ result: "MFA_REQUIRED", mfaPendingProof }`

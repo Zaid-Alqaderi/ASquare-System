@@ -47,7 +47,7 @@ describe("mutate", () => {
     }) as typeof fetch;
 
     const response = await mutate<{ email: string }, { proof: string }>({
-      path: "/auth/login",
+      path: "/api/auth/login",
       body: { email: "ada@example.com" },
       parse: (payload) => {
         const record = payload as { mfaPendingProof: string };
@@ -56,7 +56,7 @@ describe("mutate", () => {
     });
 
     assert.equal(response.proof, "proof-1");
-    assert.equal(capturedUrl, "https://identity.example.test/auth/login");
+    assert.equal(capturedUrl, "https://identity.example.test/api/auth/login");
     assert.equal(capturedInit?.method, "POST");
     assert.equal(capturedInit?.body, JSON.stringify({ email: "ada@example.com" }));
 
@@ -83,13 +83,13 @@ describe("mutate", () => {
     }) as typeof fetch;
 
     await mutate<{ password: string }, unknown>({
-      path: "/activation/complete",
+      path: "/api/activation/complete",
       body: { password: "CorrectHorse-12" },
       sameOrigin: true,
       parse: (payload) => payload,
     });
 
-    assert.equal(capturedUrl, "/activation/complete");
+    assert.equal(capturedUrl, "/api/activation/complete");
   });
 
   it("parses a 4xx JSON body instead of throwing", async () => {
@@ -109,7 +109,7 @@ describe("mutate", () => {
       { email: string },
       { result: string; status: number }
     >({
-      path: "/auth/login",
+      path: "/api/auth/login",
       body: { email: "ada@example.com" },
       parse: (payload, status) => {
         const record = payload as { result: string };
@@ -132,7 +132,7 @@ describe("mutate", () => {
     await assert.rejects(
       () =>
         mutate<{ email: string }, unknown>({
-          path: "/auth/login",
+          path: "/api/auth/login",
           body: { email: "ada@example.com" },
           parse: (payload) => payload,
         }),

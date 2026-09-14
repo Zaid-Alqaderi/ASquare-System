@@ -5,7 +5,7 @@ const IDENTITY_ORIGIN = 'http://localhost:3000';
 
 describe('activation routes', () => {
 	it('returns VALIDATION_ERROR when validate token is missing', async () => {
-		const response = await SELF.fetch('https://example.com/activation/validate', {
+		const response = await SELF.fetch('https://example.com/api/activation/validate', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -24,7 +24,7 @@ describe('activation routes', () => {
 	});
 
 	it('returns VALIDATION_ERROR when complete password is missing', async () => {
-		const response = await SELF.fetch('https://example.com/activation/complete', {
+		const response = await SELF.fetch('https://example.com/api/activation/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -43,7 +43,7 @@ describe('activation routes', () => {
 	});
 
 	it('rejects a client-supplied activationProof in the complete body', async () => {
-		const response = await SELF.fetch('https://example.com/activation/complete', {
+		const response = await SELF.fetch('https://example.com/api/activation/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -63,7 +63,7 @@ describe('activation routes', () => {
 	});
 
 	it('returns ACTIVATION_PROOF_MISSING when the cookie is absent', async () => {
-		const response = await SELF.fetch('https://example.com/activation/complete', {
+		const response = await SELF.fetch('https://example.com/api/activation/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -82,8 +82,8 @@ describe('activation routes', () => {
 		expect(response.headers.get('Set-Cookie')).toBeNull();
 	});
 
-	it('does not set a cookie when POST /activation/validate is given an invalid token', async () => {
-		const response = await SELF.fetch('https://example.com/activation/validate', {
+	it('does not set a cookie when POST /api/activation/validate is given an invalid token', async () => {
+		const response = await SELF.fetch('https://example.com/api/activation/validate', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -103,7 +103,7 @@ describe('activation routes', () => {
 
 describe('CORS', () => {
 	it('answers the credentialed preflight for the Human Identity origin', async () => {
-		const response = await SELF.fetch('https://example.com/activation/validate', {
+		const response = await SELF.fetch('https://example.com/api/activation/validate', {
 			method: 'OPTIONS',
 			headers: {
 				Origin: IDENTITY_ORIGIN,
@@ -121,7 +121,7 @@ describe('CORS', () => {
 	});
 
 	it('does not use a wildcard origin when Origin is present', async () => {
-		const response = await SELF.fetch('https://example.com/activation/complete', {
+		const response = await SELF.fetch('https://example.com/api/activation/complete', {
 			method: 'OPTIONS',
 			headers: {
 				Origin: 'https://evil.example',

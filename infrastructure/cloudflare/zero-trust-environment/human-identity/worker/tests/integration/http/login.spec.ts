@@ -2,15 +2,15 @@ import { SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 
 describe('human identity worker', () => {
-	it('responds to /health', async () => {
-		const response = await SELF.fetch('https://example.com/health');
+	it('responds to /api/health', async () => {
+		const response = await SELF.fetch('https://example.com/api/health');
 
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ status: 'healthy' });
 	});
 
 	it('returns VALIDATION_ERROR when login credentials are missing', async () => {
-		const response = await SELF.fetch('https://example.com/auth/login', {
+		const response = await SELF.fetch('https://example.com/api/auth/login', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -30,7 +30,7 @@ describe('human identity worker', () => {
 	});
 
 	it('returns VALIDATION_ERROR for a non a-square.org email', async () => {
-		const response = await SELF.fetch('https://example.com/auth/login', {
+		const response = await SELF.fetch('https://example.com/api/auth/login', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',

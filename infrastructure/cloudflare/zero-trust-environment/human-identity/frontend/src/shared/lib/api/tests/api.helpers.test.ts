@@ -89,8 +89,8 @@ describe("joinApiUrl", () => {
     env.NODE_ENV = "development";
     env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL = "http://localhost:8787";
 
-    const url = joinApiUrl("/auth/login/");
-    assert.equal(url.href, "http://localhost:8787/auth/login");
+    const url = joinApiUrl("/api/auth/login/");
+    assert.equal(url.href, "http://localhost:8787/api/auth/login");
   });
 });
 
@@ -100,8 +100,8 @@ describe("resolveRequestUrl", () => {
     env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL = "https://identity.example.test";
 
     assert.equal(
-      resolveRequestUrl("/activation/complete", true),
-      "/activation/complete",
+      resolveRequestUrl("/api/activation/complete", true),
+      "/api/activation/complete",
     );
   });
 
@@ -110,8 +110,8 @@ describe("resolveRequestUrl", () => {
     env.NEXT_PUBLIC_HUMAN_IDENTITY_API_URL = "https://identity.example.test";
 
     assert.equal(
-      String(resolveRequestUrl("/activation/complete")),
-      "https://identity.example.test/activation/complete",
+      String(resolveRequestUrl("/api/activation/complete")),
+      "https://identity.example.test/api/activation/complete",
     );
   });
 });
