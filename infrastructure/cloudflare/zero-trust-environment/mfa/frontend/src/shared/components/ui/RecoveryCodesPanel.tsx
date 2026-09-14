@@ -1,38 +1,38 @@
 "use client";
 
 import { useState } from "react";
+import { downloadRecoveryCodesCsv } from "@/shared/helpers/recovery-codes-file";
 
 interface RecoveryCodesPanelProps {
   codes: readonly string[];
+  title: string;
+  downloadLabel: string;
+  downloadedLabel: string;
+  onDownloaded?: () => void;
 }
 
-export function RecoveryCodesPanel({ codes }: RecoveryCodesPanelProps) {
-  const [copied, setCopied] = useState(false);
+export function RecoveryCodesPanel({
+  codes,
+  title,
+  downloadLabel,
+  downloadedLabel,
+  onDownloaded,
+}: RecoveryCodesPanelProps) {
+  const [downloaded, setDownloaded] = useState(false);
 
-  async function copyAll() {
+  function downloadCodes() {
     try {
-      await navigator.clipboard.writeText(codes.join("\n"));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      downloadRecoveryCodesCsv(codes);
+      setDownloaded(true);
+      onDownloaded?.();
     } catch {
-      setCopied(false);
+      setDownloaded(false);
     }
   }
 
   return (
     <div className="grid gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="m-0 text-[0.925rem] font-semibold text-primary">
-          Recovery codes
-        </p>
-        <button
-          type="button"
-          className="cursor-pointer rounded-md border-0 bg-transparent px-2 py-1.5 text-sm font-semibold text-asquare-primary hover:bg-asquare-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40"
-          onClick={copyAll}
-        >
-          {copied ? "Copied" : "Copy all"}
-        </button>
-      </div>
+      <p className="m-0 text-[0.925rem] font-semibold text-primary">{title}</p>
       <ol className="m-0 grid list-none grid-cols-2 gap-2 p-0">
         {codes.map((code) => (
           <li
@@ -43,6 +43,13 @@ export function RecoveryCodesPanel({ codes }: RecoveryCodesPanelProps) {
           </li>
         ))}
       </ol>
+      <button
+        type="button"
+        className="inline-flex w-full min-h-11 cursor-pointer items-center justify-center rounded-lg border border-asquare-border-strong bg-transparent px-4 py-3 font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:bg-asquare-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40"
+        onClick={downloadCodes}
+      >
+        {downloaded ? downloadedLabel : downloadLabel}
+      </button>
     </div>
   );
 }

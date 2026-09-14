@@ -14,9 +14,11 @@ export const ENROLL_MESSAGES = {
   confirming: "Confirming…",
   recoveryTitle: "Save your recovery codes",
   recoveryDescription:
-    "Store these codes in a password manager. Each code can sign you in once if you lose your authenticator.",
-  savedLabel: "I have saved these recovery codes",
-  savedRequired: "Confirm that you saved these codes before continuing.",
+    "Download these codes and keep the file somewhere safe. Each code can sign you in once if you lose your authenticator.",
+  recoveryCodesLabel: "Recovery codes",
+  downloadLabel: "Download as CSV",
+  downloadedLabel: "Downloaded",
+  downloadRequired: "Download your recovery codes before continuing.",
   finish: "Continue",
   successTitle: "Authenticator registered",
   successMessage:

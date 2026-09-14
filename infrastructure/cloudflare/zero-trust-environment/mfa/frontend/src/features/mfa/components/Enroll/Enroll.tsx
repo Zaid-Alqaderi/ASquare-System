@@ -84,10 +84,12 @@ export function Enroll({ token }: { token?: string }) {
 
   if (step === "recovery") {
     const {
-      register,
       handleSubmit,
+      setValue,
+      watch,
       formState: { errors, isSubmitting },
     } = savedForm;
+    const downloaded = watch("saved");
 
     return (
       <AuthCard
@@ -99,22 +101,35 @@ export function Enroll({ token }: { token?: string }) {
           onSubmit={handleSubmit(onFinish)}
           noValidate
         >
-          <RecoveryCodesPanel codes={recoveryCodes} />
-          <label className="flex cursor-pointer items-start gap-3 text-[0.925rem] text-primary">
-            <input
-              type="checkbox"
-              className="mt-1 h-4 w-4 cursor-pointer rounded border-asquare-border-strong text-asquare-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40"
-              disabled={isSubmitting}
-              {...register("saved")}
-            />
-            <span>{ENROLL_MESSAGES.savedLabel}</span>
-          </label>
+          <RecoveryCodesPanel
+            codes={recoveryCodes}
+            title={ENROLL_MESSAGES.recoveryCodesLabel}
+            downloadLabel={ENROLL_MESSAGES.downloadLabel}
+            downloadedLabel={ENROLL_MESSAGES.downloadedLabel}
+            onDownloaded={() =>
+              setValue("saved", true, { shouldDirty: true, shouldValidate: true })
+            }
+          />
+          {!downloaded && (
+            <p
+              id="recovery-download-hint"
+              className="m-0 text-sm text-muted"
+              role="status"
+            >
+              {ENROLL_MESSAGES.downloadRequired}
+            </p>
+          )}
           {errors.saved?.message && (
             <p className="m-0 text-sm text-asquare-destructive" role="alert">
               {errors.saved.message}
             </p>
           )}
-          <SubmitButton loading={isSubmitting}>
+          <SubmitButton
+            loading={isSubmitting}
+            disabled={!downloaded}
+            aria-describedby={downloaded ? undefined : "recovery-download-hint"}
+            title={downloaded ? undefined : ENROLL_MESSAGES.downloadRequired}
+          >
             {ENROLL_MESSAGES.finish}
           </SubmitButton>
         </form>

@@ -51,35 +51,5 @@ export async function completeChallengeController(request: Request, response: Re
 		response.append('Set-Cookie', serializeClearedMfaPendingCookie(secure));
 	}
 
-	// #region agent log
-	const setCookie = response.getHeader('Set-Cookie');
-	const cookieHeader = Array.isArray(setCookie) ? setCookie.join(',') : String(setCookie ?? '');
-	fetch('http://127.0.0.1:7612/ingest/be9d3db2-169d-41f0-b156-aad4f388799a', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-Debug-Session-Id': '1cedc7',
-		},
-		body: JSON.stringify({
-			sessionId: '1cedc7',
-			runId: 'post-fix',
-			hypothesisId: 'B',
-			location: 'complete-challenge.controller.ts',
-			message: 'complete-challenge HTTP response',
-			data: {
-				kind: result.kind,
-				status: http.status,
-				bodyResult: http.body.result,
-				bodyHasAccessToken: 'accessToken' in http.body,
-				bodyHasRefreshToken: 'refreshToken' in http.body,
-				setCookieHasMfaPending: cookieHeader.includes('mfa_pending'),
-				setCookieHasIdentityAccess: cookieHeader.includes('identity_access'),
-				setCookieHasIdentityRefresh: cookieHeader.includes('identity_refresh'),
-			},
-			timestamp: Date.now(),
-		}),
-	}).catch(() => {});
-	// #endregion
-
 	response.status(http.status).json(http.body);
 }

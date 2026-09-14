@@ -34,28 +34,6 @@ export async function SendJsonPostRequest(
   const url = resolveRequestUrl(path, options.sameOrigin);
 
   try {
-    // #region agent log
-    fetch("http://127.0.0.1:7612/ingest/be9d3db2-169d-41f0-b156-aad4f388799a", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Debug-Session-Id": "1cedc7",
-      },
-      body: JSON.stringify({
-        sessionId: "1cedc7",
-        runId: "query-code",
-        hypothesisId: "C",
-        location: "api.client.ts:SendJsonPostRequest",
-        message: "JSON POST url",
-        data: {
-          url: String(url),
-          hasQuery: String(url).includes("?"),
-          method: "POST",
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-    // #endregion
     response = await fetch(url, {
       method: "POST",
       headers: {

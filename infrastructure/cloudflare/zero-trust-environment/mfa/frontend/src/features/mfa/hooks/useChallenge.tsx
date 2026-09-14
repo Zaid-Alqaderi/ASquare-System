@@ -49,27 +49,6 @@ function shouldClearCode(result: CompleteChallengeResponse["result"]): boolean {
 }
 
 async function continueAfterSignedIn(): Promise<void> {
-  // #region agent log
-  fetch("http://127.0.0.1:7612/ingest/be9d3db2-169d-41f0-b156-aad4f388799a", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Debug-Session-Id": "1cedc7",
-    },
-    body: JSON.stringify({
-      sessionId: "1cedc7",
-      runId: "post-fix",
-      hypothesisId: "A",
-      location: "useChallenge.tsx:continueAfterSignedIn",
-      message: "SIGNED_IN continuation",
-      data: {
-        didCallEstablish: false,
-        redirectedToMainFrontend: true,
-      },
-      timestamp: Date.now(),
-    }),
-  }).catch(() => {});
-  // #endregion
   window.location.assign(MAIN_FRONTEND_URL);
 }
 
