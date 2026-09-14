@@ -1,0 +1,49 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "asquare-edge-gateway",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+  },
+  "upload_source_maps": true,
+  // Sole public Worker. Owns all listed hostnames; private Workers do not.
+  "vars": {
+    "INTENDED_PUBLIC_HOSTNAMES": "app.a-square.org,human-identity.a-square.org,mfa.a-square.org",
+  },
+  "services": [
+    {
+      "binding": "HUMAN_IDENTITY_FRONTEND",
+      "service": "asquare-human-identity-frontend",
+    },
+    {
+      "binding": "HUMAN_IDENTITY_API",
+      "service": "asquare-human-identity-api",
+    },
+    {
+      "binding": "MFA_FRONTEND",
+      "service": "asquare-mfa-frontend",
+    },
+    {
+      "binding": "MFA_API",
+      "service": "asquare-mfa-api",
+    },
+    {
+      "binding": "MACHINE_IDENTITY_API",
+      "service": "asquare-machine-identity-api",
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "human-identity.a-square.org/*",
+      "zone_name": "a-square.org",
+    },
+    {
+      "pattern": "mfa.a-square.org/*",
+      "zone_name": "a-square.org",
+    },
+  ],
+}
