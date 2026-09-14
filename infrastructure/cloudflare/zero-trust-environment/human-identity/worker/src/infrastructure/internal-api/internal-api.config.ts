@@ -5,7 +5,8 @@ export const INTERNAL_API_CONFIG = {
 	ROUTES: {
 		VERIFY_CREDENTIALS: '/internal-api/v1/auth/verify-credentials',
 		FORGOT_PASSWORD: '/internal-api/v1/auth/forgot-password',
-		RESET_PASSWORD: '/internal-api/v1/auth/reset-password',
+		VALIDATE_PASSWORD_RESET: '/internal-api/v1/auth/reset-password/validate',
+		COMPLETE_PASSWORD_RESET: '/internal-api/v1/auth/reset-password/complete',
 		VALIDATE_ACTIVATION: '/internal-api/v1/activation/validate',
 		COMPLETE_ACTIVATION: '/internal-api/v1/activation/complete',
 	},
@@ -20,5 +21,7 @@ export const IDENTITY_PROBLEM_TITLES = {
 	OFFBOARDED: 'identity_offboarded',
 	UNAUTHORIZED: 'identity_unauthorized',
 	INVALID_ACTIVATION: 'identity_invalid_activation',
+	INVALID_PASSWORD_RESET: 'identity_invalid_password_reset',
 	INVALID_REQUEST: 'identity_invalid_request',
+	EXPIRED: 'identity_expired',
 } as const;

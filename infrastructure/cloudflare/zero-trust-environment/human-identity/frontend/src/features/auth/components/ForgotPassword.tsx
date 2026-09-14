@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { LOGIN_ROUTE } from "@/features/auth/config";
@@ -21,6 +22,8 @@ import {
 } from "@/shared/components/ui";
 
 export function ForgotPassword() {
+  const searchParams = useSearchParams();
+  const reason = searchParams.get("reason");
   const [isSuccess, setIsSuccess] = useState(false);
   const {
     register,
@@ -79,6 +82,9 @@ export function ForgotPassword() {
           onSubmit={handleSubmit(onSubmit)}
           noValidate
         >
+          {reason === "invalid" ? (
+            <FormError message={FORGOT_PASSWORD_MESSAGES.requestAgain} />
+          ) : null}
           <FormError message={errors.root?.message} />
 
           <FormField

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
 	ACTIVATION_PROOF_COOKIE,
+	PASSWORD_RESET_PROOF_COOKIE,
 	readCookie,
 	serializeActivationProofCookie,
 	serializeClearedActivationProofCookie,
+	serializeClearedPasswordResetProofCookie,
+	serializePasswordResetProofCookie,
 } from '../../src/infrastructure/http/cookies';
 
 function readCookieAttribute(setCookie: string, attribute: string): string | undefined {
@@ -52,5 +55,26 @@ describe('activation proof cookie', () => {
 		expect(readCookieAttribute(setCookie, 'SameSite')).toBe('Strict');
 		expect(readCookieAttribute(setCookie, 'Max-Age')).toBe('0');
 		expect(setCookie.includes('Secure')).toBe(true);
+	});
+});
+
+describe('password reset proof cookie', () => {
+	it('serializes an HttpOnly host-only cookie capped at 10 minutes', () => {
+		const proof = 'eyJhbGciOiJSUzI1NiJ9.payload.sig';
+		const setCookie = serializePasswordResetProofCookie(proof, true);
+
+		expect(setCookie.startsWith(`${PASSWORD_RESET_PROOF_COOKIE.NAME}=${encodeURIComponent(proof)}`)).toBe(true);
+		expect(readCookieAttribute(setCookie, 'HttpOnly')).toBe('true');
+		expect(readCookieAttribute(setCookie, 'Path')).toBe('/');
+		expect(readCookieAttribute(setCookie, 'SameSite')).toBe('Strict');
+		expect(readCookieAttribute(setCookie, 'Max-Age')).toBe(String(PASSWORD_RESET_PROOF_COOKIE.MAX_AGE_SECONDS));
+		expect(PASSWORD_RESET_PROOF_COOKIE.MAX_AGE_SECONDS).toBe(600);
+		expect(setCookie.includes('Secure')).toBe(true);
+	});
+
+	it('clears with matching attributes and Max-Age 0', () => {
+		const setCookie = serializeClearedPasswordResetProofCookie(true);
+		expect(setCookie.startsWith(`${PASSWORD_RESET_PROOF_COOKIE.NAME}=`)).toBe(true);
+		expect(readCookieAttribute(setCookie, 'Max-Age')).toBe('0');
 	});
 });

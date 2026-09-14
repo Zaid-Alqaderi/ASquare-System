@@ -2,13 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { PasswordRequirements } from "./PasswordRequirements";
 import { FORGOT_PASSWORD_ROUTE, LOGIN_ROUTE } from "@/features/auth/config";
-import { RESET_PASSWORD_MESSAGES } from "@/features/auth/content/reset-password.content";
-import { TOKEN_MESSAGES } from "@/features/auth/content/token.content";
 import { TRANSPORT_MESSAGES } from "@/features/auth/content/transport.content";
 import { resetPassword } from "@/features/auth/services";
 import {
@@ -18,27 +15,15 @@ import {
 import {
   AuthCard,
   FormError,
-  FormSuccess,
   PasswordField,
   SubmitButton,
 } from "@/shared/components/ui";
 
 export function ResetPassword() {
-  const searchParams = useSearchParams();
-  const token = useMemo(
-    () => searchParams.get("token")?.trim() ?? "",
-    [searchParams],
-  );
-
-  const [tokenState, setTokenState] = useState<"ready" | "expired" | "invalid">(
-    token ? "ready" : "invalid",
-  );
-  const [isSuccess, setIsSuccess] = useState(false);
-
+  const router = useRouter();
   const {
     register,
     handleSubmit,
-    reset,
     setError,
     clearErrors,
     formState: { errors, isSubmitting },
@@ -53,84 +38,26 @@ export function ResetPassword() {
   async function onSubmit(values: ResetPasswordFormValues) {
     clearErrors("root");
 
-    if (!token) {
-      setTokenState("invalid");
-      setError("root", { message: RESET_PASSWORD_MESSAGES.missingToken });
-      return;
-    }
-
     const response = await resetPassword({
-      token,
       newPassword: values.newPassword,
     });
 
     if (response.result === "SUCCESS") {
-      reset();
-      setIsSuccess(true);
+      router.replace(LOGIN_ROUTE);
       return;
     }
 
-    if (response.result === "TOKEN_EXPIRED") {
-      setTokenState("expired");
-      setError("root", {
-        message: response.message || TOKEN_MESSAGES.expired,
-      });
-      return;
-    }
-
-    if (response.result === "TOKEN_INVALID") {
-      setTokenState("invalid");
-      setError("root", {
-        message: response.message || TOKEN_MESSAGES.invalid,
-      });
+    if (
+      response.result === "TOKEN_EXPIRED" ||
+      response.result === "TOKEN_INVALID"
+    ) {
+      router.replace(`${FORGOT_PASSWORD_ROUTE}?reason=invalid`);
       return;
     }
 
     setError("root", {
       message: response.message || TRANSPORT_MESSAGES.serverError,
     });
-  }
-
-  if (isSuccess) {
-    return (
-      <AuthCard title="Password updated">
-        <FormSuccess title="Success" message={RESET_PASSWORD_MESSAGES.success}>
-          <Link
-            className="inline-flex w-full min-h-11 cursor-pointer items-center justify-center rounded-lg border-0 bg-asquare-primary px-4 py-3 font-semibold text-on-primary no-underline transition-colors duration-200 hover:bg-asquare-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40 disabled:cursor-not-allowed disabled:opacity-70"
-            href={LOGIN_ROUTE}
-          >
-            Continue to login
-          </Link>
-        </FormSuccess>
-      </AuthCard>
-    );
-  }
-
-  if (tokenState === "expired" || tokenState === "invalid") {
-    return (
-      <AuthCard
-        title="Reset password"
-        description="This reset link cannot be used."
-        footer={
-          <p>
-            <Link
-              className="w-fit font-semibold text-asquare-primary no-underline transition-colors duration-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring/40"
-              href={FORGOT_PASSWORD_ROUTE}
-            >
-              Request a new reset link
-            </Link>
-          </p>
-        }
-      >
-        <FormError
-          message={
-            tokenState === "expired"
-              ? TOKEN_MESSAGES.expired
-              : TOKEN_MESSAGES.invalid
-          }
-        />
-      </AuthCard>
-    );
   }
 
   return (

@@ -5,5 +5,9 @@ export const AUTH_MESSAGES = {
 	accountInactive: 'This account is not active. Complete activation or contact an administrator.',
 	serverError: 'Something went wrong on our side. Try again shortly.',
 	invalidActivation: 'This activation link is invalid or has expired.',
+	invalidPasswordReset: 'This password reset link is invalid or has expired.',
 	passwordInvalid: 'Password must be at least 12 characters.',
+	forgotPasswordSuccess:
+		'If an account exists for this email, password reset instructions will be sent.',
+	resetPasswordSuccess: 'Your password has been updated.',
 } as const;

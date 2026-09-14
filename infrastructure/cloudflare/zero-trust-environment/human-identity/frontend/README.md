@@ -6,7 +6,7 @@ Next.js App Router frontend for human credential authentication.
 
 - `/login`
 - `/forgot-password`
-- `/reset-password?token=...`
+- `/reset-password` (cookie-gated form; email links hit the Worker validate URL first)
 - `/activate?token=...` (email entry; Next.js posts `/activation/validate`, then navigates to `/activate`)
 - `/activate` (cookie-gated password form)
 
@@ -17,6 +17,8 @@ npm run dev
 ```
 
 Auth requests go to the Human Identity Worker (`NEXT_PUBLIC_HUMAN_IDENTITY_API_URL`).
+
+Password reset emails link to the Worker `GET /reset-password/validate?token=...`, which sets an HttpOnly proof cookie and redirects to `/reset-password` on this app. The form always opens; submit posts `POST /reset-password/complete` to the Worker with credentials. Invalid proofs redirect back to `/forgot-password?reason=invalid`.
 
 `/activate?token=...` is handled by Next.js, which posts same-origin `/activation/validate` so the Worker can set the activation proof cookie. After success the page navigates to cookie-gated `/activate`. Password complete posts to same-origin `/activation/complete`.
 

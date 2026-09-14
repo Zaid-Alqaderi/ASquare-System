@@ -7,8 +7,12 @@ export interface ForgotPasswordRequest {
 	email: string;
 }
 
-export interface ResetPasswordRequest {
+export interface ValidatePasswordResetRequest {
 	token: string;
+}
+
+export interface CompletePasswordResetRequest {
+	passwordResetProof: string;
 	newPassword: string;
 }
 

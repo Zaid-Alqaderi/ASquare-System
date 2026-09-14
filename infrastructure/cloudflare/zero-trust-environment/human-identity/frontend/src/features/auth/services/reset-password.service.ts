@@ -10,7 +10,6 @@ export async function resetPassword(
 ): Promise<ResetPasswordResponse> {
   try {
     return await api.auth.resetPassword({
-      token: request.token,
       newPassword: request.newPassword,
     });
   } catch (error) {
