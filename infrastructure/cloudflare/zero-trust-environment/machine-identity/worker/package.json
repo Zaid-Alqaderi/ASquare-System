@@ -1,5 +1,5 @@
 {
-  "name": "asquare-machine-identity",
+  "name": "asquare-machine-identity-api",
   "version": "0.0.0",
   "private": true,
   "scripts": {
