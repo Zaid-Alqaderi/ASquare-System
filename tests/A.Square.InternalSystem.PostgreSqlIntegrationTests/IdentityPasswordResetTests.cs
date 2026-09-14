@@ -48,7 +48,7 @@ public sealed class IdentityPasswordResetTests(PostgreSqlFixture fixture) : IAsy
         Assert.Equal("reset-request@a-square.org", email.ToEmail);
         Assert.False(string.IsNullOrWhiteSpace(email.ResetUrl));
         Assert.Equal(IdentityDurations.PasswordReset, email.Lifetime);
-        Assert.Contains("/reset-password/validate?token=", email.ResetUrl);
+        Assert.Contains("/api/reset-password/validate?token=", email.ResetUrl);
         Assert.StartsWith("http://localhost:8787/", email.ResetUrl);
 
         var rawToken = ReadToken(email.ResetUrl!);

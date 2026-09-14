@@ -17,6 +17,6 @@ internal sealed class PasswordResetUrlBuilder(IConfiguration configuration) : IP
             origin = DefaultOrigin;
         }
 
-        return $"{origin.TrimEnd('/')}/reset-password/validate?token={Uri.EscapeDataString(rawToken)}";
+        return $"{origin.TrimEnd('/')}/api/reset-password/validate?token={Uri.EscapeDataString(rawToken)}";
     }
 }
