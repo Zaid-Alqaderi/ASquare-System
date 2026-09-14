@@ -87,7 +87,7 @@ describe("joinApiUrl", () => {
     env.NODE_ENV = "development";
     env.NEXT_PUBLIC_MFA_API_URL = "http://localhost:8788";
 
-    const url = joinApiUrl("/mfa/challenges/complete/");
-    assert.equal(url.href, "http://localhost:8788/mfa/challenges/complete");
+    const url = joinApiUrl("/api/mfa/challenges/complete/");
+    assert.equal(url.href, "http://localhost:8788/api/mfa/challenges/complete");
   });
 });

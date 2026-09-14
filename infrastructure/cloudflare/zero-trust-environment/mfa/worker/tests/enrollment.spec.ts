@@ -52,7 +52,7 @@ afterEach(() => {
 	globalThis.fetch = originalFetch;
 });
 
-describe('POST /enrollment/validate', () => {
+describe('POST /api/enrollment/validate', () => {
 	it('sets the enrollment cookie and omits the proof from the JSON body', async () => {
 		backendStatus = 200;
 		backendBody = {
@@ -60,7 +60,7 @@ describe('POST /enrollment/validate', () => {
 			enrollmentProof: 'enrollment-jwt',
 		};
 
-		const response = await SELF.fetch('https://example.com/enrollment/validate', {
+		const response = await SELF.fetch('https://example.com/api/enrollment/validate', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -88,7 +88,7 @@ describe('POST /enrollment/validate', () => {
 		backendStatus = 400;
 		backendBody = { title: 'identity_invalid_enrollment' };
 
-		const response = await SELF.fetch('https://example.com/enrollment/validate', {
+		const response = await SELF.fetch('https://example.com/api/enrollment/validate', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -106,9 +106,9 @@ describe('POST /enrollment/validate', () => {
 	});
 });
 
-describe('POST /enrollment/complete', () => {
+describe('POST /api/enrollment/complete', () => {
 	it('returns ENROLLMENT_PROOF_MISSING when the cookie is absent', async () => {
-		const response = await SELF.fetch('https://example.com/enrollment/complete', {
+		const response = await SELF.fetch('https://example.com/api/enrollment/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -126,7 +126,7 @@ describe('POST /enrollment/complete', () => {
 	});
 
 	it('rejects a client-supplied enrollmentProof in the complete body', async () => {
-		const response = await SELF.fetch('https://example.com/enrollment/complete', {
+		const response = await SELF.fetch('https://example.com/api/enrollment/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -147,9 +147,9 @@ describe('POST /enrollment/complete', () => {
 	});
 });
 
-describe('POST /enrollment/setup', () => {
+describe('POST /api/enrollment/setup', () => {
 	it('rejects a client-supplied enrollmentProof in the setup body', async () => {
-		const response = await SELF.fetch('https://example.com/enrollment/setup', {
+		const response = await SELF.fetch('https://example.com/api/enrollment/setup', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',

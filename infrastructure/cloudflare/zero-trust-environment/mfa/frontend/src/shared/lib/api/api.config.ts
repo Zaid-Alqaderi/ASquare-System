@@ -1,12 +1,12 @@
 export const DEFAULT_LOCAL_API_BASE_URL = "http://localhost:8788";
 
 export const API_PATHS = {
-  beginEnrollment: "/mfa/enrollments/begin",
-  confirmEnrollment: "/mfa/enrollments/confirm",
-  completeChallenge: "/mfa/challenges/complete",
-  validateEnrollment: "/enrollment/validate",
-  setupEnrollment: "/enrollment/setup",
-  completeEnrollment: "/enrollment/complete",
+  beginEnrollment: "/api/enrollment/setup",
+  confirmEnrollment: "/api/enrollment/complete",
+  completeChallenge: "/api/mfa/challenges/complete",
+  validateEnrollment: "/api/enrollment/validate",
+  setupEnrollment: "/api/enrollment/setup",
+  completeEnrollment: "/api/enrollment/complete",
 } as const;
 
 export function isMfaMockEnabled() {

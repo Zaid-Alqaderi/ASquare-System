@@ -50,10 +50,14 @@ const nextConfig: NextConfig = {
     root: path.dirname(fileURLToPath(import.meta.url)),
   },
   async rewrites() {
+    if (process.env.NODE_ENV === "production") {
+      return [];
+    }
+
     return [
       {
-        source: "/enrollment/:path*",
-        destination: `${workerOrigin}/enrollment/:path*`,
+        source: "/api/:path*",
+        destination: `${workerOrigin}/api/:path*`,
       },
     ];
   },

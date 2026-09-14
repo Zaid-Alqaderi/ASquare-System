@@ -4,11 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --port 3001",
+    "dev": "node --env-file=.dev.vars ./node_modules/next/dist/bin/next dev --port 3001",
     "build": "next build",
     "start": "next start --port 3001",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --import ./scripts/register-relative-ts.mjs --test src/shared/lib/api/tests/api.helpers.test.ts src/shared/lib/api/tests/api.guards.test.ts src/shared/lib/api/tests/api.parsers.test.ts src/shared/lib/api/tests/api.mock.test.ts src/shared/lib/api/mutation/mutation.test.ts src/shared/helpers/recovery-codes-file.test.ts"
+    "test": "node --experimental-strip-types --import ./scripts/register-relative-ts.mjs --test src/shared/lib/api/tests/api.helpers.test.ts src/shared/lib/api/tests/api.guards.test.ts src/shared/lib/api/tests/api.parsers.test.ts src/shared/lib/api/tests/api.mock.test.ts src/shared/lib/api/mutation/mutation.test.ts src/shared/helpers/recovery-codes-file.test.ts",
+    "dev:vinext": "vinext dev --port 3002",
+    "build:vinext": "vinext build",
+    "start:vinext": "wrangler dev --config dist/server/wrangler.json",
+    "deploy:vinext": "vinext-cloudflare deploy --config dist/server/wrangler.json",
+    "deploy": "vinext-cloudflare deploy"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
@@ -27,15 +32,23 @@
     "zod": "^4.5.4"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.54.8",
     "@types/node": "^20",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vinext/cloudflare": "^1.0.0-beta.7",
+    "@vitejs/plugin-react": "^6.1.1",
+    "@vitejs/plugin-rsc": "^0.5.34",
     "autoprefixer": "^10.4.19",
     "eslint": "^9",
     "eslint-config-next": "16.3.4",
     "postcss": "^8.4.40",
+    "react-server-dom-webpack": "^19.3.0",
     "tailwindcss": "^3.4.7",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vinext": "^1.0.0-beta.9",
+    "vite": "^8.3.0",
+    "wrangler": "^4.131.1"
   }
 }

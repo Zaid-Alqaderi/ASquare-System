@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export function applyLocalEnv(fileName = '.env'): void {
+export function applyLocalEnv(fileName = '.dev.vars'): void {
 	if (process.env.VITEST) {
 		return;
 	}

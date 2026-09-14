@@ -44,7 +44,7 @@ describe("mutate", () => {
     }) as typeof fetch;
 
     const response = await mutate<{ code: string }, { result: string }>({
-      path: "/mfa/challenges/complete",
+      path: "/api/mfa/challenges/complete",
       body: { code: "123456" },
       parse: (payload) => {
         const record = payload as { result: string };
@@ -55,7 +55,7 @@ describe("mutate", () => {
     assert.equal(response.result, "SIGNED_IN");
     assert.equal(
       capturedUrl,
-      "https://mfa.example.test/mfa/challenges/complete",
+      "https://mfa.example.test/api/mfa/challenges/complete",
     );
     assert.equal(capturedInit?.method, "POST");
     assert.equal(capturedInit?.body, JSON.stringify({ code: "123456" }));
@@ -79,13 +79,13 @@ describe("mutate", () => {
     }) as typeof fetch;
 
     await mutate<{ token: string }, unknown>({
-      path: "/enrollment/validate",
+      path: "/api/enrollment/validate",
       body: { token: "opaque-token" },
       sameOrigin: true,
       parse: (payload) => payload,
     });
 
-    assert.equal(capturedUrl, "/enrollment/validate");
+    assert.equal(capturedUrl, "/api/enrollment/validate");
   });
 
   it("posts complete-challenge as JSON { code } on the same origin", async () => {
@@ -107,16 +107,16 @@ describe("mutate", () => {
     }) as typeof fetch;
 
     await mutate<{ code: string }, unknown>({
-      path: "/mfa/challenges/complete",
+      path: "/api/mfa/challenges/complete",
       body: { code: "123456" },
       sameOrigin: true,
       parse: (payload) => payload,
     });
 
-    assert.equal(capturedUrl, "/mfa/challenges/complete");
+    assert.equal(capturedUrl, "/api/mfa/challenges/complete");
     assert.equal(capturedInit?.method, "POST");
     assert.equal(capturedInit?.body, JSON.stringify({ code: "123456" }));
-    assert.equal(new URL("http://localhost/mfa/challenges/complete").search, "");
+    assert.equal(new URL("http://localhost/api/mfa/challenges/complete").search, "");
   });
 
   it("parses a 4xx JSON body instead of throwing", async () => {
@@ -136,7 +136,7 @@ describe("mutate", () => {
       { code: string },
       { result: string; status: number }
     >({
-      path: "/mfa/challenges/complete",
+      path: "/api/mfa/challenges/complete",
       body: { code: "000000" },
       parse: (payload, status) => {
         const record = payload as { result: string };
@@ -159,7 +159,7 @@ describe("mutate", () => {
     await assert.rejects(
       () =>
         mutate<{ code: string }, unknown>({
-          path: "/mfa/challenges/complete",
+          path: "/api/mfa/challenges/complete",
           body: { code: "123456" },
           parse: (payload) => payload,
         }),

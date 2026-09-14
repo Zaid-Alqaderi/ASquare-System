@@ -62,9 +62,9 @@ afterEach(() => {
 	globalThis.fetch = originalFetch;
 });
 
-describe('POST /mfa/challenges/complete', () => {
+describe('POST /api/mfa/challenges/complete', () => {
 	it('returns VALIDATION_ERROR when code is missing', async () => {
-		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -81,7 +81,7 @@ describe('POST /mfa/challenges/complete', () => {
 	});
 
 	it('returns PENDING_MISSING when cookie and body proof are missing', async () => {
-		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -98,7 +98,7 @@ describe('POST /mfa/challenges/complete', () => {
 	});
 
 	it('returns INVALID_PROOF for an invalid body proof', async () => {
-		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -116,7 +116,7 @@ describe('POST /mfa/challenges/complete', () => {
 
 	it('returns EXPIRED for an expired body proof', async () => {
 		const proof = await signTestMfaPendingProof({ expiresInSeconds: -120 });
-		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -142,7 +142,7 @@ describe('POST /mfa/challenges/complete', () => {
 		};
 
 		const proof = await signTestMfaPendingProof();
-		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -182,7 +182,7 @@ describe('POST /mfa/challenges/complete', () => {
 		backendBody = { title: 'identity_mfa_failed' };
 
 		const proof = await signTestMfaPendingProof();
-		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -210,7 +210,7 @@ describe('POST /mfa/challenges/complete', () => {
 		};
 
 		const proof = await signTestMfaPendingProof();
-		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -231,7 +231,7 @@ describe('POST /mfa/challenges/complete', () => {
 		backendBody = { title: 'identity_expired' };
 
 		const proof = await signTestMfaPendingProof();
-		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -256,7 +256,7 @@ describe('POST /mfa/challenges/complete', () => {
 		};
 
 		const proof = await signTestMfaPendingProof();
-		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -283,7 +283,7 @@ describe('POST /mfa/challenges/complete', () => {
 		backendShouldFail = true;
 
 		const proof = await signTestMfaPendingProof();
-		const response = await SELF.fetch('https://example.com/mfa/challenges/complete', {
+		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
