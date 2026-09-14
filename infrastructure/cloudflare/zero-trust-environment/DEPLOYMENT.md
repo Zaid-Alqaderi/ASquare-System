@@ -8,12 +8,15 @@ Each Worker declares its intended public hostname as Wrangler metadata (`INTENDE
 
 | Service | Wrangler `name` | Intended public hostname |
 | --- | --- | --- |
-| Edge gateway (public) | `asquare-edge-gateway` | `app.a-square.org`, `human-identity.a-square.org`, `mfa.a-square.org`, `api.a-square.org` |
+| Edge gateway (public) | `asquare-edge-gateway` | `app.a-square.org`, `human-identity.a-square.org`, `mfa.a-square.org` |
 | Human Identity frontend | `asquare-human-identity-frontend` | `human-identity.a-square.org` |
 | Human Identity API | `asquare-human-identity-api` | `human-identity.a-square.org` |
 | MFA frontend | `asquare-mfa-frontend` | `mfa.a-square.org` |
 | MFA API | `asquare-mfa-api` | `mfa.a-square.org` |
-| Machine Identity API | `asquare-machine-identity-api` | `api.a-square.org` |
+| Machine Identity API | `asquare-machine-identity-api` | *(private Service Binding only; no public hostname)* |
+| .NET Host (Docker + Tunnel) | — | `api.a-square.org` via Cloudflare Tunnel (`infrastructure/cloudflare/tunnel/`) |
+
+`api.a-square.org` is reserved for the ASP.NET Host through Cloudflare Tunnel. It must **not** be attached as an Edge Gateway Worker route.
 
 ## Production URLs (via gateway)
 
