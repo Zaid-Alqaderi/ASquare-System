@@ -5,6 +5,7 @@ export {
   createEmployee,
   sendActivation,
   getCurrentEmployee,
+  endBrowserSession,
 } from "./internal-api";
 export type {
   EmployeeDirectoryItem,

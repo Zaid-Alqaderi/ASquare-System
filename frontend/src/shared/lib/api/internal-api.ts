@@ -103,6 +103,12 @@ export async function getCurrentEmployee(): Promise<CurrentEmployee> {
   };
 }
 
+export async function endBrowserSession(): Promise<void> {
+  await requestJson<unknown>("/api/v1/session/logout", {
+    method: "POST",
+  });
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
