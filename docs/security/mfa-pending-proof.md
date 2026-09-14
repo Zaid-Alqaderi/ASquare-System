@@ -27,7 +27,7 @@ sequenceDiagram
     participant Backend
     participant MfaFrontend
     participant MfaWorker
-    Frontend->>IdentityWorker: POST /auth/login email+password
+    Frontend->>IdentityWorker: POST /api/auth/login email+password
     IdentityWorker->>Backend: POST /internal-api/v1/auth/verify-credentials Bearer worker
     Backend->>Backend: Verify password and account gate
     Backend->>Backend: Sign RS256 MFA-pending JWT
@@ -215,7 +215,7 @@ IdentityModel’s default clock skew is five minutes. On a five-minute token tha
 - Success 200 body is now `{ mfaPendingProof }`.
 - Failures remain ProblemDetails with `title` equal to Identity error codes.
 
-`POST /auth/login` on the Identity worker
+`POST /api/auth/login` on the Identity worker
 
 - Success 200 body is `{ result: "MFA_REQUIRED", mfaPendingProof }`.
 - It no longer returns `{ result: "SUCCESS" }`.
