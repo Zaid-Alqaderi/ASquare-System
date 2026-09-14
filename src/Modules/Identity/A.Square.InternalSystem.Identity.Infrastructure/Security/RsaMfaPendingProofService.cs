@@ -73,6 +73,22 @@ internal sealed class RsaMfaPendingProofService :
             new Claim(IdentityProofs.ActivationIdClaim, activationId.ToString()));
     }
 
+    public string IssuePasswordReset(Guid employeeId, Guid passwordResetId, DateTimeOffset now)
+    {
+        if (passwordResetId == Guid.Empty)
+        {
+            throw new ArgumentException("Password reset id is required.", nameof(passwordResetId));
+        }
+
+        return IssueCore(
+            employeeId,
+            now,
+            IdentityProofs.PasswordResetPurpose,
+            IdentityProofs.PasswordResetAudience,
+            IdentityDurations.PasswordResetProof,
+            new Claim(IdentityProofs.PasswordResetIdClaim, passwordResetId.ToString()));
+    }
+
     public string IssueMfaEnrollment(Guid employeeId, DateTimeOffset now) =>
         IssueCore(
             employeeId,
@@ -89,6 +105,7 @@ internal sealed class RsaMfaPendingProofService :
             MfaPendingProof.Purpose,
             MfaPendingProof.Audience,
             requireActivationId: false,
+            requirePasswordResetId: false,
             "The MFA pending proof is invalid.",
             "The MFA pending proof has expired.");
         if (!result.Succeeded)
@@ -108,6 +125,7 @@ internal sealed class RsaMfaPendingProofService :
             IdentityProofs.HumanAccessPurpose,
             IdentityProofs.HumanAccessAudience,
             requireActivationId: false,
+            requirePasswordResetId: false,
             "The access token is invalid.",
             "The access token has expired.");
         if (!result.Succeeded)
@@ -126,8 +144,20 @@ internal sealed class RsaMfaPendingProofService :
             IdentityProofs.EmployeeActivationPurpose,
             IdentityProofs.EmployeeActivationAudience,
             requireActivationId: true,
+            requirePasswordResetId: false,
             "The activation proof is invalid.",
             "The activation proof has expired.");
+
+    public IdentityResult<SignedProofPayload> ValidatePasswordReset(string token, DateTimeOffset now) =>
+        ValidateCore(
+            token,
+            now,
+            IdentityProofs.PasswordResetPurpose,
+            IdentityProofs.PasswordResetAudience,
+            requireActivationId: false,
+            requirePasswordResetId: true,
+            "The password reset proof is invalid.",
+            "The password reset proof has expired.");
 
     public IdentityResult<SignedProofPayload> ValidateMfaEnrollment(string token, DateTimeOffset now) =>
         ValidateCore(
@@ -136,6 +166,7 @@ internal sealed class RsaMfaPendingProofService :
             IdentityProofs.MfaEnrollmentPurpose,
             IdentityProofs.MfaEnrollmentAudience,
             requireActivationId: false,
+            requirePasswordResetId: false,
             "The MFA enrollment proof is invalid.",
             "The MFA enrollment proof has expired.");
 
@@ -187,6 +218,7 @@ internal sealed class RsaMfaPendingProofService :
         string expectedPurpose,
         string expectedAudience,
         bool requireActivationId,
+        bool requirePasswordResetId,
         string invalidMessage,
         string expiredMessage)
     {
@@ -239,8 +271,21 @@ internal sealed class RsaMfaPendingProofService :
             activationId = parsedActivationId;
         }
 
+        Guid? passwordResetId = null;
+        if (requirePasswordResetId)
+        {
+            if (!jwt.TryGetPayloadValue(IdentityProofs.PasswordResetIdClaim, out string? passwordResetIdValue)
+                || !Guid.TryParse(passwordResetIdValue, out var parsedPasswordResetId)
+                || parsedPasswordResetId == Guid.Empty)
+            {
+                return IdentityResult<SignedProofPayload>.Failure(IdentityErrorCodes.Unauthorized, invalidMessage);
+            }
+
+            passwordResetId = parsedPasswordResetId;
+        }
+
         return IdentityResult<SignedProofPayload>.Success(
-            new SignedProofPayload(employeeId, jwtId, expectedPurpose, activationId));
+            new SignedProofPayload(employeeId, jwtId, expectedPurpose, activationId, passwordResetId));
     }
 
     private TokenValidationParameters CreateValidationParameters(DateTimeOffset now, string audience)

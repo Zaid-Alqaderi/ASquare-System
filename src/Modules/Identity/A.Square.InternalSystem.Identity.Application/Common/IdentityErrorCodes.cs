@@ -17,6 +17,7 @@ public static class IdentityErrorCodes
     public const string Expired = "identity_expired";
     public const string Revoked = "identity_revoked";
     public const string InvalidActivation = "identity_invalid_activation";
+    public const string InvalidPasswordReset = "identity_invalid_password_reset";
     public const string InvalidEnrollment = "identity_invalid_enrollment";
     public const string Forbidden = "identity_forbidden";
 }

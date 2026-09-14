@@ -16,6 +16,9 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
     public const string WorkerSecret = "functional-test-worker-secret-key";
     public const string MfaWorkerName = "mfa-worker";
     public const string MfaWorkerSecret = "functional-test-mfa-worker-secret-key";
+    public const string MachineIdentityWorkerName = "machine-identity-worker";
+    public const string MachineIdentityWorkerSecret = "functional-test-machine-identity-worker-secret-key";
+    public const string MachineClientSecretPepperValue = "functional-test-machine-client-secret-pepper";
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("a_square_internal_functional_tests")
@@ -46,6 +49,7 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
                     [
                         new IdentityWorkerSeed(WorkerName, WorkerSecret),
                         new IdentityWorkerSeed(MfaWorkerName, MfaWorkerSecret),
+                        new IdentityWorkerSeed(MachineIdentityWorkerName, MachineIdentityWorkerSecret),
                     ],
                     cancellationToken);
             await scope.ServiceProvider.GetRequiredService<IdentityEmployeeSeeder>()
@@ -70,6 +74,7 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
                 [IdentityWorkerSeeder.NameConfigurationKey] = WorkerName,
                 [IdentityWorkerSeeder.SecretConfigurationKey] = WorkerSecret,
                 [MfaPendingProof.PrivateKeyConfigurationKey] = MfaPendingProofTests.CreatePrivateKeyPem(),
+                [MachineClientSecretPepper.ConfigurationKey] = MachineClientSecretPepperValue,
                 ["Resend:ApiKey"] = "functional-test-resend-api-key",
                 ["Resend:FromEmail"] = "noreply@a-square.org",
                 ["Resend:FromName"] = "A Square Tests",

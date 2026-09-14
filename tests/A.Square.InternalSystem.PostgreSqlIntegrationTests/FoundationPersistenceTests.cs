@@ -54,6 +54,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "identity_employee_sessions",
             "identity_employees",
             "identity_machine_client_credentials",
+            "identity_machine_client_scopes",
             "identity_machine_clients",
             "identity_mfa_challenges",
             "identity_mfa_enrollment_tokens",
@@ -140,8 +141,8 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         Assert.All(required, name => Assert.Contains(name, names));
         Assert.All(requiredIdentity, name => Assert.Contains(name, names));
         Assert.Equal(74, names.Count(name => !IsIdentityModuleSchemaObject(name)));
-        Assert.Equal(75, names.Count(IsIdentityModuleSchemaObject));
-        Assert.Equal(149, names.Count);
+        Assert.Equal(79, names.Count(IsIdentityModuleSchemaObject));
+        Assert.Equal(153, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -153,6 +154,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260909190000_AddIdentityWorkers",
                 "20260911180000_AddMfaEnrollmentTokens",
                 "20260911200000_AddWorkerSecretRotation",
+                "20260913123411_AddMachineClientScopes",
             ],
             migrationHistory);
 

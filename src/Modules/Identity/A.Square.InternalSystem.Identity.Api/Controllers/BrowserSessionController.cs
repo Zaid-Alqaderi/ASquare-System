@@ -2,6 +2,7 @@ using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Employees.GetEmployee;
 using A.Square.InternalSystem.Identity.Application.Ports;
+using A.Square.InternalSystem.Identity.Application.Sessions.EndBrowserSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.EstablishBrowserSession;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +13,7 @@ namespace A.Square.InternalSystem.Identity.Api.Controllers;
 [Route("api/v1")]
 public sealed class BrowserSessionController(
     IEstablishBrowserSession establishSession,
+    IEndBrowserSession endSession,
     IGetEmployee getEmployee,
     IHumanAccessTokenValidator accessTokens,
     TimeProvider timeProvider) : ControllerBase
@@ -31,6 +33,17 @@ public sealed class BrowserSessionController(
 
         AppendSessionCookies(request.AccessToken, request.RefreshToken);
         return NoContent();
+    }
+
+    [HttpPost("session/logout")]
+    public async Task<IActionResult> LogoutAsync(CancellationToken cancellationToken)
+    {
+        Request.Cookies.TryGetValue(HumanAccess.RefreshCookieName, out var refreshToken);
+        var result = await endSession.ExecuteAsync(
+            new EndBrowserSessionCommand(refreshToken),
+            cancellationToken);
+        DeleteSessionCookies();
+        return this.From(result);
     }
 
     [HttpGet("me")]
@@ -62,6 +75,19 @@ public sealed class BrowserSessionController(
             HumanAccess.RefreshCookieName,
             refreshToken,
             CreateCookieOptions(IdentityDurations.Session, secure));
+    }
+
+    private void DeleteSessionCookies()
+    {
+        var options = new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = Request.IsHttps,
+            SameSite = SameSiteMode.Lax,
+            Path = "/",
+        };
+        Response.Cookies.Delete(HumanAccess.AccessCookieName, options);
+        Response.Cookies.Delete(HumanAccess.RefreshCookieName, options);
     }
 
     private static CookieOptions CreateCookieOptions(TimeSpan lifetime, bool secure) =>

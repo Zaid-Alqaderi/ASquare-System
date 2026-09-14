@@ -7,7 +7,9 @@ using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Employees;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
+using A.Square.InternalSystem.Identity.Domain.Sessions;
 using A.Square.InternalSystem.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace A.Square.InternalSystem.FunctionalTests;
@@ -62,6 +64,67 @@ public sealed class CompleteMfaChallengeTests(InternalSystemWebApplicationFactor
         Assert.Equal(seeded.EmployeeId, meDocument.RootElement.GetProperty("employeeId").GetGuid());
         Assert.Equal("challenge-http@a-square.org", meDocument.RootElement.GetProperty("email").GetString());
         Assert.Equal("Challenge", meDocument.RootElement.GetProperty("firstName").GetString());
+    }
+
+    [Fact]
+    public async Task Browser_logout_revokes_session_and_me_becomes_unauthorized()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await factory.EnsureIdentitySeedAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var seeded = await SeedEnrolledEmployeeAsync("logout-http@a-square.org", now, cancellationToken);
+
+        string proof;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            proof = scope.ServiceProvider.GetRequiredService<IMfaPendingProofIssuer>().Issue(seeded.EmployeeId, now);
+        }
+
+        using var mfaClient = factory.CreateClient();
+        mfaClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            InternalSystemWebApplicationFactory.MfaWorkerSecret);
+
+        var complete = await mfaClient.PostAsJsonAsync(
+            "/internal-api/v1/mfa/challenges/complete",
+            new { mfaPendingProof = proof, code = ComputeTotp(seeded.Secret, now) },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+
+        using var document = JsonDocument.Parse(await complete.Content.ReadAsStringAsync(cancellationToken));
+        var sessionId = document.RootElement.GetProperty("sessionId").GetGuid();
+        var refreshToken = document.RootElement.GetProperty("refreshToken").GetString();
+        var accessToken = document.RootElement.GetProperty("accessToken").GetString();
+
+        using var browser = factory.CreateClient();
+        var establish = await browser.PostAsJsonAsync(
+            "/api/v1/session/establish",
+            new { accessToken, refreshToken },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, establish.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/api/v1/me", cancellationToken)).StatusCode);
+
+        var logout = await browser.PostAsync("/api/v1/session/logout", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/v1/me", cancellationToken)).StatusCode);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            var session = await database.Set<EmployeeSession>().SingleAsync(
+                candidate => candidate.Id == sessionId,
+                cancellationToken);
+            Assert.NotNull(session.RevokedAt);
+        }
+    }
+
+    [Fact]
+    public async Task Browser_logout_without_cookies_is_no_content()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient();
+        var response = await client.PostAsync("/api/v1/session/logout", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
     [Fact]

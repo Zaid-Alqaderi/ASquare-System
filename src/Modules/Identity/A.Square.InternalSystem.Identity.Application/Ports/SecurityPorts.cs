@@ -31,10 +31,10 @@ public interface ITotpProvider
     bool Verify(byte[] secret, string code, DateTimeOffset now);
 }
 
-public interface IMachineClientCredentialVerifier
+public interface IMachineClientSecretHasher
 {
     string Hash(string secret);
-    bool Verify(string secret, string secretHash);
+    bool AreEqual(string leftHash, string rightHash);
 }
 
 public interface IWorkerSecretHasher
@@ -67,17 +67,24 @@ public interface IHumanAccessTokenValidator
     IdentityResult<HumanAccessPayload> Validate(string token, DateTimeOffset now);
 }
 
-public sealed record SignedProofPayload(Guid EmployeeId, string JwtId, string Purpose, Guid? ActivationId);
+public sealed record SignedProofPayload(
+    Guid EmployeeId,
+    string JwtId,
+    string Purpose,
+    Guid? ActivationId,
+    Guid? PasswordResetId = null);
 
 public interface ISignedProofIssuer
 {
     string IssueEmployeeActivation(Guid employeeId, Guid activationId, DateTimeOffset now);
+    string IssuePasswordReset(Guid employeeId, Guid passwordResetId, DateTimeOffset now);
     string IssueMfaEnrollment(Guid employeeId, DateTimeOffset now);
 }
 
 public interface ISignedProofValidator
 {
     IdentityResult<SignedProofPayload> ValidateEmployeeActivation(string token, DateTimeOffset now);
+    IdentityResult<SignedProofPayload> ValidatePasswordReset(string token, DateTimeOffset now);
     IdentityResult<SignedProofPayload> ValidateMfaEnrollment(string token, DateTimeOffset now);
 }
 
@@ -89,6 +96,16 @@ public interface IActivationUrlBuilder
 public interface IActivationEmailSender
 {
     Task SendAsync(string toEmail, string activationUrl, TimeSpan lifetime, CancellationToken cancellationToken);
+}
+
+public interface IPasswordResetUrlBuilder
+{
+    string Build(string rawToken);
+}
+
+public interface IPasswordResetEmailSender
+{
+    Task SendAsync(string toEmail, string resetUrl, TimeSpan lifetime, CancellationToken cancellationToken);
 }
 
 public interface IIdentityTransaction

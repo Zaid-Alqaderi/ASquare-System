@@ -3,7 +3,7 @@ using A.Square.InternalSystem.Identity.Application.Ports;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure.Security;
 
-internal sealed class Pbkdf2PasswordHasher : IPasswordHasher, IMachineClientCredentialVerifier
+internal sealed class Pbkdf2PasswordHasher : IPasswordHasher
 {
     private const int Iterations = 210_000;
     private const int SaltSize = 16;

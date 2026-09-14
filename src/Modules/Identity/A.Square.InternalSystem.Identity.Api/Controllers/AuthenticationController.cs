@@ -2,6 +2,7 @@ using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredentials;
 using A.Square.InternalSystem.Identity.Application.Passwords.RequestPasswordReset;
 using A.Square.InternalSystem.Identity.Application.Passwords.ResetPassword;
+using A.Square.InternalSystem.Identity.Application.Passwords.ValidatePasswordReset;
 using Microsoft.AspNetCore.Mvc;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
@@ -11,6 +12,7 @@ namespace A.Square.InternalSystem.Identity.Api.Controllers;
 public sealed class AuthenticationController(
     IVerifyCredentials verifyCredentials,
     IRequestPasswordReset requestPasswordReset,
+    IValidatePasswordReset validatePasswordReset,
     IResetPassword resetPassword) : ControllerBase
 {
     [HttpPost("verify-credentials")]
@@ -25,9 +27,17 @@ public sealed class AuthenticationController(
             new RequestPasswordResetCommand(request.Email),
             cancellationToken));
 
-    [HttpPost("reset-password")]
+    [HttpPost("reset-password/validate")]
+    public async Task<IActionResult> ValidatePasswordResetAsync(
+        ValidatePasswordResetRequest request,
+        CancellationToken cancellationToken) =>
+        this.FromValidatePasswordReset(await validatePasswordReset.ExecuteAsync(
+            new ValidatePasswordResetCommand(request.Token),
+            cancellationToken));
+
+    [HttpPost("reset-password/complete")]
     public async Task<IActionResult> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken) =>
         this.From(await resetPassword.ExecuteAsync(
-            new ResetPasswordCommand(request.Token, request.NewPassword),
+            new ResetPasswordCommand(request.PasswordResetProof, request.NewPassword),
             cancellationToken));
 }

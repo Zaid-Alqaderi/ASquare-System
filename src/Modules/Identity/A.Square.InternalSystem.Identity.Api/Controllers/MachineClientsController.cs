@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/machine-clients")]
+[Route("internal-api/v1/machine-clients")]
 public sealed class MachineClientsController(
     IAuthenticateMachineClient authenticate,
     IRotateMachineClientCredential rotate,
@@ -15,10 +15,11 @@ public sealed class MachineClientsController(
 {
     [HttpPost("authenticate")]
     public async Task<IActionResult> AuthenticateAsync(
-        AuthenticateMachineClientRequest request,
+        [FromHeader(Name = "X-Client-Id")] string? clientId,
+        [FromHeader(Name = "X-Client-Secret")] string? clientSecret,
         CancellationToken cancellationToken) =>
         this.From(await authenticate.ExecuteAsync(
-            new AuthenticateMachineClientCommand(request.ClientId, request.Secret),
+            new AuthenticateMachineClientCommand(clientId ?? string.Empty, clientSecret ?? string.Empty),
             cancellationToken));
 
     [HttpPost("credentials/rotate")]

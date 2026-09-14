@@ -23,10 +23,16 @@ internal static class WorkerRouteAccess
             return string.Equals(workerName, IdentityWorkers.Mfa, StringComparison.Ordinal);
         }
 
+        if (path.StartsWithSegments("/internal-api/v1/machine-clients"))
+        {
+            return string.Equals(workerName, IdentityWorkers.MachineIdentity, StringComparison.Ordinal);
+        }
+
         return false;
     }
 
     private static bool IsKnown(string workerName) =>
         string.Equals(workerName, IdentityWorkers.HumanIdentity, StringComparison.Ordinal)
-        || string.Equals(workerName, IdentityWorkers.Mfa, StringComparison.Ordinal);
+        || string.Equals(workerName, IdentityWorkers.Mfa, StringComparison.Ordinal)
+        || string.Equals(workerName, IdentityWorkers.MachineIdentity, StringComparison.Ordinal);
 }

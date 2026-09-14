@@ -17,10 +17,15 @@ public static class IdentityWorkerFactory
         IdentityWorkers.Mfa,
         Guid.Parse("40000000-0000-0000-0000-000000000011"));
 
+    public static readonly IdentityWorkerDefinition MachineIdentity = new(
+        IdentityWorkers.MachineIdentity,
+        Guid.Parse("40000000-0000-0000-0000-000000000012"));
+
     public static IReadOnlyList<IdentityWorkerDefinition> All { get; } =
     [
         HumanIdentity,
         Mfa,
+        MachineIdentity,
     ];
 
     public static Guid ResolveId(string name)

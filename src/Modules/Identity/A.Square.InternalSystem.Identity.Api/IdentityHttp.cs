@@ -6,6 +6,7 @@ using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredenti
 using A.Square.InternalSystem.Identity.Application.Employees.GetEmployee;
 using A.Square.InternalSystem.Identity.Application.Mfa.Challenge;
 using A.Square.InternalSystem.Identity.Application.Mfa.Enrollment;
+using A.Square.InternalSystem.Identity.Application.Passwords.ValidatePasswordReset;
 using A.Square.InternalSystem.Identity.Application.Workers.RotateWorkerSecret;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -70,6 +71,20 @@ internal static class IdentityHttp
             return controller.Ok(new CompleteActivationResponse(
                 "MFA_ENROLLMENT_REQUIRED",
                 result.Value!.MfaEnrollmentToken));
+        }
+
+        return controller.ProblemFrom(result.Error!);
+    }
+
+    public static ActionResult FromValidatePasswordReset(
+        this ControllerBase controller,
+        IdentityResult<ValidatePasswordResetResult> result)
+    {
+        if (result.Succeeded)
+        {
+            return controller.Ok(new ValidatePasswordResetResponse(
+                "PASSWORD_RESET_VALID",
+                result.Value!.PasswordResetProof));
         }
 
         return controller.ProblemFrom(result.Error!);
@@ -188,7 +203,8 @@ internal static class IdentityHttp
                 StatusCodes.Status403Forbidden,
             IdentityErrorCodes.MfaRequired => StatusCodes.Status401Unauthorized,
             IdentityErrorCodes.Expired => StatusCodes.Status410Gone,
-            IdentityErrorCodes.InvalidActivation or IdentityErrorCodes.InvalidEnrollment => StatusCodes.Status400BadRequest,
+            IdentityErrorCodes.InvalidActivation or IdentityErrorCodes.InvalidEnrollment
+                or IdentityErrorCodes.InvalidPasswordReset => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status400BadRequest,
         };
 

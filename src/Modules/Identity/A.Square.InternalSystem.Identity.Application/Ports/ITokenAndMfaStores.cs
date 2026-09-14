@@ -25,8 +25,10 @@ public interface IMfaEnrollmentTokenStore
 public interface IPasswordResetTokenStore
 {
     Task AddAsync(PasswordResetToken token, CancellationToken cancellationToken);
+    Task<PasswordResetToken?> GetByIdAsync(Guid passwordResetId, CancellationToken cancellationToken);
     Task<PasswordResetToken?> GetActiveByTokenHashAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken);
     Task InvalidateOutstandingAsync(Guid employeeId, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<int> ConsumeIfActiveAsync(Guid passwordResetId, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 public interface IMfaStore

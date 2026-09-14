@@ -77,6 +77,7 @@ public sealed class WorkerAuthenticationMiddleware(RequestDelegate next, IHostEn
     {
         var value = path.Value;
         return string.Equals(value, "/api/v1/session/establish", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "/api/v1/session/logout", StringComparison.OrdinalIgnoreCase)
             || string.Equals(value, "/api/v1/me", StringComparison.OrdinalIgnoreCase);
     }
 

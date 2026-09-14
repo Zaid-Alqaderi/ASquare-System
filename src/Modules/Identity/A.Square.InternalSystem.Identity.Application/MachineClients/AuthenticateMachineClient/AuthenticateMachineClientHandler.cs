@@ -16,12 +16,19 @@ public interface IAuthenticateMachineClient
 
 public sealed class AuthenticateMachineClientHandler(
     IMachineClientStore machineClients,
-    IMachineClientCredentialVerifier verifier) : IAuthenticateMachineClient
+    IMachineClientSecretHasher hasher) : IAuthenticateMachineClient
 {
     public async Task<IdentityResult<AuthenticateMachineClientResult>> ExecuteAsync(
         AuthenticateMachineClientCommand command,
         CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(command.ClientId) || string.IsNullOrWhiteSpace(command.Secret))
+        {
+            return IdentityResult<AuthenticateMachineClientResult>.Failure(
+                IdentityErrorCodes.Unauthorized,
+                "Machine client authentication is required.");
+        }
+
         var client = await machineClients.GetByClientIdAsync(command.ClientId, cancellationToken);
         if (client is null || client.Status != MachineClientStatus.Active)
         {
@@ -30,8 +37,9 @@ public sealed class AuthenticateMachineClientHandler(
                 "The machine client credentials are invalid.");
         }
 
+        var secretHash = hasher.Hash(command.Secret);
         var credentials = await machineClients.ListActiveCredentialsAsync(client.Id, cancellationToken);
-        if (!credentials.Any(credential => verifier.Verify(command.Secret, credential.SecretHash)))
+        if (!credentials.Any(credential => hasher.AreEqual(secretHash, credential.SecretHash)))
         {
             return IdentityResult<AuthenticateMachineClientResult>.Failure(
                 IdentityErrorCodes.InvalidCredentials,

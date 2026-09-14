@@ -1,6 +1,7 @@
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Mfa.Challenge;
 using A.Square.InternalSystem.Identity.Application.Ports;
+using A.Square.InternalSystem.Identity.Application.Sessions.EndBrowserSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.EstablishBrowserSession;
 using A.Square.InternalSystem.Identity.Domain.Employees;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
@@ -201,6 +202,56 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
             Assert.Equal(seeded.EmployeeId, established.Value!.EmployeeId);
             Assert.Equal(completed.SessionId, established.Value.SessionId);
         }
+    }
+
+    [Fact]
+    public async Task End_browser_session_revokes_the_issued_refresh_session()
+    {
+        var now = DateTimeOffset.Parse("2026-09-12T16:00:00Z");
+        var clock = new MutableTimeProvider(now);
+        await using var provider = CreateIdentityServices(clock).BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seeded = await SeedEnrolledEmployeeAsync(provider, "challenge-logout@a-square.org", now, cancellationToken);
+
+        CompleteMfaChallengeResult completed;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var proof = scope.ServiceProvider.GetRequiredService<IMfaPendingProofIssuer>().Issue(seeded.EmployeeId, now);
+            var result = await scope.ServiceProvider.GetRequiredService<ICompleteMfaChallenge>()
+                .ExecuteAsync(new CompleteMfaChallengeCommand(proof, ComputeTotp(seeded.Secret, now)), cancellationToken);
+            Assert.True(result.Succeeded, result.Error?.Message);
+            completed = result.Value!;
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var ended = await scope.ServiceProvider.GetRequiredService<IEndBrowserSession>()
+                .ExecuteAsync(new EndBrowserSessionCommand(completed.RefreshToken), cancellationToken);
+            Assert.True(ended.Succeeded, ended.Error?.Message);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            var session = await database.Set<EmployeeSession>().SingleAsync(
+                candidate => candidate.Id == completed.SessionId,
+                cancellationToken);
+            Assert.Equal(now, session.RevokedAt);
+        }
+    }
+
+    [Fact]
+    public async Task End_browser_session_without_refresh_token_is_idempotent()
+    {
+        var now = DateTimeOffset.Parse("2026-09-12T16:00:00Z");
+        var clock = new MutableTimeProvider(now);
+        await using var provider = CreateIdentityServices(clock).BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await using var scope = provider.CreateAsyncScope();
+        var ended = await scope.ServiceProvider.GetRequiredService<IEndBrowserSession>()
+            .ExecuteAsync(new EndBrowserSessionCommand(null), cancellationToken);
+        Assert.True(ended.Succeeded, ended.Error?.Message);
     }
 
     private async Task<SeededChallengeEmployee> SeedEnrolledEmployeeAsync(

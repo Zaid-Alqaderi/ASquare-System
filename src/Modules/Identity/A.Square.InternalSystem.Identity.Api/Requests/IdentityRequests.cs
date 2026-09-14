@@ -45,7 +45,11 @@ public sealed record ChangePasswordRequest(string CurrentPassword, string NewPas
 
 public sealed record RequestPasswordResetRequest(string Email);
 
-public sealed record ResetPasswordRequest(string Token, string NewPassword);
+public sealed record ValidatePasswordResetRequest(string Token);
+
+public sealed record ResetPasswordRequest(string PasswordResetProof, string NewPassword);
+
+public sealed record ValidatePasswordResetResponse(string Result, string PasswordResetProof);
 
 public sealed record ConfirmMfaRequest(Guid ChallengeId, string Code);
 
@@ -67,7 +71,5 @@ public sealed record DisableMfaRequest(string Password);
 public sealed record RefreshSessionRequest(string RefreshToken);
 
 public sealed record AssignRoleRequest(Guid RoleId, Guid? AssignedByEmployeeId);
-
-public sealed record AuthenticateMachineClientRequest(string ClientId, string Secret);
 
 public sealed record RotateMachineClientCredentialRequest(string ClientId);

@@ -17,4 +17,5 @@ public interface IMachineClientStore
     Task<IReadOnlyList<MachineClientCredential>> ListActiveCredentialsAsync(Guid machineClientId, CancellationToken cancellationToken);
     Task AddCredentialAsync(MachineClientCredential credential, CancellationToken cancellationToken);
     Task<MachineClientCredential?> GetCredentialByIdAsync(Guid credentialId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<string>> ListScopesAsync(Guid machineClientId, CancellationToken cancellationToken);
 }

@@ -3,7 +3,7 @@ using A.Square.InternalSystem.Identity.Domain.Employees;
 
 namespace A.Square.InternalSystem.Identity.Application.Passwords.ResetPassword;
 
-public sealed record ResetPasswordCommand(string Token, string NewPassword);
+public sealed record ResetPasswordCommand(string PasswordResetProof, string NewPassword);
 
 public interface IResetPassword
 {
@@ -16,7 +16,8 @@ public sealed class ResetPasswordHandler(
     IEmployeeSessionStore sessions,
     IPasswordResetTokenStore resets,
     IPasswordHasher passwordHasher,
-    ISecureTokenGenerator tokens,
+    ISignedProofValidator proofValidator,
+    IIdentityTransaction transactions,
     TimeProvider timeProvider) : IResetPassword
 {
     public async Task<IdentityResult> ExecuteAsync(
@@ -29,37 +30,63 @@ public sealed class ResetPasswordHandler(
         }
 
         var now = timeProvider.GetUtcNow();
-        var reset = await resets.GetActiveByTokenHashAsync(tokens.Hash(command.Token), now, cancellationToken);
-        if (reset is null)
+        var proof = proofValidator.ValidatePasswordReset(command.PasswordResetProof, now);
+        if (!proof.Succeeded || proof.Value is null || proof.Value.PasswordResetId is null)
         {
-            return IdentityResult.Failure(IdentityErrorCodes.Expired, "The reset token is invalid or expired.");
+            return PasswordResetErrors.Invalid();
         }
 
-        var employee = await employees.GetByIdAsync(reset.EmployeeId, cancellationToken);
-        if (employee is null)
+        try
         {
-            return IdentityResult.Failure(IdentityErrorCodes.NotFound, "Employee was not found.");
-        }
+            return await transactions.ExecuteAsync(async ct =>
+            {
+                var reset = await resets.GetByIdAsync(proof.Value.PasswordResetId.Value, ct);
+                if (reset is null
+                    || reset.EmployeeId != proof.Value.EmployeeId
+                    || reset.ConsumedAt is not null
+                    || reset.ExpiresAt <= now)
+                {
+                    return (false, PasswordResetErrors.Invalid());
+                }
 
-        if (employee.Status is EmployeeStatus.Pending or EmployeeStatus.Disabled or EmployeeStatus.Offboarded)
+                var employee = await employees.GetByIdAsync(reset.EmployeeId, ct);
+                if (employee is null
+                    || employee.Status is EmployeeStatus.Pending
+                        or EmployeeStatus.Disabled
+                        or EmployeeStatus.Offboarded)
+                {
+                    return (false, PasswordResetErrors.Invalid());
+                }
+
+                var credential = await credentials.GetActiveByEmployeeIdAsync(employee.Id, ct);
+                if (credential is null)
+                {
+                    return (false, PasswordResetErrors.Invalid());
+                }
+
+                var consumed = await resets.ConsumeIfActiveAsync(reset.Id, now, ct);
+                if (consumed != 1)
+                {
+                    return (false, PasswordResetErrors.Invalid());
+                }
+
+                credential.PasswordHash = passwordHasher.Hash(command.NewPassword);
+                credential.UpdatedAt = now;
+                employee.Status = EmployeeStatus.Active;
+                employee.AuthenticationVersion++;
+                IdentityLockoutPolicy.ClearFailures(employee, now);
+                await RevokeActiveSessions.ExecuteAsync(sessions, employee.Id, now, ct);
+                await employees.SaveChangesAsync(ct);
+                return (true, IdentityResult.Success());
+            }, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return IdentityResult.Failure(IdentityErrorCodes.InvalidRequest, "Password recovery is not valid for this account.");
+            throw;
         }
-
-        var credential = await credentials.GetActiveByEmployeeIdAsync(employee.Id, cancellationToken);
-        if (credential is null)
+        catch (Exception)
         {
-            return IdentityResult.Failure(IdentityErrorCodes.InvalidRequest, "The employee does not have an active credential.");
+            return PasswordResetErrors.Invalid();
         }
-
-        reset.ConsumedAt = now;
-        credential.PasswordHash = passwordHasher.Hash(command.NewPassword);
-        credential.UpdatedAt = now;
-        employee.Status = EmployeeStatus.Active;
-        employee.AuthenticationVersion++;
-        IdentityLockoutPolicy.ClearFailures(employee, now);
-        await RevokeActiveSessions.ExecuteAsync(sessions, employee.Id, now, cancellationToken);
-        await employees.SaveChangesAsync(cancellationToken);
-        return IdentityResult.Success();
     }
 }

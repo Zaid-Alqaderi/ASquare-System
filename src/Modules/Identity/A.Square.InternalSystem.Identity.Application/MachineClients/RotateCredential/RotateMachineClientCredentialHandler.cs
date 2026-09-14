@@ -17,7 +17,7 @@ public interface IRotateMachineClientCredential
 public sealed class RotateMachineClientCredentialHandler(
     IEmployeeStore employees,
     IMachineClientStore machineClients,
-    IMachineClientCredentialVerifier verifier,
+    IMachineClientSecretHasher hasher,
     ISecureTokenGenerator tokens,
     TimeProvider timeProvider) : IRotateMachineClientCredential
 {
@@ -44,7 +44,7 @@ public sealed class RotateMachineClientCredentialHandler(
         {
             Id = Guid.NewGuid(),
             MachineClientId = client.Id,
-            SecretHash = verifier.Hash(secret),
+            SecretHash = hasher.Hash(secret),
             CreatedAt = now,
         };
         await machineClients.AddCredentialAsync(credential, cancellationToken);

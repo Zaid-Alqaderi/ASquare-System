@@ -17,6 +17,7 @@ using A.Square.InternalSystem.Identity.Application.Employees.ReactivateEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.SuspendEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.UpdateEmployee;
 using A.Square.InternalSystem.Identity.Application.MachineClients.AuthenticateMachineClient;
+using A.Square.InternalSystem.Identity.Application.MachineClients.AuthorizeMachineClientScope;
 using A.Square.InternalSystem.Identity.Application.MachineClients.RevokeCredential;
 using A.Square.InternalSystem.Identity.Application.MachineClients.RotateCredential;
 using A.Square.InternalSystem.Identity.Application.Mfa.BeginEnrollment;
@@ -29,8 +30,10 @@ using A.Square.InternalSystem.Identity.Application.Passwords.ChangePassword;
 using A.Square.InternalSystem.Identity.Application.Passwords.RequestPasswordReset;
 using A.Square.InternalSystem.Identity.Application.Passwords.ResetPassword;
 using A.Square.InternalSystem.Identity.Application.Passwords.SetInitialPassword;
+using A.Square.InternalSystem.Identity.Application.Passwords.ValidatePasswordReset;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Application.Sessions.CreateSession;
+using A.Square.InternalSystem.Identity.Application.Sessions.EndBrowserSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.EstablishBrowserSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.RefreshSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.RevokeAllSessions;
@@ -59,7 +62,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<Pbkdf2PasswordHasher>();
         services.AddSingleton<IPasswordHasher>(provider => provider.GetRequiredService<Pbkdf2PasswordHasher>());
-        services.AddSingleton<IMachineClientCredentialVerifier>(provider => provider.GetRequiredService<Pbkdf2PasswordHasher>());
+        services.AddSingleton<IMachineClientSecretHasher>(CreateMachineClientSecretHasher);
         services.AddSingleton<SecureTokenGenerator>();
         services.AddSingleton<ISecureTokenGenerator>(provider => provider.GetRequiredService<SecureTokenGenerator>());
         services.AddSingleton<ISessionTokenProvider>(provider => provider.GetRequiredService<SecureTokenGenerator>());
@@ -75,6 +78,8 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddSingleton<ISignedProofValidator>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
         services.AddSingleton<IActivationUrlBuilder, ActivationUrlBuilder>();
         services.AddScoped<IActivationEmailSender, ActivationEmailSender>();
+        services.AddSingleton<IPasswordResetUrlBuilder, PasswordResetUrlBuilder>();
+        services.AddScoped<IPasswordResetEmailSender, PasswordResetEmailSender>();
         services.AddScoped<IIdentityTransaction, IdentityTransaction>();
 
         services.AddScoped<IdentityEmployeeSeeder>();
@@ -108,6 +113,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<ISetInitialPassword, SetInitialPasswordHandler>();
         services.AddScoped<IChangePassword, ChangePasswordHandler>();
         services.AddScoped<IRequestPasswordReset, RequestPasswordResetHandler>();
+        services.AddScoped<IValidatePasswordReset, ValidatePasswordResetHandler>();
         services.AddScoped<IResetPassword, ResetPasswordHandler>();
         services.AddScoped<IBeginMfaEnrollment, BeginMfaEnrollmentHandler>();
         services.AddScoped<IConfirmMfaEnrollment, ConfirmMfaEnrollmentHandler>();
@@ -116,6 +122,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<ICompleteMfaEnrollment, CompleteMfaEnrollmentHandler>();
         services.AddScoped<ICompleteMfaChallenge, CompleteMfaChallengeHandler>();
         services.AddScoped<IEstablishBrowserSession, EstablishBrowserSessionHandler>();
+        services.AddScoped<IEndBrowserSession, EndBrowserSessionHandler>();
         services.AddScoped<IDisableMfa, DisableMfaHandler>();
         services.AddScoped<IRegenerateRecoveryCodes, RegenerateRecoveryCodesHandler>();
         services.AddScoped<ICreateSession, CreateSessionHandler>();
@@ -128,6 +135,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<IAuthenticateMachineClient, AuthenticateMachineClientHandler>();
         services.AddScoped<IRotateMachineClientCredential, RotateMachineClientCredentialHandler>();
         services.AddScoped<IRevokeMachineClientCredential, RevokeMachineClientCredentialHandler>();
+        services.AddScoped<IAuthorizeMachineClientScope, AuthorizeMachineClientScopeHandler>();
         services.AddScoped<IAuthenticateWorker, AuthenticateWorkerHandler>();
         services.AddScoped<IRotateWorkerSecret, RotateWorkerSecretHandler>();
 
@@ -152,5 +160,19 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         }
 
         return new RsaMfaPendingProofService(privatePem, publicPem);
+    }
+
+    private static HmacSha256MachineClientSecretHasher CreateMachineClientSecretHasher(IServiceProvider services)
+    {
+        var configuration = services.GetService<IConfiguration>();
+        var pepper = configuration?[MachineClientSecretPepper.ConfigurationKey]
+            ?? Environment.GetEnvironmentVariable(MachineClientSecretPepper.ConfigurationKey);
+        if (string.IsNullOrWhiteSpace(pepper))
+        {
+            throw new InvalidOperationException(
+                $"{MachineClientSecretPepper.ConfigurationKey} is required to hash machine client secrets and is not configured.");
+        }
+
+        return new HmacSha256MachineClientSecretHasher(pepper);
     }
 }

@@ -1,8 +1,8 @@
 ---
 title: A Square Internal System Module and Table Ownership
-version: 1.2
+version: 1.3
 status: shared-foundation-ratified
-last_updated: 2026-09-07
+last_updated: 2026-09-13
 ---
 
 # 1. Rule
@@ -13,22 +13,23 @@ The 11 shared-foundation table owners are ratified and implemented. Names for la
 
 # 2. Ownership matrix
 
-| Owner | Logical tables | Main dependants |
-|---|---|---|
-| Shared Organization | `departments`, `organizational_groups`, `organizational_group_memberships` | Every internal module |
-| Employment Portal | `employees`, `employee_status_history`, `employee_job_assignments`, `employee_department_memberships`, `employee_role_assignments`, `employment_change_sets` | Profiles, Calendar, Tasks, Chat, all audit attribution |
-| Authentication integration | `employee_identity_links` | Request identity resolution |
-| Authorization foundation | `roles` and policy-query contracts | Every protected module |
-| Profiles | `employee_profiles`, `employee_profile_skills` | Directory, participant display projections |
-| Calendar | `calendar_entries`, `calendar_entry_participants`, `calendar_external_participants` | Meeting Details |
-| Meeting Details | `meeting_details`, `meeting_discussion_points`, `meeting_decisions`, `meeting_action_items` | Tasks through optional explicit link |
-| Tasks | `tasks`, `task_assignments`, `task_assignment_status_history` | Meeting action-item traceability |
-| Vendors | `vendors`, `vendor_contacts`, `vendor_service_offerings`, `vendor_links` | Events workflows |
-| File-storage foundation | `stored_file_objects` | Profiles, Files Repository, Chat |
-| Files Repository | `repository_files`, `repository_file_versions`, `repository_file_access_audit_events` | All active employees |
-| Chat | `chat_conversations`, `chat_conversation_members`, `chat_messages`, `chat_message_events`, `chat_attachments` | File-storage foundation |
-| Shared integration/audit | Cross-cutting audit/outbox tables explicitly assigned during physical design | Sensitive modules |
-| Public website migration stream | Existing public Departments, Services, Careers, Content, Portfolio, Submissions, attachments and notification-outbox roots | Internal management adapters/contracts |
+| Owner                                    | Logical tables                                                                                                                                               | Main dependants                                                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Shared Organization                      | `departments`, `organizational_groups`, `organizational_group_memberships`                                                                                   | Every internal module                                                                                                                                  |
+| Employment Portal                        | `employees`, `employee_status_history`, `employee_job_assignments`, `employee_department_memberships`, `employee_role_assignments`, `employment_change_sets` | Profiles, Calendar, Tasks, Chat, all audit attribution                                                                                                 |
+| Authentication integration               | `employee_identity_links`                                                                                                                                    | Request identity resolution                                                                                                                            |
+| Authorization foundation                 | `roles` and policy-query contracts                                                                                                                           | Every protected module                                                                                                                                 |
+| Identity — worker/machine authentication | `identity_workers`, `identity_machine_clients`, `identity_machine_client_credentials`, `identity_machine_client_scopes`                                      | Human Identity Worker, MFA Worker and Machine Identity Worker (Layer 1 worker auth); external machine clients (Layer 2/3 client auth and scope checks) |
+| Profiles                                 | `employee_profiles`, `employee_profile_skills`                                                                                                               | Directory, participant display projections                                                                                                             |
+| Calendar                                 | `calendar_entries`, `calendar_entry_participants`, `calendar_external_participants`                                                                          | Meeting Details                                                                                                                                        |
+| Meeting Details                          | `meeting_details`, `meeting_discussion_points`, `meeting_decisions`, `meeting_action_items`                                                                  | Tasks through optional explicit link                                                                                                                   |
+| Tasks                                    | `tasks`, `task_assignments`, `task_assignment_status_history`                                                                                                | Meeting action-item traceability                                                                                                                       |
+| Vendors                                  | `vendors`, `vendor_contacts`, `vendor_service_offerings`, `vendor_links`                                                                                     | Events workflows                                                                                                                                       |
+| File-storage foundation                  | `stored_file_objects`                                                                                                                                        | Profiles, Files Repository, Chat                                                                                                                       |
+| Files Repository                         | `repository_files`, `repository_file_versions`, `repository_file_access_audit_events`                                                                        | All active employees                                                                                                                                   |
+| Chat                                     | `chat_conversations`, `chat_conversation_members`, `chat_messages`, `chat_message_events`, `chat_attachments`                                                | File-storage foundation                                                                                                                                |
+| Shared integration/audit                 | Cross-cutting audit/outbox tables explicitly assigned during physical design                                                                                 | Sensitive modules                                                                                                                                      |
+| Public website migration stream          | Existing public Departments, Services, Careers, Content, Portfolio, Submissions, attachments and notification-outbox roots                                   | Internal management adapters/contracts                                                                                                                 |
 
 # 3. Shared references
 

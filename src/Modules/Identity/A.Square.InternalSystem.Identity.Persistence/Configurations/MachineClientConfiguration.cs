@@ -38,3 +38,22 @@ internal sealed class MachineClientCredentialConfiguration : IEntityTypeConfigur
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_identity_machine_client_credentials_client");
     }
 }
+
+internal sealed class MachineClientScopeConfiguration : IEntityTypeConfiguration<MachineClientScope>
+{
+    public void Configure(EntityTypeBuilder<MachineClientScope> builder)
+    {
+        builder.ToTable("identity_machine_client_scopes", table =>
+            table.HasCheckConstraint("ck_identity_machine_client_scopes_scope", "btrim(scope) <> ''"));
+        builder.HasKey(scope => scope.Id).HasName("pk_identity_machine_client_scopes");
+        builder.Property(scope => scope.Id).HasColumnName("id");
+        builder.Property(scope => scope.MachineClientId).HasColumnName("machine_client_id").IsRequired();
+        builder.Property(scope => scope.Scope).HasColumnName("scope").HasMaxLength(200).IsRequired();
+        builder.Property(scope => scope.GrantedAt).HasColumnName("granted_at").HasColumnType("timestamp with time zone").IsRequired();
+        builder.HasIndex(scope => new { scope.MachineClientId, scope.Scope })
+            .IsUnique()
+            .HasDatabaseName("ux_identity_machine_client_scopes_client_scope");
+        builder.HasOne<MachineClient>().WithMany().HasForeignKey(scope => scope.MachineClientId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_identity_machine_client_scopes_client");
+    }
+}

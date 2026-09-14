@@ -68,4 +68,12 @@ internal sealed class MachineClientStore(InternalSystemDbContext dbContext) : IM
         dbContext.Set<MachineClientCredential>().SingleOrDefaultAsync(
             credential => credential.Id == credentialId,
             cancellationToken);
+
+    public async Task<IReadOnlyList<string>> ListScopesAsync(Guid machineClientId, CancellationToken cancellationToken) =>
+        await dbContext.Set<MachineClientScope>()
+            .Where(scope => scope.MachineClientId == machineClientId)
+            .Select(scope => scope.Scope)
+            .Distinct()
+            .OrderBy(scope => scope)
+            .ToListAsync(cancellationToken);
 }

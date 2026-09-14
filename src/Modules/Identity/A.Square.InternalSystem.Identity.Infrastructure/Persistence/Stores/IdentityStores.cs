@@ -147,6 +147,11 @@ internal sealed class PasswordResetTokenStore(InternalSystemDbContext dbContext)
         return Task.CompletedTask;
     }
 
+    public Task<PasswordResetToken?> GetByIdAsync(Guid passwordResetId, CancellationToken cancellationToken) =>
+        dbContext.Set<PasswordResetToken>().SingleOrDefaultAsync(
+            token => token.Id == passwordResetId,
+            cancellationToken);
+
     public Task<PasswordResetToken?> GetActiveByTokenHashAsync(
         string tokenHash,
         DateTimeOffset now,
@@ -165,6 +170,19 @@ internal sealed class PasswordResetTokenStore(InternalSystemDbContext dbContext)
             token.ConsumedAt = now;
         }
     }
+
+    public Task<int> ConsumeIfActiveAsync(
+        Guid passwordResetId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        dbContext.Set<PasswordResetToken>()
+            .Where(token =>
+                token.Id == passwordResetId
+                && token.ConsumedAt == null
+                && token.ExpiresAt > now)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(token => token.ConsumedAt, now),
+                cancellationToken);
 }
 
 internal sealed class MfaStore(InternalSystemDbContext dbContext) : IMfaStore
