@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Activation.CreateActivation;
 using A.Square.InternalSystem.Identity.Application.Employees.CreateEmployee;
@@ -10,7 +11,6 @@ using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using System.Security.Cryptography;
 
 namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 

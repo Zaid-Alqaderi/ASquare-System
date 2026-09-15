@@ -1,5 +1,4 @@
 using A.Square.InternalSystem.Application.Abstractions;
-using global::A.Square.InternalSystem.Email;
 using A.Square.InternalSystem.Host;
 using A.Square.InternalSystem.Host.Configuration;
 using A.Square.InternalSystem.Identity.Api;
@@ -7,6 +6,7 @@ using A.Square.InternalSystem.Identity.Infrastructure;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Organization.Api;
 using A.Square.InternalSystem.Persistence;
+using global::A.Square.InternalSystem.Email;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 LocalDotEnv.ApplyRepoFile();

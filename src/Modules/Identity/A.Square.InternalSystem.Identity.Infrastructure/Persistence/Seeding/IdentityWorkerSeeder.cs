@@ -74,7 +74,7 @@ public sealed class IdentityWorkerSeeder(
     {
         var seeds = new List<IdentityWorkerSeed>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var worker in workers) 
+        foreach (var worker in workers)
         {
             if (string.IsNullOrWhiteSpace(worker.Name) || string.IsNullOrWhiteSpace(worker.Secret))
             {
