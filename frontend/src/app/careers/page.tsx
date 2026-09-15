@@ -1,2 +1,5 @@
-import { ContactHero } from '@/features/contact';
-export default function CareersPage() { return <ContactHero />; }
+import { Workspace } from '@/features/dashboard';
+
+export default function CareersPage() {
+  return <Workspace page="careers" />;
+}

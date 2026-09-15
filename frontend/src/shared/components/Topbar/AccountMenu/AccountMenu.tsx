@@ -1,6 +1,6 @@
 import { MdKeyboardArrowDown } from "react-icons/md";
-import { UserAvatar } from "@/shared/components/ui";
 import { roleLabel } from "@/shared/config";
+import { Avatar } from "@/shared/components/ui";
 
 export function AccountMenu() {
   return (
@@ -10,7 +10,7 @@ export function AccountMenu() {
         className="hidden cursor-pointer items-center gap-2 rounded-xl border border-transparent py-1 pl-1 pr-2 transition-colors duration-200 hover:border-asquare-border hover:bg-asquare-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring sm:flex"
         aria-label="Account menu for Salsaabiel Derbas"
       >
-        <UserAvatar name="Salsaabiel Derbas" initials="SD" />
+        <Avatar name="Salsaabiel Derbas" initials="SD" />
         <span className="hidden min-w-0 text-left lg:block">
           <span className="block truncate text-xs font-semibold text-primary">
             Salsaabiel Derbas
@@ -25,7 +25,7 @@ export function AccountMenu() {
         />
       </button>
 
-      <UserAvatar
+      <Avatar
         name="Salsaabiel Derbas"
         initials="SD"
         className="sm:hidden"

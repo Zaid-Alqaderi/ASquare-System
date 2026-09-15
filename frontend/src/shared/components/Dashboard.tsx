@@ -10,11 +10,7 @@ export function Dashboard() {
         <Metric label="Active projects" value="24" delta="+3 this month" />
         <Metric label="Pending tasks" value="42" delta="8 due today" />
         <Metric label="Completed tasks" value="186" delta="+12% vs Aug" />
-        <Metric
-          label="Budget remaining"
-          value="$68,400"
-          delta="61% available"
-        />
+        <Metric label="Active vendors" value="3" delta="All available" />
       </div>
       <div className="grid gap-6 xl:grid-cols-[1.45fr_1fr]">
         <Panel

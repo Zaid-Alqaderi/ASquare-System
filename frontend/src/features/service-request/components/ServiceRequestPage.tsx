@@ -1,10 +1,5 @@
-import { Dashboard } from "@/shared/components/Dashboard";
-import { WorkspaceLayout } from "@/shared/layouts";
+import { Workspace } from '@/features/dashboard';
 
 export function ServiceRequestPage() {
-  return (
-    <WorkspaceLayout>
-      <Dashboard />
-    </WorkspaceLayout>
-  );
+  return <Workspace page="dashboard" />;
 }

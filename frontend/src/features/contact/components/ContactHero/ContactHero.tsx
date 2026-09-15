@@ -1,11 +1,6 @@
-import { Dashboard } from "@/shared/components/Dashboard";
-import { WorkspaceLayout } from "@/shared/layouts";
+import { Workspace } from '@/features/dashboard';
 
 /** Current contact-route presentation, kept separate from the page entry point. */
 export function ContactHero() {
-  return (
-    <WorkspaceLayout>
-      <Dashboard />
-    </WorkspaceLayout>
-  );
+  return <Workspace page="dashboard" />;
 }

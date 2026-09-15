@@ -1,2 +1,5 @@
-import { ServiceRequestPage } from '@/features/service-request';
-export default function ServiceRequestRoute() { return <ServiceRequestPage />; }
+import { Workspace } from '@/features/dashboard';
+
+export default function ServiceRequestPage() {
+  return <Workspace page="service-request" />;
+}

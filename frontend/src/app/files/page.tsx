@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
-import { SECTION_HREFS } from "@/shared/config";
+import { Workspace } from '@/features/dashboard';
 
-export default function Page() {
-  redirect(SECTION_HREFS.files);
+export default function FilesPage() {
+  return <Workspace page="files" />;
 }

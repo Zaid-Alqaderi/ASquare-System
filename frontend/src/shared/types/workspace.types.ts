@@ -11,6 +11,12 @@ export interface Department {
   color: string;
 }
 
+export interface Skill {
+  id: string;
+  skillName: string;
+  displayOrder: number;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -20,6 +26,9 @@ export interface User {
   department: DepartmentId;
   title: string;
   points: number;
+  workNumber: string;
+  bio: string;
+  skills: Skill[];
   leave?: string;
 }
 
@@ -56,24 +65,48 @@ export interface Meeting {
   attendees: number;
   status: MeetingStatus;
   project?: string;
+  calendarEntryId: string;
+  additionalInfo: string;
+  content: string;
+  displayOrder: number;
+  description: string;
+  ownerEmployeeId: string;
+  dueAt: string;
+  linkedTaskId: string;
 }
 
 export interface Vendor {
   id: string;
   name: string;
   category: string;
-  contact: string;
-  phone: string;
-  location: string;
+  description: string;
+  notes: string;
   status: 'Active' | 'Inactive';
+  contact?: string;
+  phone?: string;
+  location?: string;
 }
 
-export interface Expense {
+export interface UploadedFile {
   id: string;
   title: string;
-  department: DepartmentId;
-  category: string;
-  amount: number;
-  date: string;
-  status: 'Planned' | 'Paid';
+  fileName: string;
+  fileSize: string;
+  uploadedAt: string;
+  fileType: string;
+}
+
+export interface AdminAccount {
+  id: string;
+  email: string;
+  status: 'pending' | 'verified';
+  createdAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  sender: string;
+  text: string;
+  attachedFile?: { name: string; size: string };
+  timestamp: string;
 }
