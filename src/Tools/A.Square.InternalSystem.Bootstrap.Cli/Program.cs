@@ -3,7 +3,6 @@ using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Employment.Application;
 using A.Square.InternalSystem.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
@@ -43,7 +42,7 @@ internal static class Program
         catch (Exception ex)
         {
             await WriteResultAsync(CompanyBootstrapResult.Unexpected(Redact(ex.Message)));
-            return MapExit(CompanyBootstrapOutcomeKind.UnexpectedFailure);
+            return BootstrapCliExitCodes.Map(CompanyBootstrapOutcomeKind.UnexpectedFailure);
         }
     }
 
@@ -71,20 +70,23 @@ internal static class Program
                 ? CompanyBootstrapMode.DryRun
                 : CompanyBootstrapMode.Apply;
 
-        using var host = CreateHost();
         var (manifest, parseIssues) = CompanyManifestParser.TryParseAndValidateStructure(
             await File.ReadAllTextAsync(options.ManifestPath!));
         if (manifest is null)
         {
             var validation = CompanyBootstrapResult.Validation(parseIssues);
             await WriteResultAsync(validation);
-            return MapExit(validation.Outcome);
+            return BootstrapCliExitCodes.Map(validation.Outcome);
         }
 
-        var service = host.Services.GetRequiredService<ICompanyWorkforceBootstrapService>();
-        var result = await service.ExecuteAsync(manifest, mode);
-        await WriteResultAsync(result);
-        return MapExit(result.Outcome);
+        using var host = CreateHost();
+        return await BootstrapCliServiceScope.ExecuteAsync(host, async services =>
+        {
+            var service = services.GetRequiredService<ICompanyWorkforceBootstrapService>();
+            var result = await service.ExecuteAsync(manifest, mode);
+            await WriteResultAsync(result);
+            return BootstrapCliExitCodes.Map(result.Outcome);
+        });
     }
 
     private static async Task<int> RunIdentityLinkAsync(string[] args)
@@ -106,20 +108,23 @@ internal static class Program
         }
 
         var mode = options.ValidateOnly ? CompanyBootstrapMode.ValidateOnly : CompanyBootstrapMode.Apply;
-        using var host = CreateHost();
         var (manifest, parseIssues) = CompanyManifestParser.TryParseAndValidateStructure(
             await File.ReadAllTextAsync(options.ManifestPath!));
         if (manifest is null)
         {
             var validation = CompanyBootstrapResult.Validation(parseIssues);
             await WriteResultAsync(validation);
-            return MapExit(validation.Outcome);
+            return BootstrapCliExitCodes.Map(validation.Outcome);
         }
 
-        var service = host.Services.GetRequiredService<ICompanyIdentityLinkBootstrapService>();
-        var result = await service.ExecuteAsync(manifest, mode);
-        await WriteResultAsync(result);
-        return MapExit(result.Outcome);
+        using var host = CreateHost();
+        return await BootstrapCliServiceScope.ExecuteAsync(host, async services =>
+        {
+            var service = services.GetRequiredService<ICompanyIdentityLinkBootstrapService>();
+            var result = await service.ExecuteAsync(manifest, mode);
+            await WriteResultAsync(result);
+            return BootstrapCliExitCodes.Map(result.Outcome);
+        });
     }
 
     private static async Task<int> RunMigrateAsync(string[] args)
@@ -131,26 +136,29 @@ internal static class Program
         }
 
         using var host = CreateHost();
-        var environment = host.Services.GetRequiredService<IHostEnvironment>();
-        if (environment.IsProduction() || !environment.IsDevelopment())
+        return await BootstrapCliServiceScope.ExecuteAsync(host, async services =>
         {
-            await WriteResultAsync(CompanyBootstrapResult.Refused("migrate refuses Production/non-Development."));
-            return MapExit(CompanyBootstrapOutcomeKind.EnvironmentRefused);
-        }
+            var environment = services.GetRequiredService<IHostEnvironment>();
+            if (environment.IsProduction() || !environment.IsDevelopment())
+            {
+                await WriteResultAsync(CompanyBootstrapResult.Refused("migrate refuses Production/non-Development."));
+                return BootstrapCliExitCodes.Map(CompanyBootstrapOutcomeKind.EnvironmentRefused);
+            }
 
-        var database = host.Services.GetRequiredService<InternalSystemDbContext>();
-        var connection = database.Database.GetConnectionString() ?? string.Empty;
-        var builder = new NpgsqlConnectionStringBuilder(connection);
-        if (BootstrapEnvironmentGuard.IsForbiddenDatabaseName(builder.Database ?? string.Empty))
-        {
-            await WriteResultAsync(CompanyBootstrapResult.Refused("migrate refuses Testcontainers database names."));
-            return MapExit(CompanyBootstrapOutcomeKind.EnvironmentRefused);
-        }
+            var database = services.GetRequiredService<InternalSystemDbContext>();
+            var connection = database.Database.GetConnectionString() ?? string.Empty;
+            var builder = new NpgsqlConnectionStringBuilder(connection);
+            if (BootstrapEnvironmentGuard.IsForbiddenDatabaseName(builder.Database ?? string.Empty))
+            {
+                await WriteResultAsync(CompanyBootstrapResult.Refused("migrate refuses Testcontainers database names."));
+                return BootstrapCliExitCodes.Map(CompanyBootstrapOutcomeKind.EnvironmentRefused);
+            }
 
-        Console.Error.WriteLine($"Migrating database '{builder.Database}' on '{builder.Host}:{builder.Port}' using central Persistence assembly.");
-        await database.Database.MigrateAsync();
-        await WriteResultAsync(CompanyBootstrapResult.Success("migrate completed.", 0, 0));
-        return 0;
+            Console.Error.WriteLine($"Migrating database '{builder.Database}' on '{builder.Host}:{builder.Port}' using central Persistence assembly.");
+            await database.Database.MigrateAsync();
+            await WriteResultAsync(CompanyBootstrapResult.Success("migrate completed.", 0, 0));
+            return 0;
+        });
     }
 
     private static async Task<int> RunBackupAsync(string[] args)
@@ -162,27 +170,30 @@ internal static class Program
         }
 
         using var host = CreateHost();
-        var environment = host.Services.GetRequiredService<IHostEnvironment>();
-        if (environment.IsProduction() || !environment.IsDevelopment())
+        return await BootstrapCliServiceScope.ExecuteAsync(host, async services =>
         {
-            await WriteResultAsync(CompanyBootstrapResult.Refused("backup refuses Production/non-Development."));
-            return MapExit(CompanyBootstrapOutcomeKind.EnvironmentRefused);
-        }
+            var environment = services.GetRequiredService<IHostEnvironment>();
+            if (environment.IsProduction() || !environment.IsDevelopment())
+            {
+                await WriteResultAsync(CompanyBootstrapResult.Refused("backup refuses Production/non-Development."));
+                return BootstrapCliExitCodes.Map(CompanyBootstrapOutcomeKind.EnvironmentRefused);
+            }
 
-        var database = host.Services.GetRequiredService<InternalSystemDbContext>();
-        var builder = new NpgsqlConnectionStringBuilder(database.Database.GetConnectionString());
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
-        var exit = await RunPgToolAsync(
-            "pg_dump",
-            $"--format=custom --file \"{output}\" --dbname=\"{builder.ConnectionString}\"");
-        if (exit != 0)
-        {
-            await WriteResultAsync(CompanyBootstrapResult.Unexpected("pg_dump failed."));
-            return 1;
-        }
+            var database = services.GetRequiredService<InternalSystemDbContext>();
+            var builder = new NpgsqlConnectionStringBuilder(database.Database.GetConnectionString());
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
+            var exit = await RunPgToolAsync(
+                "pg_dump",
+                $"--format=custom --file \"{output}\" --dbname=\"{builder.ConnectionString}\"");
+            if (exit != 0)
+            {
+                await WriteResultAsync(CompanyBootstrapResult.Unexpected("pg_dump failed."));
+                return 1;
+            }
 
-        await WriteResultAsync(CompanyBootstrapResult.Success($"backup written to {output}.", 0, 0));
-        return 0;
+            await WriteResultAsync(CompanyBootstrapResult.Success($"backup written to {output}.", 0, 0));
+            return 0;
+        });
     }
 
     private static async Task<int> RunRestoreAsync(string[] args)
@@ -196,40 +207,43 @@ internal static class Program
         }
 
         using var host = CreateHost();
-        var environment = host.Services.GetRequiredService<IHostEnvironment>();
-        if (environment.IsProduction() || !environment.IsDevelopment())
+        return await BootstrapCliServiceScope.ExecuteAsync(host, async services =>
         {
-            await WriteResultAsync(CompanyBootstrapResult.Refused("restore refuses Production/non-Development."));
-            return MapExit(CompanyBootstrapOutcomeKind.EnvironmentRefused);
-        }
+            var environment = services.GetRequiredService<IHostEnvironment>();
+            if (environment.IsProduction() || !environment.IsDevelopment())
+            {
+                await WriteResultAsync(CompanyBootstrapResult.Refused("restore refuses Production/non-Development."));
+                return BootstrapCliExitCodes.Map(CompanyBootstrapOutcomeKind.EnvironmentRefused);
+            }
 
-        var database = host.Services.GetRequiredService<InternalSystemDbContext>();
-        var builder = new NpgsqlConnectionStringBuilder(database.Database.GetConnectionString());
-        if (!string.Equals(builder.Database, target, StringComparison.Ordinal))
-        {
-            await WriteResultAsync(CompanyBootstrapResult.Refused(
-                $"restore target-database '{target}' does not match connection database '{builder.Database}'."));
-            return MapExit(CompanyBootstrapOutcomeKind.EnvironmentRefused);
-        }
+            var database = services.GetRequiredService<InternalSystemDbContext>();
+            var builder = new NpgsqlConnectionStringBuilder(database.Database.GetConnectionString());
+            if (!string.Equals(builder.Database, target, StringComparison.Ordinal))
+            {
+                await WriteResultAsync(CompanyBootstrapResult.Refused(
+                    $"restore target-database '{target}' does not match connection database '{builder.Database}'."));
+                return BootstrapCliExitCodes.Map(CompanyBootstrapOutcomeKind.EnvironmentRefused);
+            }
 
-        if (BootstrapEnvironmentGuard.IsForbiddenDatabaseName(target))
-        {
-            await WriteResultAsync(CompanyBootstrapResult.Refused("restore refuses Testcontainers database names."));
-            return MapExit(CompanyBootstrapOutcomeKind.EnvironmentRefused);
-        }
+            if (BootstrapEnvironmentGuard.IsForbiddenDatabaseName(target))
+            {
+                await WriteResultAsync(CompanyBootstrapResult.Refused("restore refuses Testcontainers database names."));
+                return BootstrapCliExitCodes.Map(CompanyBootstrapOutcomeKind.EnvironmentRefused);
+            }
 
-        Console.Error.WriteLine($"Restoring into verified database '{target}'.");
-        var exit = await RunPgToolAsync(
-            "pg_restore",
-            $"--clean --if-exists --dbname=\"{builder.ConnectionString}\" \"{input}\"");
-        if (exit != 0)
-        {
-            await WriteResultAsync(CompanyBootstrapResult.Unexpected("pg_restore failed."));
-            return 1;
-        }
+            Console.Error.WriteLine($"Restoring into verified database '{target}'.");
+            var exit = await RunPgToolAsync(
+                "pg_restore",
+                $"--clean --if-exists --dbname=\"{builder.ConnectionString}\" \"{input}\"");
+            if (exit != 0)
+            {
+                await WriteResultAsync(CompanyBootstrapResult.Unexpected("pg_restore failed."));
+                return 1;
+            }
 
-        await WriteResultAsync(CompanyBootstrapResult.Success("restore completed.", 0, 0));
-        return 0;
+            await WriteResultAsync(CompanyBootstrapResult.Success("restore completed.", 0, 0));
+            return 0;
+        });
     }
 
     private static async Task<int> RunResetAsync(string[] args)
@@ -250,70 +264,73 @@ internal static class Program
             if (!string.Equals(typed, target, StringComparison.Ordinal))
             {
                 await WriteResultAsync(CompanyBootstrapResult.Refused("Confirmation text did not match target database."));
-                return MapExit(CompanyBootstrapOutcomeKind.EnvironmentRefused);
+                return BootstrapCliExitCodes.Map(CompanyBootstrapOutcomeKind.EnvironmentRefused);
             }
         }
 
         using var host = CreateHost();
-        var environment = host.Services.GetRequiredService<IHostEnvironment>();
-        if (environment.IsProduction() || !environment.IsDevelopment())
+        return await BootstrapCliServiceScope.ExecuteAsync(host, async services =>
         {
-            await WriteResultAsync(CompanyBootstrapResult.Refused("reset refuses Production/non-Development."));
-            return MapExit(CompanyBootstrapOutcomeKind.EnvironmentRefused);
-        }
-
-        if (!string.Equals(target, CompanyBootstrapConstants.DefaultDevelopmentDatabaseName, StringComparison.Ordinal) ||
-            BootstrapEnvironmentGuard.IsForbiddenDatabaseName(target))
-        {
-            await WriteResultAsync(CompanyBootstrapResult.Refused(
-                $"reset only allows the dedicated Development database '{CompanyBootstrapConstants.DefaultDevelopmentDatabaseName}'."));
-            return MapExit(CompanyBootstrapOutcomeKind.EnvironmentRefused);
-        }
-
-        var database = host.Services.GetRequiredService<InternalSystemDbContext>();
-        var appBuilder = new NpgsqlConnectionStringBuilder(database.Database.GetConnectionString());
-        if (!string.Equals(appBuilder.Database, target, StringComparison.Ordinal))
-        {
-            await WriteResultAsync(CompanyBootstrapResult.Refused(
-                $"Connection database '{appBuilder.Database}' does not match --target-database '{target}'."));
-            return MapExit(CompanyBootstrapOutcomeKind.EnvironmentRefused);
-        }
-
-        Console.Error.WriteLine($"Dropping and recreating verified Development database '{target}' via maintenance connection.");
-        var maintenance = new NpgsqlConnectionStringBuilder(appBuilder.ConnectionString)
-        {
-            Database = "postgres",
-        };
-
-        await using (var connection = new NpgsqlConnection(maintenance.ConnectionString))
-        {
-            await connection.OpenAsync();
-            await using (var terminate = connection.CreateCommand())
+            var environment = services.GetRequiredService<IHostEnvironment>();
+            if (environment.IsProduction() || !environment.IsDevelopment())
             {
-                terminate.CommandText =
-                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = @db AND pid <> pg_backend_pid();";
-                terminate.Parameters.AddWithValue("db", target);
-                await terminate.ExecuteNonQueryAsync();
+                await WriteResultAsync(CompanyBootstrapResult.Refused("reset refuses Production/non-Development."));
+                return BootstrapCliExitCodes.Map(CompanyBootstrapOutcomeKind.EnvironmentRefused);
             }
 
-            await using (var drop = connection.CreateCommand())
+            if (!string.Equals(target, CompanyBootstrapConstants.DefaultDevelopmentDatabaseName, StringComparison.Ordinal) ||
+                BootstrapEnvironmentGuard.IsForbiddenDatabaseName(target))
             {
-                drop.CommandText = $"DROP DATABASE IF EXISTS \"{target.Replace("\"", "\"\"", StringComparison.Ordinal)}\";";
-                await drop.ExecuteNonQueryAsync();
+                await WriteResultAsync(CompanyBootstrapResult.Refused(
+                    $"reset only allows the dedicated Development database '{CompanyBootstrapConstants.DefaultDevelopmentDatabaseName}'."));
+                return BootstrapCliExitCodes.Map(CompanyBootstrapOutcomeKind.EnvironmentRefused);
             }
 
-            await using (var create = connection.CreateCommand())
+            var database = services.GetRequiredService<InternalSystemDbContext>();
+            var appBuilder = new NpgsqlConnectionStringBuilder(database.Database.GetConnectionString());
+            if (!string.Equals(appBuilder.Database, target, StringComparison.Ordinal))
             {
-                create.CommandText = $"CREATE DATABASE \"{target.Replace("\"", "\"\"", StringComparison.Ordinal)}\";";
-                await create.ExecuteNonQueryAsync();
+                await WriteResultAsync(CompanyBootstrapResult.Refused(
+                    $"Connection database '{appBuilder.Database}' does not match --target-database '{target}'."));
+                return BootstrapCliExitCodes.Map(CompanyBootstrapOutcomeKind.EnvironmentRefused);
             }
-        }
 
-        await WriteResultAsync(CompanyBootstrapResult.Success(
-            "reset completed. Run migrate, then company-workforce, then optional dev-sample-seed.",
-            0,
-            0));
-        return 0;
+            Console.Error.WriteLine($"Dropping and recreating verified Development database '{target}' via maintenance connection.");
+            var maintenance = new NpgsqlConnectionStringBuilder(appBuilder.ConnectionString)
+            {
+                Database = "postgres",
+            };
+
+            await using (var connection = new NpgsqlConnection(maintenance.ConnectionString))
+            {
+                await connection.OpenAsync();
+                await using (var terminate = connection.CreateCommand())
+                {
+                    terminate.CommandText =
+                        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = @db AND pid <> pg_backend_pid();";
+                    terminate.Parameters.AddWithValue("db", target);
+                    await terminate.ExecuteNonQueryAsync();
+                }
+
+                await using (var drop = connection.CreateCommand())
+                {
+                    drop.CommandText = $"DROP DATABASE IF EXISTS \"{target.Replace("\"", "\"\"", StringComparison.Ordinal)}\";";
+                    await drop.ExecuteNonQueryAsync();
+                }
+
+                await using (var create = connection.CreateCommand())
+                {
+                    create.CommandText = $"CREATE DATABASE \"{target.Replace("\"", "\"\"", StringComparison.Ordinal)}\";";
+                    await create.ExecuteNonQueryAsync();
+                }
+            }
+
+            await WriteResultAsync(CompanyBootstrapResult.Success(
+                "reset completed. Run migrate, then company-workforce, then optional dev-sample-seed.",
+                0,
+                0));
+            return 0;
+        });
     }
 
     private static async Task<int> RunSampleSeedAsync(string[] args)
@@ -324,10 +341,13 @@ internal static class Program
         }
 
         using var host = CreateHost();
-        var service = host.Services.GetRequiredService<IDevelopmentSampleDataService>();
-        var result = await service.SeedAsync();
-        await WriteResultAsync(result);
-        return MapExit(result.Outcome);
+        return await BootstrapCliServiceScope.ExecuteAsync(host, async services =>
+        {
+            var service = services.GetRequiredService<IDevelopmentSampleDataService>();
+            var result = await service.SeedAsync();
+            await WriteResultAsync(result);
+            return BootstrapCliExitCodes.Map(result.Outcome);
+        });
     }
 
     private static HostApplicationBuilder CreateHostBuilder()
@@ -399,17 +419,6 @@ internal static class Program
         };
         await Console.Out.WriteLineAsync(JsonSerializer.Serialize(payload, JsonOptions));
     }
-
-    private static int MapExit(CompanyBootstrapOutcomeKind outcome) => outcome switch
-    {
-        CompanyBootstrapOutcomeKind.Success => 0,
-        CompanyBootstrapOutcomeKind.ValidationFailed => 2,
-        CompanyBootstrapOutcomeKind.DriftConflict => 3,
-        CompanyBootstrapOutcomeKind.EnvironmentRefused => 4,
-        CompanyBootstrapOutcomeKind.LockBusy => 5,
-        CompanyBootstrapOutcomeKind.PartialCompletion => 6,
-        _ => 1,
-    };
 
     private static int FailUsage(string message)
     {

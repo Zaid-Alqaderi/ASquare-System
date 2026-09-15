@@ -51,6 +51,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/A.Square.InternalSystem.ArchitectureTests/A.Square.InternalSystem.ArchitectureTests.csproj" />
+    <Project Path="tests/A.Square.InternalSystem.Bootstrap.Cli.UnitTests/A.Square.InternalSystem.Bootstrap.Cli.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.FunctionalTests/A.Square.InternalSystem.FunctionalTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.PostgreSqlIntegrationTests/A.Square.InternalSystem.PostgreSqlIntegrationTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Profiles.UnitTests/A.Square.InternalSystem.Profiles.UnitTests.csproj" />
