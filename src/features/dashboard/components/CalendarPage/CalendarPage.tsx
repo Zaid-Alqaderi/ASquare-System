@@ -27,6 +27,15 @@ type CalendarEvent = {
   color: string;
 };
 
+const calendarEntryTypes = [
+  "DepartmentMeeting",
+  "EventDate",
+  "Project",
+  "ClientMeeting",
+  "OnSiteMeeting",
+] as const;
+type CalendarEntryType = (typeof calendarEntryTypes)[number];
+
 const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const departmentNames: Record<DepartmentId, string> = {
   marketing: "Marketing",
@@ -111,7 +120,7 @@ export function CalendarPage({ onCreateEvent }: { onCreateEvent?: () => void }) 
     title: '',
     date: '6',
     time: '2:00 PM - 3:00 PM',
-    type: 'Project meeting',
+    type: 'Project' as CalendarEntryType,
     department: 'marketing' as DepartmentId,
     attendees: '5 participants',
     location: 'Google Meet'
@@ -237,8 +246,10 @@ export function CalendarPage({ onCreateEvent }: { onCreateEvent?: () => void }) 
                     <option value="marketing">Marketing</option><option value="it">IT</option><option value="events">Event Planning</option>
                   </select>
                 </label>
-                <label className="font-medium text-slate-700">Meeting type
-                  <input required value={newMeeting.type} onChange={(event) => setNewMeeting({ ...newMeeting, type: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" />
+                <label className="font-medium text-slate-700">Type
+                  <select required value={newMeeting.type} onChange={(event) => setNewMeeting({ ...newMeeting, type: event.target.value as CalendarEntryType })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500">
+                    {calendarEntryTypes.map((entryType) => <option key={entryType} value={entryType}>{entryType}</option>)}
+                  </select>
                 </label>
               </div>
               <div className="grid grid-cols-2 gap-3">

@@ -34,7 +34,7 @@ const labels: Record<string, string> = {
   careers: 'Careers',
   services: 'Services',
   vendors: 'Vendors',
-  'admin-accounts': 'Admin Accounts',
+  'admin-accounts': 'Employment Profiles',
   files: 'Files Repository',
   content: 'Website Content',
   'website-management': 'Website Management'
@@ -285,17 +285,16 @@ export function Workspace({ page }: { page: string }) {
               <div className="mb-2 text-xs font-medium text-slate-400">A SQUARE / {title.toUpperCase()}</div>
               <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
             </div>
-            {page !== 'dashboard' && page !== 'calendar' && page !== 'vendors' && page !== 'files' && page !== 'admin-accounts' && (
+            {['tasks', 'projects', 'meetings'].includes(page) && (
               <button
                 type="button"
                 onClick={() => {
                   if (page === 'tasks' || page === 'projects' || page === 'employees') setCreateRequest(request => request + 1);
                   else if (page === 'meetings') router.push('/calendar?create=1');
-                  else router.push(page === 'meetings' ? '/meetings' : '/tasks');
                 }}
                 className="rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600"
               >
-                + {page === 'tasks' ? 'New task' : page === 'projects' ? 'New project' : page === 'employees' ? 'New employee' : page === 'meetings' ? 'New meeting' : 'Create new'}
+                + {page === 'tasks' ? 'New task' : page === 'projects' ? 'New project' : page === 'meetings' ? 'New meeting' : 'Create new'}
               </button>
             )}
           </div>

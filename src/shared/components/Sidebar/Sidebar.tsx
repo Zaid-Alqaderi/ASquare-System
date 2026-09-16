@@ -23,7 +23,7 @@ export const pageLabels: Record<string, string> = {
   careers: "Careers",
   services: "Services",
   vendors: "Vendors",
-  "admin-accounts": "Admin Accounts",
+  "admin-accounts": "Employment Profiles",
   files: "Files Repository",
   content: "Website Content",
   "website-management": "Website Management",

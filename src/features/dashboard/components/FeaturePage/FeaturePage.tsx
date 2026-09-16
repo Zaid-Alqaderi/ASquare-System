@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Badge, Panel } from '@/shared/components/ui';
-import { initialAdminAccounts, initialUploadedFiles, meetings as initialMeetings, projects, tasks, users as initialUsers, vendors as initialVendors } from '@/shared/data/mock-data';
-import { AdminAccount, Meeting, Project, Task, UploadedFile, User, Vendor } from '@/shared/types';
+import { initialUploadedFiles, meetings as initialMeetings, projects, tasks, users as initialUsers, vendors as initialVendors } from '@/shared/data/mock-data';
+import { Meeting, Project, Task, UploadedFile, User, Vendor } from '@/shared/types';
 import { CalendarPage } from '../CalendarPage';
 import { WebsiteManagement } from '../WebsiteManagement';
 
@@ -16,13 +16,18 @@ const t = (status: string) =>
     ? 'amber'
     : 'slate';
 
+const defaultManagerForDepartment = (department: Project['department']) =>
+  projects.find(project => project.department === department)?.manager ?? initialUsers[0].name;
+
 export function FeaturePage({ page, createRequest = 0 }: { page: string; createRequest?: number; onCreateEvent?: () => void }) {
   const [fileList, setFileList] = useState<UploadedFile[]>(initialUploadedFiles);
   const [newFileTitle, setNewFileTitle] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [meetingList, setMeetingList] = useState<Meeting[]>(initialMeetings);
   const [showMeetingModal, setShowMeetingModal] = useState(false);
+  const [meetingFiles, setMeetingFiles] = useState<File[]>([]);
   const [newMeeting, setNewMeeting] = useState({
     title: '',
     calendarEntryId: 'CAL-' + Math.floor(1000 + Math.random() * 9000),
@@ -33,7 +38,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
     ownerEmployeeId: 'u1',
     dueAt: '2026-09-20 02:00 PM',
     linkedTaskId: 'TSK-1082',
-    date: 'Today',
+    date: '',
     time: '2:00 PM - 3:00 PM',
     type: 'Project Meeting',
     attendees: 5,
@@ -45,35 +50,35 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
   const [newVendor, setNewVendor] = useState({
     name: '',
     category: '',
+    phone: '',
     description: '',
     notes: '',
     status: 'Active' as 'Active' | 'Inactive'
   });
 
-  const [adminAccounts, setAdminAccounts] = useState<AdminAccount[]>(initialAdminAccounts);
-  const [adminEmail, setAdminEmail] = useState('');
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [taskList, setTaskList] = useState<Task[]>(tasks);
-  const [newTask, setNewTask] = useState({ title: '', department: 'marketing' as Task['department'], assignee: '', project: '', deadline: '' });
+  const [newTask, setNewTask] = useState<TaskDraft>({ title: '', department: 'marketing', owner: initialUsers[0].name, project: '', deadline: '', assignedTo: [] });
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [projectList, setProjectList] = useState<Project[]>(projects);
-  const [newProject, setNewProject] = useState({ name: '', department: 'marketing' as Project['department'], manager: '', deadline: '', team: 1 });
-  const [showEmployeeModal, setShowEmployeeModal] = useState(false);
+  const [newProject, setNewProject] = useState({ name: '', department: 'marketing' as Project['department'], manager: defaultManagerForDepartment('marketing'), deadline: '', team: 1 });
   const [employeeList, setEmployeeList] = useState<User[]>(initialUsers);
-  const [newEmployee, setNewEmployee] = useState({ name: '', email: '', workNumber: '', title: '', bio: '' });
+  const [showEmployeeModal, setShowEmployeeModal] = useState(false);
+  const [newEmployee, setNewEmployee] = useState<EmployeeManagementDraft>({ name: '', email: '', department: 'marketing', title: '', workNumber: '', bio: '', role: 'EMPLOYEE' });
+  const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);
+  const [employeePhotos, setEmployeePhotos] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (createRequest === 0) return;
     if (page === 'tasks') setShowTaskModal(true);
     if (page === 'projects') setShowProjectModal(true);
-    if (page === 'employees') setShowEmployeeModal(true);
   }, [createRequest, page]);
 
   const handleAddTask = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!newTask.title.trim() || !newTask.assignee.trim()) return;
-    setTaskList(current => [{ id: `TSK-${1083 + current.length}`, ...newTask, priority: 'Medium', status: 'Added', viewed: false }, ...current]);
-    setNewTask({ title: '', department: 'marketing', assignee: '', project: '', deadline: '' });
+    if (!newTask.title.trim()) return;
+    setTaskList(current => [{ id: `TSK-${1083 + current.length}`, ...newTask, assignee: newTask.owner, priority: 'Medium', status: 'Added', viewed: false }, ...current]);
+    setNewTask({ title: '', department: 'marketing', owner: initialUsers[0].name, project: '', deadline: '', assignedTo: [] });
     setShowTaskModal(false);
   };
 
@@ -81,29 +86,14 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
     event.preventDefault();
     if (!newProject.name.trim() || !newProject.manager.trim()) return;
     setProjectList(current => [{ id: `PRJ-${String(current.length + 5).padStart(2, '0')}`, ...newProject, progress: 0, status: 'Planning' }, ...current]);
-    setNewProject({ name: '', department: 'marketing', manager: '', deadline: '', team: 1 });
+    setNewProject({ name: '', department: 'marketing', manager: defaultManagerForDepartment('marketing'), deadline: '', team: 1 });
     setShowProjectModal(false);
   };
 
-  const handleAddEmployee = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!newEmployee.name.trim() || !newEmployee.workNumber.trim() || !newEmployee.bio.trim()) return;
-    const id = `u${employeeList.length + 1}`;
-    setEmployeeList(current => [{
-      id,
-      initials: newEmployee.name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase(),
-      name: newEmployee.name.trim(),
-      email: newEmployee.email.trim(),
-      role: 'EMPLOYEE',
-      department: 'marketing',
-      title: newEmployee.title.trim(),
-      points: 0,
-      workNumber: newEmployee.workNumber.trim(),
-      bio: newEmployee.bio.trim(),
-      skills: []
-    }, ...current]);
-    setNewEmployee({ name: '', email: '', workNumber: '', title: '', bio: '' });
-    setShowEmployeeModal(false);
+  const handleEmployeePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !selectedEmployee) return;
+    setEmployeePhotos(current => ({ ...current, [selectedEmployee.id]: URL.createObjectURL(file) }));
   };
 
   const handleFileUpload = (e: React.FormEvent) => {
@@ -122,6 +112,8 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
     setFileList([uploaded, ...fileList]);
     setNewFileTitle('');
     setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    window.alert(`File "${uploaded.title}" uploaded successfully.`);
   };
 
   const handleAddVendor = (e: React.FormEvent) => {
@@ -132,7 +124,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
       ...newVendor
     };
     setVendorList([created, ...vendorList]);
-    setNewVendor({ name: '', category: '', description: '', notes: '', status: 'Active' });
+    setNewVendor({ name: '', category: '', phone: '', description: '', notes: '', status: 'Active' });
     setShowVendorModal(false);
   };
 
@@ -155,10 +147,12 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
       description: newMeeting.description,
       ownerEmployeeId: newMeeting.ownerEmployeeId,
       dueAt: newMeeting.dueAt,
-      linkedTaskId: newMeeting.linkedTaskId
+      linkedTaskId: newMeeting.linkedTaskId,
+      attachments: meetingFiles.map(file => file.name)
     };
     setMeetingList([created, ...meetingList]);
     setShowMeetingModal(false);
+    setMeetingFiles([]);
     setNewMeeting({
       title: '',
       calendarEntryId: 'CAL-' + Math.floor(1000 + Math.random() * 9000),
@@ -169,7 +163,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
       ownerEmployeeId: 'u1',
       dueAt: '2026-09-20 02:00 PM',
       linkedTaskId: 'TSK-1082',
-      date: 'Today',
+      date: '',
       time: '2:00 PM - 3:00 PM',
       type: 'Project Meeting',
       attendees: 5,
@@ -177,21 +171,36 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
     });
   };
 
-  const handleCreateAdminAccount = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!adminEmail.trim()) return;
-    const account: AdminAccount = {
-      id: 'adm-' + (adminAccounts.length + 1),
-      email: adminEmail.trim(),
-      status: 'pending',
-      createdAt: new Date().toISOString().split('T')[0]
+  const handleAddManagedEmployee = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!newEmployee.name.trim() || !newEmployee.email.trim() || !newEmployee.title.trim() || !newEmployee.workNumber.trim()) return;
+    const id = `u${employeeList.length + 1}`;
+    const employee: User = {
+      id,
+      name: newEmployee.name.trim(),
+      initials: newEmployee.name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase(),
+      email: newEmployee.email.trim(),
+      role: newEmployee.role,
+      department: newEmployee.department,
+      title: newEmployee.title.trim(),
+      points: 0,
+      workNumber: newEmployee.workNumber.trim(),
+      bio: newEmployee.bio.trim(),
+      skills: []
     };
-    setAdminAccounts([account, ...adminAccounts]);
-    setAdminEmail('');
+    setEmployeeList(current => [employee, ...current]);
+    setNewEmployee({ name: '', email: '', department: 'marketing', title: '', workNumber: '', bio: '', role: 'EMPLOYEE' });
+    setShowEmployeeModal(false);
   };
 
-  const handleVerifyAccount = (id: string) => {
-    setAdminAccounts(prev => prev.map(acc => (acc.id === id ? { ...acc, status: 'verified' } : acc)));
+  const changeEmployeeRole = (id: string, direction: 'promote' | 'demote') => {
+    const roleOrder: User['role'][] = ['FREELANCER', 'EMPLOYEE', 'DEPARTMENT_MANAGER', 'MANAGEMENT', 'ADMIN'];
+    setEmployeeList(current => current.map(employee => {
+      if (employee.id !== id) return employee;
+      const currentIndex = roleOrder.indexOf(employee.role);
+      const nextIndex = direction === 'promote' ? Math.min(currentIndex + 1, roleOrder.length - 1) : Math.max(currentIndex - 1, 0);
+      return { ...employee, role: roleOrder[nextIndex] };
+    }));
   };
 
   if (page === 'tasks')
@@ -305,7 +314,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
 
         {showMeetingModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-            <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
+            <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-2xl">
               <div className="flex items-center justify-between border-b pb-3">
                 <h3 className="text-base font-semibold text-slate-900">Add New Meeting Details</h3>
                 <button type="button" onClick={() => setShowMeetingModal(false)} className="text-slate-400 hover:text-slate-600">
@@ -323,52 +332,13 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
                     className="w-full rounded border p-2 outline-none focus:border-brand-500"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="mb-1 block font-medium text-slate-700">Calendar Entry ID</label>
-                    <input
-                      type="text"
-                      value={newMeeting.calendarEntryId}
-                      onChange={e => setNewMeeting({ ...newMeeting, calendarEntryId: e.target.value })}
-                      className="w-full rounded border p-2 outline-none focus:border-brand-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-medium text-slate-700">Display Order</label>
-                    <input
-                      type="number"
-                      value={newMeeting.displayOrder}
-                      onChange={e => setNewMeeting({ ...newMeeting, displayOrder: Number(e.target.value) })}
-                      className="w-full rounded border p-2 outline-none focus:border-brand-500"
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="mb-1 block font-medium text-slate-700">Owner Employee ID</label>
-                    <input
-                      type="text"
-                      value={newMeeting.ownerEmployeeId}
-                      onChange={e => setNewMeeting({ ...newMeeting, ownerEmployeeId: e.target.value })}
-                      className="w-full rounded border p-2 outline-none focus:border-brand-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-medium text-slate-700">Linked Task ID</label>
-                    <input
-                      type="text"
-                      value={newMeeting.linkedTaskId}
-                      onChange={e => setNewMeeting({ ...newMeeting, linkedTaskId: e.target.value })}
-                      className="w-full rounded border p-2 outline-none focus:border-brand-500"
-                    />
-                  </div>
-                </div>
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">Due At</label>
+                  <label className="mb-1 block font-medium text-slate-700">Meeting date</label>
                   <input
-                    type="text"
-                    value={newMeeting.dueAt}
-                    onChange={e => setNewMeeting({ ...newMeeting, dueAt: e.target.value })}
+                    type="date"
+                    required
+                    value={newMeeting.date}
+                    onChange={e => setNewMeeting({ ...newMeeting, date: e.target.value })}
                     className="w-full rounded border p-2 outline-none focus:border-brand-500"
                   />
                 </div>
@@ -382,22 +352,15 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">Content</label>
-                  <textarea
-                    rows={2}
-                    value={newMeeting.content}
-                    onChange={e => setNewMeeting({ ...newMeeting, content: e.target.value })}
-                    className="w-full rounded border p-2 outline-none focus:border-brand-500"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-medium text-slate-700">Additional Info</label>
+                  <label className="mb-1 block font-medium text-slate-700">Files</label>
                   <input
-                    type="text"
-                    value={newMeeting.additionalInfo}
-                    onChange={e => setNewMeeting({ ...newMeeting, additionalInfo: e.target.value })}
-                    className="w-full rounded border p-2 outline-none focus:border-brand-500"
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    onChange={e => setMeetingFiles(Array.from(e.target.files ?? []))}
+                    className="w-full rounded border p-2 text-xs outline-none focus:border-brand-500"
                   />
+                  {meetingFiles.length > 0 && <p className="mt-1 text-slate-500">{meetingFiles.map(file => file.name).join(', ')}</p>}
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
                   <button
@@ -418,32 +381,54 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
       </div>
     );
 
+  if (page === 'employees' && selectedEmployee)
+    return (
+      <EmployeeProfileScreen
+        employee={selectedEmployee}
+        photoUrl={employeePhotos[selectedEmployee.id]}
+        onBack={() => setSelectedEmployee(null)}
+        onPhotoUpload={handleEmployeePhotoUpload}
+      />
+    );
+
   if (page === 'employees')
     return (
-      <Panel title="Employee Profiles" sub="Directory of employee profiles, work numbers, and professional biographies" action={<button type="button" onClick={() => setShowEmployeeModal(true)} className="text-xs font-semibold text-brand-600">New employee</button>}>
+      <Panel title="Employee Profiles" sub="Directory of employees managed through the Employment Portal">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px]">
             <thead className="table-head">
               <tr>
-                <th className="px-5 py-3">ID</th>
-                <th>Employee</th>
+                <th className="px-5 py-3">Employee</th>
+                <th>Department</th>
                 <th>Work Number</th>
                 <th>Title & Role</th>
-                <th>Professional Biography</th>
                 <th>Skills</th>
               </tr>
             </thead>
             <tbody>
               {employeeList.map(u => (
-                <tr className="border-b border-slate-100" key={u.id}>
-                  <td className="px-5 py-4 font-mono text-xs text-brand-700 font-semibold">{u.id}</td>
-                  <td>
-                    <p className="font-semibold text-slate-900">{u.name}</p>
-                    <p className="text-xs text-slate-400">{u.email}</p>
+                <tr
+                  className="cursor-pointer border-b border-slate-100 transition hover:bg-brand-50/40"
+                  key={u.id}
+                  onClick={() => setSelectedEmployee(u)}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') setSelectedEmployee(u);
+                  }}
+                  role="button"
+                  tabIndex={0}
+                >
+                  <td className="px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      <EmployeePhoto employee={u} photoUrl={employeePhotos[u.id]} />
+                      <div>
+                        <p className="font-semibold text-slate-900">{u.name}</p>
+                        <p className="text-xs text-slate-400">{u.email}</p>
+                      </div>
+                    </div>
                   </td>
+                  <td className="text-xs font-medium capitalize text-slate-700">{u.department}</td>
                   <td className="font-mono text-xs text-slate-700">{u.workNumber}</td>
                   <td className="text-xs text-slate-600">{u.title}</td>
-                  <td className="max-w-xs text-xs text-slate-500 leading-relaxed">{u.bio}</td>
                   <td>
                     <div className="flex flex-wrap gap-1">
                       {u.skills.map(s => (
@@ -458,7 +443,6 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
             </tbody>
           </table>
         </div>
-        {showEmployeeModal && <CreateEmployeeModal employee={newEmployee} setEmployee={setNewEmployee} onSubmit={handleAddEmployee} onClose={() => setShowEmployeeModal(false)} />}
       </Panel>
     );
 
@@ -503,7 +487,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
                 {(v.contact || v.phone) && (
                   <div className="mt-4 border-t pt-3 text-xs text-slate-400 space-y-0.5">
                     {v.contact && <p>Contact: {v.contact}</p>}
-                    {v.phone && <p>Phone: {v.phone}</p>}
+                    <p>Phone: {v.phone || 'Not provided'}</p>
                   </div>
                 )}
               </div>
@@ -538,6 +522,17 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
                     required
                     value={newVendor.category}
                     onChange={e => setNewVendor({ ...newVendor, category: e.target.value })}
+                    className="w-full rounded border p-2 outline-none focus:border-brand-500"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-slate-700">Phone number</label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="+962 7 9000 0000"
+                    value={newVendor.phone}
+                    onChange={e => setNewVendor({ ...newVendor, phone: e.target.value })}
                     className="w-full rounded border p-2 outline-none focus:border-brand-500"
                   />
                 </div>
@@ -666,67 +661,39 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
   if (page === 'admin-accounts')
     return (
       <div className="space-y-6">
-        <Panel title="Admin Accounts Management" sub="Create admin accounts with email-only input, initial pending status, and verification control">
+        <Panel title="Employment Profiles" sub="Manage employee records, roles, departments, and employment access.">
           <div className="p-6">
-            <form onSubmit={handleCreateAdminAccount} className="mb-6 rounded-xl border border-slate-200 bg-slate-50/50 p-5">
-              <h3 className="mb-2 text-sm font-semibold text-slate-800">Create New Admin Account</h3>
-              <p className="mb-4 text-xs text-slate-500">Provide ONLY an email address. The account will start in pending status.</p>
-              <div className="flex max-w-md gap-3">
-                <input
-                  type="email"
-                  required
-                  placeholder="admin.user@asquare.co"
-                  value={adminEmail}
-                  onChange={e => setAdminEmail(e.target.value)}
-                  className="flex-1 rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900 outline-none focus:border-brand-500"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-brand-700 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-600"
-                >
-                  Create Account
-                </button>
-              </div>
-            </form>
-
+            <div className="mb-6 flex items-center justify-between gap-3">
+              <p className="text-sm text-slate-500">Employee management portal</p>
+              <button type="button" onClick={() => setShowEmployeeModal(true)} className="rounded-lg bg-brand-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-600">+ Add Employee</button>
+            </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[600px]">
+              <table className="w-full min-w-[900px]">
                 <thead className="table-head">
                   <tr>
-                    <th className="px-5 py-3">Account ID</th>
-                    <th>Email</th>
-                    <th>Status</th>
-                    <th>Created At</th>
-                    <th>Verification Action</th>
+                    <th className="px-5 py-3">Employee</th>
+                    <th>Department</th>
+                    <th>Title</th>
+                    <th>Role</th>
+                    <th>Management</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {adminAccounts.map(acc => (
-                    <tr key={acc.id} className="border-b border-slate-100">
-                      <td className="px-5 py-4 font-mono text-xs text-slate-500">{acc.id}</td>
-                      <td className="font-semibold text-slate-900">{acc.email}</td>
+                  {employeeList.map(employee => (
+                    <tr key={employee.id} className="border-b border-slate-100">
+                      <td className="px-5 py-4"><p className="font-semibold text-slate-900">{employee.name}</p><p className="text-xs text-slate-400">{employee.email}</p></td>
+                      <td className="text-xs capitalize text-slate-600">{employee.department}</td>
+                      <td className="text-xs text-slate-600">{employee.title}</td>
+                      <td><Badge tone={employee.role === 'ADMIN' || employee.role === 'MANAGEMENT' ? 'teal' : 'slate'}>{employee.role}</Badge></td>
                       <td>
-                        <Badge tone={acc.status === 'verified' ? 'teal' : 'amber'}>{acc.status}</Badge>
-                      </td>
-                      <td className="text-xs text-slate-400">{acc.createdAt}</td>
-                      <td>
-                        {acc.status === 'pending' ? (
-                          <button
-                            type="button"
-                            onClick={() => handleVerifyAccount(acc.id)}
-                            className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-amber-700"
-                          >
-                            Verify Account
-                          </button>
-                        ) : (
-                          <span className="text-xs font-semibold text-brand-600">✓ Verified</span>
-                        )}
+                        <div className="flex gap-2"><button type="button" onClick={() => changeEmployeeRole(employee.id, 'promote')} disabled={employee.role === 'ADMIN'} className="rounded-md bg-brand-700 px-2.5 py-1.5 text-[11px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Promote</button><button type="button" onClick={() => changeEmployeeRole(employee.id, 'demote')} disabled={employee.role === 'FREELANCER'} className="rounded-md border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40">Demote</button></div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            {showEmployeeModal && <EmployeeManagementModal employee={newEmployee} setEmployee={setNewEmployee} onSubmit={handleAddManagedEmployee} onClose={() => setShowEmployeeModal(false)} />}
           </div>
         </Panel>
       </div>
@@ -749,7 +716,6 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
     </Panel>
   );
 }
-
 function TaskTable({ rows, full = false, onCreate }: { rows: Task[]; full?: boolean; onCreate?: () => void }) {
   return (
     <Panel
@@ -763,6 +729,7 @@ function TaskTable({ rows, full = false, onCreate }: { rows: Task[]; full?: bool
               <th className="px-5 py-3">Task</th>
               <th>Department</th>
               <th>Owner</th>
+              <th>Assigned to</th>
               <th>Deadline</th>
             </tr>
           </thead>
@@ -775,6 +742,7 @@ function TaskTable({ rows, full = false, onCreate }: { rows: Task[]; full?: bool
                 </td>
                 <td className="text-xs">{x.department.toUpperCase()}</td>
                 <td>{x.assignee}</td>
+                <td className="text-xs">{x.assignedTo?.join(', ') || '—'}</td>
                 <td className="text-xs text-slate-500">{x.deadline}</td>
               </tr>
             ))}
@@ -784,15 +752,78 @@ function TaskTable({ rows, full = false, onCreate }: { rows: Task[]; full?: bool
     </Panel>
   );
 }
-
-type TaskDraft = { title: string; department: Task['department']; assignee: string; project: string; deadline: string };
+type TaskDraft = { title: string; department: Task['department']; owner: string; project: string; deadline: string; assignedTo: string[] };
 type ProjectDraft = { name: string; department: Project['department']; manager: string; deadline: string; team: number };
-type EmployeeDraft = { name: string; email: string; workNumber: string; title: string; bio: string };
+type EmployeeManagementDraft = { name: string; email: string; department: User['department']; title: string; workNumber: string; bio: string; role: User['role'] };
 
+function EmployeePhoto({ employee, photoUrl }: { employee: User; photoUrl?: string }) {
+  return photoUrl ? (
+    <img src={photoUrl} alt={`${employee.name} profile`} className="h-10 w-10 rounded-full object-cover" />
+  ) : (
+    <Avatar name={employee.name} initials={employee.initials} />
+  );
+}
+
+function EmployeeManagementModal({ employee, setEmployee, onSubmit, onClose }: { employee: EmployeeManagementDraft; setEmployee: (employee: EmployeeManagementDraft) => void; onSubmit: (event: React.FormEvent) => void; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-2xl">
+        <div className="flex items-center justify-between border-b pb-3"><h3 className="text-base font-semibold text-slate-900">Add Employee</h3><button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600">x</button></div>
+        <form onSubmit={onSubmit} className="mt-4 space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-3"><label className="font-medium text-slate-700">Full name<input required value={employee.name} onChange={event => setEmployee({ ...employee, name: event.target.value })} className="mt-1 w-full rounded border p-2" /></label><label className="font-medium text-slate-700">Email<input required type="email" value={employee.email} onChange={event => setEmployee({ ...employee, email: event.target.value })} className="mt-1 w-full rounded border p-2" /></label></div>
+          <div className="grid grid-cols-2 gap-3"><label className="font-medium text-slate-700">Department<select value={employee.department} onChange={event => setEmployee({ ...employee, department: event.target.value as User['department'] })} className="mt-1 w-full rounded border p-2"><option value="marketing">Marketing</option><option value="it">IT</option><option value="events">Events</option></select></label><label className="font-medium text-slate-700">Role<select value={employee.role} onChange={event => setEmployee({ ...employee, role: event.target.value as User['role'] })} className="mt-1 w-full rounded border p-2"><option value="EMPLOYEE">Employee</option><option value="DEPARTMENT_MANAGER">Department Manager</option><option value="MANAGEMENT">Management</option><option value="ADMIN">Administrator</option><option value="FREELANCER">Freelancer</option></select></label></div>
+          <div className="grid grid-cols-2 gap-3"><label className="font-medium text-slate-700">Job title<input required value={employee.title} onChange={event => setEmployee({ ...employee, title: event.target.value })} className="mt-1 w-full rounded border p-2" /></label><label className="font-medium text-slate-700">Work number<input required value={employee.workNumber} onChange={event => setEmployee({ ...employee, workNumber: event.target.value })} className="mt-1 w-full rounded border p-2" /></label></div>
+          <label className="block font-medium text-slate-700">Professional biography<textarea rows={3} value={employee.bio} onChange={event => setEmployee({ ...employee, bio: event.target.value })} className="mt-1 w-full rounded border p-2" /></label>
+          <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={onClose} className="rounded border px-4 py-2 text-slate-600">Cancel</button><button type="submit" className="rounded bg-brand-700 px-4 py-2 font-semibold text-white">Add Employee</button></div>
+        </form>
+      </div>
+    </div>
+  );
+}
+function EmployeeProfileScreen({ employee, photoUrl, onBack, onPhotoUpload }: { employee: User; photoUrl?: string; onBack: () => void; onPhotoUpload: (event: React.ChangeEvent<HTMLInputElement>) => void }) {
+  return (
+    <div className="space-y-5">
+      <button type="button" onClick={onBack} className="text-sm font-semibold text-brand-700 hover:text-brand-600">← Back to employees</button>
+      <Panel title="Employee Profile" sub="Profile information managed through the Employment Portal">
+        <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-start">
+          <div className="shrink-0">
+            {photoUrl ? (
+              <img src={photoUrl} alt={`${employee.name} profile`} className="h-28 w-28 rounded-2xl object-cover shadow-sm" />
+            ) : (
+              <div className="grid h-28 w-28 place-items-center rounded-2xl bg-brand-50 text-3xl font-bold text-brand-700">{employee.initials}</div>
+            )}
+            <label className="mt-3 block cursor-pointer text-center text-xs font-semibold text-brand-700 hover:text-brand-600">
+              Upload photo
+              <input type="file" accept="image/*" onChange={onPhotoUpload} className="sr-only" />
+            </label>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-2xl font-bold text-slate-900">{employee.name}</h2>
+            <p className="mt-1 text-sm text-slate-500">{employee.title}</p>
+            <div className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+              <div className="rounded-lg bg-slate-50 p-3"><span className="block text-xs font-semibold text-slate-500">Department</span><span className="mt-1 block capitalize text-slate-800">{employee.department}</span></div>
+              <div className="rounded-lg bg-slate-50 p-3"><span className="block text-xs font-semibold text-slate-500">Work number</span><span className="mt-1 block text-slate-800">{employee.workNumber}</span></div>
+              <div className="rounded-lg bg-slate-50 p-3"><span className="block text-xs font-semibold text-slate-500">Email</span><span className="mt-1 block break-words text-slate-800">{employee.email}</span></div>
+              <div className="rounded-lg bg-slate-50 p-3"><span className="block text-xs font-semibold text-slate-500">Role</span><span className="mt-1 block text-slate-800">{employee.role}</span></div>
+            </div>
+            <div className="mt-5">
+              <h3 className="text-sm font-bold text-slate-800">Professional biography</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{employee.bio}</p>
+            </div>
+            <div className="mt-5">
+              <h3 className="text-sm font-bold text-slate-800">Skills</h3>
+              <div className="mt-2 flex flex-wrap gap-2">{employee.skills.map(skill => <span key={skill.id} className="rounded bg-brand-50 px-2.5 py-1 text-xs text-brand-700">{skill.skillName}</span>)}</div>
+            </div>
+          </div>
+        </div>
+      </Panel>
+    </div>
+  );
+}
 function ModalShell({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b pb-3">
           <h3 className="text-base font-semibold text-slate-900">{title}</h3>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600">x</button>
@@ -804,18 +835,22 @@ function ModalShell({ title, children, onClose }: { title: string; children: Rea
 }
 
 function CreateTaskModal({ task, setTask, onSubmit, onClose }: { task: TaskDraft; setTask: (task: TaskDraft) => void; onSubmit: (event: React.FormEvent) => void; onClose: () => void }) {
+  const departmentProjects = projects.filter(project => project.department === task.department);
+  const departmentMembers = initialUsers.filter(user => user.department === task.department);
+
   return (
     <ModalShell title="Create task" onClose={onClose}>
       <form onSubmit={onSubmit} className="mt-4 space-y-3 text-xs">
         <label className="block font-medium text-slate-700">Task title<input required value={task.title} onChange={event => setTask({ ...task, title: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
         <div className="grid grid-cols-2 gap-3">
-          <label className="font-medium text-slate-700">Department<select value={task.department} onChange={event => setTask({ ...task, department: event.target.value as Task['department'] })} className="mt-1 w-full rounded border p-2"><option value="marketing">Marketing</option><option value="it">IT</option><option value="events">Event Planning</option></select></label>
-          <label className="font-medium text-slate-700">Owner<input required value={task.assignee} onChange={event => setTask({ ...task, assignee: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
+          <label className="font-medium text-slate-700">Department<select value={task.department} onChange={event => setTask({ ...task, department: event.target.value as Task['department'], project: '' })} className="mt-1 w-full rounded border p-2"><option value="marketing">Marketing</option><option value="it">IT</option><option value="events">Event Planning</option></select></label>
+          <label className="font-medium text-slate-700">Owner<input readOnly value={task.owner} className="mt-1 w-full rounded border bg-slate-50 p-2 text-slate-500 outline-none" /></label>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <label className="font-medium text-slate-700">Project<input value={task.project} onChange={event => setTask({ ...task, project: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
-          <label className="font-medium text-slate-700">Deadline<input required value={task.deadline} onChange={event => setTask({ ...task, deadline: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
+          <label className="font-medium text-slate-700">Project<select value={task.project} onChange={event => setTask({ ...task, project: event.target.value })} className="mt-1 w-full rounded border p-2"><option value="">No project</option>{departmentProjects.map(project => <option key={project.id} value={project.name}>{project.name}</option>)}</select></label>
+          <label className="font-medium text-slate-700">Deadline<input type="date" value={task.deadline} onChange={event => setTask({ ...task, deadline: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
         </div>
+        <label className="block font-medium text-slate-700">Assigned to<select multiple value={task.assignedTo} onChange={event => setTask({ ...task, assignedTo: Array.from(event.target.selectedOptions, option => option.value) })} className="mt-1 min-h-24 w-full rounded border p-2 outline-none focus:border-brand-500">{departmentMembers.map(member => <option key={member.id} value={member.name}>{member.name}</option>)}</select></label>
         <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={onClose} className="rounded border px-4 py-2 text-slate-600">Cancel</button><button type="submit" className="rounded bg-brand-700 px-4 py-2 font-semibold text-white">Create task</button></div>
       </form>
     </ModalShell>
@@ -828,11 +863,11 @@ function CreateProjectModal({ project, setProject, onSubmit, onClose }: { projec
       <form onSubmit={onSubmit} className="mt-4 space-y-3 text-xs">
         <label className="block font-medium text-slate-700">Project name<input required value={project.name} onChange={event => setProject({ ...project, name: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
         <div className="grid grid-cols-2 gap-3">
-          <label className="font-medium text-slate-700">Department<select value={project.department} onChange={event => setProject({ ...project, department: event.target.value as Project['department'] })} className="mt-1 w-full rounded border p-2"><option value="marketing">Marketing</option><option value="it">IT</option><option value="events">Event Planning</option></select></label>
-          <label className="font-medium text-slate-700">Manager<input required value={project.manager} onChange={event => setProject({ ...project, manager: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
+          <label className="font-medium text-slate-700">Department<select value={project.department} onChange={event => { const department = event.target.value as Project['department']; setProject({ ...project, department, manager: defaultManagerForDepartment(department) }); }} className="mt-1 w-full rounded border p-2"><option value="marketing">Marketing</option><option value="it">IT</option><option value="events">Event Planning</option></select></label>
+          <label className="font-medium text-slate-700">Manager<input required readOnly value={project.manager} className="mt-1 w-full rounded border bg-slate-50 p-2 text-slate-500 outline-none" /></label>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <label className="font-medium text-slate-700">Deadline<input required value={project.deadline} onChange={event => setProject({ ...project, deadline: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
+          <label className="font-medium text-slate-700">Deadline<input required type="date" value={project.deadline} onChange={event => setProject({ ...project, deadline: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
           <label className="font-medium text-slate-700">Team members<input required type="number" min="1" value={project.team} onChange={event => setProject({ ...project, team: Number(event.target.value) })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
         </div>
         <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={onClose} className="rounded border px-4 py-2 text-slate-600">Cancel</button><button type="submit" className="rounded bg-brand-700 px-4 py-2 font-semibold text-white">Create project</button></div>
@@ -841,21 +876,3 @@ function CreateProjectModal({ project, setProject, onSubmit, onClose }: { projec
   );
 }
 
-function CreateEmployeeModal({ employee, setEmployee, onSubmit, onClose }: { employee: EmployeeDraft; setEmployee: (employee: EmployeeDraft) => void; onSubmit: (event: React.FormEvent) => void; onClose: () => void }) {
-  return (
-    <ModalShell title="Create employee profile" onClose={onClose}>
-      <form onSubmit={onSubmit} className="mt-4 space-y-3 text-xs">
-        <div className="grid grid-cols-2 gap-3">
-          <label className="font-medium text-slate-700">Full name<input required value={employee.name} onChange={event => setEmployee({ ...employee, name: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
-          <label className="font-medium text-slate-700">Work number<input required value={employee.workNumber} onChange={event => setEmployee({ ...employee, workNumber: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="font-medium text-slate-700">Email<input type="email" value={employee.email} onChange={event => setEmployee({ ...employee, email: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
-          <label className="font-medium text-slate-700">Job title<input value={employee.title} onChange={event => setEmployee({ ...employee, title: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
-        </div>
-        <label className="block font-medium text-slate-700">Professional biography<textarea required rows={4} value={employee.bio} onChange={event => setEmployee({ ...employee, bio: event.target.value })} className="mt-1 w-full rounded border p-2 outline-none focus:border-brand-500" /></label>
-        <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={onClose} className="rounded border px-4 py-2 text-slate-600">Cancel</button><button type="submit" className="rounded bg-brand-700 px-4 py-2 font-semibold text-white">Create profile</button></div>
-      </form>
-    </ModalShell>
-  );
-}

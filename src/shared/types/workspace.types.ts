@@ -29,6 +29,7 @@ export interface User {
   workNumber: string;
   bio: string;
   skills: Skill[];
+  photoUrl?: string;
   leave?: string;
 }
 
@@ -37,6 +38,7 @@ export interface Task {
   title: string;
   department: DepartmentId;
   assignee: string;
+  assignedTo?: string[];
   project: string;
   priority: 'High' | 'Medium' | 'Low';
   deadline: string;
@@ -73,6 +75,7 @@ export interface Meeting {
   ownerEmployeeId: string;
   dueAt: string;
   linkedTaskId: string;
+  attachments?: string[];
 }
 
 export interface Vendor {
