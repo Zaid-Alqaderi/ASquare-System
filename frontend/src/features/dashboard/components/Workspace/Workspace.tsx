@@ -94,6 +94,16 @@ export function Workspace({ page }: { page: string }) {
     window.localStorage.setItem("a-square-theme", theme);
   }, [theme]);
   useEffect(() => {
+    if (!open) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [open]);
+  useEffect(() => {
     const savedScrollTop = window.sessionStorage.getItem("a-square-sidebar-scroll");
     if (savedScrollTop && sidebarNavRef.current) {
       requestAnimationFrame(() => {
@@ -128,15 +138,23 @@ export function Workspace({ page }: { page: string }) {
           : "min-h-screen bg-asquare-bg text-primary"
       }
     >
+      {open && (
+        <button
+          type="button"
+          aria-label="Close navigation"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-900/40 md:hidden"
+        />
+      )}
       <aside
         className={
-          "fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-asquare-border bg-asquare-panel p-4 md:block " +
-          (open ? "" : "")
+          "fixed inset-y-0 left-0 z-40 flex w-[min(16rem,calc(100vw-1rem))] flex-col border-r border-asquare-border bg-asquare-panel p-4 shadow-xl transition-transform duration-200 md:z-30 md:w-64 md:translate-x-0 md:shadow-none " +
+          (open ? "translate-x-0" : "-translate-x-full md:translate-x-0")
         }
       >
         <div className="mb-8 flex items-center gap-3 px-2">
           <img
-            src="/logo.svg"
+            src="/images/asquare-logos/svg/logo.svg"
             alt="A Square logo"
             className="h-9 w-9 rounded-lg object-cover"
           />
@@ -149,7 +167,7 @@ export function Workspace({ page }: { page: string }) {
         </div>
         <nav
           ref={sidebarNavRef}
-          className="space-y-5"
+          className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-24"
         >
           {nav.map(([section, items]) => (
             <div key={section}>
@@ -196,6 +214,7 @@ export function Workspace({ page }: { page: string }) {
                         "a-square-sidebar-scroll",
                         String(sidebarNavRef.current?.scrollTop ?? 0),
                       );
+                      setOpen(false);
                       router.push(href);
                     }}
                     className={`${className} transition hover:bg-asquare-muted hover:text-primary`}
@@ -207,7 +226,7 @@ export function Workspace({ page }: { page: string }) {
             </div>
           ))}
         </nav>
-        <div className="absolute bottom-5 left-4 right-4 border-t pt-4">
+        <div className="absolute bottom-5 left-4 right-4 border-t bg-asquare-panel pt-4">
           <div className="flex items-center gap-2">
             <Avatar name="Salsaabiel Derbas" initials="SD" />
             <div className="min-w-0">
@@ -222,11 +241,11 @@ export function Workspace({ page }: { page: string }) {
         </div>
       </aside>
       <main className="md:ml-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-asquare-border bg-asquare-surface-elevated/95 px-4 backdrop-blur md:px-8">
-          <button onClick={() => setOpen(!open)} className="md:hidden">
+        <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center gap-3 border-b border-asquare-border bg-asquare-surface-elevated/95 px-4 py-3 backdrop-blur md:h-16 md:flex-nowrap md:gap-4 md:px-8 md:py-0">
+          <button type="button" onClick={() => setOpen(!open)} aria-label={open ? "Close navigation" : "Open navigation"} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-asquare-border bg-asquare-muted text-lg text-primary md:hidden">
             ☰
           </button>
-          <div className="relative max-w-md flex-1">
+          <div className="relative order-3 basis-full md:order-none md:max-w-md md:flex-1">
             <input
               aria-label="Global search"
               value={search}
@@ -249,7 +268,7 @@ export function Workspace({ page }: { page: string }) {
               </div>
             )}
           </div>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setTheme(theme === "light" ? "dark" : "light")}
@@ -270,7 +289,7 @@ export function Workspace({ page }: { page: string }) {
             <Avatar name="Salsaabiel Derbas" initials="SD" />
           </div>
         </header>
-        <div className="mx-auto max-w-[1550px] p-4 md:p-8">
+        <div className="mx-auto min-w-0 max-w-[1550px] p-4 md:p-8">
           <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
             <div>
               <div className="mb-2 text-xs font-medium text-subtle">

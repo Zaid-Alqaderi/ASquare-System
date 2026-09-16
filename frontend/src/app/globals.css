@@ -86,7 +86,7 @@ html.light {
 @layer base {
   html,
   body {
-    @apply bg-asquare-bg text-primary antialiased;
+    @apply max-w-full overflow-x-hidden bg-asquare-bg text-primary antialiased;
   }
 
   body {
@@ -95,15 +95,32 @@ html.light {
 
   button,
   input,
-  select {
+  select,
+  textarea {
     @apply font-[inherit];
   }
 
   button {
-    @apply cursor-pointer;
+    @apply min-h-10 cursor-pointer;
   }
 
   ::selection {
     @apply bg-asquare-selection text-on-primary;
+  }
+}
+
+@media (max-width: 767px) {
+  main {
+    min-width: 0;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
   }
 }

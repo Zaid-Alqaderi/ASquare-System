@@ -13,8 +13,8 @@ export function Panel({
 }) {
   return (
     <section className="overflow-hidden rounded-xl border border-asquare-border bg-asquare-panel shadow-card">
-      <div className="flex items-center justify-between px-5 py-4">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5">
+        <div className="min-w-0 flex-1">
           <h2 className="font-semibold text-primary">{title}</h2>
           {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
         </div>

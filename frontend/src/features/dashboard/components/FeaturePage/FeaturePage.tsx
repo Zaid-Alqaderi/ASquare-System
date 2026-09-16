@@ -40,7 +40,7 @@ export function FeaturePage({ page }: { page: string }) {
           style={{ borderTopColor: d.color }}
         >
           <p className="text-sm text-muted">{d.description}</p>
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Team members" value={page === "events" ? "12" : "9"} />
             <Stat
               label="Active tasks"
@@ -111,7 +111,7 @@ export function FeaturePage({ page }: { page: string }) {
                   />
                 </div>
               </div>
-              <div className="mt-4 flex justify-between text-xs text-subtle">
+              <div className="mt-4 flex flex-wrap justify-between gap-2 text-xs text-subtle">
                 <span>{p.team} team members</span>
                 <span>Due {p.deadline}</span>
               </div>
