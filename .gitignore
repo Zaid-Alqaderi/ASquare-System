@@ -37,6 +37,9 @@ secrets.json
 /keys/*.pem
 /keys/*
 
+# Local file storage runtime data
+/storage/
+
 # Container and database data
 .containers/
 docker-data/
