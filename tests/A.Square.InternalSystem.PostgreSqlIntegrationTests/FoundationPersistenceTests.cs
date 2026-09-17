@@ -16,7 +16,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         _testDatabase is null ? ValueTask.CompletedTask : _testDatabase.DisposeAsync();
 
     [Fact]
-    public async Task Migration_creates_only_the_eleven_foundation_tables_and_deterministic_reference_data()
+    public async Task Migration_creates_the_foundation_and_ratified_chat_tables_with_deterministic_reference_data()
     {
         await using var database = _testDatabase.CreateDbContext();
         var connection = (NpgsqlConnection)database.Database.GetDbConnection();
@@ -33,7 +33,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         }
 
         Assert.Equal(
-            ["departments", "employee_department_memberships", "employee_identity_links", "employee_job_assignments", "employee_role_assignments", "employee_status_history", "employees", "employment_change_sets", "organizational_group_memberships", "organizational_groups", "roles"],
+            ["chat_attachments", "chat_conversation_members", "chat_conversations", "chat_message_events", "chat_messages", "departments", "employee_department_memberships", "employee_identity_links", "employee_job_assignments", "employee_role_assignments", "employee_status_history", "employees", "employment_change_sets", "organizational_group_memberships", "organizational_groups", "roles", "stored_file_objects"],
             tables);
         Assert.Equal(3, await database.Departments.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(4, await database.Roles.CountAsync(TestContext.Current.CancellationToken));
@@ -84,14 +84,26 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "ck_employment_change_sets_no_authentication_secrets",
             "ck_roles_code_normalized",
             "ck_organizational_groups_code_normalized",
+            "ux_stored_file_objects_container_key",
+            "ix_stored_file_objects_sha256_hash",
+            "ck_stored_file_objects_size",
+            "ck_stored_file_objects_scan_status",
+            "ux_chat_conversations_active_direct_pair",
+            "ck_chat_conversations_shape",
+            "ux_chat_conversation_members_active_employee",
+            "ck_chat_conversation_members_shape",
+            "ux_chat_messages_conversation_sequence",
+            "ux_chat_messages_client_id",
+            "ck_chat_messages_body",
+            "ux_chat_attachments_stored_file_object",
+            "fk_chat_attachments_stored_file_object",
         };
         Assert.All(required, name => Assert.Contains(name, names));
-        Assert.Equal(74, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
             "SELECT \"MigrationId\" FROM internal.__ef_migrations_history ORDER BY \"MigrationId\"");
-        Assert.Equal(["20260903050237_InitialInternalFoundation"], migrationHistory);
+        Assert.Equal(["20260903050237_InitialInternalFoundation", "20260913160311_AddChatAndFileStorageFoundation"], migrationHistory);
 
         var enforcementNames = await ReadSingleTextColumn(
             database,

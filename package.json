@@ -1,0 +1,6 @@
+{
+  "name": "a-square-internal-tools",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": { "verify:six-features": "bash scripts/verify-six-features.sh" }
+}

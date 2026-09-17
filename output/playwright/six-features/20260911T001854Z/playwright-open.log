@@ -1,0 +1,13 @@
+### Browser `six-features-20260911T001854Z` opened with pid 32734.
+### Ran Playwright code
+```js
+await page.goto('http://localhost:3100/overview/dashboard');
+```
+### Page
+- Page URL: http://localhost:3100/overview/dashboard
+- Page Title: A Square | Internal
+- Console: 1 errors, 1 warnings
+### Snapshot
+- [Snapshot](.playwright-cli/page-2026-09-11T00-19-21-203Z.yml)
+### Events
+- New console entries: .playwright-cli/console-2026-09-11T00-19-19-530Z.log#L1-L3

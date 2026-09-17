@@ -4,4 +4,3 @@ export { UserAvatar } from "./UserAvatar";
 export { Panel } from "./Panel";
 export { DepartmentDot } from "./DepartmentDot";
 export { Metric } from "./Metric";
-

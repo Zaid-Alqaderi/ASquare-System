@@ -23,6 +23,417 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatAttachmentEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<string>("OriginalNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_file_name");
+
+                    b.Property<string>("ScanState")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("scan_state");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<Guid>("StoredFileObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stored_file_object_id");
+
+                    b.Property<Guid>("UploadedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by_employee_id");
+
+                    b.Property<string>("ValidatedContentType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("validated_content_type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_chat_attachments");
+
+                    b.HasIndex("MessageId")
+                        .HasDatabaseName("ix_chat_attachments_message_id");
+
+                    b.HasIndex("StoredFileObjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_chat_attachments_stored_file_object");
+
+                    b.HasIndex("UploadedByEmployeeId")
+                        .HasDatabaseName("ix_chat_attachments_uploaded_by_employee_id");
+
+                    b.HasIndex("ConversationId", "MessageId")
+                        .HasDatabaseName("ix_chat_attachments_conversation_message");
+
+                    b.HasIndex("ConversationId", "UploadedByEmployeeId", "MessageId")
+                        .HasDatabaseName("ix_chat_attachments_staged_owner");
+
+                    b.ToTable("chat_attachments", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_chat_attachments_scan_state", "\"size_bytes\" > 0 AND \"scan_state\" IN ('PendingScan', 'Clean', 'SecurityRejected', 'ScanFailed')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<string>("ConversationType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("conversation_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_employee_id");
+
+                    b.Property<Guid?>("DirectFirstEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("direct_first_employee_id");
+
+                    b.Property<Guid?>("DirectSecondEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("direct_second_employee_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_chat_conversations");
+
+                    b.HasIndex("CreatedByEmployeeId")
+                        .HasDatabaseName("ix_chat_conversations_created_by_employee_id");
+
+                    b.HasIndex("DirectSecondEmployeeId")
+                        .HasDatabaseName("ix_chat_conversations_direct_second_employee_id");
+
+                    b.HasIndex("DirectFirstEmployeeId", "DirectSecondEmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_chat_conversations_active_direct_pair")
+                        .HasFilter("\"archived_at\" IS NULL AND \"conversation_type\" = 'Direct'");
+
+                    b.ToTable("chat_conversations", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_chat_conversations_shape", "\"conversation_type\" IN ('Direct', 'Group')\nAND (\n  (\n    \"conversation_type\" = 'Direct'\n    AND \"title\" IS NULL\n    AND \"direct_first_employee_id\" IS NOT NULL\n    AND \"direct_second_employee_id\" IS NOT NULL\n    AND \"direct_first_employee_id\" <> \"direct_second_employee_id\"\n    AND \"direct_first_employee_id\" < \"direct_second_employee_id\"\n  )\n  OR\n  (\n    \"conversation_type\" = 'Group'\n    AND \"title\" IS NOT NULL\n    AND btrim(\"title\") <> ''\n    AND \"direct_first_employee_id\" IS NULL\n    AND \"direct_second_employee_id\" IS NULL\n  )\n)");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationMemberEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AddedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("added_by_employee_id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DisplayNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("display_name_snapshot");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<long>("LastReadSequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("last_read_sequence");
+
+                    b.Property<DateTimeOffset?>("LeftAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("left_at");
+
+                    b.Property<string>("MembershipRole")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("member_role");
+
+                    b.Property<long>("VisibleFromSequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("visible_from_sequence");
+
+                    b.HasKey("Id")
+                        .HasName("pk_chat_conversation_members");
+
+                    b.HasIndex("AddedByEmployeeId")
+                        .HasDatabaseName("ix_chat_conversation_members_added_by_employee_id");
+
+                    b.HasIndex("ConversationId", "EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_chat_conversation_members_active_employee")
+                        .HasFilter("\"left_at\" IS NULL");
+
+                    b.HasIndex("EmployeeId", "LeftAt")
+                        .HasDatabaseName("ix_chat_conversation_members_employee_membership");
+
+                    b.ToTable("chat_conversation_members", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_chat_conversation_members_shape", "\"visible_from_sequence\" >= 0 AND \"last_read_sequence\" >= 0 AND (\"left_at\" IS NULL OR \"left_at\" >= \"joined_at\")");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("body");
+
+                    b.Property<Guid>("ClientMessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_message_id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset?>("EditedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edited_at");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("SenderDisplayNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("sender_display_name_snapshot");
+
+                    b.Property<Guid>("SenderEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sender_employee_id");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    b.HasKey("Id")
+                        .HasName("pk_chat_messages");
+
+                    b.HasIndex("SenderEmployeeId")
+                        .HasDatabaseName("ix_chat_messages_sender_employee_id");
+
+                    b.HasIndex("ConversationId", "Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ux_chat_messages_conversation_sequence");
+
+                    b.HasIndex("ConversationId", "SenderEmployeeId", "ClientMessageId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_chat_messages_client_id");
+
+                    b.ToTable("chat_messages", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_chat_messages_body", "\"body\" IS NULL OR btrim(\"body\") <> ''");
+
+                            t.HasCheckConstraint("ck_chat_messages_client_id", "\"client_message_id\" <> '00000000-0000-0000-0000-000000000000'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEventEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_employee_id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("event_type");
+
+                    b.Property<Guid?>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    b.HasKey("Id")
+                        .HasName("pk_chat_message_events");
+
+                    b.HasIndex("ActorEmployeeId")
+                        .HasDatabaseName("ix_chat_message_events_actor_employee_id");
+
+                    b.HasIndex("MessageId")
+                        .HasDatabaseName("ix_chat_message_events_message_id");
+
+                    b.HasIndex("ConversationId", "Sequence")
+                        .HasDatabaseName("ix_chat_message_events_conversation_sequence");
+
+                    b.ToTable("chat_message_events", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_chat_message_events_type", "\"event_type\" IN ('message.created', 'message.updated', 'message.deleted', 'read.updated', 'conversation.membershipChanged')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.StoredFileObjectEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BlobContainer")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("blob_container");
+
+                    b.Property<string>("BlobKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("blob_key");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ScanStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("scan_status");
+
+                    b.Property<DateTimeOffset?>("ScannedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scanned_at");
+
+                    b.Property<string>("Sha256Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256_hash");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stored_file_objects");
+
+                    b.HasIndex("Sha256Hash")
+                        .HasDatabaseName("ix_stored_file_objects_sha256_hash");
+
+                    b.HasIndex("BlobContainer", "BlobKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_stored_file_objects_container_key");
+
+                    b.ToTable("stored_file_objects", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_stored_file_objects_scan_status", "\"scan_status\" IN ('Pending', 'Clean', 'Infected', 'Failed')");
+
+                            t.HasCheckConstraint("ck_stored_file_objects_size", "\"size_bytes\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.Department", b =>
                 {
                     b.Property<Guid>("Id")
@@ -770,6 +1181,134 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatAttachmentEntity", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", "Conversation")
+                        .WithMany("Attachments")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_attachments_conversation");
+
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEntity", "Message")
+                        .WithMany("Attachments")
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_chat_attachments_message");
+
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.StoredFileObjectEntity", "StoredFileObject")
+                        .WithMany()
+                        .HasForeignKey("StoredFileObjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_attachments_stored_file_object");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_attachments_uploaded_by_employee");
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("Message");
+
+                    b.Navigation("StoredFileObject");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_conversations_created_by_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("DirectFirstEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_chat_conversations_direct_first_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("DirectSecondEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_chat_conversations_direct_second_employee");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationMemberEntity", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AddedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_conversation_members_added_by_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", "Conversation")
+                        .WithMany("Members")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_conversation_members_conversation");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_conversation_members_employee");
+
+                    b.Navigation("Conversation");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEntity", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", "Conversation")
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_messages_conversation");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("SenderEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_messages_sender_employee");
+
+                    b.Navigation("Conversation");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEventEntity", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ActorEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_message_events_actor_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", "Conversation")
+                        .WithMany("Events")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_message_events_conversation");
+
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEntity", null)
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_chat_message_events_message");
+
+                    b.Navigation("Conversation");
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.Employee", b =>
                 {
                     b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
@@ -922,6 +1461,22 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_organizational_group_memberships_group");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", b =>
+                {
+                    b.Navigation("Attachments");
+
+                    b.Navigation("Events");
+
+                    b.Navigation("Members");
+
+                    b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEntity", b =>
+                {
+                    b.Navigation("Attachments");
                 });
 #pragma warning restore 612, 618
         }

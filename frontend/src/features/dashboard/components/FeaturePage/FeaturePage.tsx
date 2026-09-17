@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { Badge, Panel } from "@/shared/components/ui";
 import { departments } from "@/shared/config";
 import {
@@ -9,6 +12,13 @@ import {
   vendors,
 } from "../../data";
 import { CalendarPage } from "../CalendarPage";
+import {
+  CareersManagementPage,
+  ChatPage,
+  ContentManagementPage,
+  ServicesManagementPage,
+  SubmissionInboxPage,
+} from "../ManagementPages";
 import { PageIcon } from "../PageIcon";
 import { WebsiteManagement } from "../WebsiteManagement";
 const friendly: Record<string, string> = {
@@ -31,6 +41,12 @@ const t = (status: string) =>
           ? "amber"
           : "slate";
 export function FeaturePage({ page }: { page: string }) {
+  if (page === "content") return <ContentManagementPage />;
+  if (page === "careers") return <CareersManagementPage />;
+  if (page === "services") return <ServicesManagementPage />;
+  if (page === "submissions") return <SubmissionInboxPage />;
+  if (page === "chat") return <ChatPage />;
+
   if (["marketing", "it", "events"].includes(page)) {
     const d = departments.find((x) => x.id === page)!;
     return (

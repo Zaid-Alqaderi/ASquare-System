@@ -19,9 +19,9 @@ import { PageIcon } from "../PageIcon";
 const nav = [
   ["OVERVIEW", ["dashboard", "calendar"]],
   ["WORK", ["tasks", "projects", "meetings"]],
-  ["PEOPLE", ["employees"]],
+  ["PEOPLE", ["employees", "chat"]],
   ["DEPARTMENTS", ["marketing", "it", "events"]],
-  ["MANAGEMENT", ["careers", "services", "vendors", "budget", "monitoring"]],
+  ["MANAGEMENT", ["careers", "services", "submissions", "vendors", "budget", "monitoring"]],
   ["FILES", ["files"]],
   ["WEBSITE", ["content", "website-management"]],
 ] as const;
@@ -34,11 +34,13 @@ const labels: Record<string, string> = {
   projects: "Projects",
   meetings: "Meetings",
   employees: "Employees",
+  chat: "Chat",
   marketing: "Marketing",
   it: "IT",
   events: "Event Planning",
   careers: "Careers",
   services: "Services",
+  submissions: "Submissions",
   vendors: "Vendors",
   budget: "Budget",
   monitoring: "Team Monitoring",
@@ -78,7 +80,7 @@ function Metric({
   );
 }
 export function Workspace({ page }: { page: string }) {
-  
+
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);

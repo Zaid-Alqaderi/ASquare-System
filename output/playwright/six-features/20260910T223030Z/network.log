@@ -1,0 +1,163 @@
+### Result
+10. [GET] http://localhost:3100/overview/dashboard?_rsc=16l4n
+11. [GET] http://localhost:3100/_next/static/webpack/b4633dee303b904a.webpack.hot-update.json => [200] OK
+21. [GET] http://127.0.0.1:5051/api/v1/content/site => [200] OK
+22. [GET] http://127.0.0.1:5051/api/v1/content/site => [200] OK
+23. [POST] http://127.0.0.1:5051/api/v1/content/site/drafts => [200] OK
+24. [GET] http://127.0.0.1:5051/api/v1/content/site => [200] OK
+25. [GET] http://127.0.0.1:5051/api/v1/content/site/history?page=1&pageSize=25 => [200] OK
+26. [POST] http://127.0.0.1:5051/api/v1/content/site/restores => [200] OK
+27. [GET] http://127.0.0.1:5051/api/v1/content/site => [200] OK
+28. [POST] http://127.0.0.1:5051/api/v1/content/site/publish => [200] OK
+29. [GET] http://127.0.0.1:5051/api/v1/content/site => [200] OK
+30. [POST] http://127.0.0.1:5051/api/v1/content/site/unpublish => [200] OK
+31. [GET] http://127.0.0.1:5051/api/v1/content/site => [200] OK
+32. [GET] http://127.0.0.1:5051/api/v1/content/departments/11111111-1111-4111-8111-111111111111 => [200] OK
+33. [POST] http://127.0.0.1:5051/api/v1/content/departments/11111111-1111-4111-8111-111111111111/drafts => [200] OK
+34. [GET] http://127.0.0.1:5051/api/v1/content/catalogs/departments => [200] OK
+35. [POST] http://127.0.0.1:5051/api/v1/content/catalogs/departments/drafts => [200] OK
+36. [POST] http://127.0.0.1:5051/api/v1/content/catalogs/departments/publish => [200] OK
+37. [GET] http://127.0.0.1:5051/api/v1/content/catalogs/contacts => [200] OK
+38. [POST] http://127.0.0.1:5051/api/v1/content/catalogs/contacts/drafts => [200] OK
+39. [POST] http://127.0.0.1:5051/api/v1/content/catalogs/contacts/publish => [200] OK
+41. [GET] http://localhost:3100/_next/static/webpack/7c395f354d844c25.webpack.hot-update.json => [200] OK
+50. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities?page=1&pageSize=100&departmentId=11111111-1111-4111-8111-111111111111 => [200] OK
+51. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities?page=1&pageSize=100&departmentId=11111111-1111-4111-8111-111111111111 => [200] OK
+52. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities/22222222-2222-4222-8222-222222222222 => [200] OK
+53. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities/22222222-2222-4222-8222-222222222222/history => [200] OK
+54. [PUT] http://127.0.0.1:5051/api/internal/v1/career-opportunities/22222222-2222-4222-8222-222222222222 => [200] OK
+55. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities?page=1&pageSize=100&departmentId=11111111-1111-4111-8111-111111111111 => [200] OK
+56. [POST] http://127.0.0.1:5051/api/internal/v1/career-opportunities => [201] Created
+57. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities?page=1&pageSize=100&departmentId=11111111-1111-4111-8111-111111111111 => [200] OK
+58. [POST] http://127.0.0.1:5051/api/internal/v1/career-opportunities/99999999-0000-4000-8000-789079468042/open => [200] OK
+59. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities?page=1&pageSize=100&departmentId=11111111-1111-4111-8111-111111111111 => [200] OK
+60. [POST] http://127.0.0.1:5051/api/internal/v1/career-opportunities/99999999-0000-4000-8000-789079468042/close => [200] OK
+61. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities?page=1&pageSize=100&departmentId=11111111-1111-4111-8111-111111111111 => [200] OK
+62. [POST] http://127.0.0.1:5051/api/internal/v1/career-opportunities/99999999-0000-4000-8000-789079468042/archive => [200] OK
+63. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities?page=1&pageSize=100&departmentId=11111111-1111-4111-8111-111111111111 => [200] OK
+64. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities/99999999-0000-4000-8000-789079468042/history => [200] OK
+66. [GET] http://localhost:3100/_next/static/webpack/25b92b974ff27e79.webpack.hot-update.json => [200] OK
+75. [GET] http://127.0.0.1:5051/api/internal/v1/departments/11111111-1111-4111-8111-111111111111/services => [200] OK
+76. [GET] http://127.0.0.1:5051/api/internal/v1/departments/services/33333333-3333-4333-8333-333333333333 => [200] OK
+77. [PUT] http://127.0.0.1:5051/api/internal/v1/departments/services/33333333-3333-4333-8333-333333333333/draft => [200] OK
+78. [GET] http://127.0.0.1:5051/api/internal/v1/departments/11111111-1111-4111-8111-111111111111/services => [200] OK
+79. [POST] http://127.0.0.1:5051/api/internal/v1/departments/services/33333333-3333-4333-8333-333333333333/publish => [200] OK
+80. [GET] http://127.0.0.1:5051/api/internal/v1/departments/11111111-1111-4111-8111-111111111111/services => [200] OK
+81. [POST] http://127.0.0.1:5051/api/internal/v1/departments/services/33333333-3333-4333-8333-333333333333/unpublish => [200] OK
+82. [GET] http://127.0.0.1:5051/api/internal/v1/departments/11111111-1111-4111-8111-111111111111/services => [200] OK
+83. [POST] http://127.0.0.1:5051/api/internal/v1/departments/services/33333333-3333-4333-8333-333333333333/archive => [200] OK
+84. [GET] http://127.0.0.1:5051/api/internal/v1/departments/11111111-1111-4111-8111-111111111111/services => [200] OK
+85. [POST] http://127.0.0.1:5051/api/internal/v1/departments/services/33333333-3333-4333-8333-333333333333/restore => [200] OK
+86. [GET] http://127.0.0.1:5051/api/internal/v1/departments/11111111-1111-4111-8111-111111111111/services => [200] OK
+87. [POST] http://127.0.0.1:5051/api/internal/v1/departments/11111111-1111-4111-8111-111111111111/services => [201] Created
+88. [GET] http://127.0.0.1:5051/api/internal/v1/departments/11111111-1111-4111-8111-111111111111/services => [200] OK
+89. [GET] http://127.0.0.1:5051/api/internal/v1/departments/11111111-1111-4111-8111-111111111111/service-catalog => [200] OK
+90. [PUT] http://127.0.0.1:5051/api/internal/v1/departments/11111111-1111-4111-8111-111111111111/service-catalog/draft => [200] OK
+91. [POST] http://127.0.0.1:5051/api/internal/v1/departments/11111111-1111-4111-8111-111111111111/service-catalog/publish => [200] OK
+93. [GET] http://localhost:3100/_next/static/webpack/61b72e5d98855847.webpack.hot-update.json => [200] OK
+102. [GET] http://127.0.0.1:5051/api/internal/v1/career-applications?page=1&pageSize=100 => [200] OK
+103. [GET] http://127.0.0.1:5051/api/internal/v1/career-applications?page=1&pageSize=100 => [200] OK
+104. [GET] http://127.0.0.1:5051/api/internal/v1/career-applications/44444444-4444-4444-8444-444444444444 => [200] OK
+105. [GET] http://127.0.0.1:5051/api/internal/v1/career-applications/44444444-4444-4444-8444-444444444444/cv => [200] OK
+106. [POST] http://127.0.0.1:5051/api/internal/v1/career-applications/44444444-4444-4444-8444-444444444444/transitions => [200] OK
+107. [GET] http://127.0.0.1:5051/api/internal/v1/career-applications?page=1&pageSize=100 => [200] OK
+108. [POST] http://127.0.0.1:5051/api/internal/v1/career-applications/44444444-4444-4444-8444-444444444444/transitions => [200] OK
+109. [GET] http://127.0.0.1:5051/api/internal/v1/career-applications?page=1&pageSize=100 => [200] OK
+110. [GET] http://127.0.0.1:5051/api/internal/v1/service-requests?page=1&pageSize=100 => [200] OK
+111. [GET] http://127.0.0.1:5051/api/internal/v1/service-requests/55555555-5555-4555-8555-555555555555 => [200] OK
+112. [GET] http://127.0.0.1:5051/api/internal/v1/service-requests/55555555-5555-4555-8555-555555555555/attachments/88888888-8888-4888-8888-888888888888 => [200] OK
+113. [POST] http://127.0.0.1:5051/api/internal/v1/service-requests/55555555-5555-4555-8555-555555555555/transitions => [200] OK
+114. [GET] http://127.0.0.1:5051/api/internal/v1/service-requests?page=1&pageSize=100 => [200] OK
+115. [POST] http://127.0.0.1:5051/api/internal/v1/service-requests/55555555-5555-4555-8555-555555555555/transitions => [200] OK
+116. [GET] http://127.0.0.1:5051/api/internal/v1/service-requests?page=1&pageSize=100 => [200] OK
+117. [POST] http://127.0.0.1:5051/api/internal/v1/service-requests/55555555-5555-4555-8555-555555555555/transitions => [200] OK
+118. [GET] http://127.0.0.1:5051/api/internal/v1/service-requests?page=1&pageSize=100 => [200] OK
+120. [GET] http://localhost:3100/_next/static/webpack/da284dd8a7d78120.webpack.hot-update.json => [200] OK
+129. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+130. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+131. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages?limit=100 => [200] OK
+132. [PUT] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/read => [204] No Content
+133. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+134. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages?limit=100 => [200] OK
+135. [PUT] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/archive => [204] No Content
+136. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+137. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages?limit=100 => [200] OK
+138. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations?includeArchived=true => [200] OK
+139. [PUT] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/unarchive => [204] No Content
+140. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations?includeArchived=true => [200] OK
+141. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages?limit=100 => [200] OK
+142. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+143. [PUT] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages/77777777-7777-4777-8777-777777777777 => [200] OK
+144. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+145. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages?limit=100 => [200] OK
+146. [DELETE] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages/77777777-7777-4777-8777-777777777777?expectedVersion=2 => [204] No Content
+147. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+148. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages?limit=100 => [200] OK
+149. [POST] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages => [201] Created
+150. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages?limit=100 => [200] OK
+151. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+152. [POST] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/attachments => [201] Created
+153. [POST] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages => [201] Created
+154. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages?limit=100 => [200] OK
+155. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+156. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/attachments/88888888-8888-4888-8888-888888888888 => [200] OK
+157. [POST] http://127.0.0.1:5051/api/internal/v1/chat/group-conversations => [201] Created
+158. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+159. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/messages?limit=100 => [200] OK
+160. [GET] http://127.0.0.1:5051/api/internal/v1/staff?page=1&pageSize=50&search=Omar => [200] OK
+161. [POST] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/members => [204] No Content
+162. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+163. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/messages?limit=100 => [200] OK
+164. [PUT] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/members/dddddddd-dddd-4ddd-8ddd-dddddddddddd/role => [204] No Content
+165. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+166. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/messages?limit=100 => [200] OK
+167. [PUT] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/members/dddddddd-dddd-4ddd-8ddd-dddddddddddd/role => [204] No Content
+168. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+169. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/messages?limit=100 => [200] OK
+170. [DELETE] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/members/dddddddd-dddd-4ddd-8ddd-dddddddddddd => [204] No Content
+171. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+172. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/messages?limit=100 => [200] OK
+173. [GET] http://127.0.0.1:5051/api/internal/v1/staff?page=1&pageSize=50&search=Nour => [200] OK
+174. [POST] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/members => [204] No Content
+175. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+176. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/messages?limit=100 => [200] OK
+177. [POST] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/ownership => [204] No Content
+178. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+179. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079478428/messages?limit=100 => [200] OK
+180. [GET] http://127.0.0.1:5051/api/internal/v1/staff?page=1&pageSize=50&search=Maya => [200] OK
+181. [POST] http://127.0.0.1:5051/api/internal/v1/chat/direct-conversations => [201] Created
+182. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+183. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/99999999-0000-4000-8000-789079479346/messages?limit=100 => [200] OK
+192. [GET] http://127.0.0.1:5051/api/v1/content/site => [401] Unauthorized
+193. [GET] http://127.0.0.1:5051/api/v1/content/site => [401] Unauthorized
+202. [GET] http://127.0.0.1:5051/api/v1/content/site => [403] Forbidden
+203. [GET] http://127.0.0.1:5051/api/v1/content/site => [403] Forbidden
+212. [GET] http://127.0.0.1:5051/api/v1/content/site => [404] Not Found
+213. [GET] http://127.0.0.1:5051/api/v1/content/site => [404] Not Found
+222. [GET] http://127.0.0.1:5051/api/v1/content/site => [503] Service Unavailable
+223. [GET] http://127.0.0.1:5051/api/v1/content/site => [503] Service Unavailable
+232. [GET] http://127.0.0.1:5051/api/v1/content/site => [200] OK
+233. [GET] http://127.0.0.1:5051/api/v1/content/site => [200] OK
+242. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities?page=1&pageSize=100&departmentId=11111111-1111-4111-8111-111111111111 => [200] OK
+243. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities?page=1&pageSize=100&departmentId=11111111-1111-4111-8111-111111111111 => [200] OK
+252. [GET] http://127.0.0.1:5051/api/v1/content/site => [200] OK
+253. [GET] http://127.0.0.1:5051/api/v1/content/site => [200] OK
+254. [POST] http://127.0.0.1:5051/api/v1/content/site/drafts => [409] Conflict
+264. [GET] http://localhost:3100/chat?_rsc=1rwcw => [200] OK
+265. [GET] http://localhost:3100/chat?_rsc=dwzm8 => [200] OK
+267. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+268. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+269. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages?limit=100 => [200] OK
+276. [GET] http://localhost:3100/_next/static/chunks/app/website/content/page.js
+277. [GET] http://localhost:3100/_next/static/chunks/app/layout.js
+286. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities?page=1&pageSize=100&departmentId=11111111-1111-4111-8111-111111111111 => [200] OK
+287. [GET] http://127.0.0.1:5051/api/internal/v1/career-opportunities?page=1&pageSize=100&departmentId=11111111-1111-4111-8111-111111111111 => [200] OK
+295. [GET] http://localhost:3100/_next/static/chunks/app/management/services/page.js
+296. [GET] http://localhost:3100/_next/static/chunks/app/layout.js
+305. [GET] http://127.0.0.1:5051/api/internal/v1/career-applications?page=1&pageSize=100 => [200] OK
+306. [GET] http://127.0.0.1:5051/api/internal/v1/career-applications?page=1&pageSize=100 => [200] OK
+316. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+317. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations => [200] OK
+319. [GET] http://127.0.0.1:5051/api/internal/v1/chat/conversations/66666666-6666-4666-8666-666666666666/messages?limit=100 => [200] OK
+
+Note: 159 static requests not shown, run with --static option to see them.

@@ -1,0 +1,26 @@
+  A.Square.InternalSystem.Domain.Abstractions -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/BuildingBlocks/A.Square.InternalSystem.Domain.Abstractions/bin/Release/net10.0/A.Square.InternalSystem.Domain.Abstractions.dll
+  A.Square.InternalSystem.Persistence.Abstractions -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/BuildingBlocks/A.Square.InternalSystem.Persistence.Abstractions/bin/Release/net10.0/A.Square.InternalSystem.Persistence.Abstractions.dll
+  A.Square.InternalSystem.Application.Abstractions -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/BuildingBlocks/A.Square.InternalSystem.Application.Abstractions/bin/Release/net10.0/A.Square.InternalSystem.Application.Abstractions.dll
+  A.Square.InternalSystem.Chat.Domain -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Modules/Chat/A.Square.InternalSystem.Chat.Domain/bin/Release/net10.0/A.Square.InternalSystem.Chat.Domain.dll
+  A.Square.InternalSystem.Organization.Domain -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Modules/Organization/A.Square.InternalSystem.Organization.Domain/bin/Release/net10.0/A.Square.InternalSystem.Organization.Domain.dll
+  A.Square.InternalSystem.Chat.Application -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Modules/Chat/A.Square.InternalSystem.Chat.Application/bin/Release/net10.0/A.Square.InternalSystem.Chat.Application.dll
+  A.Square.InternalSystem.Organization.Persistence -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Modules/Organization/A.Square.InternalSystem.Organization.Persistence/bin/Release/net10.0/A.Square.InternalSystem.Organization.Persistence.dll
+  A.Square.InternalSystem.Chat.Persistence.Configuration -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Modules/Chat/A.Square.InternalSystem.Chat.Persistence.Configuration/bin/Release/net10.0/A.Square.InternalSystem.Chat.Persistence.Configuration.dll
+  A.Square.InternalSystem.Organization.Application -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Modules/Organization/A.Square.InternalSystem.Organization.Application/bin/Release/net10.0/A.Square.InternalSystem.Organization.Application.dll
+  A.Square.InternalSystem.Authorization -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/BuildingBlocks/A.Square.InternalSystem.Authorization/bin/Release/net10.0/A.Square.InternalSystem.Authorization.dll
+  A.Square.InternalSystem.Persistence -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Infrastructure/A.Square.InternalSystem.Persistence/bin/Release/net10.0/A.Square.InternalSystem.Persistence.dll
+  A.Square.InternalSystem.Chat.Persistence -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Modules/Chat/A.Square.InternalSystem.Chat.Persistence/bin/Release/net10.0/A.Square.InternalSystem.Chat.Persistence.dll
+  A.Square.InternalSystem.BusinessFeatures -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Modules/BusinessFeatures/bin/Release/net10.0/A.Square.InternalSystem.BusinessFeatures.dll
+  A.Square.InternalSystem.Chat.Api -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Modules/Chat/A.Square.InternalSystem.Chat.Api/bin/Release/net10.0/A.Square.InternalSystem.Chat.Api.dll
+  A.Square.InternalSystem.Organization.Infrastructure -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Modules/Organization/A.Square.InternalSystem.Organization.Infrastructure/bin/Release/net10.0/A.Square.InternalSystem.Organization.Infrastructure.dll
+  A.Square.InternalSystem.Organization.Api -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/Modules/Organization/A.Square.InternalSystem.Organization.Api/bin/Release/net10.0/A.Square.InternalSystem.Organization.Api.dll
+  A.Square.InternalSystem.ArchitectureTests -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/tests/A.Square.InternalSystem.ArchitectureTests/bin/Release/net10.0/A.Square.InternalSystem.ArchitectureTests.dll
+  A.Square.InternalSystem.PostgreSqlIntegrationTests -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/tests/A.Square.InternalSystem.PostgreSqlIntegrationTests/bin/Release/net10.0/A.Square.InternalSystem.PostgreSqlIntegrationTests.dll
+  A.Square.InternalSystem.Host -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/src/A.Square.InternalSystem.Host/bin/Release/net10.0/A.Square.InternalSystem.Host.dll
+  A.Square.InternalSystem.FunctionalTests -> /Users/alex/Documents/ChatGPT/ASquareInternalSystem/tests/A.Square.InternalSystem.FunctionalTests/bin/Release/net10.0/A.Square.InternalSystem.FunctionalTests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.21

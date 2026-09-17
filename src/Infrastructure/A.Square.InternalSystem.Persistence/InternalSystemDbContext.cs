@@ -7,7 +7,7 @@ namespace A.Square.InternalSystem.Persistence;
 
 public sealed class InternalSystemDbContext(
     DbContextOptions<InternalSystemDbContext> options,
-    IEnumerable<IInternalModelConfigurationContributor> configurationContributors) : DbContext(options)
+    IEnumerable<IInternalModelConfigurationContributor> configurationContributors) : DbContext(options), IInternalSystemDbSession
 {
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Employee> Employees => Set<Employee>();
@@ -101,7 +101,11 @@ public sealed class InternalSystemDbContext(
         {
             foreach (var property in entity.GetProperties())
             {
-                property.SetColumnName(ToSnakeCase(property.Name));
+                var configuredColumnName = property.GetColumnName();
+                if (configuredColumnName is null || string.Equals(configuredColumnName, property.Name, StringComparison.Ordinal))
+                {
+                    property.SetColumnName(ToSnakeCase(property.Name));
+                }
             }
 
             foreach (var index in entity.GetIndexes())

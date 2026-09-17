@@ -1,0 +1,62 @@
+
+> a-square-internal@0.1.0 build
+> next build
+
+  ▲ Next.js 14.2.35
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/35) ...
+   Generating static pages (8/35) 
+   Generating static pages (17/35) 
+   Generating static pages (26/35) 
+ ✓ Generating static pages (35/35)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                              Size     First Load JS
+┌ ○ /                                    166 B          87.5 kB
+├ ○ /_not-found                          878 B          88.2 kB
+├ ○ /careers                             239 B           124 kB
+├ ƒ /careers/[id]                        239 B           124 kB
+├ ○ /chat                                177 B           144 kB
+├ ○ /contact                             239 B           124 kB
+├ ○ /departments                         166 B          87.5 kB
+├ ○ /departments/events                  178 B           144 kB
+├ ○ /departments/it                      177 B           144 kB
+├ ○ /departments/marketing               177 B           144 kB
+├ ○ /documentation                       238 B           124 kB
+├ ○ /files                               165 B          87.5 kB
+├ ○ /files/repository                    177 B           144 kB
+├ ○ /management                          167 B          87.5 kB
+├ ○ /management/careers                  178 B           144 kB
+├ ○ /management/monitoring               178 B           144 kB
+├ ○ /management/services                 177 B           144 kB
+├ ○ /management/submissions              178 B           144 kB
+├ ○ /management/vendors                  178 B           144 kB
+├ ○ /overview                            166 B          87.5 kB
+├ ○ /overview/calendar                   178 B           144 kB
+├ ○ /overview/dashboard                  178 B           144 kB
+├ ○ /people                              166 B          87.5 kB
+├ ○ /people/employees                    177 B           144 kB
+├ ○ /policies-and-terms                  238 B           124 kB
+├ ○ /service-request                     238 B           124 kB
+├ ○ /terms-and-conditions                238 B           124 kB
+├ ○ /website                             166 B          87.5 kB
+├ ○ /website/content                     178 B           144 kB
+├ ○ /website/website-management          177 B           144 kB
+├ ○ /work                                167 B          87.5 kB
+├ ○ /work/meetings                       177 B           144 kB
+├ ○ /work/projects                       178 B           144 kB
+└ ○ /work/tasks                          177 B           144 kB
++ First Load JS shared by all            87.3 kB
+  ├ chunks/2117-34925d0faa736beb.js      31.7 kB
+  ├ chunks/fd9d1056-a646f63f13e57736.js  53.7 kB
+  └ other shared chunks (total)          1.95 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

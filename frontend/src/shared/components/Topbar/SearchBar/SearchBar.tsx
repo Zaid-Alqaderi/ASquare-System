@@ -95,6 +95,7 @@ export function SearchBar() {
       <input
         ref={inputRef}
         id="global-search"
+        suppressHydrationWarning
         role="combobox"
         aria-label="Global search"
         aria-keyshortcuts={shortcut?.keys}

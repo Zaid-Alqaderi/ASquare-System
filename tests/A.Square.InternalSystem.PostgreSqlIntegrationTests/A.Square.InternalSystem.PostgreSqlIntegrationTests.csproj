@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><IsPackable>false</IsPackable><IsTestProject>true</IsTestProject></PropertyGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
@@ -13,5 +14,7 @@
     <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Persistence\A.Square.InternalSystem.Organization.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Chat\A.Square.InternalSystem.Chat.Persistence.Configuration\A.Square.InternalSystem.Chat.Persistence.Configuration.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Chat\A.Square.InternalSystem.Chat.Persistence\A.Square.InternalSystem.Chat.Persistence.csproj" />
   </ItemGroup>
 </Project>

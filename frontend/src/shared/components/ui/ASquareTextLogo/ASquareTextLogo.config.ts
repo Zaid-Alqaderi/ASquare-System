@@ -1,4 +1,4 @@
-import { ASquareTextLogoSize } from "./ASquareTextLogo.types";  
+import { ASquareTextLogoSize } from "./ASquareTextLogo.types";
 
 export const LOGO_SIZES: Record<
   ASquareTextLogoSize,

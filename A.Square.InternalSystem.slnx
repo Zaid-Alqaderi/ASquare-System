@@ -4,13 +4,25 @@
   </Folder>
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/A.Square.InternalSystem.Application.Abstractions/A.Square.InternalSystem.Application.Abstractions.csproj" />
+    <Project Path="src/BuildingBlocks/A.Square.InternalSystem.Authorization/A.Square.InternalSystem.Authorization.csproj" />
     <Project Path="src/BuildingBlocks/A.Square.InternalSystem.Domain.Abstractions/A.Square.InternalSystem.Domain.Abstractions.csproj" />
+    <Project Path="src/BuildingBlocks/A.Square.InternalSystem.FileStorage.Persistence.Configuration/A.Square.InternalSystem.FileStorage.Persistence.Configuration.csproj" />
     <Project Path="src/BuildingBlocks/A.Square.InternalSystem.Persistence.Abstractions/A.Square.InternalSystem.Persistence.Abstractions.csproj" />
   </Folder>
   <Folder Name="/src/Infrastructure/">
     <Project Path="src/Infrastructure/A.Square.InternalSystem.Persistence/A.Square.InternalSystem.Persistence.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/BusinessFeatures/">
+    <Project Path="src/Modules/BusinessFeatures/A.Square.InternalSystem.BusinessFeatures.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Chat/">
+    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Api/A.Square.InternalSystem.Chat.Api.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Application/A.Square.InternalSystem.Chat.Application.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Domain/A.Square.InternalSystem.Chat.Domain.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Persistence/A.Square.InternalSystem.Chat.Persistence.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Persistence.Configuration/A.Square.InternalSystem.Chat.Persistence.Configuration.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Organization/">
     <Project Path="src/Modules/Organization/A.Square.InternalSystem.Organization.Api/A.Square.InternalSystem.Organization.Api.csproj" />
     <Project Path="src/Modules/Organization/A.Square.InternalSystem.Organization.Application/A.Square.InternalSystem.Organization.Application.csproj" />

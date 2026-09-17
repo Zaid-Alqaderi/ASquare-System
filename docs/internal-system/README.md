@@ -28,6 +28,7 @@ No contributor or agent may silently resolve a conflict. Record the conflict and
 | `CANONICAL_DATA_MODEL.md` | Logical tables, columns, relationships and invariants | Locked logical model |
 | `PHYSICAL_DATA_MODEL.md` | Implemented 11-table shared foundation and ER diagram | Ratified foundation |
 | `DATABASE_CONSTRAINTS_AND_INDEXES.md` | Named physical foundation enforcement | Ratified foundation |
+| `CHAT_PHYSICAL_MODEL.md` | Chat and file-storage physical model | Implementation candidate; ratification required for production migration |
 | `AUTHENTICATION_HANDOFF_CONTRACT.md` | Authentication-adapter and current-employee boundary | Ratified contract |
 | `MIGRATION_STRATEGY.md` | Single internal context and migration stream | Ratified by D-007 |
 | `MODULE_OWNERSHIP.md` | Write owners, dependencies and migration boundaries | Foundation ratified; future tables gated |

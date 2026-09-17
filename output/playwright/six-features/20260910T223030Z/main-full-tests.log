@@ -1,0 +1,12 @@
+Test run for /Users/alex/Documents/ChatGPT/ASquareInternalSystem/tests/A.Square.InternalSystem.ArchitectureTests/bin/Release/net10.0/A.Square.InternalSystem.ArchitectureTests.dll (.NETCoreApp,Version=v10.0)
+Test run for /Users/alex/Documents/ChatGPT/ASquareInternalSystem/tests/A.Square.InternalSystem.PostgreSqlIntegrationTests/bin/Release/net10.0/A.Square.InternalSystem.PostgreSqlIntegrationTests.dll (.NETCoreApp,Version=v10.0)
+Test run for /Users/alex/Documents/ChatGPT/ASquareInternalSystem/tests/A.Square.InternalSystem.FunctionalTests/bin/Release/net10.0/A.Square.InternalSystem.FunctionalTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+A total of 1 test files matched the specified pattern.
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:     9, Skipped:     0, Total:     9, Duration: 405 ms - A.Square.InternalSystem.ArchitectureTests.dll (net10.0)
+
+Passed!  - Failed:     0, Passed:    10, Skipped:     0, Total:    10, Duration: 3 s - A.Square.InternalSystem.FunctionalTests.dll (net10.0)
+
+Passed!  - Failed:     0, Passed:    28, Skipped:     0, Total:    28, Duration: 5 s - A.Square.InternalSystem.PostgreSqlIntegrationTests.dll (net10.0)

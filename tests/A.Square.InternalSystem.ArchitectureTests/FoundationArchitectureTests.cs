@@ -5,6 +5,8 @@ using System.Runtime.Loader;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Chat.Persistence.Configuration;
+using A.Square.InternalSystem.FileStorage.Persistence.Configuration;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence;
@@ -84,7 +86,36 @@ public sealed partial class FoundationArchitectureTests
     }
 
     [Fact]
-    public void Exactly_one_context_migration_stream_and_snapshot_exist_in_all_production_assemblies()
+    public void Chat_mapping_project_uses_only_the_persistence_abstraction_and_authoritative_domains()
+    {
+        var graph = LoadProductionGraph();
+        var project = graph.Values.Single(item => item.Name == "A.Square.InternalSystem.Chat.Persistence.Configuration");
+        Assert.Equal(
+            [
+                "A.Square.InternalSystem.Chat.Domain",
+                "A.Square.InternalSystem.FileStorage.Persistence.Configuration",
+                "A.Square.InternalSystem.Organization.Domain",
+                "A.Square.InternalSystem.Persistence.Abstractions",
+            ],
+            project.References.Select(path => graph[path].Name).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(project.References, reference =>
+            graph[reference].Name == "A.Square.InternalSystem.Persistence");
+    }
+
+    [Fact]
+    public void File_storage_mapping_project_uses_only_the_persistence_abstraction()
+    {
+        var graph = LoadProductionGraph();
+        var project = graph.Values.Single(item => item.Name == "A.Square.InternalSystem.FileStorage.Persistence.Configuration");
+        Assert.Equal(
+            ["A.Square.InternalSystem.Persistence.Abstractions"],
+            project.References.Select(path => graph[path].Name));
+        Assert.DoesNotContain(project.References, reference =>
+            graph[reference].Name == "A.Square.InternalSystem.Persistence");
+    }
+
+    [Fact]
+    public void Exactly_one_context_and_snapshot_with_one_serial_migration_stream_exist_in_all_production_assemblies()
     {
         var graph = LoadProductionGraph();
         var assemblies = LoadProductionAssemblies(graph);
@@ -93,7 +124,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(Migration)));
+        Assert.Equal(2, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
     }
 
@@ -101,11 +132,15 @@ public sealed partial class FoundationArchitectureTests
     public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
     {
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
-        Assert.Collection(approved, contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor));
+        Assert.Collection(
+            approved,
+            contributor => Assert.IsType<FileStorageModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ChatEntityModelContributor>(contributor));
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(11, productionModel.Model.GetEntityTypes().Count());
+        Assert.Equal(17, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
@@ -279,8 +314,23 @@ public sealed partial class FoundationArchitectureTests
             .Where(assembly => !assembly.IsDynamic)
             .ToDictionary(assembly => assembly.GetName().Name!, StringComparer.Ordinal);
         var result = new List<Assembly>();
+        var hostProject = graph.Values.Single(project => project.Name == "A.Square.InternalSystem.Host");
+        var hostOutput = Path.Combine(
+            Path.GetDirectoryName(hostProject.Path)!,
+            "bin",
+            configuration,
+            targetFramework);
+        AssemblyLoadContext.Default.Resolving += (_, assemblyName) =>
+        {
+            var candidate = Path.Combine(hostOutput, $"{assemblyName.Name}.dll");
+            return File.Exists(candidate)
+                ? AssemblyLoadContext.Default.LoadFromAssemblyPath(candidate)
+                : null;
+        };
 
-        foreach (var project in graph.Values.OrderBy(project => project.Name, StringComparer.Ordinal))
+        foreach (var project in graph.Values
+                     .OrderByDescending(project => project.Name.EndsWith(".Host", StringComparison.Ordinal))
+                     .ThenBy(project => project.Name, StringComparer.Ordinal))
         {
             if (!loaded.TryGetValue(project.Name, out var assembly))
             {

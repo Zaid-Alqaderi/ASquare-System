@@ -1,0 +1,10 @@
+Node v20.20.2; npm 10.8.2
+WARNING: project policy is Node >=24 <25 and npm >=11 <12; this run continues with the installed runtime.
+Branch: ghaith
+Target commit: d44a5090e0eabc91977ec86b724d238229d529a8
+Source ref: origin/main
+Source commit: d44a5090e0eabc91977ec86b724d238229d529a8
+Source tree: d0b92c3d55369c016ae07436aa05d52d68953561
+Legacy source ref: origin/a-square-internal-system
+Legacy source commit: 22680835129cc5fb215967cd3beb147afe3a9775
+Legacy source tree: f2c6997d470d777d29345a7c30a6686499f3d2cf

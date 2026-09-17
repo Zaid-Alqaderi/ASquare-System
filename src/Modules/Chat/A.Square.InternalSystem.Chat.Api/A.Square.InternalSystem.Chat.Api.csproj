@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.InternalSystem.Chat.Application\A.Square.InternalSystem.Chat.Application.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.Chat.Domain\A.Square.InternalSystem.Chat.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Authorization\A.Square.InternalSystem.Authorization.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,87 @@
+### Page
+- Page URL: http://localhost:3100/chat
+- Page Title: A Square | Internal
+- Console: 1 errors, 0 warnings
+### Snapshot
+```yaml
+- generic [active] [ref=f18e1]:
+  - main [ref=f18e3]:
+    - generic [ref=f18e6]:
+      - button "Open navigation" [ref=f18e7] [cursor=pointer]
+      - combobox "Global search" [ref=f18e12]
+      - generic [ref=f18e13]:
+        - button "Switch to dark theme" [ref=f18e14] [cursor=pointer]
+        - button "Notifications, 3 unread" [ref=f18e21] [cursor=pointer]
+        - img "Salsaabiel Derbas" [ref=f18e26]:
+          - generic "Salsaabiel Derbas" [ref=f18e27]:
+            - generic [aria-hidden] [ref=f18e28]: SD
+    - generic [ref=f18e31]:
+      - generic [ref=f18e32]:
+        - generic [ref=f18e33]:
+          - checkbox "Show archived" [ref=f18e34]
+          - text: Show archived
+        - button "+ New conversation" [ref=f18e35] [cursor=pointer]
+      - generic [ref=f18e36]:
+        - generic [ref=f18e37]:
+          - generic [ref=f18e39]:
+            - heading "Conversations" [level=2] [ref=f18e40]
+            - paragraph [ref=f18e41]: Internal chat
+          - generic [ref=f18e42]:
+            - button [ref=f18e43] [cursor=pointer]:
+              - paragraph [ref=f18e45]: Maya Nasser
+              - paragraph [ref=f18e46]: 3 messages
+            - button [ref=f18e47] [cursor=pointer]:
+              - paragraph [ref=f18e49]: Playwright group
+              - paragraph [ref=f18e50]: 0 messages
+            - button [ref=f18e51] [cursor=pointer]:
+              - paragraph [ref=f18e53]: Maya Nasser
+              - paragraph [ref=f18e54]: 0 messages
+        - generic [ref=f18e55]:
+          - generic [ref=f18e57]:
+            - heading "Maya Nasser" [level=2] [ref=f18e58]
+            - paragraph [ref=f18e59]: 2 participants · Realtime unavailable
+          - generic [ref=f18e60]:
+            - generic [ref=f18e61]:
+              - generic [ref=f18e62]: Fixture User
+              - generic [ref=f18e63]: Maya Nasser
+              - button "Mark read" [ref=f18e64] [cursor=pointer]
+              - button "Archive" [ref=f18e65] [cursor=pointer]
+            - generic [ref=f18e66]:
+              - generic [ref=f18e67]:
+                - generic [ref=f18e68]:
+                  - generic [ref=f18e69]: Fixture User · 9/11/2026, 1:30:50 AM
+                  - generic [ref=f18e70]: edited
+                - paragraph [ref=f18e71]: Message deleted
+              - generic [ref=f18e72]:
+                - generic [ref=f18e73]: Fixture User · 9/11/2026, 1:31:18 AM
+                - paragraph [ref=f18e75]: Message sent from Playwright.
+                - generic [ref=f18e76]:
+                  - button "Edit" [ref=f18e77] [cursor=pointer]
+                  - button "Delete" [ref=f18e78] [cursor=pointer]
+              - generic [ref=f18e79]:
+                - generic [ref=f18e80]: Fixture User · 9/11/2026, 1:31:18 AM
+                - paragraph [ref=f18e82]: (attachment)
+                - generic [ref=f18e83]:
+                  - button "Download attachment" [ref=f18e84] [cursor=pointer]
+                  - button "Edit" [ref=f18e85] [cursor=pointer]
+                  - button "Delete" [ref=f18e86] [cursor=pointer]
+            - generic [ref=f18e88]:
+              - textbox "Write a message…" [ref=f18e89]
+              - button "Choose File" [ref=f18e90]
+              - button "Send" [ref=f18e91] [cursor=pointer]
+            - generic [ref=f18e92]:
+              - generic [ref=f18e93]:
+                - generic [ref=f18e94]:
+                  - generic [ref=f18e95]: Find staff to add/transfer
+                  - textbox "Find staff to add/transfer" [ref=f18e96]
+                - button "Search" [ref=f18e97] [cursor=pointer]
+              - paragraph [ref=f18e98]: Direct conversation membership is fixed.
+    - generic [ref=f18e100]:
+      - generic [ref=f18e101]:
+        - generic [ref=f18e102]: A
+        - paragraph [ref=f18e104]: A SQUARE
+      - generic [ref=f18e105]: © 2026 A SQUARE — Internal workspace
+  - alert [ref=f18e106]
+```
+### Events
+- New console entries: .playwright-cli/console-2026-09-10T22-30-57-804Z.log#L59

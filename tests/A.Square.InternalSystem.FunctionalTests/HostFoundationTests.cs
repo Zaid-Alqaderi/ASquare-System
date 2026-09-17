@@ -1,9 +1,18 @@
 using System.Net;
+using System.Collections.Immutable;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Chat.Application;
+using A.Square.InternalSystem.Chat.Domain;
+using A.Square.InternalSystem.Authorization;
+using A.Square.InternalSystem.Host;
+using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.WebsiteIntegration;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace A.Square.InternalSystem.FunctionalTests;
 
@@ -63,5 +72,98 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
         Assert.False(identity.IsAuthenticated);
         Assert.Null(identity.Provider);
         Assert.Null(identity.SubjectId);
+    }
+
+    [Fact]
+    public async Task Administration_committee_membership_uses_the_ratified_group_id()
+    {
+        var employeeId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var objectId = Guid.NewGuid();
+        var context = new CurrentEmployeeAuthorizationContext(
+            employeeId,
+            EmploymentStatus.Active.ToString(),
+            FoundationReferenceData.Departments.ItSolutionsId,
+            ImmutableArray.Create(new ActiveRoleGrant(
+                "HeadOfDepartment",
+                FoundationReferenceData.Departments.ItSolutionsId)),
+            ImmutableArray.Create(new ActiveOrganizationalGroup(
+                FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId,
+                "ADMINISTRATION_COMMITTEE")));
+        var accessor = new MainCurrentActorAccessor(
+            new HttpContextAccessor { HttpContext = new DefaultHttpContext() },
+            new StubIdentityAccessor(new ExternalRequestIdentity(
+                true,
+                "Entra",
+                tenantId.ToString("D"),
+                objectId.ToString("D"))),
+            new StubEmployeeContextResolver(context));
+
+        var actor = await accessor.GetCurrentAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(actor);
+        Assert.True(actor!.IsAdministrationCommitteeMember);
+    }
+
+    [Fact]
+    public void Chat_dependencies_fail_closed_until_persistence_is_explicitly_enabled()
+    {
+        using var scope = factory.Services.CreateScope();
+
+        Assert.IsType<UnavailableChatRepository>(
+            scope.ServiceProvider.GetRequiredService<IChatRepository>());
+        Assert.IsType<UnavailableStaffDirectoryQuery>(
+            scope.ServiceProvider.GetRequiredService<IStaffDirectoryQuery>());
+        Assert.IsType<UnavailableChatParticipantDirectory>(
+            scope.ServiceProvider.GetRequiredService<IChatParticipantDirectory>());
+        Assert.IsType<UnavailableChatRealtimeMembership>(
+            scope.ServiceProvider.GetRequiredService<IChatRealtimeMembership>());
+        Assert.IsType<UnavailableChatRealtimeAudience>(
+            scope.ServiceProvider.GetRequiredService<IChatRealtimeAudience>());
+        Assert.IsType<UnavailableChatAttachmentService>(
+            scope.ServiceProvider.GetRequiredService<IChatAttachmentService>());
+    }
+
+    [Fact]
+    public void Chat_membership_roles_match_the_canonical_contract()
+    {
+        Assert.Equal(
+            new[] { "Owner", "Administrator", "Member" },
+            Enum.GetNames<ChatMembershipRole>());
+    }
+
+    [Fact]
+    public void Chat_message_attachments_require_a_clean_scan_result()
+    {
+        Assert.True(ChatAttachmentRules.IsUsable(ChatAttachmentRules.CleanScanState));
+        Assert.False(ChatAttachmentRules.IsUsable("PendingScan"));
+        Assert.False(ChatAttachmentRules.IsUsable("SecurityRejected"));
+        Assert.False(ChatAttachmentRules.IsUsable(null));
+    }
+
+    [Fact]
+    public void Website_management_is_disabled_until_public_reconciliation_is_approved()
+    {
+        using var scope = factory.Services.CreateScope();
+
+        var options = scope.ServiceProvider
+            .GetRequiredService<IOptions<WebsiteApiOptions>>()
+            .Value;
+
+        Assert.False(options.ManagementEnabled);
+    }
+
+    private sealed class StubIdentityAccessor(ExternalRequestIdentity identity) : IExternalRequestIdentityAccessor
+    {
+        public ValueTask<ExternalRequestIdentity> ReadAsync(CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(identity);
+    }
+
+    private sealed class StubEmployeeContextResolver(CurrentEmployeeAuthorizationContext context) : ICurrentEmployeeContextResolver
+    {
+        public Task<CurrentEmployeeAuthorizationContext?> ResolveAsync(
+            ExternalRequestIdentity externalIdentity,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<CurrentEmployeeAuthorizationContext?>(context);
     }
 }

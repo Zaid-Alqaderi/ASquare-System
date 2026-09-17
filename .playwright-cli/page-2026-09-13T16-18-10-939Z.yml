@@ -1,0 +1,138 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - complementary [ref=e3]:
+      - link [ref=e5] [cursor=pointer]:
+        - /url: /overview/dashboard
+        - img "A Square" [ref=e6]
+      - navigation [ref=e7]:
+        - generic [ref=e8]:
+          - paragraph [ref=e9]: OVERVIEW
+          - link [ref=e10] [cursor=pointer]:
+            - /url: /overview/dashboard
+          - link [ref=e14] [cursor=pointer]:
+            - /url: /overview/calendar
+        - generic [ref=e18]:
+          - paragraph [ref=e19]: WORK
+          - link [ref=e20] [cursor=pointer]:
+            - /url: /work/tasks
+          - link [ref=e25] [cursor=pointer]:
+            - /url: /work/projects
+          - link [ref=e29] [cursor=pointer]:
+            - /url: /work/meetings
+        - generic [ref=e33]:
+          - paragraph [ref=e34]: PEOPLE
+          - link [ref=e35] [cursor=pointer]:
+            - /url: /people/employees
+          - link [ref=e39] [cursor=pointer]:
+            - /url: /chat
+        - generic [ref=e44]:
+          - paragraph [ref=e45]: DEPARTMENTS
+          - link [ref=e46] [cursor=pointer]:
+            - /url: /departments/marketing
+          - link [ref=e53] [cursor=pointer]:
+            - /url: /departments/it
+          - link [ref=e58] [cursor=pointer]:
+            - /url: /departments/events
+        - generic [ref=e62]:
+          - paragraph [ref=e63]: MANAGEMENT
+          - link [ref=e64] [cursor=pointer]:
+            - /url: /management/careers
+          - link [ref=e68] [cursor=pointer]:
+            - /url: /management/services
+          - link [ref=e73] [cursor=pointer]:
+            - /url: /management/submissions
+          - link [ref=e78] [cursor=pointer]:
+            - /url: /management/vendors
+          - link "Team Monitoring ADMIN" [ref=e82] [cursor=pointer]:
+            - /url: /management/monitoring
+            - text: Team Monitoring
+            - generic [ref=e87]: ADMIN
+        - generic [ref=e88]:
+          - paragraph [ref=e89]: FILES
+          - link [ref=e90] [cursor=pointer]:
+            - /url: /files/repository
+        - generic [ref=e94]:
+          - paragraph [ref=e95]: WEBSITE
+          - link [ref=e96] [cursor=pointer]:
+            - /url: /website/content
+          - link "Website Management ADMIN" [ref=e101] [cursor=pointer]:
+            - /url: /website/website-management
+            - text: Website Management
+            - generic [ref=e106]: ADMIN
+      - generic [ref=e108]:
+        - generic "Salsaabiel Derbas" [ref=e109]: SD
+        - generic [ref=e110]:
+          - paragraph [ref=e111]: Salsaabiel Derbas
+          - paragraph [ref=e112]: Administrator · Marketing
+    - main [ref=e113]:
+      - generic [ref=e116]:
+        - generic [ref=e117]:
+          - combobox "Global search" [ref=e118]
+          - generic [aria-hidden]:
+            - generic: ⌘
+            - generic: K
+        - generic [ref=e119]:
+          - button "Switch to light theme" [ref=e120] [cursor=pointer]
+          - button "Notifications, 3 unread" [ref=e127] [cursor=pointer]
+          - button "Account menu for Salsaabiel Derbas" [ref=e133] [cursor=pointer]:
+            - img "Salsaabiel Derbas" [ref=e134]:
+              - generic "Salsaabiel Derbas" [ref=e135]:
+                - generic [aria-hidden] [ref=e136]: SD
+            - generic [ref=e138]:
+              - generic [ref=e139]: Salsaabiel Derbas
+              - generic [ref=e140]: Administrator
+      - generic [ref=e145]:
+        - generic [ref=e204]: Chat updated.
+        - generic [ref=e146]:
+          - generic [ref=e147]:
+            - checkbox "Show archived" [ref=e148]
+            - text: Show archived
+          - button "+ New conversation" [ref=e149] [cursor=pointer]
+        - generic [ref=e150]:
+          - generic [ref=e151]:
+            - generic [ref=e153]:
+              - heading "Conversations" [level=2] [ref=e154]
+              - paragraph [ref=e155]: Internal chat
+            - button [ref=e237] [cursor=pointer]:
+              - paragraph [ref=e239]: Maya Nasser
+              - paragraph [ref=e240]: 2 messages
+          - generic [ref=e157]:
+            - generic [ref=e159]:
+              - heading "Maya Nasser" [level=2] [ref=e177]
+              - paragraph [ref=e161]: 2 participants · Realtime unavailable
+            - generic [ref=e241]:
+              - generic [ref=e242]:
+                - generic [ref=e243]: Fixture User
+                - generic [ref=e244]: Maya Nasser
+                - button "Mark read" [ref=e245] [cursor=pointer]
+                - button "Archive" [ref=e246] [cursor=pointer]
+              - generic [ref=e247]:
+                - generic [ref=e248]:
+                  - generic [ref=e249]: Fixture User · 9/13/2026, 7:17:24 PM
+                  - paragraph [ref=e251]: Welcome to the fixture chat.
+                  - generic [ref=e252]:
+                    - button "Edit" [ref=e253] [cursor=pointer]
+                    - button "Delete" [ref=e254] [cursor=pointer]
+                - generic [ref=e255]:
+                  - generic [ref=e256]: Fixture User · 9/13/2026, 7:18:09 PM
+                  - paragraph [ref=e258]: Browser-verified Chat message
+                  - generic [ref=e259]:
+                    - button "Edit" [ref=e260] [cursor=pointer]
+                    - button "Delete" [ref=e261] [cursor=pointer]
+              - generic [ref=e263]:
+                - textbox "Write a message…" [ref=e264]
+                - button "Choose File" [ref=e265]
+                - button "Send" [ref=e266] [cursor=pointer]
+              - generic [ref=e267]:
+                - generic [ref=e268]:
+                  - generic [ref=e269]:
+                    - generic [ref=e270]: Find staff to add/transfer
+                    - textbox "Find staff to add/transfer" [ref=e271]
+                  - button "Search" [ref=e272] [cursor=pointer]
+                - paragraph [ref=e273]: Direct conversation membership is fixed.
+      - generic [ref=e163]:
+        - generic [ref=e164]:
+          - generic [ref=e165]: A
+          - paragraph [ref=e167]: A SQUARE
+        - generic [ref=e168]: © 2026 A SQUARE — Internal workspace
+  - alert [ref=e169]

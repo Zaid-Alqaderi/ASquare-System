@@ -107,3 +107,17 @@ html.light {
     @apply bg-asquare-selection text-on-primary;
   }
 }
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-asquare-border bg-asquare-panel shadow-card;
+  }
+
+  .label {
+    @apply mb-1 block text-xs font-medium text-muted;
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-asquare-border bg-asquare-panel px-3 py-2 text-sm text-primary outline-none focus:border-asquare-border-strong focus:ring-2 focus:ring-asquare-ring;
+  }
+}

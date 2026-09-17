@@ -1,7 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <ProjectReference Include="..\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
     <ProjectReference Include="..\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
     <ProjectReference Include="..\Modules\Organization\A.Square.InternalSystem.Organization.Api\A.Square.InternalSystem.Organization.Api.csproj" />
+    <ProjectReference Include="..\BuildingBlocks\A.Square.InternalSystem.Authorization\A.Square.InternalSystem.Authorization.csproj" />
+    <ProjectReference Include="..\Modules\BusinessFeatures\A.Square.InternalSystem.BusinessFeatures.csproj" />
+    <ProjectReference Include="..\Modules\Chat\A.Square.InternalSystem.Chat.Api\A.Square.InternalSystem.Chat.Api.csproj" />
+    <ProjectReference Include="..\Modules\Chat\A.Square.InternalSystem.Chat.Application\A.Square.InternalSystem.Chat.Application.csproj" />
+    <ProjectReference Include="..\Modules\Chat\A.Square.InternalSystem.Chat.Persistence\A.Square.InternalSystem.Chat.Persistence.csproj" />
   </ItemGroup>
 </Project>

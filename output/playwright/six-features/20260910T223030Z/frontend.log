@@ -1,0 +1,37 @@
+
+> a-square-internal@0.1.0 dev
+> next dev -p 3100
+
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3100
+
+ ✓ Starting...
+ ✓ Ready in 690ms
+ ○ Compiling /overview/dashboard ...
+ ✓ Compiled /overview/dashboard in 2.9s (781 modules)
+ GET /overview/dashboard 200 in 3562ms
+ GET /overview/dashboard 200 in 24ms
+ ○ Compiling /website/content ...
+ ✓ Compiled /website/content in 663ms (783 modules)
+ GET /website/content 200 in 1039ms
+ ✓ Compiled /management/careers in 473ms (771 modules)
+ GET /management/careers 200 in 714ms
+ ✓ Compiled /management/services in 293ms (773 modules)
+ GET /management/services 200 in 565ms
+ ✓ Compiled /management/submissions in 316ms (775 modules)
+ GET /management/submissions 200 in 401ms
+ ✓ Compiled /chat in 227ms (777 modules)
+ GET /chat 200 in 328ms
+ GET /website/content 200 in 28ms
+ GET /website/content 200 in 18ms
+ GET /website/content 200 in 15ms
+ GET /website/content 200 in 19ms
+ GET /website/content 200 in 17ms
+ GET /management/careers 200 in 24ms
+ GET /website/content 200 in 16ms
+ GET /overview/dashboard 200 in 36ms
+ GET /website/content 200 in 18ms
+ GET /management/careers 200 in 13ms
+ GET /management/services 200 in 23ms
+ GET /management/submissions 200 in 24ms
+ GET /chat 200 in 15ms
