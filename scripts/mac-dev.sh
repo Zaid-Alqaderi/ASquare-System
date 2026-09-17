@@ -16,8 +16,8 @@ osascript <<EOF
 tell application "Terminal"
     activate
 
-    -- Backend listens on localhost (browser cookies) and 127.0.0.1 (workers).
-    do script "cd '$ROOT' && dotnet run --project src/A.Square.InternalSystem.Host --urls 'http://localhost:8080;http://127.0.0.1:8080'"
+    -- Backend on localhost:8080 (binds 127.0.0.1 and ::1; do not also list 127.0.0.1 or Kestrel self-conflicts).
+    do script "cd '$ROOT' && dotnet run --project src/A.Square.InternalSystem.Host --urls 'http://localhost:8080'"
 
     delay 2
 
