@@ -1,4 +1,8 @@
+using A.Square.InternalSystem.Careers.Api;
 using A.Square.InternalSystem.Identity.Api;
+using A.Square.InternalSystem.Website.Cms.Api;
+using A.Square.InternalSystem.Website.Content.Api;
+using A.Square.InternalSystem.Website.Submissions.Api;
 
 namespace A.Square.InternalSystem.Host.Configuration;
 
@@ -17,7 +21,7 @@ internal static class HostWebServiceCollectionExtensions
         {
             options.AddDefaultPolicy(policy =>
                 policy.WithOrigins(InternalFrontendOrigins.Resolve(configuration, environment))
-                    .WithMethods("GET", "POST", "OPTIONS")
+                    .WithMethods("GET", "POST", "PATCH", "OPTIONS")
                     .AllowAnyHeader()
                     .AllowCredentials());
         });
@@ -25,9 +29,14 @@ internal static class HostWebServiceCollectionExtensions
         return services;
     }
 
-    public static IMvcBuilder AddIdentityApiControllers(this IServiceCollection services)
+    public static IMvcBuilder AddHostApiControllers(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddControllers().AddApplicationPart(typeof(IdentityApiAssemblyMarker).Assembly);
+        return services.AddControllers()
+            .AddApplicationPart(typeof(IdentityApiAssemblyMarker).Assembly)
+            .AddApplicationPart(typeof(WebsiteContentApiAssemblyMarker).Assembly)
+            .AddApplicationPart(typeof(WebsiteCmsApiAssemblyMarker).Assembly)
+            .AddApplicationPart(typeof(CareersApiAssemblyMarker).Assembly)
+            .AddApplicationPart(typeof(WebsiteSubmissionsApiAssemblyMarker).Assembly);
     }
 }

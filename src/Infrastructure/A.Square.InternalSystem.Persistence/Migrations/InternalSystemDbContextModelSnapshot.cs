@@ -23,6 +23,216 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("A.Square.InternalSystem.Careers.Domain.CareerOpportunity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("Deadline")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deadline");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<string>("EngagementType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("engagement_type");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentId")
+                        .HasDatabaseName("ix_career_opportunities_department_id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_career_opportunities_slug");
+
+                    b.HasIndex("Status", "PublishedAt", "Deadline")
+                        .HasDatabaseName("ix_career_opportunities_status_published_at_deadline");
+
+                    b.ToTable("career_opportunities", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_career_opportunities_display_order_nonnegative", "display_order >= 0");
+
+                            t.HasCheckConstraint("ck_career_opportunities_engagement_type", "engagement_type IN ('internship', 'full-time', 'part-time', 'contract')");
+
+                            t.HasCheckConstraint("ck_career_opportunities_slug_kebab", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
+
+                            t.HasCheckConstraint("ck_career_opportunities_status", "status IN ('Draft', 'Open', 'Closed', 'Archived')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Careers.Domain.OpportunitySkill", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opportunity_id");
+
+                    b.Property<string>("SkillName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("skill_name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpportunityId", "DisplayOrder")
+                        .HasDatabaseName("ix_opportunity_skills_opportunity_id_display_order");
+
+                    b.ToTable("opportunity_skills", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_opportunity_skills_display_order_nonnegative", "display_order >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.ContentGovernance.Domain.EntraRoleAssignmentAuditEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_object_id");
+
+                    b.Property<string>("ActorObjectType")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("actor_object_type");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("EntraEventId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("entra_event_id");
+
+                    b.Property<DateTimeOffset>("EventTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("event_timestamp");
+
+                    b.Property<Guid?>("GroupOrRoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_or_role_id");
+
+                    b.Property<DateTimeOffset>("IngestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ingested_at");
+
+                    b.Property<string>("NewMembershipJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("new_membership_json");
+
+                    b.Property<string>("OldMembershipJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("old_membership_json");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("operation");
+
+                    b.Property<string>("RawEventChecksum")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("raw_event_checksum");
+
+                    b.Property<string>("ResultStatus")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("result_status");
+
+                    b.Property<Guid?>("TargetObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_object_id");
+
+                    b.Property<string>("TargetObjectType")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("target_object_type");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "EntraEventId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_entra_role_assignment_audit_events_tenant_event");
+
+                    b.ToTable("entra_role_assignment_audit_events", "internal");
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Activation.EmployeeActivation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1633,6 +1843,3458 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.Services.Domain.Service", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActiveDraftRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_draft_revision_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_published");
+
+                    b.Property<Guid?>("PublishedEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_event_id");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_revision_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "DepartmentId")
+                        .HasName("ak_services_id_department_id");
+
+                    b.HasIndex("DepartmentId", "Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ux_services_department_id_slug");
+
+                    b.HasIndex("Id", "ActiveDraftRevisionId")
+                        .HasDatabaseName("ix_services_id_active_draft_revision_id");
+
+                    b.HasIndex("DepartmentId", "IsPublished", "DisplayOrder")
+                        .HasDatabaseName("ix_services_department_id_is_published_display_order");
+
+                    b.HasIndex("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasDatabaseName("ix_services_id_published_revision_id_published_event_id");
+
+                    b.ToTable("services", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_services_display_order_nonnegative", "display_order >= 0");
+
+                            t.HasCheckConstraint("ck_services_published_pointers_paired", "(published_revision_id IS NULL) = (published_event_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_services_slug_kebab", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Services.Domain.ServiceCatalog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActiveDraftRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_draft_revision_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
+                    b.Property<Guid?>("PublishedEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_event_id");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_revision_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "DepartmentId")
+                        .HasName("ak_service_catalogs_id_department_id");
+
+                    b.HasIndex("DepartmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_service_catalogs_department_id");
+
+                    b.HasIndex("Id", "ActiveDraftRevisionId")
+                        .HasDatabaseName("ix_service_catalogs_id_active_draft_revision_id");
+
+                    b.HasIndex("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasDatabaseName("ix_service_catalogs_id_published_revision_id_published_event_id");
+
+                    b.ToTable("service_catalogs", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_catalogs_published_pointers_paired", "(published_revision_id IS NULL) = (published_event_id IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Services.Domain.ServiceCatalogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<Guid>("ServiceCatalogRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_catalog_revision_id");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceCatalogRevisionId", "DepartmentId")
+                        .HasDatabaseName("ix_service_catalog_entries_service_catalog_revision_id_department_id");
+
+                    b.HasIndex("ServiceCatalogRevisionId", "DisplayOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_service_catalog_entries_revision_display_order");
+
+                    b.HasIndex("ServiceCatalogRevisionId", "ServiceId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_service_catalog_entries_revision_service");
+
+                    b.HasIndex("ServiceId", "DepartmentId")
+                        .HasDatabaseName("ix_service_catalog_entries_service_id_department_id");
+
+                    b.ToTable("service_catalog_entries", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_catalog_entries_display_order", "display_order >= 0 AND display_order < 1000000");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Services.Domain.ServiceCatalogRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("content_checksum");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_object_id");
+
+                    b.Property<Guid?>("CreatedByTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_tenant_id");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.Property<Guid>("ServiceCatalogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_catalog_id");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("Id", "DepartmentId")
+                        .HasName("ak_service_catalog_revisions_id_department_id");
+
+                    b.HasAlternateKey("ServiceCatalogId", "Id")
+                        .HasName("ak_service_catalog_revisions_service_catalog_id_id");
+
+                    b.HasIndex("ServiceCatalogId", "DepartmentId")
+                        .HasDatabaseName("ix_service_catalog_revisions_service_catalog_id_department_id");
+
+                    b.ToTable("service_catalog_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_catalog_revisions_schema_version", "schema_version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Services.Domain.ServiceRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("content_checksum");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_object_id");
+
+                    b.Property<Guid?>("CreatedByTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_tenant_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("ServiceId", "Id")
+                        .HasName("ak_service_revisions_service_id_id");
+
+                    b.ToTable("service_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_revisions_schema_version", "schema_version >= 1");
+
+                            t.HasCheckConstraint("ck_service_revisions_title_nonempty", "length(btrim(title)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.CompanyProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActiveDraftRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_draft_revision_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("definition");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_published");
+
+                    b.Property<string>("Mission")
+                        .HasColumnType("text")
+                        .HasColumnName("mission");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("PublishedEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_event_id");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_revision_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Story")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("story");
+
+                    b.Property<string>("Tagline")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("tagline");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("ValuesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values_json");
+
+                    b.Property<string>("Vision")
+                        .HasColumnType("text")
+                        .HasColumnName("vision");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsPublished")
+                        .IsUnique()
+                        .HasDatabaseName("ux_company_profile_single_published")
+                        .HasFilter("is_published = true");
+
+                    b.HasIndex("Id", "ActiveDraftRevisionId")
+                        .HasDatabaseName("ix_company_profile_id_active_draft_revision_id");
+
+                    b.HasIndex("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasDatabaseName("ix_company_profile_id_published_revision_id_published_event_id");
+
+                    b.ToTable("company_profile", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_company_profile_published_pointers_paired", "(published_revision_id IS NULL) = (published_event_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_company_profile_values_json_array", "values_json IS NULL OR jsonb_typeof(values_json) = 'array'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.CompanyProfilePublicationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("actor_kind");
+
+                    b.Property<Guid?>("ActorObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_object_id");
+
+                    b.Property<string>("BaselineId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<string>("BaselinePayloadSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_payload_sha256");
+
+                    b.Property<Guid>("CompanyProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_profile_id");
+
+                    b.Property<Guid>("CompanyProfileRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_profile_revision_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid?>("EntraTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entra_tenant_id");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("SystemActorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("system_actor_code");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("CompanyProfileId", "CompanyProfileRevisionId", "Id")
+                        .HasName("ak_company_profile_publication_events_root_revision_id");
+
+                    b.HasIndex("CompanyProfileId", "BaselineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_company_profile_publication_events_baseline")
+                        .HasFilter("actor_kind = 'SystemBaseline'");
+
+                    b.ToTable("company_profile_publication_events", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_company_profile_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
+
+                            t.HasCheckConstraint("ck_company_profile_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
+
+                            t.HasCheckConstraint("ck_company_profile_publication_events_sha256", "baseline_payload_sha256 IS NULL OR baseline_payload_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.CompanyProfileRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_profile_id");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("content_checksum");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_object_id");
+
+                    b.Property<Guid?>("CreatedByTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_tenant_id");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("definition");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.Property<string>("Story")
+                        .IsRequired()
+                        .HasMaxLength(16000)
+                        .HasColumnType("character varying(16000)")
+                        .HasColumnName("story");
+
+                    b.Property<string>("Tagline")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("tagline");
+
+                    b.Property<string>("Vision")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("vision");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("CompanyProfileId", "Id")
+                        .HasName("ak_company_profile_revisions_company_profile_id_id");
+
+                    b.ToTable("company_profile_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_company_profile_revisions_schema_version", "schema_version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.CompanyValueRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyProfileRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_profile_revision_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyProfileRevisionId", "DisplayOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_company_value_revisions_revision_display_order");
+
+                    b.ToTable("company_value_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_company_value_revisions_display_order", "display_order >= 0 AND display_order < 1000000");
+
+                            t.HasCheckConstraint("ck_company_value_revisions_title_nonempty", "length(btrim(title)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactCatalog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActiveDraftRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_draft_revision_id");
+
+                    b.Property<Guid>("CompanyProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_profile_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
+                    b.Property<Guid?>("PublishedEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_event_id");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_revision_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyProfileId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contact_catalogs_company_profile_id");
+
+                    b.HasIndex("Id", "ActiveDraftRevisionId")
+                        .HasDatabaseName("ix_contact_catalogs_id_active_draft_revision_id");
+
+                    b.HasIndex("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasDatabaseName("ix_contact_catalogs_id_published_revision_id_published_event_id");
+
+                    b.ToTable("contact_catalogs", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_contact_catalogs_published_pointers_paired", "(published_revision_id IS NULL) = (published_event_id IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactCatalogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ContactCatalogRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_catalog_revision_id");
+
+                    b.Property<Guid>("ContactChannelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_channel_id");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContactChannelId")
+                        .HasDatabaseName("ix_contact_catalog_entries_contact_channel_id");
+
+                    b.HasIndex("ContactCatalogRevisionId", "ContactChannelId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contact_catalog_entries_revision_channel");
+
+                    b.HasIndex("ContactCatalogRevisionId", "DisplayOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contact_catalog_entries_revision_display_order");
+
+                    b.ToTable("contact_catalog_entries", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_contact_catalog_entries_display_order", "display_order >= 0 AND display_order < 1000000");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactCatalogPublicationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("actor_kind");
+
+                    b.Property<Guid?>("ActorObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_object_id");
+
+                    b.Property<string>("BaselineId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<string>("BaselinePayloadSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_payload_sha256");
+
+                    b.Property<Guid>("ContactCatalogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_catalog_id");
+
+                    b.Property<Guid>("ContactCatalogRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_catalog_revision_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid?>("EntraTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entra_tenant_id");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("SystemActorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("system_actor_code");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("ContactCatalogId", "ContactCatalogRevisionId", "Id")
+                        .HasName("ak_contact_catalog_publication_events_root_revision_id");
+
+                    b.HasIndex("ContactCatalogId", "BaselineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contact_catalog_publication_events_baseline")
+                        .HasFilter("actor_kind = 'SystemBaseline'");
+
+                    b.ToTable("contact_catalog_publication_events", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_contact_catalog_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
+
+                            t.HasCheckConstraint("ck_contact_catalog_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
+
+                            t.HasCheckConstraint("ck_contact_catalog_publication_events_sha256", "baseline_payload_sha256 IS NULL OR baseline_payload_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactCatalogRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ContactCatalogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_catalog_id");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("content_checksum");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_object_id");
+
+                    b.Property<Guid?>("CreatedByTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_tenant_id");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("ContactCatalogId", "Id")
+                        .HasName("ak_contact_catalog_revisions_contact_catalog_id_id");
+
+                    b.ToTable("contact_catalog_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_contact_catalog_revisions_schema_version", "schema_version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactChannel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActiveDraftRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_draft_revision_id");
+
+                    b.Property<string>("CanonicalChannelKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("canonical_channel_key");
+
+                    b.Property<string>("ChannelType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("channel_type");
+
+                    b.Property<Guid>("CompanyProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_profile_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_published");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("label");
+
+                    b.Property<Guid?>("PublishedEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_event_id");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_revision_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("url");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CanonicalChannelKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contact_channels_canonical_channel_key");
+
+                    b.HasIndex("Id", "ActiveDraftRevisionId")
+                        .HasDatabaseName("ix_contact_channels_id_active_draft_revision_id");
+
+                    b.HasIndex("CompanyProfileId", "IsPublished", "DisplayOrder")
+                        .HasDatabaseName("ix_contact_channels_profile_public_order");
+
+                    b.HasIndex("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasDatabaseName("ix_contact_channels_id_published_revision_id_published_event_id");
+
+                    b.ToTable("contact_channels", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_contact_channels_channel_type", "channel_type IN ('email', 'phone', 'social', 'address')");
+
+                            t.HasCheckConstraint("ck_contact_channels_display_order_nonnegative", "display_order >= 0");
+
+                            t.HasCheckConstraint("ck_contact_channels_published_pointers_paired", "(published_revision_id IS NULL) = (published_event_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_contact_channels_url_scheme", "url IS NULL OR (channel_type = 'email' AND url ~ '^mailto:[^[:space:][:cntrl:]]+$') OR (channel_type = 'phone' AND url ~ '^tel:[^[:space:][:cntrl:]]+$') OR (channel_type IN ('social', 'address') AND url ~ '^https://[^/?#[:space:][:cntrl:]]+([/?#][^[:space:][:cntrl:]]*)?$')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactChannelPublicationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("actor_kind");
+
+                    b.Property<Guid?>("ActorObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_object_id");
+
+                    b.Property<string>("BaselineId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<string>("BaselinePayloadSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_payload_sha256");
+
+                    b.Property<Guid>("ContactChannelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_channel_id");
+
+                    b.Property<Guid>("ContactChannelRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_channel_revision_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid?>("EntraTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entra_tenant_id");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("SystemActorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("system_actor_code");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("ContactChannelId", "ContactChannelRevisionId", "Id")
+                        .HasName("ak_contact_channel_publication_events_root_revision_id");
+
+                    b.HasIndex("ContactChannelId", "BaselineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contact_channel_publication_events_baseline")
+                        .HasFilter("actor_kind = 'SystemBaseline'");
+
+                    b.ToTable("contact_channel_publication_events", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_contact_channel_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
+
+                            t.HasCheckConstraint("ck_contact_channel_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
+
+                            t.HasCheckConstraint("ck_contact_channel_publication_events_sha256", "baseline_payload_sha256 IS NULL OR baseline_payload_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactChannelRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ChannelType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("channel_type");
+
+                    b.Property<Guid>("ContactChannelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_channel_id");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("content_checksum");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_object_id");
+
+                    b.Property<Guid?>("CreatedByTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_tenant_id");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("label");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("url");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("ContactChannelId", "Id")
+                        .HasName("ak_contact_channel_revisions_contact_channel_id_id");
+
+                    b.ToTable("contact_channel_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_contact_channel_revisions_channel_type", "channel_type IN ('email', 'phone', 'social', 'address')");
+
+                            t.HasCheckConstraint("ck_contact_channel_revisions_schema_version", "schema_version >= 1");
+
+                            t.HasCheckConstraint("ck_contact_channel_revisions_url_scheme", "url IS NULL OR (channel_type = 'email' AND url ~ '^mailto:[^[:space:][:cntrl:]]+$') OR (channel_type = 'phone' AND url ~ '^tel:[^[:space:][:cntrl:]]+$') OR (channel_type IN ('social', 'address') AND url ~ '^https://[^/?#[:space:][:cntrl:]]+([/?#][^[:space:][:cntrl:]]*)?$')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactPageContent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActiveDraftRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_draft_revision_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
+                    b.Property<Guid?>("PublishedEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_event_id");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_revision_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<short>("SingletonKey")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("singleton_key");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SingletonKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contact_page_content_singleton_key");
+
+                    b.HasIndex("Id", "ActiveDraftRevisionId")
+                        .HasDatabaseName("ix_contact_page_content_id_active_draft_revision_id");
+
+                    b.HasIndex("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasDatabaseName("ix_contact_page_content_id_published_revision_id_published_event_id");
+
+                    b.ToTable("contact_page_content", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_contact_page_content_published_pointers_paired", "(published_revision_id IS NULL) = (published_event_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_contact_page_content_singleton_key", "singleton_key = 1");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactPageContentRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ContactPageContentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_page_content_id");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("content_checksum");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_object_id");
+
+                    b.Property<Guid?>("CreatedByTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_tenant_id");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("ContactPageContentId", "Id")
+                        .HasName("ak_contact_page_content_revisions_contact_page_content_id_id");
+
+                    b.ToTable("contact_page_content_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_contact_page_content_revisions_schema_version", "schema_version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactPagePublicationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("actor_kind");
+
+                    b.Property<Guid?>("ActorObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_object_id");
+
+                    b.Property<string>("BaselineId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<string>("BaselinePayloadSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_payload_sha256");
+
+                    b.Property<Guid>("ContactPageContentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_page_content_id");
+
+                    b.Property<Guid>("ContactPageContentRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_page_content_revision_id");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid?>("EntraTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entra_tenant_id");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("SystemActorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("system_actor_code");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("ContactPageContentId", "ContactPageContentRevisionId", "Id")
+                        .HasName("ak_contact_page_publication_events_root_revision_id");
+
+                    b.HasIndex("ContactPageContentId", "BaselineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contact_page_publication_events_baseline")
+                        .HasFilter("actor_kind = 'SystemBaseline'");
+
+                    b.ToTable("contact_page_publication_events", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_contact_page_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
+
+                            t.HasCheckConstraint("ck_contact_page_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
+
+                            t.HasCheckConstraint("ck_contact_page_publication_events_sha256", "baseline_payload_sha256 IS NULL OR baseline_payload_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactPageSectionRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Badge")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("badge");
+
+                    b.Property<string>("BookingDescription")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("booking_description");
+
+                    b.Property<string>("BookingTitle")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("booking_title");
+
+                    b.Property<Guid>("ContactPageContentRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_page_content_revision_id");
+
+                    b.Property<string>("CtaLabel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("cta_label");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<string>("SectionKind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("section_kind");
+
+                    b.Property<string>("Subtitle")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("subtitle");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContactPageContentRevisionId", "DisplayOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contact_page_section_revisions_revision_display_order");
+
+                    b.HasIndex("ContactPageContentRevisionId", "SectionKind")
+                        .IsUnique()
+                        .HasDatabaseName("ux_contact_page_section_revisions_revision_section_kind");
+
+                    b.ToTable("contact_page_section_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_contact_page_section_revisions_display_order", "display_order >= 0 AND display_order < 1000000");
+
+                            t.HasCheckConstraint("ck_contact_page_section_revisions_section_kind", "section_kind IN ('Hero', 'ServicePath', 'CareerPath', 'GeneralMeeting')");
+
+                            t.HasCheckConstraint("ck_contact_page_section_revisions_title_nonempty", "length(btrim(title)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContentAuthorizationAuditEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ActorObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_object_id");
+
+                    b.Property<Guid>("ActorTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_tenant_id");
+
+                    b.Property<Guid?>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("DetailChecksum")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("detail_checksum");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("result");
+
+                    b.Property<Guid?>("RevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision_id");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.Property<string>("SubjectKind")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("subject_kind");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("content_authorization_audit_events", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_content_authorization_audit_events_result", "result IN ('Succeeded', 'Rejected', 'Failed')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContentBaselineApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AppliedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at");
+
+                    b.Property<string>("BaselineId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("content_checksum");
+
+                    b.Property<Guid>("MigrationCorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("migration_correlation_id");
+
+                    b.Property<string>("SystemActorCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("system_actor_code");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BaselineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_content_baseline_applications_baseline_id");
+
+                    b.ToTable("content_baseline_applications", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_content_baseline_applications_content_checksum", "content_checksum ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_content_baseline_applications_system_actor_code", "system_actor_code = 'wp14-baseline-migration'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActiveDraftRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_draft_revision_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
+                    b.Property<Guid?>("PublishedEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_event_id");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_revision_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<short>("SingletonKey")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("singleton_key");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SingletonKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_department_catalogs_singleton_key");
+
+                    b.HasIndex("Id", "ActiveDraftRevisionId")
+                        .HasDatabaseName("ix_department_catalogs_id_active_draft_revision_id");
+
+                    b.HasIndex("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasDatabaseName("ix_department_catalogs_id_published_revision_id_published_event_id");
+
+                    b.ToTable("department_catalogs", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_department_catalogs_published_pointers_paired", "(published_revision_id IS NULL) = (published_event_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_department_catalogs_singleton_key", "singleton_key = 1");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DepartmentCatalogRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_catalog_revision_id");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentId")
+                        .HasDatabaseName("ix_department_catalog_entries_department_id");
+
+                    b.HasIndex("DepartmentCatalogRevisionId", "DepartmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_department_catalog_entries_revision_department");
+
+                    b.HasIndex("DepartmentCatalogRevisionId", "DisplayOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_department_catalog_entries_revision_display_order");
+
+                    b.ToTable("department_catalog_entries", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_department_catalog_entries_display_order", "display_order >= 0 AND display_order < 1000000");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalogPublicationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("actor_kind");
+
+                    b.Property<Guid?>("ActorObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_object_id");
+
+                    b.Property<string>("BaselineId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<string>("BaselinePayloadSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_payload_sha256");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid>("DepartmentCatalogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_catalog_id");
+
+                    b.Property<Guid>("DepartmentCatalogRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_catalog_revision_id");
+
+                    b.Property<Guid?>("EntraTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entra_tenant_id");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("SystemActorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("system_actor_code");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("DepartmentCatalogId", "DepartmentCatalogRevisionId", "Id")
+                        .HasName("ak_department_catalog_publication_events_root_revision_id");
+
+                    b.HasIndex("DepartmentCatalogId", "BaselineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_department_catalog_publication_events_baseline")
+                        .HasFilter("actor_kind = 'SystemBaseline'");
+
+                    b.ToTable("department_catalog_publication_events", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_department_catalog_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
+
+                            t.HasCheckConstraint("ck_department_catalog_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
+
+                            t.HasCheckConstraint("ck_department_catalog_publication_events_sha256", "baseline_payload_sha256 IS NULL OR baseline_payload_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalogRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("content_checksum");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_object_id");
+
+                    b.Property<Guid?>("CreatedByTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_tenant_id");
+
+                    b.Property<Guid>("DepartmentCatalogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_catalog_id");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("DepartmentCatalogId", "Id")
+                        .HasName("ak_department_catalog_revisions_department_catalog_id_id");
+
+                    b.ToTable("department_catalog_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_department_catalog_revisions_schema_version", "schema_version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentFeatureRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DepartmentRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_revision_id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentRevisionId", "DisplayOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_department_feature_revisions_revision_display_order");
+
+                    b.ToTable("department_feature_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_department_feature_revisions_description_nonempty", "description IS NULL OR description ~ '[^[:space:]]'");
+
+                            t.HasCheckConstraint("ck_department_feature_revisions_display_order", "display_order >= 0 AND display_order < 1000000");
+
+                            t.HasCheckConstraint("ck_department_feature_revisions_title_nonempty", "length(btrim(title)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentPageContent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActiveDraftRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_draft_revision_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_published");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationDepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_department_id");
+
+                    b.Property<string>("PublicRouteKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("public_route_key");
+
+                    b.Property<Guid?>("PublishedEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_event_id");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_revision_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("summary");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationDepartmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_website_departments_organization_department_id");
+
+                    b.HasIndex("PublicRouteKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_website_departments_public_route_key");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_website_departments_slug");
+
+                    b.HasIndex("Id", "ActiveDraftRevisionId")
+                        .HasDatabaseName("ix_website_departments_id_active_draft_revision_id");
+
+                    b.HasIndex("IsPublished", "DisplayOrder")
+                        .HasDatabaseName("ix_website_departments_is_published_display_order");
+
+                    b.HasIndex("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasDatabaseName("ix_website_departments_id_published_revision_id_published_event_id");
+
+                    b.ToTable("website_departments", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_website_departments_display_order_nonnegative", "display_order >= 0");
+
+                            t.HasCheckConstraint("ck_website_departments_public_route_key", "public_route_key IN ('it', 'marketing', 'event-planning')");
+
+                            t.HasCheckConstraint("ck_website_departments_published_pointers_paired", "(published_revision_id IS NULL) = (published_event_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_website_departments_slug_kebab", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentPublicationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("actor_kind");
+
+                    b.Property<Guid?>("ActorObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_object_id");
+
+                    b.Property<string>("BaselineId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<string>("BaselinePayloadSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_payload_sha256");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<Guid>("DepartmentRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_revision_id");
+
+                    b.Property<Guid?>("EntraTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entra_tenant_id");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("SystemActorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("system_actor_code");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("DepartmentId", "DepartmentRevisionId", "Id")
+                        .HasName("ak_department_publication_events_root_revision_id");
+
+                    b.HasIndex("DepartmentId", "BaselineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_department_publication_events_baseline")
+                        .HasFilter("actor_kind = 'SystemBaseline'");
+
+                    b.ToTable("department_publication_events", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_department_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
+
+                            t.HasCheckConstraint("ck_department_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
+
+                            t.HasCheckConstraint("ck_department_publication_events_sha256", "baseline_payload_sha256 IS NULL OR baseline_payload_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("content_checksum");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_object_id");
+
+                    b.Property<Guid?>("CreatedByTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_tenant_id");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(16000)
+                        .HasColumnType("character varying(16000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("LeadershipParagraph")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("leadership_paragraph");
+
+                    b.Property<string>("ListingBody")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("listing_body");
+
+                    b.Property<string>("ListingTitle")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("listing_title");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.Property<string>("ShortDescription")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("short_description");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Tagline")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("tagline");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("DepartmentId", "Id")
+                        .HasName("ak_department_revisions_department_id_id");
+
+                    b.ToTable("department_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_department_revisions_schema_version", "schema_version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.HomeContentBlockRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BlockKind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("block_kind");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<Guid>("HomePageContentRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("home_page_content_revision_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HomePageContentRevisionId", "BlockKind")
+                        .IsUnique()
+                        .HasDatabaseName("ux_home_content_block_revisions_revision_block_kind");
+
+                    b.HasIndex("HomePageContentRevisionId", "DisplayOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_home_content_block_revisions_revision_display_order");
+
+                    b.ToTable("home_content_block_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_home_content_block_revisions_block_kind", "block_kind IN ('Mission', 'Ecosystem', 'GivingBack', 'CallToAction')");
+
+                            t.HasCheckConstraint("ck_home_content_block_revisions_display_order", "display_order >= 0 AND display_order < 1000000");
+
+                            t.HasCheckConstraint("ck_home_content_block_revisions_title_nonempty", "length(btrim(title)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.HomePageContent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActiveDraftRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_draft_revision_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
+                    b.Property<Guid?>("PublishedEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_event_id");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_revision_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<short>("SingletonKey")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("singleton_key");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SingletonKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_home_page_content_singleton_key");
+
+                    b.HasIndex("Id", "ActiveDraftRevisionId")
+                        .HasDatabaseName("ix_home_page_content_id_active_draft_revision_id");
+
+                    b.HasIndex("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasDatabaseName("ix_home_page_content_id_published_revision_id_published_event_id");
+
+                    b.ToTable("home_page_content", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_home_page_content_published_pointers_paired", "(published_revision_id IS NULL) = (published_event_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_home_page_content_singleton_key", "singleton_key = 1");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.HomePageContentRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("content_checksum");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_object_id");
+
+                    b.Property<Guid?>("CreatedByTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_tenant_id");
+
+                    b.Property<string>("HeroBody")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("hero_body");
+
+                    b.Property<string>("HeroHeadline")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("hero_headline");
+
+                    b.Property<Guid>("HomePageContentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("home_page_content_id");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("HomePageContentId", "Id")
+                        .HasName("ak_home_page_content_revisions_home_page_content_id_id");
+
+                    b.ToTable("home_page_content_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_home_page_content_revisions_schema_version", "schema_version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.HomePagePublicationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("actor_kind");
+
+                    b.Property<Guid?>("ActorObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_object_id");
+
+                    b.Property<string>("BaselineId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<string>("BaselinePayloadSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_payload_sha256");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid?>("EntraTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entra_tenant_id");
+
+                    b.Property<Guid>("HomePageContentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("home_page_content_id");
+
+                    b.Property<Guid>("HomePageContentRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("home_page_content_revision_id");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("SystemActorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("system_actor_code");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("HomePageContentId", "HomePageContentRevisionId", "Id")
+                        .HasName("ak_home_page_publication_events_root_revision_id");
+
+                    b.HasIndex("HomePageContentId", "BaselineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_home_page_publication_events_baseline")
+                        .HasFilter("actor_kind = 'SystemBaseline'");
+
+                    b.ToTable("home_page_publication_events", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_home_page_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
+
+                            t.HasCheckConstraint("ck_home_page_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
+
+                            t.HasCheckConstraint("ck_home_page_publication_events_sha256", "baseline_payload_sha256 IS NULL OR baseline_payload_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.LegalDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActiveDraftRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_draft_revision_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_published");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("PublishedEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_event_id");
+
+                    b.Property<Guid?>("PublishedRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_revision_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ux_legal_documents_kind");
+
+                    b.HasIndex("Id", "ActiveDraftRevisionId")
+                        .HasDatabaseName("ix_legal_documents_id_active_draft_revision_id");
+
+                    b.HasIndex("Id", "PublishedRevisionId")
+                        .HasDatabaseName("ix_legal_documents_id_published_revision_id");
+
+                    b.ToTable("legal_documents", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_legal_documents_kind", "kind IN ('Privacy', 'TermsAndConditions', 'PoliciesAndTerms')");
+
+                            t.HasCheckConstraint("ck_legal_documents_published_pointers_paired", "(published_revision_id IS NULL) = (published_event_id IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.LegalDocumentParagraphRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<Guid>("LegalDocumentSectionRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("legal_document_section_revision_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LegalDocumentSectionRevisionId", "DisplayOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_legal_document_paragraph_revisions_section_display_order");
+
+                    b.ToTable("legal_document_paragraph_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_legal_document_paragraph_revisions_text_nonempty", "length(btrim(text)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.LegalDocumentRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("content_checksum");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_object_id");
+
+                    b.Property<Guid?>("CreatedByTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_tenant_id");
+
+                    b.Property<string>("Eyebrow")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("eyebrow");
+
+                    b.Property<string>("Introduction")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("introduction");
+
+                    b.Property<string>("LastUpdatedLabel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("last_updated_label");
+
+                    b.Property<Guid>("LegalDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("legal_document_id");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("schema_version");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("LegalDocumentId", "Id")
+                        .HasName("ak_legal_document_revisions_legal_document_id_id");
+
+                    b.ToTable("legal_document_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_legal_document_revisions_schema_version", "schema_version >= 1");
+
+                            t.HasCheckConstraint("ck_legal_document_revisions_title_nonempty", "length(btrim(title)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.LegalDocumentSectionRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<Guid>("LegalDocumentRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("legal_document_revision_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LegalDocumentRevisionId", "DisplayOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_legal_document_section_revisions_revision_display_order");
+
+                    b.ToTable("legal_document_section_revisions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_legal_document_section_revisions_display_order", "display_order >= 0 AND display_order < 1000000");
+
+                            t.HasCheckConstraint("ck_legal_document_section_revisions_title_nonempty", "length(btrim(title)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.PortfolioItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly?>("CompletedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("completed_on");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("details");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<string>("ExternalUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("external_url");
+
+                    b.Property<bool>("IsFeatured")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_featured");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_published");
+
+                    b.Property<Guid>("OrganizationDepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationDepartmentId", "IsPublished", "DisplayOrder")
+                        .HasDatabaseName("ix_portfolio_items_department_id_is_published_display_order");
+
+                    b.ToTable("portfolio_items", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_portfolio_items_display_order_nonnegative", "display_order >= 0");
+
+                            t.HasCheckConstraint("ck_portfolio_items_external_url_https", "external_url IS NULL OR external_url ~ '^https://[^/?#[:space:][:cntrl:]]+([/?#][^[:space:][:cntrl:]]*)?$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.PortfolioMedia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AltText")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("alt_text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("media_type");
+
+                    b.Property<Guid>("PortfolioItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("portfolio_item_id");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("storage_key");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioItemId", "DisplayOrder")
+                        .HasDatabaseName("ix_portfolio_media_item_id_display_order");
+
+                    b.ToTable("portfolio_media", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_portfolio_media_display_order_nonnegative", "display_order >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ServiceCatalogPublicationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("actor_kind");
+
+                    b.Property<Guid?>("ActorObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_object_id");
+
+                    b.Property<string>("BaselineId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<string>("BaselinePayloadSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_payload_sha256");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid?>("EntraTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entra_tenant_id");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<Guid>("ServiceCatalogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_catalog_id");
+
+                    b.Property<Guid>("ServiceCatalogRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_catalog_revision_id");
+
+                    b.Property<string>("SystemActorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("system_actor_code");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("ServiceCatalogId", "ServiceCatalogRevisionId", "Id")
+                        .HasName("ak_service_catalog_publication_events_root_revision_id");
+
+                    b.HasIndex("ServiceCatalogId", "BaselineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_service_catalog_publication_events_baseline")
+                        .HasFilter("actor_kind = 'SystemBaseline'");
+
+                    b.ToTable("service_catalog_publication_events", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_catalog_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
+
+                            t.HasCheckConstraint("ck_service_catalog_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
+
+                            t.HasCheckConstraint("ck_service_catalog_publication_events_sha256", "baseline_payload_sha256 IS NULL OR baseline_payload_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ServicePublicationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("actor_kind");
+
+                    b.Property<Guid?>("ActorObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_object_id");
+
+                    b.Property<string>("BaselineId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_id");
+
+                    b.Property<string>("BaselinePayloadSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("baseline_payload_sha256");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid?>("EntraTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entra_tenant_id");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_id");
+
+                    b.Property<Guid>("ServiceRevisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_revision_id");
+
+                    b.Property<string>("SystemActorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("system_actor_code");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("ServiceId", "ServiceRevisionId", "Id")
+                        .HasName("ak_service_publication_events_root_revision_id");
+
+                    b.HasIndex("ServiceId", "BaselineId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_service_publication_events_baseline")
+                        .HasFilter("actor_kind = 'SystemBaseline'");
+
+                    b.ToTable("service_publication_events", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_publication_events_actor", "(\n  (\n    actor_kind = 'Human'\n    AND entra_tenant_id IS NOT NULL\n    AND actor_object_id IS NOT NULL\n    AND system_actor_code IS NULL\n    AND baseline_id IS NULL\n    AND baseline_payload_sha256 IS NULL\n    AND correlation_id IS NOT NULL\n  )\n  OR\n  (\n    actor_kind = 'SystemBaseline'\n    AND entra_tenant_id IS NULL\n    AND actor_object_id IS NULL\n    AND system_actor_code = 'wp14-baseline-migration'\n    AND baseline_id IS NOT NULL\n    AND baseline_payload_sha256 IS NOT NULL\n    AND baseline_payload_sha256 ~ '^[0-9a-f]{64}$'\n    AND correlation_id IS NOT NULL\n  )\n)");
+
+                            t.HasCheckConstraint("ck_service_publication_events_actor_kind", "actor_kind IN ('Human', 'SystemBaseline')");
+
+                            t.HasCheckConstraint("ck_service_publication_events_sha256", "baseline_payload_sha256 IS NULL OR baseline_payload_sha256 ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.CareerApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ApplicantName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("applicant_name");
+
+                    b.Property<string>("BusinessStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("business_status");
+
+                    b.Property<string>("CoverNote")
+                        .HasColumnType("text")
+                        .HasColumnName("cover_note");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid>("OpportunityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opportunity_id");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("phone");
+
+                    b.Property<DateTimeOffset>("PrivacyConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("privacy_consent_at");
+
+                    b.Property<string>("PrivacyPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("privacy_policy_version");
+
+                    b.Property<string>("ReferenceCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reference_code");
+
+                    b.Property<string>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("request_fingerprint")
+                        .IsFixedLength();
+
+                    b.Property<string>("SecurityStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("security_status");
+
+                    b.Property<long>("WorkflowVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("workflow_version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_career_applications_idempotency_key");
+
+                    b.HasIndex("OpportunityId")
+                        .HasDatabaseName("ix_career_applications_opportunity_id");
+
+                    b.HasIndex("ReferenceCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_career_applications_reference_code");
+
+                    b.HasIndex("BusinessStatus", "CreatedAt")
+                        .HasDatabaseName("ix_career_applications_business_status_created_at");
+
+                    b.ToTable("career_applications", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_career_applications_business_status", "business_status IS NULL OR business_status IN ('Submitted', 'UnderReview', 'Shortlisted', 'Accepted', 'Rejected')");
+
+                            t.HasCheckConstraint("ck_career_applications_reference_code", "reference_code ~ '^ASQ-[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$'");
+
+                            t.HasCheckConstraint("ck_career_applications_security_business_coupling", "(security_status = 'Clean' AND business_status IS NOT NULL) OR (security_status <> 'Clean' AND business_status IS NULL)");
+
+                            t.HasCheckConstraint("ck_career_applications_security_status", "security_status IN ('PendingScan', 'Clean', 'SecurityRejected', 'ScanFailed')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.CareerApplicationStatusHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CareerApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("career_application_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("NewBusinessStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("new_business_status");
+
+                    b.Property<string>("PreviousBusinessStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("previous_business_status");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReviewerDisplaySnapshot")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reviewer_display_snapshot");
+
+                    b.Property<string>("ReviewerSubject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reviewer_subject");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CareerApplicationId")
+                        .HasDatabaseName("ix_career_application_status_history_career_application_id");
+
+                    b.ToTable("career_application_status_history", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_career_application_status_history_new_business_status", "new_business_status IN ('Submitted', 'UnderReview', 'Shortlisted', 'Accepted', 'Rejected')");
+
+                            t.HasCheckConstraint("ck_career_application_status_history_previous_business_status", "previous_business_status IS NULL OR previous_business_status IN ('Submitted', 'UnderReview', 'Shortlisted', 'Accepted', 'Rejected')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.CvFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<string>("Checksum")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("checksum")
+                        .IsFixedLength();
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("OriginalFilename")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_filename");
+
+                    b.Property<string>("ScanStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("scan_status");
+
+                    b.Property<DateTimeOffset?>("ScannedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scanned_at");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("storage_key");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cv_files_application_id");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cv_files_storage_key");
+
+                    b.ToTable("cv_files", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_cv_files_scan_status", "scan_status IN ('Pending', 'Clean', 'Malicious', 'Failed')");
+
+                            t.HasCheckConstraint("ck_cv_files_size_bytes", "size_bytes > 0 AND size_bytes <= 10000000");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.MeetingBooking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BusinessStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("business_status");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("MeetingType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("meeting_type");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<DateTimeOffset>("PrivacyConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("privacy_consent_at");
+
+                    b.Property<string>("PrivacyPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("privacy_policy_version");
+
+                    b.Property<string>("ReferenceCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reference_code");
+
+                    b.Property<string>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("request_fingerprint")
+                        .IsFixedLength();
+
+                    b.Property<string>("RequesterName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("requester_name");
+
+                    b.Property<DateOnly>("ScheduledDate")
+                        .HasColumnType("date")
+                        .HasColumnName("scheduled_date");
+
+                    b.Property<string>("SecurityStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("security_status");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("topic");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_meeting_bookings_idempotency_key");
+
+                    b.HasIndex("ReferenceCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_meeting_bookings_reference_code");
+
+                    b.HasIndex("BusinessStatus", "CreatedAt")
+                        .HasDatabaseName("ix_meeting_bookings_business_status_created_at");
+
+                    b.ToTable("meeting_bookings", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_meeting_bookings_business_status", "business_status IS NULL OR business_status IN ('Submitted', 'Confirmed', 'Rescheduled', 'Cancelled', 'Completed')");
+
+                            t.HasCheckConstraint("ck_meeting_bookings_duration_minutes", "duration_minutes IN (30, 60)");
+
+                            t.HasCheckConstraint("ck_meeting_bookings_meeting_type", "meeting_type IN ('general', 'project', 'partnership')");
+
+                            t.HasCheckConstraint("ck_meeting_bookings_reference_code", "reference_code ~ '^ASQ-[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$'");
+
+                            t.HasCheckConstraint("ck_meeting_bookings_security_business_coupling", "(security_status = 'Clean' AND business_status IS NOT NULL) OR (security_status <> 'Clean' AND business_status IS NULL)");
+
+                            t.HasCheckConstraint("ck_meeting_bookings_security_status", "security_status IN ('PendingScan', 'Clean', 'SecurityRejected', 'ScanFailed')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.MeetingBookingStatusHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<Guid>("MeetingBookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("meeting_booking_id");
+
+                    b.Property<string>("NewBusinessStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("new_business_status");
+
+                    b.Property<string>("PreviousBusinessStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("previous_business_status");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReviewerDisplaySnapshot")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reviewer_display_snapshot");
+
+                    b.Property<string>("ReviewerSubject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reviewer_subject");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MeetingBookingId")
+                        .HasDatabaseName("ix_meeting_booking_status_history_meeting_booking_id");
+
+                    b.ToTable("meeting_booking_status_history", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_meeting_booking_status_history_new_business_status", "new_business_status IN ('Submitted', 'Confirmed', 'Rescheduled', 'Cancelled', 'Completed')");
+
+                            t.HasCheckConstraint("ck_meeting_booking_status_history_previous_business_status", "previous_business_status IS NULL OR previous_business_status IN ('Submitted', 'Confirmed', 'Rescheduled', 'Cancelled', 'Completed')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.NotificationOutbox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AggregateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aggregate_id");
+
+                    b.Property<string>("AggregateType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("aggregate_type");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<string>("NotificationType")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("notification_type");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload_json");
+
+                    b.Property<string>("Recipient")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("recipient");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_notification_outbox_status_next_attempt_at");
+
+                    b.ToTable("notification_outbox", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_notification_outbox_aggregate_type", "aggregate_type IN ('CareerApplication', 'ServiceRequest', 'MeetingBooking')");
+
+                            t.HasCheckConstraint("ck_notification_outbox_attempt_count_nonnegative", "attempt_count >= 0");
+
+                            t.HasCheckConstraint("ck_notification_outbox_status", "status IN ('Pending', 'Processing', 'Sent', 'Failed', 'DeadLetter')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.ServiceRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BudgetRange")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("budget_range");
+
+                    b.Property<string>("BusinessStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("business_status");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<string>("DetailedDescription")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("detailed_description");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Organization")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("organization");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("PreferredTimeline")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("preferred_timeline");
+
+                    b.Property<DateTimeOffset>("PrivacyConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("privacy_consent_at");
+
+                    b.Property<string>("PrivacyPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("privacy_policy_version");
+
+                    b.Property<string>("ReferenceCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reference_code");
+
+                    b.Property<string>("RequestFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("request_fingerprint")
+                        .IsFixedLength();
+
+                    b.Property<string>("RequestTitle")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("request_title");
+
+                    b.Property<string>("RequesterName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("requester_name");
+
+                    b.Property<string>("SecurityStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("security_status");
+
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_id");
+
+                    b.Property<long>("WorkflowVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("workflow_version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentId")
+                        .HasDatabaseName("ix_service_requests_department_id");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_service_requests_idempotency_key");
+
+                    b.HasIndex("ReferenceCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_service_requests_reference_code");
+
+                    b.HasIndex("BusinessStatus", "CreatedAt")
+                        .HasDatabaseName("ix_service_requests_business_status_created_at");
+
+                    b.HasIndex("ServiceId", "DepartmentId")
+                        .HasDatabaseName("ix_service_requests_service_id_department_id");
+
+                    b.ToTable("service_requests", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_requests_business_status", "business_status IS NULL OR business_status IN ('Submitted', 'Assigned', 'InReview', 'NeedsInformation', 'Accepted', 'Rejected', 'Closed')");
+
+                            t.HasCheckConstraint("ck_service_requests_reference_code", "reference_code ~ '^ASQ-[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$'");
+
+                            t.HasCheckConstraint("ck_service_requests_security_business_coupling", "(security_status = 'Clean' AND business_status IS NOT NULL) OR (security_status <> 'Clean' AND business_status IS NULL)");
+
+                            t.HasCheckConstraint("ck_service_requests_security_status", "security_status IN ('PendingScan', 'Clean', 'SecurityRejected', 'ScanFailed')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.ServiceRequestAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Checksum")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("checksum")
+                        .IsFixedLength();
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("OriginalFilename")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_filename");
+
+                    b.Property<string>("ScanStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("scan_status");
+
+                    b.Property<DateTimeOffset?>("ScannedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scanned_at");
+
+                    b.Property<Guid>("ServiceRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_request_id");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("storage_key");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceRequestId")
+                        .HasDatabaseName("ix_service_request_attachments_service_request_id");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_service_request_attachments_storage_key");
+
+                    b.ToTable("service_request_attachments", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_request_attachments_scan_status", "scan_status IN ('Pending', 'Clean', 'Malicious', 'Failed')");
+
+                            t.HasCheckConstraint("ck_service_request_attachments_size_bytes", "size_bytes > 0 AND size_bytes <= 20000000");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.ServiceRequestStatusHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("NewBusinessStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("new_business_status");
+
+                    b.Property<string>("PreviousBusinessStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("previous_business_status");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReviewerDisplaySnapshot")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reviewer_display_snapshot");
+
+                    b.Property<string>("ReviewerSubject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reviewer_subject");
+
+                    b.Property<Guid>("ServiceRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_request_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceRequestId")
+                        .HasDatabaseName("ix_service_request_status_history_service_request_id");
+
+                    b.ToTable("service_request_status_history", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_request_status_history_new_business_status", "new_business_status IN ('Submitted', 'Assigned', 'InReview', 'NeedsInformation', 'Accepted', 'Rejected', 'Closed')");
+
+                            t.HasCheckConstraint("ck_service_request_status_history_previous_business_status", "previous_business_status IS NULL OR previous_business_status IN ('Submitted', 'Assigned', 'InReview', 'NeedsInformation', 'Accepted', 'Rejected', 'Closed')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Careers.Domain.CareerOpportunity", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Careers.Domain.OpportunitySkill", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Careers.Domain.CareerOpportunity", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Activation.EmployeeActivation", b =>
                 {
                     b.HasOne("A.Square.InternalSystem.Identity.Domain.Employees.Employee", null)
@@ -1947,6 +5609,691 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_organizational_group_memberships_group");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Services.Domain.Service", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("A.Square.InternalSystem.Services.Domain.ServiceRevision", "ActiveDraftRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "ActiveDraftRevisionId")
+                        .HasPrincipalKey("ServiceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_services_active_draft_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Services.Domain.ServiceRevision", "PublishedRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId")
+                        .HasPrincipalKey("ServiceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_services_published_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ServicePublicationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasPrincipalKey("ServiceId", "ServiceRevisionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_services_published_event");
+
+                    b.Navigation("ActiveDraftRevision");
+
+                    b.Navigation("PublishedRevision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Services.Domain.ServiceCatalog", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("A.Square.InternalSystem.Services.Domain.ServiceCatalogRevision", "ActiveDraftRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "ActiveDraftRevisionId")
+                        .HasPrincipalKey("ServiceCatalogId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_service_catalogs_active_draft_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Services.Domain.ServiceCatalogRevision", "PublishedRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId")
+                        .HasPrincipalKey("ServiceCatalogId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_service_catalogs_published_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ServiceCatalogPublicationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasPrincipalKey("ServiceCatalogId", "ServiceCatalogRevisionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_service_catalogs_published_event");
+
+                    b.Navigation("ActiveDraftRevision");
+
+                    b.Navigation("PublishedRevision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Services.Domain.ServiceCatalogEntry", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Services.Domain.ServiceCatalogRevision", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceCatalogRevisionId", "DepartmentId")
+                        .HasPrincipalKey("Id", "DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_catalog_entries_revision_department");
+
+                    b.HasOne("A.Square.InternalSystem.Services.Domain.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId", "DepartmentId")
+                        .HasPrincipalKey("Id", "DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_catalog_entries_service_department");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Services.Domain.ServiceCatalogRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Services.Domain.ServiceCatalog", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceCatalogId", "DepartmentId")
+                        .HasPrincipalKey("Id", "DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_catalog_revisions_catalog_department");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Services.Domain.ServiceRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Services.Domain.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.CompanyProfile", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.CompanyProfileRevision", "ActiveDraftRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "ActiveDraftRevisionId")
+                        .HasPrincipalKey("CompanyProfileId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_company_profile_active_draft_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.CompanyProfileRevision", "PublishedRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId")
+                        .HasPrincipalKey("CompanyProfileId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_company_profile_published_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.CompanyProfilePublicationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasPrincipalKey("CompanyProfileId", "CompanyProfileRevisionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_company_profile_published_event");
+
+                    b.Navigation("ActiveDraftRevision");
+
+                    b.Navigation("PublishedRevision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.CompanyProfilePublicationEvent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.CompanyProfileRevision", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyProfileId", "CompanyProfileRevisionId")
+                        .HasPrincipalKey("CompanyProfileId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_company_profile_publication_events_revision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.CompanyProfileRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.CompanyProfile", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.CompanyValueRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.CompanyProfileRevision", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyProfileRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactCatalog", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.CompanyProfile", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactCatalogRevision", "ActiveDraftRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "ActiveDraftRevisionId")
+                        .HasPrincipalKey("ContactCatalogId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contact_catalogs_active_draft_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactCatalogRevision", "PublishedRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId")
+                        .HasPrincipalKey("ContactCatalogId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contact_catalogs_published_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactCatalogPublicationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasPrincipalKey("ContactCatalogId", "ContactCatalogRevisionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contact_catalogs_published_event");
+
+                    b.Navigation("ActiveDraftRevision");
+
+                    b.Navigation("PublishedRevision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactCatalogEntry", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactCatalogRevision", null)
+                        .WithMany()
+                        .HasForeignKey("ContactCatalogRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactChannel", null)
+                        .WithMany()
+                        .HasForeignKey("ContactChannelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactCatalogPublicationEvent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactCatalogRevision", null)
+                        .WithMany()
+                        .HasForeignKey("ContactCatalogId", "ContactCatalogRevisionId")
+                        .HasPrincipalKey("ContactCatalogId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contact_catalog_publication_events_revision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactCatalogRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactCatalog", null)
+                        .WithMany()
+                        .HasForeignKey("ContactCatalogId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactChannel", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.CompanyProfile", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactChannelRevision", "ActiveDraftRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "ActiveDraftRevisionId")
+                        .HasPrincipalKey("ContactChannelId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contact_channels_active_draft_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactChannelRevision", "PublishedRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId")
+                        .HasPrincipalKey("ContactChannelId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contact_channels_published_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactChannelPublicationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasPrincipalKey("ContactChannelId", "ContactChannelRevisionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contact_channels_published_event");
+
+                    b.Navigation("ActiveDraftRevision");
+
+                    b.Navigation("PublishedRevision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactChannelPublicationEvent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactChannelRevision", null)
+                        .WithMany()
+                        .HasForeignKey("ContactChannelId", "ContactChannelRevisionId")
+                        .HasPrincipalKey("ContactChannelId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contact_channel_publication_events_revision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactChannelRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactChannel", null)
+                        .WithMany()
+                        .HasForeignKey("ContactChannelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactPageContent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactPageContentRevision", "ActiveDraftRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "ActiveDraftRevisionId")
+                        .HasPrincipalKey("ContactPageContentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contact_page_content_active_draft_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactPageContentRevision", "PublishedRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId")
+                        .HasPrincipalKey("ContactPageContentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contact_page_content_published_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactPagePublicationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasPrincipalKey("ContactPageContentId", "ContactPageContentRevisionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_contact_page_content_published_event");
+
+                    b.Navigation("ActiveDraftRevision");
+
+                    b.Navigation("PublishedRevision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactPageContentRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactPageContent", null)
+                        .WithMany()
+                        .HasForeignKey("ContactPageContentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactPagePublicationEvent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactPageContentRevision", null)
+                        .WithMany()
+                        .HasForeignKey("ContactPageContentId", "ContactPageContentRevisionId")
+                        .HasPrincipalKey("ContactPageContentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_contact_page_publication_events_revision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ContactPageSectionRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.ContactPageContentRevision", null)
+                        .WithMany()
+                        .HasForeignKey("ContactPageContentRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalog", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalogRevision", "ActiveDraftRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "ActiveDraftRevisionId")
+                        .HasPrincipalKey("DepartmentCatalogId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_department_catalogs_active_draft_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalogRevision", "PublishedRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId")
+                        .HasPrincipalKey("DepartmentCatalogId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_department_catalogs_published_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalogPublicationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasPrincipalKey("DepartmentCatalogId", "DepartmentCatalogRevisionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_department_catalogs_published_event");
+
+                    b.Navigation("ActiveDraftRevision");
+
+                    b.Navigation("PublishedRevision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalogEntry", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalogRevision", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentCatalogRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentPageContent", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalogPublicationEvent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalogRevision", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentCatalogId", "DepartmentCatalogRevisionId")
+                        .HasPrincipalKey("DepartmentCatalogId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_department_catalog_publication_events_revision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalogRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentCatalog", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentCatalogId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentFeatureRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentRevision", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentPageContent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationDepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_website_departments_organization_department");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentRevision", "ActiveDraftRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "ActiveDraftRevisionId")
+                        .HasPrincipalKey("DepartmentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_website_departments_active_draft_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentRevision", "PublishedRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId")
+                        .HasPrincipalKey("DepartmentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_website_departments_published_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentPublicationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasPrincipalKey("DepartmentId", "DepartmentRevisionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_website_departments_published_event");
+
+                    b.Navigation("ActiveDraftRevision");
+
+                    b.Navigation("PublishedRevision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentPublicationEvent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentRevision", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId", "DepartmentRevisionId")
+                        .HasPrincipalKey("DepartmentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_department_publication_events_revision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.DepartmentRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.DepartmentPageContent", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.HomeContentBlockRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.HomePageContentRevision", null)
+                        .WithMany()
+                        .HasForeignKey("HomePageContentRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.HomePageContent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.HomePageContentRevision", "ActiveDraftRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "ActiveDraftRevisionId")
+                        .HasPrincipalKey("HomePageContentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_home_page_content_active_draft_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.HomePageContentRevision", "PublishedRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId")
+                        .HasPrincipalKey("HomePageContentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_home_page_content_published_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.HomePagePublicationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId", "PublishedEventId")
+                        .HasPrincipalKey("HomePageContentId", "HomePageContentRevisionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_home_page_content_published_event");
+
+                    b.Navigation("ActiveDraftRevision");
+
+                    b.Navigation("PublishedRevision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.HomePageContentRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.HomePageContent", null)
+                        .WithMany()
+                        .HasForeignKey("HomePageContentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.HomePagePublicationEvent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.HomePageContentRevision", null)
+                        .WithMany()
+                        .HasForeignKey("HomePageContentId", "HomePageContentRevisionId")
+                        .HasPrincipalKey("HomePageContentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_home_page_publication_events_revision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.LegalDocument", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.LegalDocumentRevision", "ActiveDraftRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "ActiveDraftRevisionId")
+                        .HasPrincipalKey("LegalDocumentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_legal_documents_active_draft_revision");
+
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.LegalDocumentRevision", "PublishedRevision")
+                        .WithMany()
+                        .HasForeignKey("Id", "PublishedRevisionId")
+                        .HasPrincipalKey("LegalDocumentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_legal_documents_published_revision");
+
+                    b.Navigation("ActiveDraftRevision");
+
+                    b.Navigation("PublishedRevision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.LegalDocumentParagraphRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.LegalDocumentSectionRevision", null)
+                        .WithMany()
+                        .HasForeignKey("LegalDocumentSectionRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.LegalDocumentRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.LegalDocument", null)
+                        .WithMany()
+                        .HasForeignKey("LegalDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.LegalDocumentSectionRevision", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.LegalDocumentRevision", null)
+                        .WithMany()
+                        .HasForeignKey("LegalDocumentRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.PortfolioItem", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationDepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.PortfolioMedia", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Content.Domain.PortfolioItem", null)
+                        .WithMany()
+                        .HasForeignKey("PortfolioItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ServiceCatalogPublicationEvent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Services.Domain.ServiceCatalogRevision", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceCatalogId", "ServiceCatalogRevisionId")
+                        .HasPrincipalKey("ServiceCatalogId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_catalog_publication_events_revision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Content.Domain.ServicePublicationEvent", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Services.Domain.ServiceRevision", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId", "ServiceRevisionId")
+                        .HasPrincipalKey("ServiceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_service_publication_events_revision");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.CareerApplication", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Careers.Domain.CareerOpportunity", null)
+                        .WithMany()
+                        .HasForeignKey("OpportunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.CareerApplicationStatusHistory", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Submissions.Domain.CareerApplication", null)
+                        .WithMany()
+                        .HasForeignKey("CareerApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.CvFile", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Submissions.Domain.CareerApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.MeetingBookingStatusHistory", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Submissions.Domain.MeetingBooking", null)
+                        .WithMany()
+                        .HasForeignKey("MeetingBookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.ServiceRequest", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("A.Square.InternalSystem.Services.Domain.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId", "DepartmentId")
+                        .HasPrincipalKey("Id", "DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.ServiceRequestAttachment", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Submissions.Domain.ServiceRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.ServiceRequestStatusHistory", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Submissions.Domain.ServiceRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

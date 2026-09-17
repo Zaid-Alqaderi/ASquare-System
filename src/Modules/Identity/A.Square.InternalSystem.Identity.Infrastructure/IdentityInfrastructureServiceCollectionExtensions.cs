@@ -49,6 +49,7 @@ using A.Square.InternalSystem.Identity.Infrastructure.Security;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure;
 
@@ -84,6 +85,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
 
         services.AddScoped<IdentityEmployeeSeeder>();
         services.AddScoped<IdentityWorkerSeeder>();
+        services.AddScoped<IdentityWebsiteBffMachineClientSeeder>();
         services.AddScoped<IEmployeeStore, EmployeeStore>();
         services.AddScoped<IWorkerStore, WorkerStore>();
         services.AddScoped<IEmployeeQueries, EmployeeQueries>();
@@ -167,6 +169,15 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         var configuration = services.GetService<IConfiguration>();
         var pepper = configuration?[MachineClientSecretPepper.ConfigurationKey]
             ?? Environment.GetEnvironmentVariable(MachineClientSecretPepper.ConfigurationKey);
+        if (string.IsNullOrWhiteSpace(pepper))
+        {
+            var environment = services.GetService<IHostEnvironment>();
+            if (environment?.IsDevelopment() == true)
+            {
+                pepper = MachineClientSecretPepper.DevelopmentDefault;
+            }
+        }
+
         if (string.IsNullOrWhiteSpace(pepper))
         {
             throw new InvalidOperationException(

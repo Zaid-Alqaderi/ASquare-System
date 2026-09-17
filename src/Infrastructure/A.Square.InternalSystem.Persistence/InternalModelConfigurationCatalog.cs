@@ -1,7 +1,12 @@
 using System.Collections.Immutable;
+using A.Square.InternalSystem.Careers.Persistence;
+using A.Square.InternalSystem.ContentGovernance.Persistence;
 using A.Square.InternalSystem.Identity.Persistence;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.Services.Persistence;
+using A.Square.InternalSystem.Website.Content.Persistence;
+using A.Square.InternalSystem.Website.Submissions.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Persistence;
@@ -9,7 +14,15 @@ namespace A.Square.InternalSystem.Persistence;
 public static class InternalModelConfigurationCatalog
 {
     public static ImmutableArray<IInternalModelConfigurationContributor> CreateApprovedContributors() =>
-        [new IdentityModelConfigurationContributor(), new OrganizationModelConfigurationContributor()];
+        [
+            new CareersModelConfigurationContributor(),
+            new ContentGovernanceModelConfigurationContributor(),
+            new IdentityModelConfigurationContributor(),
+            new OrganizationModelConfigurationContributor(),
+            new ServicesModelConfigurationContributor(),
+            new WebsiteContentModelConfigurationContributor(),
+            new WebsiteSubmissionsModelConfigurationContributor(),
+        ];
 
     public static void Apply(
         ModelBuilder modelBuilder,

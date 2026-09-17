@@ -33,6 +33,9 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
                     ["Resend:ApiKey"] = "functional-test-resend-api-key",
                     ["Resend:FromEmail"] = "noreply@a-square.org",
                     ["Resend:FromName"] = "A Square Tests",
+                    ["Submissions:Careers:Enabled"] = "false",
+                    ["Submissions:ServiceRequests:Enabled"] = "false",
+                    ["Submissions:MeetingBookings:Enabled"] = "false",
                 }));
         });
         using var client = unavailableFactory.CreateClient();

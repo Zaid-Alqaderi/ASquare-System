@@ -5,11 +5,16 @@ using System.Runtime.Loader;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Careers.Persistence;
+using A.Square.InternalSystem.ContentGovernance.Persistence;
 using A.Square.InternalSystem.Identity.Persistence;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.Services.Persistence;
+using A.Square.InternalSystem.Website.Content.Persistence;
+using A.Square.InternalSystem.Website.Submissions.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -69,8 +74,12 @@ public sealed partial class FoundationArchitectureTests
 
         Assert.Equal(
             [
+                "A.Square.InternalSystem.Careers.Infrastructure",
                 "A.Square.InternalSystem.Host",
                 "A.Square.InternalSystem.Identity.Infrastructure",
+                "A.Square.InternalSystem.Website.Cms.Infrastructure",
+                "A.Square.InternalSystem.Website.Content.Infrastructure",
+                "A.Square.InternalSystem.Website.Submissions.Infrastructure",
             ],
             consumers);
     }
@@ -99,7 +108,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Equal(6, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
+        Assert.Equal(9, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
     }
 
@@ -109,12 +118,17 @@ public sealed partial class FoundationArchitectureTests
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
         Assert.Collection(
             approved,
+            contributor => Assert.IsType<CareersModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ContentGovernanceModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<IdentityModelConfigurationContributor>(contributor),
-            contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor));
+            contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ServicesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteContentModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteSubmissionsModelConfigurationContributor>(contributor));
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(29, productionModel.Model.GetEntityTypes().Count());
+        Assert.Equal(82, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(

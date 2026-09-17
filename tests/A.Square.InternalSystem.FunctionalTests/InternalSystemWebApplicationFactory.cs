@@ -1,6 +1,7 @@
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Website.Content.Infrastructure.Persistence.Seeding;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -28,11 +29,35 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
 
     private readonly SemaphoreSlim _seedGate = new(1, 1);
     private bool _identitySeeded;
+    private bool _schemaMigrated;
+    private bool _websiteContentSeeded;
 
     public async ValueTask InitializeAsync() => await _container.StartAsync(TestContext.Current.CancellationToken);
 
+    public async Task EnsureSchemaMigratedAsync(CancellationToken cancellationToken)
+    {
+        await _seedGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_schemaMigrated)
+            {
+                return;
+            }
+
+            await using var scope = Services.CreateAsyncScope();
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            await database.Database.MigrateAsync(cancellationToken);
+            _schemaMigrated = true;
+        }
+        finally
+        {
+            _seedGate.Release();
+        }
+    }
+
     public async Task EnsureIdentitySeedAsync(CancellationToken cancellationToken)
     {
+        await EnsureSchemaMigratedAsync(cancellationToken);
         await _seedGate.WaitAsync(cancellationToken);
         try
         {
@@ -42,8 +67,6 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
             }
 
             await using var scope = Services.CreateAsyncScope();
-            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
-            await database.Database.MigrateAsync(cancellationToken);
             await scope.ServiceProvider.GetRequiredService<IdentityWorkerSeeder>()
                 .SeedAsync(
                     [
@@ -55,6 +78,28 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
             await scope.ServiceProvider.GetRequiredService<IdentityEmployeeSeeder>()
                 .SeedAsync(cancellationToken);
             _identitySeeded = true;
+        }
+        finally
+        {
+            _seedGate.Release();
+        }
+    }
+
+    public async Task EnsureWebsiteContentSeedAsync(CancellationToken cancellationToken)
+    {
+        await EnsureSchemaMigratedAsync(cancellationToken);
+        await _seedGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_websiteContentSeeded)
+            {
+                return;
+            }
+
+            await using var scope = Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<WebsitePublishedContentDevelopmentSeeder>()
+                .SeedAsync(cancellationToken);
+            _websiteContentSeeded = true;
         }
         finally
         {
@@ -78,6 +123,9 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
                 ["Resend:ApiKey"] = "functional-test-resend-api-key",
                 ["Resend:FromEmail"] = "noreply@a-square.org",
                 ["Resend:FromName"] = "A Square Tests",
+                ["Submissions:Careers:Enabled"] = "false",
+                ["Submissions:ServiceRequests:Enabled"] = "false",
+                ["Submissions:MeetingBookings:Enabled"] = "false",
             }));
     }
 

@@ -101,6 +101,12 @@ public sealed class InternalSystemDbContext(
         {
             foreach (var property in entity.GetProperties())
             {
+                // Respect explicit HasColumnName / ColumnAttribute mappings from module configurations.
+                if (!string.Equals(property.GetColumnName(), property.Name, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 property.SetColumnName(ToSnakeCase(property.Name));
             }
 

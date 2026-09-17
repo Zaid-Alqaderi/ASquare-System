@@ -19,7 +19,9 @@ public sealed class WorkerAuthenticationMiddleware(RequestDelegate next, IHostEn
         if (context.Request.Path.StartsWithSegments("/api/v1"))
         {
             if (IsTemporaryBrowserAuthPath(context.Request.Path)
-                || (environment.IsDevelopment() && IsDevelopmentOnboardingPath(context.Request.Path)))
+                || (environment.IsDevelopment() && IsDevelopmentOnboardingPath(context.Request.Path))
+                || (HttpMethods.IsGet(context.Request.Method) && IsPublicWebsiteGetPath(context.Request.Path))
+                || (HttpMethods.IsPost(context.Request.Method) && IsPublicWebsitePostPath(context.Request.Path)))
             {
                 await next(context);
                 return;
@@ -78,12 +80,40 @@ public sealed class WorkerAuthenticationMiddleware(RequestDelegate next, IHostEn
         var value = path.Value;
         return string.Equals(value, "/api/v1/session/establish", StringComparison.OrdinalIgnoreCase)
             || string.Equals(value, "/api/v1/session/logout", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(value, "/api/v1/me", StringComparison.OrdinalIgnoreCase);
+            || string.Equals(value, "/api/v1/me", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWithSegments("/api/v1/cms");
     }
 
     private static bool IsDevelopmentOnboardingPath(PathString path) =>
         path.StartsWithSegments("/api/v1/employees")
         || path.StartsWithSegments("/api/v1/activation");
+
+    private static bool IsPublicWebsiteGetPath(PathString path)
+    {
+        var value = path.Value;
+        if (string.IsNullOrEmpty(value))
+        {
+            return false;
+        }
+
+        return string.Equals(value, "/api/v1/site", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "/api/v1/home", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "/api/v1/contact", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "/api/v1/submission-settings", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "/api/v1/departments", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWithSegments("/api/v1/departments")
+            || string.Equals(value, "/api/v1/career-opportunities", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWithSegments("/api/v1/career-opportunities")
+            || path.StartsWithSegments("/api/v1/legal-documents")
+            || string.Equals(value, "/api/v1/meeting-bookings/availability", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsPublicWebsitePostPath(PathString path)
+    {
+        var value = path.Value;
+        return string.Equals(value, "/api/v1/meeting-bookings", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "/api/v1/service-requests", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static Task WriteForbiddenAsync(HttpContext context)
     {

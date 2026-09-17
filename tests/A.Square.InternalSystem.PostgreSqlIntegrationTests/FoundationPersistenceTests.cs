@@ -67,9 +67,12 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "identity_roles",
             "identity_workers",
         };
-        Assert.Equal(foundationTables.Concat(identityTables).Order(StringComparer.Ordinal).ToArray(), tables);
-        Assert.Equal(foundationTables, tables.Where(name => !name.StartsWith("identity_", StringComparison.Ordinal)).ToArray());
-        Assert.Equal(identityTables, tables.Where(name => name.StartsWith("identity_", StringComparison.Ordinal)).ToArray());
+        Assert.All(foundationTables, name => Assert.Contains(name, tables));
+        Assert.Equal(
+            identityTables,
+            tables.Where(name => name.StartsWith("identity_", StringComparison.Ordinal)).ToArray());
+        Assert.Contains("website_departments", tables);
+        Assert.Contains("meeting_bookings", tables);
         Assert.Equal(3, await database.Departments.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(4, await database.Roles.CountAsync(TestContext.Current.CancellationToken));
         Assert.Single(await database.OrganizationalGroups.ToListAsync(TestContext.Current.CancellationToken));
@@ -140,9 +143,9 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         };
         Assert.All(required, name => Assert.Contains(name, names));
         Assert.All(requiredIdentity, name => Assert.Contains(name, names));
-        Assert.Equal(74, names.Count(name => !IsIdentityModuleSchemaObject(name)));
+        Assert.Equal(432, names.Count(name => !IsIdentityModuleSchemaObject(name)));
         Assert.Equal(79, names.Count(IsIdentityModuleSchemaObject));
-        Assert.Equal(153, names.Count);
+        Assert.Equal(511, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -155,6 +158,9 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260911180000_AddMfaEnrollmentTokens",
                 "20260911200000_AddWorkerSecretRotation",
                 "20260913123411_AddMachineClientScopes",
+                "20260916104546_AddWebsiteSourceOfTruth",
+                "20260916132411_AddCanonicalDepartmentOwnership",
+                "20260917155434_AddHomeContactPublicationEvents",
             ],
             migrationHistory);
 
@@ -170,7 +176,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         Assert.Contains("trg_employee_department_memberships_serialize_active_head", enforcementNames);
         Assert.Contains("trg_employee_status_history_append_only", enforcementNames);
         Assert.Contains("trg_employment_change_sets_append_only", enforcementNames);
-        Assert.Equal(9, enforcementNames.Count);
+        Assert.Equal(38, enforcementNames.Count);
 
         var statementLevelSerializationTriggers = await ReadSingleTextColumn(
             database,

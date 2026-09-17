@@ -1,13 +1,16 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Careers.Infrastructure;
 using A.Square.InternalSystem.Host;
 using A.Square.InternalSystem.Host.Configuration;
 using A.Square.InternalSystem.Identity.Api;
 using A.Square.InternalSystem.Identity.Infrastructure;
-using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Organization.Api;
 using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Website.Cms.Infrastructure;
+using A.Square.InternalSystem.Website.Content.Infrastructure;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure;
 using global::A.Square.InternalSystem.Email;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using global::A.Square.InternalSystem.FileStorage;
 
 LocalDotEnv.ApplyRepoFile();
 var builder = WebApplication.CreateBuilder(args);
@@ -16,34 +19,27 @@ builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<IExternalRequestIdentityAccessor, TemporaryHumanJwtExternalRequestIdentityAccessor>();
 builder.Services.AddInternalPersistence(builder.Configuration);
 builder.Services.AddEmailInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddFileStorageInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddOrganizationModule();
 builder.Services.AddIdentityInfrastructure();
+builder.Services.AddWebsiteContentInfrastructure();
+builder.Services.AddWebsiteCmsInfrastructure();
+builder.Services.AddCareersInfrastructure();
+builder.Services.AddWebsiteSubmissionsInfrastructure(builder.Configuration);
 builder.Services.AddInternalFrontendCors(builder.Configuration, builder.Environment);
-builder.Services.AddIdentityApiControllers();
+builder.Services.AddHostApiControllers();
 
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    await using var scope = app.Services.CreateAsyncScope();
-    var services = scope.ServiceProvider;
-    await services.GetRequiredService<IdentityEmployeeSeeder>()
-        .SeedAsync();
-    await services.GetRequiredService<IdentityWorkerSeeder>()
-        .SeedAsync(DevelopmentWorkerEnvironment.LoadWorkers(app.Environment.ContentRootPath));
+    await DevelopmentIdentitySeeding.SeedAsync(app);
 }
 
 app.UseExceptionHandler();
 app.UseCors();
 app.UseWorkerAuthentication();
-app.MapHealthChecks("/health/live", new HealthCheckOptions
-{
-    Predicate = _ => false,
-});
-app.MapHealthChecks("/health/ready", new HealthCheckOptions
-{
-    Predicate = check => check.Tags.Contains(InternalPersistenceExtensions.ReadyHealthCheckTag),
-});
+app.MapApplicationHealthChecks();
 app.MapControllers();
 
 await app.RunAsync();

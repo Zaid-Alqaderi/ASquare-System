@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.InternalSystem.Website.Cms.Application\A.Square.InternalSystem.Website.Cms.Application.csproj" />
+  </ItemGroup>
+</Project>

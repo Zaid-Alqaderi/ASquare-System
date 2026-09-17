@@ -1,0 +1,18 @@
+using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
+using A.Square.InternalSystem.Website.Content.Infrastructure.Persistence.Seeding;
+
+namespace A.Square.InternalSystem.Host;
+
+internal static class DevelopmentIdentitySeeding
+{
+    public static async Task SeedAsync(WebApplication app)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        await services.GetRequiredService<IdentityEmployeeSeeder>().SeedAsync();
+        await services.GetRequiredService<IdentityWorkerSeeder>()
+            .SeedAsync(DevelopmentWorkerEnvironment.LoadWorkers(app.Environment.ContentRootPath));
+        await services.GetRequiredService<IdentityWebsiteBffMachineClientSeeder>().SeedAsync();
+        await services.GetRequiredService<WebsitePublishedContentDevelopmentSeeder>().SeedAsync();
+    }
+}

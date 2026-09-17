@@ -2,9 +2,18 @@
   <ItemGroup>
     <ProjectReference Include="..\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
     <ProjectReference Include="..\Infrastructure\A.Square.InternalSystem.Email\A.Square.InternalSystem.Email.csproj" />
+    <ProjectReference Include="..\Infrastructure\A.Square.InternalSystem.FileStorage\A.Square.InternalSystem.FileStorage.csproj" />
     <ProjectReference Include="..\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
+    <ProjectReference Include="..\Modules\Careers\A.Square.InternalSystem.Careers.Api\A.Square.InternalSystem.Careers.Api.csproj" />
+    <ProjectReference Include="..\Modules\Careers\A.Square.InternalSystem.Careers.Infrastructure\A.Square.InternalSystem.Careers.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Identity\A.Square.InternalSystem.Identity.Api\A.Square.InternalSystem.Identity.Api.csproj" />
     <ProjectReference Include="..\Modules\Identity\A.Square.InternalSystem.Identity.Infrastructure\A.Square.InternalSystem.Identity.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Organization\A.Square.InternalSystem.Organization.Api\A.Square.InternalSystem.Organization.Api.csproj" />
+    <ProjectReference Include="..\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Api\A.Square.InternalSystem.Website.Content.Api.csproj" />
+    <ProjectReference Include="..\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Infrastructure\A.Square.InternalSystem.Website.Content.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Website\CMS\A.Square.InternalSystem.Website.Cms.Api\A.Square.InternalSystem.Website.Cms.Api.csproj" />
+    <ProjectReference Include="..\Modules\Website\CMS\A.Square.InternalSystem.Website.Cms.Infrastructure\A.Square.InternalSystem.Website.Cms.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Api\A.Square.InternalSystem.Website.Submissions.Api.csproj" />
+    <ProjectReference Include="..\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Infrastructure\A.Square.InternalSystem.Website.Submissions.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

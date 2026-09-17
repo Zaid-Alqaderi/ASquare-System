@@ -9,9 +9,21 @@
   </Folder>
   <Folder Name="/src/Infrastructure/">
     <Project Path="src/Infrastructure/A.Square.InternalSystem.Email/A.Square.InternalSystem.Email.csproj" />
+    <Project Path="src/Infrastructure/A.Square.InternalSystem.FileStorage/A.Square.InternalSystem.FileStorage.csproj" />
     <Project Path="src/Infrastructure/A.Square.InternalSystem.Persistence/A.Square.InternalSystem.Persistence.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Careers/">
+    <Project Path="src/Modules/Careers/A.Square.InternalSystem.Careers.Api/A.Square.InternalSystem.Careers.Api.csproj" />
+    <Project Path="src/Modules/Careers/A.Square.InternalSystem.Careers.Application/A.Square.InternalSystem.Careers.Application.csproj" />
+    <Project Path="src/Modules/Careers/A.Square.InternalSystem.Careers.Domain/A.Square.InternalSystem.Careers.Domain.csproj" />
+    <Project Path="src/Modules/Careers/A.Square.InternalSystem.Careers.Infrastructure/A.Square.InternalSystem.Careers.Infrastructure.csproj" />
+    <Project Path="src/Modules/Careers/A.Square.InternalSystem.Careers.Persistence/A.Square.InternalSystem.Careers.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/ContentGovernance/">
+    <Project Path="src/Modules/ContentGovernance/A.Square.InternalSystem.ContentGovernance.Domain/A.Square.InternalSystem.ContentGovernance.Domain.csproj" />
+    <Project Path="src/Modules/ContentGovernance/A.Square.InternalSystem.ContentGovernance.Persistence/A.Square.InternalSystem.ContentGovernance.Persistence.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Identity/">
     <Project Path="src/Modules/Identity/A.Square.InternalSystem.Identity.Api/A.Square.InternalSystem.Identity.Api.csproj" />
     <Project Path="src/Modules/Identity/A.Square.InternalSystem.Identity.Application/A.Square.InternalSystem.Identity.Application.csproj" />
@@ -26,7 +38,33 @@
     <Project Path="src/Modules/Organization/A.Square.InternalSystem.Organization.Infrastructure/A.Square.InternalSystem.Organization.Infrastructure.csproj" />
     <Project Path="src/Modules/Organization/A.Square.InternalSystem.Organization.Persistence/A.Square.InternalSystem.Organization.Persistence.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Services/">
+    <Project Path="src/Modules/Services/A.Square.InternalSystem.Services.Domain/A.Square.InternalSystem.Services.Domain.csproj" />
+    <Project Path="src/Modules/Services/A.Square.InternalSystem.Services.Persistence/A.Square.InternalSystem.Services.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Website/" />
+  <Folder Name="/src/Modules/Website/CMS/">
+    <Project Path="src/Modules/Website/CMS/A.Square.InternalSystem.Website.Cms.Api/A.Square.InternalSystem.Website.Cms.Api.csproj" />
+    <Project Path="src/Modules/Website/CMS/A.Square.InternalSystem.Website.Cms.Application/A.Square.InternalSystem.Website.Cms.Application.csproj" />
+    <Project Path="src/Modules/Website/CMS/A.Square.InternalSystem.Website.Cms.Domain/A.Square.InternalSystem.Website.Cms.Domain.csproj" />
+    <Project Path="src/Modules/Website/CMS/A.Square.InternalSystem.Website.Cms.Infrastructure/A.Square.InternalSystem.Website.Cms.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Website/Content/">
+    <Project Path="src/Modules/Website/Content/A.Square.InternalSystem.Website.Content.Api/A.Square.InternalSystem.Website.Content.Api.csproj" />
+    <Project Path="src/Modules/Website/Content/A.Square.InternalSystem.Website.Content.Application/A.Square.InternalSystem.Website.Content.Application.csproj" />
+    <Project Path="src/Modules/Website/Content/A.Square.InternalSystem.Website.Content.Domain/A.Square.InternalSystem.Website.Content.Domain.csproj" />
+    <Project Path="src/Modules/Website/Content/A.Square.InternalSystem.Website.Content.Infrastructure/A.Square.InternalSystem.Website.Content.Infrastructure.csproj" />
+    <Project Path="src/Modules/Website/Content/A.Square.InternalSystem.Website.Content.Persistence/A.Square.InternalSystem.Website.Content.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Website/Submissions/">
+    <Project Path="src/Modules/Website/Submissions/A.Square.InternalSystem.Website.Submissions.Api/A.Square.InternalSystem.Website.Submissions.Api.csproj" />
+    <Project Path="src/Modules/Website/Submissions/A.Square.InternalSystem.Website.Submissions.Application/A.Square.InternalSystem.Website.Submissions.Application.csproj" />
+    <Project Path="src/Modules/Website/Submissions/A.Square.InternalSystem.Website.Submissions.Domain/A.Square.InternalSystem.Website.Submissions.Domain.csproj" />
+    <Project Path="src/Modules/Website/Submissions/A.Square.InternalSystem.Website.Submissions.Infrastructure/A.Square.InternalSystem.Website.Submissions.Infrastructure.csproj" />
+    <Project Path="src/Modules/Website/Submissions/A.Square.InternalSystem.Website.Submissions.Persistence/A.Square.InternalSystem.Website.Submissions.Persistence.csproj" />
+  </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/A.Square.InternalSystem.FileStorageTests/A.Square.InternalSystem.FileStorageTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.ArchitectureTests/A.Square.InternalSystem.ArchitectureTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.FunctionalTests/A.Square.InternalSystem.FunctionalTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.PostgreSqlIntegrationTests/A.Square.InternalSystem.PostgreSqlIntegrationTests.csproj" />
