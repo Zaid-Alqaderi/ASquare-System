@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="A.Square.InternalApi.WebsiteIntegration.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Azure.Identity" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Modules\ContentGovernance\A.Square.InternalApi.Modules.ContentGovernance.Application\A.Square.InternalApi.Modules.ContentGovernance.Application.csproj" />
+    <ProjectReference Include="..\Modules\Careers\A.Square.InternalApi.Modules.Careers.Application\A.Square.InternalApi.Modules.Careers.Application.csproj" />
+    <ProjectReference Include="..\Modules\Departments\A.Square.InternalApi.Modules.Departments.Application\A.Square.InternalApi.Modules.Departments.Application.csproj" />
+    <ProjectReference Include="..\Modules\Submissions\A.Square.InternalApi.Modules.Submissions.Application\A.Square.InternalApi.Modules.Submissions.Application.csproj" />
+  </ItemGroup>
+</Project>

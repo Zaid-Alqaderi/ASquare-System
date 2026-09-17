@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A Square Internal</title>
+    <link rel="stylesheet" href="/internal/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">A SQUARE</p>
+        <h1>Internal workspace</h1>
+      </div>
+      <span id="session-status" class="status">Checking session…</span>
+    </header>
+
+    <main class="shell">
+      <section class="grid two">
+        <article class="panel">
+          <div class="panel-heading"><h2>Submissions</h2><button data-action="refresh-submissions">Refresh</button></div>
+          <div class="tabs"><button class="tab active" data-submission-tab="service">Service requests</button><button class="tab" data-submission-tab="career">Career applications</button></div>
+          <div id="submissions" class="list"><p class="muted">Loading…</p></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><h2>Content &amp; services</h2><button data-action="refresh-content">Refresh</button></div>
+          <div id="content" class="list"><p class="muted">Loading…</p></div>
+        </article>
+      </section>
+
+      <section class="panel chat-panel">
+        <div class="panel-heading"><h2>Chat</h2><span id="chat-status" class="status">Offline</span></div>
+        <div class="chat-layout">
+          <aside><h3>Conversations</h3><div id="conversations" class="list"><p class="muted">Loading…</p></div></aside>
+          <div class="chat-main">
+            <div id="messages" class="messages"><p class="muted">Select a conversation.</p></div>
+            <form id="message-form" class="message-form">
+              <input id="message-body" maxlength="4000" placeholder="Write a message…" autocomplete="off" />
+              <input id="message-file" type="file" />
+              <button type="submit">Send</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <p id="global-error" class="error" role="alert" hidden></p>
+    </main>
+    <script src="/internal/app.js" defer></script>
+  </body>
+</html>

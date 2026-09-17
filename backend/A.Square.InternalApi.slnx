@@ -1,0 +1,37 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/A.Square.InternalApi.Authorization/A.Square.InternalApi.Authorization.csproj" />
+    <Project Path="src/A.Square.InternalApi.Host/A.Square.InternalApi.Host.csproj" />
+    <Project Path="src/A.Square.InternalApi.Persistence/A.Square.InternalApi.Persistence.csproj" />
+    <Project Path="src/A.Square.InternalApi.WebsiteIntegration/A.Square.InternalApi.WebsiteIntegration.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/ContentGovernance/">
+    <Project Path="src/Modules/ContentGovernance/A.Square.InternalApi.Modules.ContentGovernance.Application/A.Square.InternalApi.Modules.ContentGovernance.Application.csproj" />
+    <Project Path="src/Modules/ContentGovernance/A.Square.InternalApi.Modules.ContentGovernance.Api/A.Square.InternalApi.Modules.ContentGovernance.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Careers/">
+    <Project Path="src/Modules/Careers/A.Square.InternalApi.Modules.Careers.Application/A.Square.InternalApi.Modules.Careers.Application.csproj" />
+    <Project Path="src/Modules/Careers/A.Square.InternalApi.Modules.Careers.Api/A.Square.InternalApi.Modules.Careers.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Departments/">
+    <Project Path="src/Modules/Departments/A.Square.InternalApi.Modules.Departments.Application/A.Square.InternalApi.Modules.Departments.Application.csproj" />
+    <Project Path="src/Modules/Departments/A.Square.InternalApi.Modules.Departments.Api/A.Square.InternalApi.Modules.Departments.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Chat/">
+    <Project Path="src/Modules/Chat/A.Square.InternalApi.Modules.Chat.Domain/A.Square.InternalApi.Modules.Chat.Domain.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalApi.Modules.Chat.Application/A.Square.InternalApi.Modules.Chat.Application.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalApi.Modules.Chat.Infrastructure/A.Square.InternalApi.Modules.Chat.Infrastructure.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalApi.Modules.Chat.Api/A.Square.InternalApi.Modules.Chat.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Submissions/">
+    <Project Path="src/Modules/Submissions/A.Square.InternalApi.Modules.Submissions.Application/A.Square.InternalApi.Modules.Submissions.Application.csproj" />
+    <Project Path="src/Modules/Submissions/A.Square.InternalApi.Modules.Submissions.Api/A.Square.InternalApi.Modules.Submissions.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/A.Square.InternalApi.ArchitectureTests/A.Square.InternalApi.ArchitectureTests.csproj" />
+    <Project Path="tests/A.Square.InternalApi.AuthorizationTests/A.Square.InternalApi.AuthorizationTests.csproj" />
+    <Project Path="tests/A.Square.InternalApi.FunctionalTests/A.Square.InternalApi.FunctionalTests.csproj" />
+    <Project Path="tests/A.Square.InternalApi.WebsiteIntegration.Tests/A.Square.InternalApi.WebsiteIntegration.Tests.csproj" />
+    <Project Path="tests/A.Square.InternalApi.ChatIntegrationTests/A.Square.InternalApi.ChatIntegrationTests.csproj" />
+  </Folder>
+</Solution>

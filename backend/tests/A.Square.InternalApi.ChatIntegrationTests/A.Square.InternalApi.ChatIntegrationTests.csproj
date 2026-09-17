@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="SSH.NET" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/A.Square.InternalApi.Persistence/A.Square.InternalApi.Persistence.csproj" />
+    <ProjectReference Include="../../src/Modules/Chat/A.Square.InternalApi.Modules.Chat.Application/A.Square.InternalApi.Modules.Chat.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/Chat/A.Square.InternalApi.Modules.Chat.Domain/A.Square.InternalApi.Modules.Chat.Domain.csproj" />
+    <ProjectReference Include="../../src/Modules/Chat/A.Square.InternalApi.Modules.Chat.Infrastructure/A.Square.InternalApi.Modules.Chat.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

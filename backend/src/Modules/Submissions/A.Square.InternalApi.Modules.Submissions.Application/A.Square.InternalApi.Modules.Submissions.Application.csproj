@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../A.Square.InternalApi.Authorization/A.Square.InternalApi.Authorization.csproj" />
+  </ItemGroup>
+</Project>
