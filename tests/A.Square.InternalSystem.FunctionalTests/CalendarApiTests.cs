@@ -45,6 +45,79 @@ public sealed class CalendarApiTests(InternalSystemWebApplicationFactory factory
     }
 
     [Fact]
+    public async Task Timed_create_and_patch_preserve_exact_rfc3339_utc_instants()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ceo = await SeedEmployeeAsync(
+            "Instant Parsing CEO",
+            Guid.NewGuid().ToString("N"),
+            roleId: FoundationReferenceData.Roles.CeoId);
+        using var client = factory.WithVerifiedIdentity(Provider, Tenant, ceo.SubjectId).CreateClient();
+
+        using var create = await client.PostAsync(
+            "/api/v1/calendar",
+            new StringContent(
+                """
+                {
+                  "entryType":"OnSiteMeeting",
+                  "title":"Instant Guard Create",
+                  "isAllDay":false,
+                  "locationType":"Unspecified",
+                  "startsAt":"2026-10-15T09:00:00Z",
+                  "endsAt":"2026-10-15T10:00:00Z",
+                  "timeZoneId":"Asia/Riyadh"
+                }
+                """,
+                Encoding.UTF8,
+                "application/json"),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        using var created = JsonDocument.Parse(await create.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(
+            new DateTimeOffset(2026, 10, 15, 9, 0, 0, TimeSpan.Zero),
+            created.RootElement.GetProperty("startsAt").GetDateTimeOffset().ToUniversalTime());
+        Assert.Equal(
+            new DateTimeOffset(2026, 10, 15, 10, 0, 0, TimeSpan.Zero),
+            created.RootElement.GetProperty("endsAt").GetDateTimeOffset().ToUniversalTime());
+        Assert.Equal("Asia/Riyadh", created.RootElement.GetProperty("timeZoneId").GetString());
+
+        var entryId = created.RootElement.GetProperty("id").GetGuid();
+        var rowVersion = created.RootElement.GetProperty("rowVersion").GetGuid();
+
+        using var patch = await client.PatchAsync(
+            $"/api/v1/calendar/{entryId}",
+            new StringContent(
+                $$"""
+                {
+                  "startsAt":"2026-10-16T09:00:00+03:00",
+                  "endsAt":"2026-10-16T10:00:00-05:00",
+                  "rowVersion":"{{rowVersion}}"
+                }
+                """,
+                Encoding.UTF8,
+                "application/json"),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, patch.StatusCode);
+        using var patched = JsonDocument.Parse(await patch.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(
+            new DateTimeOffset(2026, 10, 16, 6, 0, 0, TimeSpan.Zero),
+            patched.RootElement.GetProperty("startsAt").GetDateTimeOffset().ToUniversalTime());
+        Assert.Equal(
+            new DateTimeOffset(2026, 10, 16, 15, 0, 0, TimeSpan.Zero),
+            patched.RootElement.GetProperty("endsAt").GetDateTimeOffset().ToUniversalTime());
+
+        using var get = await client.GetAsync($"/api/v1/calendar/{entryId}", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+        using var fetched = JsonDocument.Parse(await get.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(
+            new DateTimeOffset(2026, 10, 16, 6, 0, 0, TimeSpan.Zero),
+            fetched.RootElement.GetProperty("startsAt").GetDateTimeOffset().ToUniversalTime());
+        Assert.Equal(
+            new DateTimeOffset(2026, 10, 16, 15, 0, 0, TimeSpan.Zero),
+            fetched.RootElement.GetProperty("endsAt").GetDateTimeOffset().ToUniversalTime());
+    }
+
+    [Fact]
     public async Task Authorized_actors_can_create_supported_entry_types()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

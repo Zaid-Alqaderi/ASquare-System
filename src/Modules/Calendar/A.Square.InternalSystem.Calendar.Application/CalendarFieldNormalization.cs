@@ -345,11 +345,11 @@ public static partial class CalendarFieldNormalization
             return false;
         }
 
+        // Use offset-aware 'K' formats only. Quoted 'Z' literals make ParseExact treat the
+        // clock time as Unspecified/local, so a Host in UTC+03 would rewrite 09:00Z → 06:00Z.
         if (!DateTimeOffset.TryParseExact(
                 raw.Trim(),
                 [
-                    "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'",
-                    "yyyy-MM-dd'T'HH:mm:ss'Z'",
                     "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK",
                     "yyyy-MM-dd'T'HH:mm:ssK",
                 ],

@@ -145,6 +145,7 @@ public sealed class CalendarFieldNormalizationTests
     [InlineData("2026-09-09T12:00:00Z", true)]
     [InlineData("2026-09-09T12:00:00.1234567Z", true)]
     [InlineData("2026-09-09T15:00:00+03:00", true)]
+    [InlineData("2026-09-09T12:00:00", false)]
     [InlineData("2026-09-09", false)]
     [InlineData("not-a-timestamp", false)]
     [InlineData("", false)]
@@ -162,6 +163,70 @@ public sealed class CalendarFieldNormalizationTests
         {
             Assert.NotNull(error);
         }
+    }
+
+    [Fact]
+    public void TryParseRfc3339UtcInstant_preserves_Z_as_exact_utc_instant()
+    {
+        Assert.True(CalendarFieldNormalization.TryParseRfc3339UtcInstant(
+            "2026-10-15T09:00:00Z",
+            "startsAt",
+            out var instant,
+            out _));
+        Assert.Equal(new DateTimeOffset(2026, 10, 15, 9, 0, 0, TimeSpan.Zero), instant);
+        Assert.Equal(TimeSpan.Zero, instant.Offset);
+    }
+
+    [Fact]
+    public void TryParseRfc3339UtcInstant_normalizes_positive_offset_to_utc()
+    {
+        Assert.True(CalendarFieldNormalization.TryParseRfc3339UtcInstant(
+            "2026-10-15T09:00:00+03:00",
+            "startsAt",
+            out var instant,
+            out _));
+        Assert.Equal(new DateTimeOffset(2026, 10, 15, 6, 0, 0, TimeSpan.Zero), instant);
+    }
+
+    [Fact]
+    public void TryParseRfc3339UtcInstant_normalizes_negative_offset_to_utc()
+    {
+        Assert.True(CalendarFieldNormalization.TryParseRfc3339UtcInstant(
+            "2026-10-15T09:00:00-05:00",
+            "startsAt",
+            out var instant,
+            out _));
+        Assert.Equal(new DateTimeOffset(2026, 10, 15, 14, 0, 0, TimeSpan.Zero), instant);
+    }
+
+    [Fact]
+    public void TryParseRfc3339UtcInstant_results_are_independent_of_host_local_offset()
+    {
+        // Regression guard for Hosts whose local offset is not UTC (e.g. UTC+03).
+        // Quoted-'Z' ParseExact previously reinterpreted 09:00Z as local 09:00 → shifted UTC.
+        var localOffset = TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 10, 15, 12, 0, 0, DateTimeKind.Utc));
+        var buggyLocalReinterpretation = new DateTimeOffset(2026, 10, 15, 9, 0, 0, localOffset).ToUniversalTime();
+
+        Assert.True(CalendarFieldNormalization.TryParseRfc3339UtcInstant(
+            "2026-10-15T09:00:00Z",
+            "startsAt",
+            out var zInstant,
+            out _));
+        Assert.Equal(new DateTimeOffset(2026, 10, 15, 9, 0, 0, TimeSpan.Zero), zInstant);
+
+        Assert.True(CalendarFieldNormalization.TryParseRfc3339UtcInstant(
+            "2026-10-15T09:00:00+03:00",
+            "startsAt",
+            out var plusThree,
+            out _));
+        Assert.Equal(new DateTimeOffset(2026, 10, 15, 6, 0, 0, TimeSpan.Zero), plusThree);
+
+        if (localOffset != TimeSpan.Zero)
+        {
+            Assert.NotEqual(buggyLocalReinterpretation, zInstant);
+        }
+
+        Assert.Equal(9, zInstant.UtcDateTime.Hour);
     }
 
     [Fact]

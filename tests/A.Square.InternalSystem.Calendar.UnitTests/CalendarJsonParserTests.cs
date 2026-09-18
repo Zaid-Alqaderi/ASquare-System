@@ -31,6 +31,104 @@ public sealed class CalendarJsonParserTests
         Assert.Equal(CalendarEntryTypes.DepartmentMeeting, create!.EntryType);
         Assert.Equal("Sync", create.Title);
         Assert.False(create.IsAllDay);
+        Assert.Equal(new DateTimeOffset(2026, 9, 10, 9, 0, 0, TimeSpan.Zero), create.StartsAt);
+        Assert.Equal(new DateTimeOffset(2026, 9, 10, 10, 0, 0, TimeSpan.Zero), create.EndsAt);
+        Assert.Equal("Etc/UTC", create.TimeZoneId);
+    }
+
+    [Theory]
+    [InlineData("2026-10-15T09:00:00Z", "2026-10-15T10:00:00Z", "Etc/UTC", 9, 10)]
+    [InlineData("2026-10-15T09:00:00+03:00", "2026-10-15T10:00:00+03:00", "Asia/Riyadh", 6, 7)]
+    [InlineData("2026-10-15T09:00:00-05:00", "2026-10-15T10:00:00-05:00", "America/New_York", 14, 15)]
+    public void Create_preserves_absolute_instants_independent_of_timeZoneId(
+        string startsAt,
+        string endsAt,
+        string timeZoneId,
+        int expectedStartUtcHour,
+        int expectedEndUtcHour)
+    {
+        var json =
+            $$"""
+            {
+              "entryType":"DepartmentMeeting",
+              "title":"Instant Guard",
+              "isAllDay":false,
+              "locationType":"Unspecified",
+              "startsAt":"{{startsAt}}",
+              "endsAt":"{{endsAt}}",
+              "timeZoneId":"{{timeZoneId}}",
+              "departmentId":"10000000-0000-0000-0000-000000000002"
+            }
+            """;
+        using var document = JsonDocument.Parse(json);
+        Assert.True(CalendarCreateJsonParser.TryParse(document.RootElement, out var create, out var error));
+        Assert.Equal(string.Empty, error);
+        Assert.Equal(TimeSpan.Zero, create!.StartsAt!.Value.Offset);
+        Assert.Equal(TimeSpan.Zero, create.EndsAt!.Value.Offset);
+        Assert.Equal(expectedStartUtcHour, create.StartsAt.Value.UtcDateTime.Hour);
+        Assert.Equal(expectedEndUtcHour, create.EndsAt.Value.UtcDateTime.Hour);
+        Assert.Equal(timeZoneId, create.TimeZoneId);
+    }
+
+    [Fact]
+    public void Create_rejects_offset_less_startsAt()
+    {
+        var json =
+            """
+            {
+              "entryType":"DepartmentMeeting",
+              "title":"Bad Instant",
+              "isAllDay":false,
+              "locationType":"Unspecified",
+              "startsAt":"2026-10-15T09:00:00",
+              "endsAt":"2026-10-15T10:00:00Z",
+              "timeZoneId":"Etc/UTC",
+              "departmentId":"10000000-0000-0000-0000-000000000002"
+            }
+            """;
+        using var document = JsonDocument.Parse(json);
+        Assert.False(CalendarCreateJsonParser.TryParse(document.RootElement, out var create, out var error));
+        Assert.Null(create);
+        Assert.Contains("RFC 3339", error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Patch_preserves_absolute_instant_inputs()
+    {
+        using var zDocument = JsonDocument.Parse(
+            $$"""{"startsAt":"2026-10-15T09:00:00Z","endsAt":"2026-10-15T10:00:00Z","rowVersion":"{{RowVersion}}"}""");
+        Assert.True(CalendarPatchJsonParser.TryParse(
+            zDocument.RootElement,
+            CalendarEntryTypes.DepartmentMeeting,
+            out var zPatch,
+            out var zError));
+        Assert.Equal(string.Empty, zError);
+        Assert.Equal(new DateTimeOffset(2026, 10, 15, 9, 0, 0, TimeSpan.Zero), zPatch!.StartsAt.Value);
+        Assert.Equal(new DateTimeOffset(2026, 10, 15, 10, 0, 0, TimeSpan.Zero), zPatch.EndsAt.Value);
+
+        using var offsetDocument = JsonDocument.Parse(
+            $$"""{"startsAt":"2026-10-15T09:00:00+03:00","endsAt":"2026-10-15T10:00:00-05:00","rowVersion":"{{RowVersion}}"}""");
+        Assert.True(CalendarPatchJsonParser.TryParse(
+            offsetDocument.RootElement,
+            CalendarEntryTypes.DepartmentMeeting,
+            out var offsetPatch,
+            out var offsetError));
+        Assert.Equal(string.Empty, offsetError);
+        Assert.Equal(new DateTimeOffset(2026, 10, 15, 6, 0, 0, TimeSpan.Zero), offsetPatch!.StartsAt.Value);
+        Assert.Equal(new DateTimeOffset(2026, 10, 15, 15, 0, 0, TimeSpan.Zero), offsetPatch.EndsAt.Value);
+    }
+
+    [Fact]
+    public void Patch_rejects_offset_less_startsAt()
+    {
+        using var document = JsonDocument.Parse(
+            $$"""{"startsAt":"2026-10-15T09:00:00","rowVersion":"{{RowVersion}}"}""");
+        Assert.False(CalendarPatchJsonParser.TryParse(
+            document.RootElement,
+            CalendarEntryTypes.DepartmentMeeting,
+            out _,
+            out var error));
+        Assert.Contains("RFC 3339", error, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
