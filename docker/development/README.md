@@ -73,3 +73,20 @@ After reset: migrate → company workforce bootstrap → optional `dev-sample-se
 ## Inspection targets
 
 After migrate + bootstrap, inspect `__ef_migrations_history`, catalogs (`departments`, `roles`, `organizational_groups`), employment tables, `employee_profiles`, optional `employee_identity_links`, sample calendar/meeting tables, and `shared_audit_events`.
+
+## Development request identity (local API testing only)
+
+Removable Host adapter under `src/A.Square.InternalSystem.Host/DevelopmentIdentity/`. It exists only until the real authentication integration replaces `IExternalRequestIdentityAccessor`.
+
+Enable only on a local Development Host:
+
+1. `ASPNETCORE_ENVIRONMENT` must be exactly `Development`
+2. Set `DevelopmentIdentity__Enabled=true` (disabled by default)
+3. Send exactly one `X-Development-Employee-Number` header whose value is an **active** `employee_number` from PostgreSQL
+4. Requests must be loopback/local
+
+Permissions are never taken from headers. Roles, department membership, Administration Committee membership, and active status come only from persisted database rows. The adapter does not create `employee_identity_links`.
+
+Never enable this in deployed environments. Enabling it outside Development fails Host startup. When disabled, forged development headers have no effect and production remains fail-closed via `UnauthenticatedExternalRequestIdentityAccessor`.
+
+Acceptance database (separate from the bootstrap reference DB): create/migrate/import into `a_square_internal_acceptance_test` on this Development PostgreSQL instance, point `ConnectionStrings__InternalDatabase` at that database, enable the adapter as above, then exercise Profiles / Calendar / Meeting Details with persona employee numbers from the imported workforce. Do not mutate `a_square_internal_bootstrap_test`.

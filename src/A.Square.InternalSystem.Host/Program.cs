@@ -1,6 +1,7 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Api;
 using A.Square.InternalSystem.Host;
+using A.Square.InternalSystem.Host.DevelopmentIdentity;
 using A.Square.InternalSystem.MeetingDetails.Api;
 using A.Square.InternalSystem.Organization.Api;
 using A.Square.InternalSystem.Persistence;
@@ -11,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<IExternalRequestIdentityAccessor, UnauthenticatedExternalRequestIdentityAccessor>();
 builder.Services.AddInternalPersistence(builder.Configuration);
+builder.Services.AddDevelopmentRequestIdentity(builder.Environment, builder.Configuration);
 builder.Services.AddOrganizationModule();
 builder.Services.AddProfilesModule();
 builder.Services.AddCalendarModule();
