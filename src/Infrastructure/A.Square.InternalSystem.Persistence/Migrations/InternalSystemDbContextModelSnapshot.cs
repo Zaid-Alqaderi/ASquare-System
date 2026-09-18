@@ -4790,11 +4790,9 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("idempotency_key");
 
-                    b.Property<string>("MeetingType")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("meeting_type");
+                    b.Property<Guid>("MeetingTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("meeting_type_id");
 
                     b.Property<string>("Notes")
                         .HasColumnType("text")
@@ -4839,6 +4837,10 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("security_status");
 
+                    b.Property<Guid?>("ServiceRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_request_id");
+
                     b.Property<TimeOnly>("StartTime")
                         .HasColumnType("time without time zone")
                         .HasColumnName("start_time");
@@ -4855,9 +4857,17 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_meeting_bookings_idempotency_key");
 
+                    b.HasIndex("MeetingTypeId")
+                        .HasDatabaseName("ix_meeting_bookings_meeting_type_id");
+
                     b.HasIndex("ReferenceCode")
                         .IsUnique()
                         .HasDatabaseName("ix_meeting_bookings_reference_code");
+
+                    b.HasIndex("ServiceRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_meeting_bookings_service_request_id")
+                        .HasFilter("service_request_id IS NOT NULL");
 
                     b.HasIndex("BusinessStatus", "CreatedAt")
                         .HasDatabaseName("ix_meeting_bookings_business_status_created_at");
@@ -4867,8 +4877,6 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                             t.HasCheckConstraint("ck_meeting_bookings_business_status", "business_status IS NULL OR business_status IN ('Submitted', 'Confirmed', 'Rescheduled', 'Cancelled', 'Completed')");
 
                             t.HasCheckConstraint("ck_meeting_bookings_duration_minutes", "duration_minutes IN (30, 60)");
-
-                            t.HasCheckConstraint("ck_meeting_bookings_meeting_type", "meeting_type IN ('general', 'project', 'partnership')");
 
                             t.HasCheckConstraint("ck_meeting_bookings_reference_code", "reference_code ~ '^ASQ-[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$'");
 
@@ -4934,6 +4942,76 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                             t.HasCheckConstraint("ck_meeting_booking_status_history_new_business_status", "new_business_status IN ('Submitted', 'Confirmed', 'Rescheduled', 'Cancelled', 'Completed')");
 
                             t.HasCheckConstraint("ck_meeting_booking_status_history_previous_business_status", "previous_business_status IS NULL OR previous_business_status IN ('Submitted', 'Confirmed', 'Rescheduled', 'Cancelled', 'Completed')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.MeetingType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_meeting_types_code");
+
+                    b.ToTable("meeting_types", "internal");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("a1000001-0000-4000-8000-000000000001"),
+                            Code = "general",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 9, 16, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            Name = "General"
+                        },
+                        new
+                        {
+                            Id = new Guid("a1000001-0000-4000-8000-000000000002"),
+                            Code = "project",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 9, 16, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            Name = "Project"
+                        },
+                        new
+                        {
+                            Id = new Guid("a1000001-0000-4000-8000-000000000003"),
+                            Code = "partnership",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 9, 16, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            Name = "Partnership"
+                        },
+                        new
+                        {
+                            Id = new Guid("a1000001-0000-4000-8000-000000000004"),
+                            Code = "service",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 9, 16, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            Name = "Service"
                         });
                 });
 
@@ -6252,6 +6330,20 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasForeignKey("ApplicationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.MeetingBooking", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Website.Submissions.Domain.MeetingType", null)
+                        .WithMany()
+                        .HasForeignKey("MeetingTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("A.Square.InternalSystem.Website.Submissions.Domain.ServiceRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("A.Square.InternalSystem.Website.Submissions.Domain.MeetingBookingStatusHistory", b =>

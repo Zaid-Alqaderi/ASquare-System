@@ -49,10 +49,13 @@ public sealed class MeetingBookingConfiguration : IEntityTypeConfiguration<Meeti
             .HasColumnName("notes")
             .IsRequired(false);
 
-        builder.Property(booking => booking.MeetingType)
-            .HasColumnName("meeting_type")
-            .HasMaxLength(20)
+        builder.Property(booking => booking.MeetingTypeId)
+            .HasColumnName("meeting_type_id")
             .IsRequired();
+
+        builder.Property(booking => booking.ServiceRequestId)
+            .HasColumnName("service_request_id")
+            .IsRequired(false);
 
         builder.Property(booking => booking.DurationMinutes)
             .HasColumnName("duration_minutes")
@@ -89,6 +92,16 @@ public sealed class MeetingBookingConfiguration : IEntityTypeConfiguration<Meeti
             .HasColumnName("created_at")
             .IsRequired();
 
+        builder.HasOne<MeetingType>()
+            .WithMany()
+            .HasForeignKey(booking => booking.MeetingTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<ServiceRequest>()
+            .WithMany()
+            .HasForeignKey(booking => booking.ServiceRequestId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(booking => booking.ReferenceCode)
             .IsUnique()
             .HasDatabaseName("ix_meeting_bookings_reference_code");
@@ -97,11 +110,19 @@ public sealed class MeetingBookingConfiguration : IEntityTypeConfiguration<Meeti
             .IsUnique()
             .HasDatabaseName("ix_meeting_bookings_idempotency_key");
 
+        builder.HasIndex(booking => booking.ServiceRequestId)
+            .IsUnique()
+            .HasDatabaseName("ux_meeting_bookings_service_request_id")
+            .HasFilter("service_request_id IS NOT NULL");
+
+        builder.HasIndex(booking => booking.MeetingTypeId)
+            .HasDatabaseName("ix_meeting_bookings_meeting_type_id");
+
         builder.HasIndex(booking => new
-        {
-            booking.BusinessStatus,
-            booking.CreatedAt,
-        })
+            {
+                booking.BusinessStatus,
+                booking.CreatedAt,
+            })
             .HasDatabaseName("ix_meeting_bookings_business_status_created_at");
 
         builder.ToTable(table =>
@@ -118,9 +139,6 @@ public sealed class MeetingBookingConfiguration : IEntityTypeConfiguration<Meeti
             table.HasCheckConstraint(
                 "ck_meeting_bookings_security_business_coupling",
                 "(security_status = 'Clean' AND business_status IS NOT NULL) OR (security_status <> 'Clean' AND business_status IS NULL)");
-            table.HasCheckConstraint(
-                "ck_meeting_bookings_meeting_type",
-                "meeting_type IN ('general', 'project', 'partnership')");
             table.HasCheckConstraint(
                 "ck_meeting_bookings_duration_minutes",
                 "duration_minutes IN (30, 60)");

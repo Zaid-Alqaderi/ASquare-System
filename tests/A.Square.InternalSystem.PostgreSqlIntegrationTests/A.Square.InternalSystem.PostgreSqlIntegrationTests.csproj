@@ -17,5 +17,6 @@
     <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Infrastructure\A.Square.InternalSystem.Identity.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Persistence\A.Square.InternalSystem.Organization.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Domain\A.Square.InternalSystem.Website.Submissions.Domain.csproj" />
   </ItemGroup>
 </Project>

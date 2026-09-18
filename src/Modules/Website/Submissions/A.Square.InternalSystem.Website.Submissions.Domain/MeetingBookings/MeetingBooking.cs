@@ -18,7 +18,9 @@ public sealed class MeetingBooking
 
     public string? Notes { get; set; }
 
-    public required string MeetingType { get; set; }
+    public Guid MeetingTypeId { get; set; }
+
+    public Guid? ServiceRequestId { get; set; }
 
     public int DurationMinutes { get; set; }
 

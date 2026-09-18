@@ -5,11 +5,13 @@ using System.Text.Json;
 using A.Square.InternalSystem.FileStorage;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Services.Domain;
+using A.Square.InternalSystem.Turnstile;
 using A.Square.InternalSystem.Website.Content.Domain;
 using A.Square.InternalSystem.Website.Submissions.Application.Contracts;
 using A.Square.InternalSystem.Website.Submissions.Application.ServiceRequests.AcceptServiceRequest;
 using A.Square.InternalSystem.Website.Submissions.Domain;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBookings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -18,6 +20,7 @@ namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceRequ
 internal sealed class AcceptServiceRequestHandler(
     InternalSystemDbContext dbContext,
     IFileStorage fileStorage,
+    ITurnstileVerifier turnstileVerifier,
     IOptions<SubmissionsOptions> submissionsOptions,
     SubmissionReferenceCodeGenerator referenceCodeGenerator,
     TimeProvider timeProvider) : IAcceptServiceRequest
@@ -44,6 +47,26 @@ internal sealed class AcceptServiceRequestHandler(
                 StatusCodes.Status503ServiceUnavailable,
                 "ASQ-DEPENDENCY-UNAVAILABLE",
                 "Service requests are temporarily unavailable.");
+        }
+
+        var turnstileOutcome = await turnstileVerifier.VerifyAsync(
+            command.TurnstileToken ?? string.Empty,
+            remoteIp: null,
+            cancellationToken);
+        if (turnstileOutcome == TurnstileVerificationOutcome.Invalid)
+        {
+            return new AcceptServiceRequestFailure(
+                StatusCodes.Status400BadRequest,
+                "ASQ-VALIDATION",
+                "X-ASQ-Turnstile-Token is invalid.");
+        }
+
+        if (turnstileOutcome == TurnstileVerificationOutcome.Unavailable)
+        {
+            return new AcceptServiceRequestFailure(
+                StatusCodes.Status503ServiceUnavailable,
+                "ASQ-DEPENDENCY-UNAVAILABLE",
+                "Turnstile verification is temporarily unavailable.");
         }
 
         var validationError = Validate(command.Body, command.Attachments);
@@ -248,6 +271,23 @@ internal sealed class AcceptServiceRequestHandler(
                 CreatedAt = now,
             });
 
+            if (string.Equals(body.RequestMeeting, "true", StringComparison.Ordinal))
+            {
+                var meetingFailure = await AddEmbeddedServiceMeetingAsync(
+                    request,
+                    body,
+                    privacyPolicyVersion,
+                    command.CorrelationId,
+                    now,
+                    cancellationToken);
+                if (meetingFailure is not null)
+                {
+                    await CompensateStoredFilesAsync(writtenKeys, CancellationToken.None);
+                    DisposePrepared(preparedAttachments);
+                    return meetingFailure;
+                }
+            }
+
             await dbContext.SaveChangesAsync(cancellationToken);
 
             return new AcceptServiceRequestSuccess(
@@ -313,6 +353,110 @@ internal sealed class AcceptServiceRequestHandler(
                 // Best-effort orphan cleanup.
             }
         }
+    }
+
+    private async Task<AcceptServiceRequestFailure?> AddEmbeddedServiceMeetingAsync(
+        ServiceRequest request,
+        AcceptServiceRequestRequest body,
+        string privacyPolicyVersion,
+        string? correlationId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var meetingType = await dbContext.Set<MeetingType>()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                type => type.IsActive && type.Code == MeetingBookingMeetingTypes.Service,
+                cancellationToken);
+        if (meetingType is null)
+        {
+            return new AcceptServiceRequestFailure(
+                StatusCodes.Status503ServiceUnavailable,
+                "ASQ-DEPENDENCY-UNAVAILABLE",
+                "Service meeting type is not configured.");
+        }
+
+        var durationMinutes = int.Parse(
+            body.DurationMinutes!,
+            NumberStyles.None,
+            CultureInfo.InvariantCulture);
+        var schedule = MeetingBookingScheduleRules.ParseSchedule(
+            body.ScheduledDate!,
+            body.StartTime!,
+            durationMinutes);
+
+        var notes = body.DetailedDescription.Trim();
+        if (notes.Length > SubmissionPublicSettings.MeetingNotesMax)
+        {
+            notes = notes[..SubmissionPublicSettings.MeetingNotesMax];
+        }
+
+        var meetingIdempotencyKey = MeetingBookingScheduleRules.DeriveEmbeddedMeetingIdempotencyKey(
+            request.IdempotencyKey);
+        var fingerprint = MeetingBookingScheduleRules.ComputeEmbeddedFingerprint(
+            meetingIdempotencyKey,
+            request.RequesterName,
+            request.Email,
+            request.RequestTitle,
+            notes,
+            schedule.DurationMinutes,
+            body.ScheduledDate!,
+            body.StartTime!);
+
+        var booking = new MeetingBooking
+        {
+            Id = Guid.NewGuid(),
+            ReferenceCode = await AllocateMeetingReferenceCodeAsync(cancellationToken),
+            IdempotencyKey = meetingIdempotencyKey,
+            RequestFingerprint = fingerprint,
+            RequesterName = request.RequesterName,
+            Email = request.Email,
+            Topic = request.RequestTitle,
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes,
+            MeetingTypeId = meetingType.Id,
+            ServiceRequestId = request.Id,
+            DurationMinutes = schedule.DurationMinutes,
+            ScheduledDate = schedule.ScheduledDate,
+            StartTime = schedule.StartTime,
+            SecurityStatus = MeetingBookingSecurityStatuses.Clean,
+            BusinessStatus = MeetingBookingBusinessStatuses.Submitted,
+            PrivacyConsentAt = now,
+            PrivacyPolicyVersion = privacyPolicyVersion,
+            CreatedAt = now,
+        };
+
+        dbContext.Set<MeetingBooking>().Add(booking);
+        dbContext.Set<MeetingBookingStatusHistory>().Add(new MeetingBookingStatusHistory
+        {
+            Id = Guid.NewGuid(),
+            MeetingBookingId = booking.Id,
+            PreviousBusinessStatus = null,
+            NewBusinessStatus = MeetingBookingBusinessStatuses.Submitted,
+            ChangedAt = now,
+            ReviewerSubject = SystemActors.ReviewerSubject,
+            ReviewerDisplaySnapshot = null,
+            Reason = SystemActors.AcceptanceReason,
+            CorrelationId = correlationId,
+        });
+
+        return null;
+    }
+
+    private async Task<string> AllocateMeetingReferenceCodeAsync(CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            var code = referenceCodeGenerator.Generate();
+            var exists = await dbContext.Set<MeetingBooking>()
+                .AsNoTracking()
+                .AnyAsync(booking => booking.ReferenceCode == code, cancellationToken);
+            if (!exists)
+            {
+                return code;
+            }
+        }
+
+        throw new InvalidOperationException("Unable to allocate a unique meeting booking reference code.");
     }
 
     private async Task<bool> IdempotencyExistsAsync(
@@ -451,38 +595,22 @@ internal sealed class AcceptServiceRequestHandler(
 
         if (string.Equals(body.RequestMeeting, "true", StringComparison.Ordinal))
         {
-            if (body.ScheduledDate is null
-                || !DateOnly.TryParseExact(
-                    body.ScheduledDate,
-                    "yyyy-MM-dd",
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out _))
+            var scheduleError = MeetingBookingScheduleRules.ValidateScheduleFields(
+                body.ScheduledDate,
+                body.StartTime,
+                body.DurationMinutes);
+            if (scheduleError is not null)
             {
-                return Validation("scheduledDate must be a valid YYYY-MM-DD date.");
+                return Validation(scheduleError);
             }
-
-            if (body.StartTime is null
-                || !TimeOnly.TryParseExact(
-                    body.StartTime,
-                    "HH:mm",
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out _))
-            {
-                return Validation("startTime must be a valid HH:mm time.");
-            }
-
-            if (body.DurationMinutes is null
-                || !int.TryParse(
-                    body.DurationMinutes,
-                    NumberStyles.None,
-                    CultureInfo.InvariantCulture,
-                    out var duration)
-                || duration is not (30 or 60))
-            {
-                return Validation("durationMinutes must be one of: 30, 60.");
-            }
+        }
+        else if (
+            body.ScheduledDate is not null
+            || body.StartTime is not null
+            || body.DurationMinutes is not null)
+        {
+            return Validation(
+                "scheduledDate, startTime, and durationMinutes require requestMeeting=true.");
         }
 
         if (attachments.Count > SubmissionFileLimits.MaxServiceAttachmentCount)

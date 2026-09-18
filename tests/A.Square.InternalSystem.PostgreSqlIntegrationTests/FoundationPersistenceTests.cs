@@ -73,6 +73,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             tables.Where(name => name.StartsWith("identity_", StringComparison.Ordinal)).ToArray());
         Assert.Contains("website_departments", tables);
         Assert.Contains("meeting_bookings", tables);
+        Assert.Contains("meeting_types", tables);
         Assert.Equal(3, await database.Departments.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(4, await database.Roles.CountAsync(TestContext.Current.CancellationToken));
         Assert.Single(await database.OrganizationalGroups.ToListAsync(TestContext.Current.CancellationToken));
@@ -122,6 +123,9 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "ck_employment_change_sets_no_authentication_secrets",
             "ck_roles_code_normalized",
             "ck_organizational_groups_code_normalized",
+            "ux_meeting_types_code",
+            "ix_meeting_bookings_meeting_type_id",
+            "ux_meeting_bookings_service_request_id",
         };
         var requiredIdentity = new[]
         {
@@ -143,9 +147,9 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         };
         Assert.All(required, name => Assert.Contains(name, names));
         Assert.All(requiredIdentity, name => Assert.Contains(name, names));
-        Assert.Equal(432, names.Count(name => !IsIdentityModuleSchemaObject(name)));
+        Assert.Equal(442, names.Count(name => !IsIdentityModuleSchemaObject(name)));
         Assert.Equal(79, names.Count(IsIdentityModuleSchemaObject));
-        Assert.Equal(511, names.Count);
+        Assert.Equal(521, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -161,6 +165,8 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260916104546_AddWebsiteSourceOfTruth",
                 "20260916132411_AddCanonicalDepartmentOwnership",
                 "20260917155434_AddHomeContactPublicationEvents",
+                "20260917173745_AddMeetingBookingStatusHistory",
+                "20260918111649_AddMeetingTypesAndServiceRequestLink",
             ],
             migrationHistory);
 
