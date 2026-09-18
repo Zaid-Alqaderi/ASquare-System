@@ -1,8 +1,9 @@
+using A.Square.InternalSystem.Website.Submissions.Application.CareerApplications.AcceptCareerApplication;
 using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.AcceptMeetingBooking;
-using A.Square.InternalSystem.Website.Submissions.Application.Ports;
 using A.Square.InternalSystem.Website.Submissions.Application.ServiceRequests.AcceptServiceRequest;
 using A.Square.InternalSystem.Website.Submissions.Application.Settings.GetSubmissionSettings;
 using A.Square.InternalSystem.Website.Submissions.Domain;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.CareerApplications;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBookings;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Queries;
@@ -31,6 +32,7 @@ public static class WebsiteSubmissionsInfrastructureExtensions
         services.AddScoped<IGetSubmissionSettings, GetSubmissionSettingsHandler>();
         services.AddScoped<IAcceptMeetingBooking, AcceptMeetingBookingHandler>();
         services.AddScoped<IAcceptServiceRequest, AcceptServiceRequestHandler>();
+        services.AddScoped<IAcceptCareerApplication, AcceptCareerApplicationHandler>();
         return services;
     }
 }

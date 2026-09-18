@@ -111,8 +111,16 @@ public sealed class WorkerAuthenticationMiddleware(RequestDelegate next, IHostEn
     private static bool IsPublicWebsitePostPath(PathString path)
     {
         var value = path.Value;
-        return string.Equals(value, "/api/v1/meeting-bookings", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(value, "/api/v1/service-requests", StringComparison.OrdinalIgnoreCase);
+        if (string.Equals(value, "/api/v1/meeting-bookings", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "/api/v1/service-requests", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // POST /api/v1/career-opportunities/{slug}/applications
+        return value is not null
+            && value.StartsWith("/api/v1/career-opportunities/", StringComparison.OrdinalIgnoreCase)
+            && value.EndsWith("/applications", StringComparison.OrdinalIgnoreCase);
     }
 
     private static Task WriteForbiddenAsync(HttpContext context)

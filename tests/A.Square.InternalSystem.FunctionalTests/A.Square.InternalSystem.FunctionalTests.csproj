@@ -13,8 +13,15 @@
   <ItemGroup><Using Include="Xunit" /></ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\A.Square.InternalSystem.Host\A.Square.InternalSystem.Host.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Email\A.Square.InternalSystem.Email.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Turnstile\A.Square.InternalSystem.Turnstile.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Application\A.Square.InternalSystem.Identity.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Infrastructure\A.Square.InternalSystem.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Domain\A.Square.InternalSystem.Website.Submissions.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Infrastructure\A.Square.InternalSystem.Website.Submissions.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Application\A.Square.InternalSystem.Website.Submissions.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Careers\A.Square.InternalSystem.Careers.Domain\A.Square.InternalSystem.Careers.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Careers\A.Square.InternalSystem.Careers.Infrastructure\A.Square.InternalSystem.Careers.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

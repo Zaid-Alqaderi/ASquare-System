@@ -41,3 +41,20 @@ public sealed class ServiceRequestAttachmentUpload
 
     public required Func<Stream> OpenReadStream { get; init; }
 }
+
+public sealed record AcceptCareerApplicationRequest(
+    string FullName,
+    string Email,
+    string? CoverNote,
+    bool PrivacyConsent);
+
+public sealed class CvFileUpload
+{
+    public required string FileName { get; init; }
+
+    public string? ContentType { get; init; }
+
+    public required long Length { get; init; }
+
+    public required Func<Stream> OpenReadStream { get; init; }
+}
