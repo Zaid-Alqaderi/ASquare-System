@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Website.Submissions.Application.CareerApplications.AcceptCareerApplication;
 using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.AcceptMeetingBooking;
+using A.Square.InternalSystem.Website.Submissions.Application.Ports;
 using A.Square.InternalSystem.Website.Submissions.Application.ServiceRequests.AcceptServiceRequest;
 using A.Square.InternalSystem.Website.Submissions.Application.Settings.GetSubmissionSettings;
 using A.Square.InternalSystem.Website.Submissions.Domain;
@@ -7,7 +8,9 @@ using A.Square.InternalSystem.Website.Submissions.Infrastructure.CareerApplicati
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBookings;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Queries;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.Scanning;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceRequests;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.Workers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -25,6 +28,8 @@ public static class WebsiteSubmissionsInfrastructureExtensions
 
         services.AddOptions<SubmissionsOptions>()
             .Bind(configuration.GetSection(SubmissionsOptions.SectionName));
+        services.AddOptions<SubmissionsWorkerOptions>()
+            .Bind(configuration.GetSection(SubmissionsWorkerOptions.SectionName));
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<SubmissionReferenceCodeGenerator>();
@@ -33,6 +38,9 @@ public static class WebsiteSubmissionsInfrastructureExtensions
         services.AddScoped<IAcceptMeetingBooking, AcceptMeetingBookingHandler>();
         services.AddScoped<IAcceptServiceRequest, AcceptServiceRequestHandler>();
         services.AddScoped<IAcceptCareerApplication, AcceptCareerApplicationHandler>();
+        services.AddSingleton<IMalwareScanner, UnconfiguredMalwareScanner>();
+        services.AddHostedService<NotificationOutboxBackgroundService>();
+        services.AddHostedService<AttachmentScanBackgroundService>();
         return services;
     }
 }
