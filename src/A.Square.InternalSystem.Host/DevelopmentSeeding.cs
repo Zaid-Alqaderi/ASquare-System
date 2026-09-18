@@ -1,9 +1,10 @@
+using A.Square.InternalSystem.Careers.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Website.Content.Infrastructure.Persistence.Seeding;
 
 namespace A.Square.InternalSystem.Host;
 
-internal static class DevelopmentIdentitySeeding
+internal static class DevelopmentSeeding
 {
     public static async Task SeedAsync(WebApplication app)
     {
@@ -14,5 +15,6 @@ internal static class DevelopmentIdentitySeeding
             .SeedAsync(DevelopmentWorkerEnvironment.LoadWorkers(app.Environment.ContentRootPath));
         await services.GetRequiredService<IdentityWebsiteBffMachineClientSeeder>().SeedAsync();
         await services.GetRequiredService<WebsitePublishedContentDevelopmentSeeder>().SeedAsync();
+        await services.GetRequiredService<CareersDevelopmentSeeder>().SeedAsync();
     }
 }

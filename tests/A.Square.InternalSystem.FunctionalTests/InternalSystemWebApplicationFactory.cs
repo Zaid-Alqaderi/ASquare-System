@@ -1,3 +1,4 @@
+using A.Square.InternalSystem.Careers.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Persistence;
@@ -98,6 +99,8 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
 
             await using var scope = Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<WebsitePublishedContentDevelopmentSeeder>()
+                .SeedAsync(cancellationToken);
+            await scope.ServiceProvider.GetRequiredService<CareersDevelopmentSeeder>()
                 .SeedAsync(cancellationToken);
             _websiteContentSeeded = true;
         }

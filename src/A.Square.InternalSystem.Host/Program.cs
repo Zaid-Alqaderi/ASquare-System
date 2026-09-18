@@ -35,7 +35,7 @@ var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    await DevelopmentIdentitySeeding.SeedAsync(app);
+    await DevelopmentSeeding.SeedAsync(app);
 }
 
 app.UseExceptionHandler();

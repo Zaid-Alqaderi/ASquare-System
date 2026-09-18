@@ -1,4 +1,3 @@
-using A.Square.InternalSystem.Careers.Domain;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Services.Domain;
 using A.Square.InternalSystem.Website.Content.Domain;
@@ -8,7 +7,7 @@ namespace A.Square.InternalSystem.Website.Content.Infrastructure.Persistence.See
 
 /// <summary>
 /// Development-only seeder that publishes WP14 / a-square.org baseline website content
-/// (site/home/contact/departments) plus sample services and career opportunities.
+/// (site/home/contact/departments) plus sample services.
 /// </summary>
 public sealed class WebsitePublishedContentDevelopmentSeeder(
     InternalSystemDbContext dbContext,
@@ -23,7 +22,6 @@ public sealed class WebsitePublishedContentDevelopmentSeeder(
         }
 
         await SeedWebsiteAsync(now, cancellationToken);
-        await SeedCareersAsync(now, cancellationToken);
         await SeedServicesAsync(now, cancellationToken);
     }
 
@@ -53,27 +51,6 @@ public sealed class WebsitePublishedContentDevelopmentSeeder(
         await dbContext.SaveChangesAsync(cancellationToken);
 
         await PublishWebsiteAsync(now, cancellationToken);
-        await dbContext.SaveChangesAsync(cancellationToken);
-    }
-
-    private async Task SeedCareersAsync(DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        var firstCareerId = WebsitePublishedContentReferenceData.Careers[0].Id;
-        if (await dbContext.Set<CareerOpportunity>().AnyAsync(
-                opportunity => opportunity.Id == firstCareerId,
-                cancellationToken))
-        {
-            return;
-        }
-
-        foreach (var seed in WebsitePublishedContentReferenceData.Careers)
-        {
-            dbContext.Set<CareerOpportunity>().Add(
-                WebsitePublishedContentFactory.CreateCareerOpportunity(seed, now));
-            dbContext.Set<OpportunitySkill>().AddRange(
-                WebsitePublishedContentFactory.CreateCareerSkills(seed));
-        }
-
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 

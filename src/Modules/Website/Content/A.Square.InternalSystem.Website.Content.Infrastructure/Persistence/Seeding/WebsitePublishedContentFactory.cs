@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using A.Square.InternalSystem.Careers.Domain;
 using A.Square.InternalSystem.Services.Domain;
 using A.Square.InternalSystem.Website.Content.Domain;
 
@@ -442,36 +441,6 @@ internal static class WebsitePublishedContentFactory
             CorrelationId = WebsitePublishedContentReferenceData.CorrelationId,
             PublishedAt = now,
         };
-
-    public static CareerOpportunity CreateCareerOpportunity(
-        WebsitePublishedContentReferenceData.CareerOpportunitySeed seed,
-        DateTimeOffset now) =>
-        new()
-        {
-            Id = seed.Id,
-            DepartmentId = seed.OrganizationDepartmentId,
-            Title = seed.Title,
-            Slug = seed.Slug,
-            Summary = seed.Summary,
-            Description = seed.Description,
-            EngagementType = seed.EngagementType,
-            Status = CareerOpportunityStatuses.Open,
-            PublishedAt = now,
-            Deadline = null,
-            DisplayOrder = seed.DisplayOrder,
-            CreatedAt = now,
-            UpdatedAt = now,
-        };
-
-    public static IEnumerable<OpportunitySkill> CreateCareerSkills(
-        WebsitePublishedContentReferenceData.CareerOpportunitySeed seed) =>
-        seed.Skills.Select(skill => new OpportunitySkill
-        {
-            Id = skill.Id,
-            OpportunityId = seed.Id,
-            SkillName = skill.SkillName,
-            DisplayOrder = skill.DisplayOrder,
-        });
 
     public static string Sha256Hex(params string[] parts)
     {
