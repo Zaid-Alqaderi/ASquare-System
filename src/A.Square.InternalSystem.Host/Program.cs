@@ -11,6 +11,7 @@ using A.Square.InternalSystem.Website.Content.Infrastructure;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure;
 using global::A.Square.InternalSystem.Email;
 using global::A.Square.InternalSystem.FileStorage;
+using global::A.Square.InternalSystem.Turnstile;
 
 LocalDotEnv.ApplyRepoFile();
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +21,7 @@ builder.Services.AddSingleton<IExternalRequestIdentityAccessor, TemporaryHumanJw
 builder.Services.AddInternalPersistence(builder.Configuration);
 builder.Services.AddEmailInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddFileStorageInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddTurnstileInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddOrganizationModule();
 builder.Services.AddIdentityInfrastructure();
 builder.Services.AddWebsiteContentInfrastructure();

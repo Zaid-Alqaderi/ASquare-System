@@ -11,6 +11,7 @@
     <Project Path="src/Infrastructure/A.Square.InternalSystem.Email/A.Square.InternalSystem.Email.csproj" />
     <Project Path="src/Infrastructure/A.Square.InternalSystem.FileStorage/A.Square.InternalSystem.FileStorage.csproj" />
     <Project Path="src/Infrastructure/A.Square.InternalSystem.Persistence/A.Square.InternalSystem.Persistence.csproj" />
+    <Project Path="src/Infrastructure/A.Square.InternalSystem.Turnstile/A.Square.InternalSystem.Turnstile.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
   <Folder Name="/src/Modules/Careers/">
