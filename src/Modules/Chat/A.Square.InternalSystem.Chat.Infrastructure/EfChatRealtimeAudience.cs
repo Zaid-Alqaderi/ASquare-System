@@ -9,6 +9,7 @@ internal sealed class EfChatRealtimeAudience(IInternalSystemDbSession db) : ICha
 {
     public async Task<IReadOnlyList<string>> ListActiveUserIdsAsync(
         Guid conversationId,
+        Guid? alsoIncludeEmployeeId = null,
         CancellationToken cancellationToken = default)
     {
         if (conversationId == Guid.Empty)
@@ -23,6 +24,13 @@ internal sealed class EfChatRealtimeAudience(IInternalSystemDbSession db) : ICha
                 && member.Conversation.ArchivedAt == null)
             .Select(member => member.EmployeeId)
             .ToListAsync(cancellationToken);
+
+        if (alsoIncludeEmployeeId is { } included
+            && included != Guid.Empty
+            && !members.Contains(included))
+        {
+            members.Add(included);
+        }
 
         return members
             .Select(ChatUserIdentity.FromEmployeeId)

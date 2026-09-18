@@ -49,6 +49,19 @@ public static class EntraAuthenticationServiceCollectionExtensions
                 validationParameters.ValidateLifetime = true;
                 validationParameters.ClockSkew = TimeSpan.FromMinutes(1);
                 jwt.TokenValidationParameters = validationParameters;
+                jwt.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        if (ChatHubAccessToken.TryGet(context.HttpContext, out var hubToken)
+                            && !string.IsNullOrEmpty(hubToken))
+                        {
+                            context.Token = hubToken;
+                        }
+
+                        return Task.CompletedTask;
+                    },
+                };
             });
         return true;
     }

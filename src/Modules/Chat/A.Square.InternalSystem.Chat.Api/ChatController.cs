@@ -15,7 +15,7 @@ namespace A.Square.InternalSystem.Chat.Api;
 public sealed class ChatController(
     IChatRepository repository,
     IChatAttachmentService attachmentService,
-    ICurrentActorAccessor actorAccessor) : ControllerBase
+    IChatActorResolver actorResolver) : ControllerBase
 {
     [HttpGet("conversations")]
     public async Task<ActionResult<IReadOnlyList<ChatConversationDto>>> ListConversations(
@@ -277,18 +277,18 @@ public sealed class ChatController(
             return Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
         }
 
-        Response.Headers.CacheControl = "no-store";
-        Response.Headers.ContentDisposition = $"attachment; filename=\"{result.Value!.DownloadName.Replace("\"", string.Empty, StringComparison.Ordinal)}\"";
-        return File(result.Value.Content, result.Value.ContentType, enableRangeProcessing: false);
+        var download = result.Value!;
+        var contentType = ChatAttachmentDownloadHardening.SanitizeContentType(download.ContentType);
+        var fileName = ChatAttachmentDownloadHardening.SanitizeFileName(download.DownloadName);
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+        Response.Headers.ContentDisposition = ChatAttachmentDownloadHardening.ContentDisposition(fileName);
+        return File(download.Content, contentType, enableRangeProcessing: false);
     }
 
-    private async Task<ChatActor?> ActorAsync(CancellationToken cancellationToken)
-    {
-        var actor = await actorAccessor.GetCurrentAsync(cancellationToken);
-        return actor is null
-            ? null
-            : new ChatActor(actor.EmployeeId, actor.DisplayNameSnapshot ?? "Internal user");
-    }
+    private async Task<ChatActor?> ActorAsync(CancellationToken cancellationToken) =>
+        await actorResolver.ResolveAsync(User, cancellationToken);
 
     private static int StatusFor(ChatOperationStatus status) => status switch
     {
@@ -298,4 +298,85 @@ public sealed class ChatController(
         ChatOperationStatus.DependencyUnavailable => StatusCodes.Status503ServiceUnavailable,
         _ => StatusCodes.Status500InternalServerError,
     };
+}
+
+internal static class ChatAttachmentDownloadHardening
+{
+    // Phase 1.6: fail closed. Magic-byte sniffing / fuller allowlist is Phase 4.4.
+    private static readonly HashSet<string> AllowedContentTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "application/octet-stream",
+        "application/pdf",
+        "application/zip",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+        "text/plain",
+        "text/csv",
+    };
+
+    public static string SanitizeContentType(string? contentType)
+    {
+        if (string.IsNullOrWhiteSpace(contentType)
+            || contentType.Length > 128
+            || contentType.Any(char.IsControl)
+            || contentType.Contains('\r', StringComparison.Ordinal)
+            || contentType.Contains('\n', StringComparison.Ordinal))
+        {
+            return "application/octet-stream";
+        }
+
+        var normalized = contentType.Trim().ToLowerInvariant();
+        var mediaType = normalized.Split(';', 2)[0].Trim();
+        return AllowedContentTypes.Contains(mediaType)
+            ? mediaType
+            : "application/octet-stream";
+    }
+
+    public static string SanitizeFileName(string? fileName)
+    {
+        var candidate = string.IsNullOrWhiteSpace(fileName) ? "download.bin" : Path.GetFileName(fileName.Trim());
+        if (string.IsNullOrWhiteSpace(candidate) || candidate is "." or "..")
+        {
+            candidate = "download.bin";
+        }
+
+        Span<char> buffer = stackalloc char[Math.Min(candidate.Length, 180)];
+        var written = 0;
+        foreach (var ch in candidate)
+        {
+            if (written >= buffer.Length)
+            {
+                break;
+            }
+
+            if (char.IsControl(ch) || ch is '"' or '\\' or '/' or '\r' or '\n')
+            {
+                buffer[written++] = '_';
+                continue;
+            }
+
+            buffer[written++] = ch;
+        }
+
+        var sanitized = written == 0 ? "download.bin" : new string(buffer[..written]);
+        return sanitized;
+    }
+
+    public static string ContentDisposition(string fileName)
+    {
+        var ascii = new string(fileName.Select(ch => ch <= 0x7F && ch is not '"' and not '\\' ? ch : '_').ToArray());
+        if (string.IsNullOrWhiteSpace(ascii))
+        {
+            ascii = "download.bin";
+        }
+
+        var encoded = Uri.EscapeDataString(fileName);
+        return $"attachment; filename=\"{ascii}\"; filename*=UTF-8''{encoded}";
+    }
 }

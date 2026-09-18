@@ -60,3 +60,10 @@ yarn-error.log*
 # TypeScript generated files
 next-env.d.ts
 *.tsbuildinfo
+
+# Local uploaded / generated storage (CVs, attachments, etc.)
+/storage/
+
+# Local PEM material and key dirs (never commit)
+*.pem
+/keys/

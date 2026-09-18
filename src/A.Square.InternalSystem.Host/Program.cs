@@ -18,6 +18,7 @@ builder.Services.AddOrganizationModule();
 builder.Services.AddInternalAuthorization();
 builder.Services.AddWebsiteApiIntegration(builder.Configuration);
 builder.Services.AddInternalChatInfrastructure(builder.Configuration);
+builder.Services.AddChatRateLimiting(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActorAccessor, MainCurrentActorAccessor>();
 builder.Services.AddScoped<IChatActorResolver, MainChatActorResolver>();
@@ -40,8 +41,12 @@ builder.Services.AddControllers()
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseChatHubBearerRedaction();
 app.UseAuthentication();
+app.UseChatEmployeeIdentity();
+app.UseRateLimiter();
 app.UseAuthorization();
+app.UseChatOperationalLimits();
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {
     Predicate = _ => false,

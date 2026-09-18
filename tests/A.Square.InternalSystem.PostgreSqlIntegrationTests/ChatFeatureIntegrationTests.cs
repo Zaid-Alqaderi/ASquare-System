@@ -208,6 +208,46 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         }
     }
 
+    [Fact]
+    public async Task Realtime_audience_excludes_removed_members_and_supports_also_include()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var audience = scope.ServiceProvider.GetRequiredService<IChatRealtimeAudience>();
+
+        var group = await repository.CreateGroupAsync(
+            Actor(alice),
+            new CreateGroupConversationCommand("Audience", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)]),
+            TestContext.Current.CancellationToken);
+        Assert.True(group.Succeeded);
+
+        var before = await audience.ListActiveUserIdsAsync(group.Value!.Id, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Contains(ChatUserIdentity.FromEmployeeId(alice.Id), before);
+        Assert.Contains(ChatUserIdentity.FromEmployeeId(bob.Id), before);
+        Assert.Contains(ChatUserIdentity.FromEmployeeId(ceo.Id), before);
+
+        var removed = await repository.RemoveMemberAsync(
+            Actor(alice),
+            group.Value.Id,
+            new ChatParticipant(bob.Id),
+            TestContext.Current.CancellationToken);
+        Assert.True(removed.Succeeded);
+
+        var after = await audience.ListActiveUserIdsAsync(group.Value.Id, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Contains(ChatUserIdentity.FromEmployeeId(alice.Id), after);
+        Assert.DoesNotContain(ChatUserIdentity.FromEmployeeId(bob.Id), after);
+
+        var withAlsoInclude = await audience.ListActiveUserIdsAsync(
+            group.Value.Id,
+            alsoIncludeEmployeeId: bob.Id,
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Contains(ChatUserIdentity.FromEmployeeId(bob.Id), withAlsoInclude);
+        Assert.Contains(ChatUserIdentity.FromEmployeeId(alice.Id), withAlsoInclude);
+    }
+
     private static ServiceProvider CreateChatServices(
         InternalSystemDbContext database,
         TimeProvider timeProvider,

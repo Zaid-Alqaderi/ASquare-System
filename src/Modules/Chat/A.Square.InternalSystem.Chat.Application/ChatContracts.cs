@@ -162,6 +162,7 @@ public interface IChatRealtimeAudience
 {
     Task<IReadOnlyList<string>> ListActiveUserIdsAsync(
         Guid conversationId,
+        Guid? alsoIncludeEmployeeId = null,
         CancellationToken cancellationToken = default);
 }
 
@@ -169,9 +170,10 @@ public sealed class UnavailableChatRealtimeAudience : IChatRealtimeAudience
 {
     public Task<IReadOnlyList<string>> ListActiveUserIdsAsync(
         Guid conversationId,
+        Guid? alsoIncludeEmployeeId = null,
         CancellationToken cancellationToken = default)
     {
-        _ = (conversationId, cancellationToken);
+        _ = (conversationId, alsoIncludeEmployeeId, cancellationToken);
         return Task.FromResult<IReadOnlyList<string>>([]);
     }
 }

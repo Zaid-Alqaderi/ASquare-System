@@ -13,10 +13,25 @@ internal sealed class SignalRChatEventPublisher(
     {
         try
         {
-            // Connections join this group only after ChatHub has checked the
-            // caller's active local employee membership. This avoids deriving
-            // realtime identities from provider tenant/object identifiers.
-            await audience.ListActiveUserIdsAsync(realtimeEvent.ConversationId, cancellationToken);
+            var userIds = await audience.ListActiveUserIdsAsync(
+                realtimeEvent.ConversationId,
+                alsoIncludeEmployeeId: null,
+                cancellationToken);
+            var userGroups = userIds
+                .Where(static id => Guid.TryParse(id, out var employeeId) && employeeId != Guid.Empty)
+                .Select(static id => ChatRequestIdentity.UserGroup(Guid.Parse(id)))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+
+            if (userGroups.Length > 0)
+            {
+                await hub.Clients.Groups(userGroups)
+                    .SendAsync("chatEvent", realtimeEvent, cancellationToken);
+            }
+
+            // Leaky path (D9): keep conversation-group fan-out for one release for any connection that
+            // still holds a pre-Phase-1 `chat:{id}` group membership. JoinConversation no longer joins
+            // those groups; per-user groups above are authoritative for membership revocation.
             await hub.Clients.Group(ChatHub.Group(realtimeEvent.ConversationId))
                 .SendAsync("chatEvent", realtimeEvent, cancellationToken);
         }

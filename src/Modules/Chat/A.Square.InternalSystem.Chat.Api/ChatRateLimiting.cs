@@ -127,14 +127,8 @@ public static class ChatRateLimitingServiceCollectionExtensions
     private static string ConversationKey(HttpContext context) =>
         $"{ActorKey(context)}:{(context.Request.RouteValues.TryGetValue("conversationId", out var conversationId) ? conversationId : "unknown")}";
 
-    private static string ActorKey(HttpContext context)
-    {
-        var employee = context.User.FindFirst("employee_id")?.Value;
-        return Guid.TryParse(employee, out var employeeId)
-            && employeeId != Guid.Empty
-            ? employeeId.ToString("D").ToLowerInvariant()
-            : $"anonymous:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
-    }
+    private static string ActorKey(HttpContext context) =>
+        ChatRequestIdentity.ResolveRateLimitActorKey(context);
 }
 
 internal sealed class ChatOperationalLimitsMiddleware(
@@ -164,6 +158,26 @@ internal sealed class ChatOperationalLimitsMiddleware(
         if (maxBodySize is not null && !maxBodySize.IsReadOnly)
         {
             maxBodySize.MaxRequestBodySize = maxBytes;
+        }
+
+        // Reject oversized bodies before they are fully buffered (TestServer and proxies may not
+        // enforce IHttpMaxRequestBodySizeFeature the same way Kestrel does).
+        if (context.Request.ContentLength is long contentLength && contentLength > maxBytes)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            context.Response.ContentType = "application/problem+json";
+            await context.Response.WriteAsJsonAsync(
+                new
+                {
+                    type = "https://httpstatuses.com/413",
+                    title = "Chat request payload is too large.",
+                    status = StatusCodes.Status413PayloadTooLarge,
+                    detail = "The chat request body exceeds the configured size limit.",
+                    errorCode = "ASQ-CHAT-PAYLOAD-TOO-LARGE",
+                    traceId = context.TraceIdentifier,
+                },
+                CancellationToken.None);
+            return;
         }
 
         var originalAborted = context.RequestAborted;

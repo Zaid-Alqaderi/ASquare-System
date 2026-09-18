@@ -30,8 +30,8 @@ internal sealed class MainChatActorResolver(
             .Where(employee => employee.Id == context.EmployeeId)
             .Select(employee => employee.DisplayName)
             .SingleOrDefaultAsync(cancellationToken);
-        return string.IsNullOrWhiteSpace(displayName)
-            ? null
-            : new ChatActor(context.EmployeeId, displayName);
+        return new ChatActor(
+            context.EmployeeId,
+            string.IsNullOrWhiteSpace(displayName) ? "Internal user" : displayName);
     }
 }
