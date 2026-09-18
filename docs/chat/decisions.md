@@ -137,11 +137,21 @@ Status words follow the phase pack: `IMPLEMENTED` / `VERIFIED` / `NOT IMPLEMENTE
 
 ---
 
+## Working branch policy
+
+| Field | Value |
+|---|---|
+| Branch | **`chat/completion`** (single long-lived Chat branch) |
+| Policy | All Chat completion phases (0→1→2→3→4→5→6→8→9→7) land on this branch. Do **not** create `chat/phase-N-*` branches. |
+| History | Renamed from `chat/phase-1-security-ops` (tip `3c94986`). Obsolete `chat/phase-0-inspection` deleted after verifying Phase 0 docs were already on tip. |
+
+---
+
 ## Evidence snapshot
 
 | Fact | Location |
 |---|---|
-| Branch for this phase | `chat/phase-1-security-ops` (Phase 0 was `chat/phase-0-inspection`) |
+| Working branch | `chat/completion` |
 | Audit | Chat Architecture Audit (18 Sep 2026) |
 | Canonical host | `src/A.Square.InternalSystem.Host/Program.cs` |
 | Migration head | `20260913160311_AddChatAndFileStorageFoundation` |
