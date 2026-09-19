@@ -4,6 +4,7 @@ using A.Square.InternalSystem.Employment.Application;
 using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Application;
+using A.Square.InternalSystem.VendorDirectory.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,6 +54,8 @@ public static class InternalPersistenceExtensions
         services.AddScoped<ICalendarMeetingDetailsParentAccess, DatabaseCalendarMeetingDetailsParentAccess>();
         services.AddScoped<IMeetingDetailsQueryService, DatabaseMeetingDetailsQueryService>();
         services.AddScoped<IMeetingDetailsCommandService, DatabaseMeetingDetailsCommandService>();
+        services.AddScoped<IVendorDirectoryQueryService, DatabaseVendorDirectoryQueryService>();
+        services.AddScoped<IVendorDirectoryCommandService, DatabaseVendorDirectoryCommandService>();
         services.AddScoped<ICompanyWorkforceBootstrapService, DatabaseCompanyWorkforceBootstrapService>();
         services.AddScoped<ICompanyIdentityLinkBootstrapService, DatabaseCompanyIdentityLinkBootstrapService>();
         services.AddScoped<IDevelopmentSampleDataService, DatabaseDevelopmentSampleDataService>();

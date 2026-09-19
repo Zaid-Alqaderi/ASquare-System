@@ -192,7 +192,17 @@ Visibility is inherited exclusively from the parent calendar entry.
 | **Accepted D-010:** DepartmentMeeting details manage is **CEO or any current active Head of the parent department** (not Calendar creating-Head-only). ClientMeeting **view** remains CEO or active Administration Committee only per [D-005](decisions/D-005-CALENDAR-AND-MEETING-VISIBILITY.md) and the governing Calendar visibility matrix; participants grant no view. ClientMeeting **manage** remains CEO or creator-while-active-committee per D-009 decision A. OnSiteMeeting manage remains CEO only. Action-item ownership grants no visibility. Hidden/nonexistent parents return identical empty 404. Visible `EventDate`/`Project` → 409. Full lifecycle, API, locking, and audit: [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`). |
 |---|
 
-# 11. Tasks
+# 11. Vendor Directory
+
+[D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** and the backend is implemented.
+
+- Every caller must be active.
+- View: CEO; current active Events department member; active `ADMINISTRATION_COMMITTEE` organizational-group member; or active Events-scoped `HeadOfDepartment`.
+- Manage: CEO or active Events-scoped `HeadOfDepartment`; Events membership is not additionally required.
+- Committee authority is derived only from active organizational-group membership and never from the `Administration` role.
+- List denial is 403. Per-ID access without view is an indistinguishable 404 with no denial audit. A visible unauthorized mutation is 403 with a denial audit.
+
+# 12. Tasks
 
 - One task may have multiple independent assignment rows.
 - A regular employee sees tasks to which that employee is currently or historically assigned, including the complete assignee list for those visible tasks.
@@ -202,11 +212,11 @@ Visibility is inherited exclusively from the parent calendar entry.
 - Only an assignee accepts, rejects, starts or completes that assignee's assignment.
 - Only the original creator or CEO cancels the whole task.
 
-# 12. Private Chat exception
+# 13. Private Chat exception
 
 The CEO does not automatically receive access to employee private conversations, attachments, identifiers, searches or unread counts. Explicit active membership is required. System security metadata may be retained without exposing message content.
 
-# 13. Testing requirements
+# 14. Testing requirements
 
 Every authorization implementation must include:
 

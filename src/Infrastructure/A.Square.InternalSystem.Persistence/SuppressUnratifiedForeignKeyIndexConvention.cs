@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Calendar.Domain;
 using A.Square.InternalSystem.MeetingDetails.Domain;
+using A.Square.InternalSystem.VendorDirectory.Domain;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Conventions.Infrastructure;
 namespace A.Square.InternalSystem.Persistence;
 
 /// <summary>
-/// Prevents EF from creating convention indexes on foreign keys that D-009 / D-010 did not ratify.
+/// Prevents EF from creating convention indexes on foreign keys that D-009 / D-010 / D-012 did not ratify.
 /// </summary>
 internal sealed class SuppressUnratifiedForeignKeyIndexConvention : ForeignKeyIndexConvention
 {
@@ -47,6 +48,9 @@ internal sealed class SuppressUnratifiedForeignKeyIndexConvention : ForeignKeyIn
             || (entityType == typeof(MeetingDetailsAggregate) &&
                 propertyName == nameof(MeetingDetailsAggregate.RecordedByEmployeeId))
             || (entityType == typeof(MeetingActionItem) &&
-                propertyName == nameof(MeetingActionItem.OwnerEmployeeId));
+                propertyName == nameof(MeetingActionItem.OwnerEmployeeId))
+            || (entityType == typeof(Vendor) &&
+                propertyName is nameof(Vendor.CreatedByEmployeeId)
+                    or nameof(Vendor.ArchivedByEmployeeId));
     }
 }

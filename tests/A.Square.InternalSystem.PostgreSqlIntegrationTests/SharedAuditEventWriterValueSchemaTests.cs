@@ -6,6 +6,8 @@ using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.SharedAudit.Domain;
+using A.Square.InternalSystem.VendorDirectory.Application;
+using A.Square.InternalSystem.VendorDirectory.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
@@ -832,6 +834,62 @@ public sealed class SharedAuditEventWriterValueSchemaTests
     }
 
     [Fact]
+    public async Task Vendor_directory_accepts_redacted_builder_and_rejects_unsafe_snapshots()
+    {
+        await using (var database = CreateTrackingContext())
+        {
+            var writer = new SharedAuditEventWriter(database);
+            var vendor = NewVendor();
+            using var created = VendorDirectoryAuditSnapshots.BuildSafeVendorSnapshot(vendor);
+            await Append(
+                writer,
+                VendorSuccess(VendorDirectoryAuditCodes.VendorCreated, null, created, DateTimeOffset.UtcNow));
+            Assert.Single(database.ChangeTracker.Entries<SharedAuditEvent>());
+        }
+
+        foreach (var unsafeProperty in new[]
+                 {
+                     "\"display_name\":\"Secret Vendor\"",
+                     "\"full_name\":\"Secret Contact\"",
+                     "\"email\":\"secret@example.test\"",
+                     "\"internal_notes\":\"Secret notes\"",
+                 })
+        {
+            await AssertRejectedAsync(async writer =>
+            {
+                var vendor = NewVendor();
+                using var safe = VendorDirectoryAuditSnapshots.BuildSafeVendorSnapshot(vendor);
+                var json = safe.RootElement.GetRawText();
+                using var unsafeSnapshot = JsonDocument.Parse(
+                    json.Insert(json.Length - 1, $",{unsafeProperty}"));
+                await Append(
+                    writer,
+                    VendorSuccess(
+                        VendorDirectoryAuditCodes.VendorCreated,
+                        null,
+                        unsafeSnapshot,
+                        DateTimeOffset.UtcNow));
+            });
+        }
+
+        await AssertRejectedAsync(async writer =>
+        {
+            var vendor = NewVendor();
+            using var before = VendorDirectoryAuditSnapshots.BuildSafeVendorSnapshot(vendor);
+            using var after = VendorDirectoryAuditSnapshots.BuildSafeVendorSnapshot(
+                vendor,
+                changedFields: []);
+            await Append(
+                writer,
+                VendorSuccess(
+                    VendorDirectoryAuditCodes.VendorUpdated,
+                    before,
+                    after,
+                    DateTimeOffset.UtcNow));
+        });
+    }
+
+    [Fact]
     public async Task Retained_adversarial_schema_categories_reject_before_tracking()
     {
         await AssertRejectedAsync(async writer =>
@@ -1102,6 +1160,37 @@ public sealed class SharedAuditEventWriterValueSchemaTests
             after,
             MeetingDetailsAuditCodes.SnapshotSchemaVersion,
             now);
+
+    private static SharedAuditEventAppendRequest VendorSuccess(
+        string action,
+        JsonDocument? before,
+        JsonDocument after,
+        DateTimeOffset now) =>
+        new(
+            Guid.NewGuid(),
+            CreatorId,
+            VendorDirectoryAuditCodes.ModuleCode,
+            action,
+            VendorDirectoryAuditCodes.ResourceType,
+            ResourceId,
+            SharedAuditOutcomes.Succeeded,
+            before,
+            after,
+            VendorDirectoryAuditCodes.SnapshotSchemaVersion,
+            now);
+
+    private static Vendor NewVendor() =>
+        new(
+            ResourceId,
+            "Secret Vendor",
+            "Catering",
+            "Secret description",
+            "Secret address",
+            "Secret notes",
+            VendorStatuses.Active,
+            CreatorId,
+            DateTimeOffset.UtcNow,
+            Guid.NewGuid());
 
     private static CalendarEntry NewCalendarEntry(string entryType)
     {

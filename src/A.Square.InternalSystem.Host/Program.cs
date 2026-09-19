@@ -6,6 +6,7 @@ using A.Square.InternalSystem.MeetingDetails.Api;
 using A.Square.InternalSystem.Organization.Api;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Profiles.Api;
+using A.Square.InternalSystem.VendorDirectory.Api;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,6 +18,7 @@ builder.Services.AddOrganizationModule();
 builder.Services.AddProfilesModule();
 builder.Services.AddCalendarModule();
 builder.Services.AddMeetingDetailsModule();
+builder.Services.AddVendorDirectoryModule();
 
 var app = builder.Build();
 
@@ -32,6 +34,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapProfilesEndpoints();
 app.MapCalendarEndpoints();
 app.MapMeetingDetailsEndpoints();
+app.MapVendorDirectoryEndpoints();
 
 app.Run();
 

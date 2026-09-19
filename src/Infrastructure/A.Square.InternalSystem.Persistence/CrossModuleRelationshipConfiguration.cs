@@ -3,6 +3,7 @@ using A.Square.InternalSystem.MeetingDetails.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Profiles.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
+using A.Square.InternalSystem.VendorDirectory.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Persistence;
@@ -90,5 +91,19 @@ internal static class CrossModuleRelationshipConfiguration
             .HasForeignKey(item => item.OwnerEmployeeId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_meeting_action_items_owner_employee");
+
+        modelBuilder.Entity<Vendor>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(vendor => vendor.CreatedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_vendors_created_by");
+
+        modelBuilder.Entity<Vendor>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(vendor => vendor.ArchivedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_vendors_archived_by");
     }
 }

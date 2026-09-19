@@ -2,7 +2,7 @@
 
 This model implements the locked logical foundation in the dedicated internal PostgreSQL database established by D-007. All tables use the `internal` schema, UUID primary keys, lowercase `snake_case`, `timestamptz` instants and restrictive historical foreign keys.
 
-| **Packet status:** The 11-table shared foundation below remains **ratified and implemented**. Sections **Shared Audit physical model** and **Profiles V1 physical model** are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation: `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`). [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 biography/work-phone delivery scope; photograph and skills remain approved deferred future requirements. The **Calendar physical model** section is **Accepted / owner-ratified** per [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and backend **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`; inventory **5 / 5 / 1 / 1 / 1**). Recurrence remains deferred. |
+| **Packet status:** The 11-table shared foundation below remains **ratified and implemented**. Sections **Shared Audit physical model** and **Profiles V1 physical model** are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation: `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`). [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 biography/work-phone delivery scope; photograph and skills remain approved deferred future requirements. The **Calendar physical model** section is **Accepted / owner-ratified** per [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and backend **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`). Vendor Directory physical and behavior design is **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260918202831_AddVendorDirectory`). Inventory: **6 / 6 / 1 / 1 / 1**. Recurrence remains deferred. |
 |---|
 
 The logical `Project` calendar-entry type is outside this 11-table shared physical foundation. It is a Calendar-owned date-range with exclusive Department or CompanyWide scope, not a separate `projects` table or project-management feature. It does not change `InitialInternalFoundation`. Calendar physical tables, PostgreSQL `date` mapping, constraints, indexes, ownership and migration ordering are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); migration `20260909194410_AddCalendarEntries` is **implemented**.
@@ -669,3 +669,19 @@ Status: **Accepted / owner-ratified** via [D-010](decisions/D-010-MEETING-DETAIL
 ## Columns (summary)
 
 Exact column types, nullability, CHECKs, indexes, soft-removal, API, locking, and audit are defined in [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). Migration `20260910165614_AddMeetingDetails` is **implemented**; do not modify migrations 1–4.
+
+---
+
+# Vendor Directory physical model (Accepted / owner-ratified; implemented)
+
+Status: **Accepted / owner-ratified** via [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md). The backend is **implemented** under `src/Modules/VendorDirectory` (migration `20260918202831_AddVendorDirectory`). Inventory: **6 / 6 / 1 / 1 / 1**.
+
+## Sole write owner and physical tables
+
+Vendor Directory solely owns `internal.vendors`, `internal.vendor_contacts`, `internal.vendor_service_offerings`, and `internal.vendor_links`. Central Persistence owns command/query implementations, Shared Audit validation, migrations, and the two cross-module employee FKs. There is no Vendor Directory Persistence project.
+
+`vendors` stores `display_name` (255), `category` (128), `description` (4000), `address` (1000), `internal_notes` (4000), `status` (`Active` or `Inactive`), creation/update/archive attribution, and UUID `row_version`. Archive metadata is independent from business status and is pair-constrained.
+
+Child limits are: contact `full_name`/`job_title` 255, email 320, phone 64; offering `service_name` 255 and description 4000; link type 64 and HTTPS URL 2048. Children use nullable `removed_at`; PUT omission soft-removes active children. Maximum active rows are 100 per child type. Vendors and children are never hard-deleted through application behavior.
+
+Exact columns, constraints, indexes, FKs, lifecycle, API, authorization, concurrency, and minimized Shared Audit contracts are governed by D-012.

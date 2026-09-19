@@ -5,6 +5,7 @@ using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
+using A.Square.InternalSystem.VendorDirectory.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions.Infrastructure;
@@ -36,6 +37,10 @@ public sealed class InternalSystemDbContext(
     public DbSet<MeetingDiscussionPoint> MeetingDiscussionPoints => Set<MeetingDiscussionPoint>();
     public DbSet<MeetingDecision> MeetingDecisions => Set<MeetingDecision>();
     public DbSet<MeetingActionItem> MeetingActionItems => Set<MeetingActionItem>();
+    public DbSet<Vendor> Vendors => Set<Vendor>();
+    public DbSet<VendorContact> VendorContacts => Set<VendorContact>();
+    public DbSet<VendorServiceOffering> VendorServiceOfferings => Set<VendorServiceOffering>();
+    public DbSet<VendorLink> VendorLinks => Set<VendorLink>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

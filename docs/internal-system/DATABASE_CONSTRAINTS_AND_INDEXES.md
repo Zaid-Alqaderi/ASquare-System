@@ -840,3 +840,31 @@ Full external-email syntax beyond trim/length/lower is also application-owned.
 # Meeting Details constraints (Accepted / owner-ratified)
 
 Status: **Accepted / owner-ratified** via [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`). Exact CHECK SQL (using `btrim(value, E' \t\n\r')` for the four-code-point edge-trim alphabet), PK/unique/partial-unique names, FK names, suppressed convention indexes, and application-owned rules are listed in D-010. Inventory: **5 / 5 / 1 / 1 / 1**. **Revision-history limitation (MD-16):** updating summary/notes overwrites live values; Shared Audit does not store raw text; V1 cannot reconstruct earlier summary/note versions.
+
+---
+
+# Vendor Directory constraints and indexes (Accepted / owner-ratified; implemented)
+
+Status: **Accepted / owner-ratified** via [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md). Backend is **implemented** (migration `20260918202831_AddVendorDirectory`). Inventory: **6 / 6 / 1 / 1 / 1**.
+
+## Primary keys and foreign keys
+
+- Primary keys: `pk_vendors`, `pk_vendor_contacts`, `pk_vendor_service_offerings`, `pk_vendor_links`.
+- Central Restrict FKs: `fk_vendors_created_by`, `fk_vendors_archived_by`.
+- Vendor-owned Restrict FKs: `fk_vendor_contacts_vendor`, `fk_vendor_service_offerings_vendor`, `fk_vendor_links_vendor`.
+
+## CHECK constraints
+
+- Vendors: `ck_vendors_status`, `ck_vendors_display_name_nonempty`, `ck_vendors_category_nonempty`, `ck_vendors_archive_pair`, `ck_vendors_timestamp_chronology`.
+- Contacts: `ck_vendor_contacts_full_name_nonempty`, `ck_vendor_contacts_timestamp_chronology`.
+- Offerings: `ck_vendor_service_offerings_service_name_nonempty`.
+- Links: `ck_vendor_links_link_type_nonempty`, `ck_vendor_links_https_url` (`url ~* '^https://'`).
+
+## Unique and supporting indexes
+
+- `ux_vendor_contacts_primary_per_vendor`: UNIQUE (`vendor_id`) WHERE `is_primary = true AND removed_at IS NULL`.
+- `ix_vendors_status_category_display_name`: (`status`, `category`, `display_name`).
+- `ix_vendors_archived_at`: (`archived_at`).
+- `ix_vendor_contacts_active_vendor_id`, `ix_vendor_service_offerings_active_vendor_id`, and `ix_vendor_links_active_vendor_id`: (`vendor_id`) WHERE `removed_at IS NULL`.
+
+UUID `vendors.row_version` protects the aggregate. PUT omission soft-removes children through `removed_at`; no Vendor Directory application path uses `EntityState.Deleted`. Exact expressions and behavior are governed by D-012.

@@ -21,13 +21,13 @@ This document consolidates the functional behavior and authorization decisions a
 
 - Authentication and the Cloudflare Access boundary are implemented by another team member; this document defines the backend identity handoff and authorization behavior that ASP.NET Core must enforce.
 
-- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit and Profiles V1 (biography + work phone under D-008) are **implemented**; photograph and skills remain deferred. Calendar physical model and behavior are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`); recurrence remains deferred. Other later feature physical models still require focused approval before implementation or migration.
+- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit, Profiles V1, Calendar, Meeting Details, and Vendor Directory backends are implemented. Vendor Directory physical model and behavior are **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); migration `20260918202831_AddVendorDirectory` is generated; inventory **6 / 6 / 1 / 1 / 1**. Recurrence remains deferred. Other later feature physical models still require focused approval before implementation or migration.
 
 ## Current implementation context
 
 - The combined `a2mbyd/ASquare-System` repository contains the Next.js frontend under `frontend/` and the shared ASP.NET Core foundation under the root solution, `src/`, and `tests/` structure.
 
-- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 + Calendar + Meeting Details backends are **implemented**. [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`; inventory **5 / 5 / 1 / 1 / 1**). Other business features remain unimplemented unless explicitly updated.
+- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory backends are **implemented**. Vendor Directory is governed by Accepted D-012; approved post-migration inventory is **6 / 6 / 1 / 1 / 1**. Other business features remain unimplemented unless explicitly updated.
 
 - An exported snapshot of the public website backend has been inspected and includes `PublicWebsiteDbContext`, its EF Core migration history and the Departments, Services, Careers, Company Content, Portfolio and Submissions modules.
 
@@ -468,6 +468,9 @@ Users with task-creation authority may edit or reassign tasks within their permi
 - Events employees, all five Administration Committee members and CEO may view vendors.
 
 - Global administrators and non-Events Heads receive view access through committee membership but cannot modify vendors.
+
+| **Accepted D-012:** View additionally has an explicit active Events-scoped `HeadOfDepartment` limb so manage remains usable even without a separate Events membership. Manage is CEO or active Events-scoped Head; Events membership is not additionally required. Committee authority comes only from active organizational-group membership, never the `Administration` role. Unauthorized per-ID access is an indistinguishable 404; visible mutation denial is 403 plus audit. See [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md). |
+|---|
 
 - Other employees cannot view the directory.
 
