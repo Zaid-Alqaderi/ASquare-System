@@ -186,6 +186,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260919115130_AddChatEventReplayPosition",
                 "20260919120000_ExpandNotificationOutboxAggregateTypes",
                 "20260920131432_AddChatMemberArchive",
+                "20260920134945_AddChatAttachmentStorageRemoved",
             ],
             migrationHistory);
 

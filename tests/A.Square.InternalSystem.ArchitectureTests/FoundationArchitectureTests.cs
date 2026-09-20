@@ -110,7 +110,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Equal(16, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
+        Assert.Equal(17, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
     }
 

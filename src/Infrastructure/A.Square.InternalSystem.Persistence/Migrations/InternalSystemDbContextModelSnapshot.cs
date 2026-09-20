@@ -191,6 +191,10 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("size_bytes");
 
+                    b.Property<DateTimeOffset?>("StorageRemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("storage_removed_at");
+
                     b.Property<Guid>("StoredFileObjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("stored_file_object_id");

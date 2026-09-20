@@ -195,9 +195,6 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         using var scope = services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
         var attachments = scope.ServiceProvider.GetRequiredService<IChatAttachmentService>();
-        var scanWorker = services.GetServices<IHostedService>()
-            .OfType<ChatAttachmentScanHostedService>()
-            .Single();
         var group = await repository.CreateGroupAsync(
             Actor(alice),
             new CreateGroupConversationCommand("Attachment visibility", [new ChatParticipant(bob.Id)]),
@@ -211,7 +208,6 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
             new ChatAttachmentUpload(content, "before.txt", "text/plain", content.Length),
             TestContext.Current.CancellationToken);
         Assert.True(upload.Succeeded);
-        await scanWorker.ProcessBatchAsync(TestContext.Current.CancellationToken);
         var sent = await repository.SendAsync(
             Actor(alice),
             group.Value.Id,
@@ -647,22 +643,45 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
             [Guid.NewGuid(), conversationId, employeeId, role, leftAt!],
             TestContext.Current.CancellationToken);
 
-    [Fact]
-    public void Chat_attachments_fail_fast_outside_development_without_a_scanner_adapter()
+    [Theory]
+    [InlineData("Production", null, null, "1048576", null, "virus scanner")]
+    [InlineData("Production", "Development", null, "1048576", null, "virus scanner")]
+    [InlineData("Production", "Bogus", "clamd", "1048576", null, "virus scanner")]
+    [InlineData("Production", "ClamAv", null, "1048576", null, "Host")]
+    [InlineData("Production", "ClamAv", "clamd", "1048576", "ClamAvChatAttachmentScanner", null)]
+    [InlineData("Development", null, null, "1048576", "DevelopmentChatAttachmentScanner", null)]
+    [InlineData("Testing", "Development", null, "1048576", "DevelopmentChatAttachmentScanner", null)]
+    [InlineData("Production", null, null, "0", null, null)]
+    public void Chat_attachment_scanner_configuration_is_validated_at_startup(
+        string environment,
+        string? provider,
+        string? host,
+        string maxBytes,
+        string? expectedScanner,
+        string? expectedError)
     {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Chat:Persistence:Enabled"] = "true",
-                ["Chat:Attachments:MaxBytes"] = "1048576",
-            })
-            .Build();
+        var settings = new Dictionary<string, string?>
+        {
+            ["Chat:Persistence:Enabled"] = "true",
+            ["Chat:Attachments:MaxBytes"] = maxBytes,
+            ["Chat:Attachments:Scanner:Provider"] = provider,
+            ["Chat:Attachments:Scanner:Host"] = host,
+        };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection();
+        var hostEnvironment = new TestHostEnvironment(environment);
 
-        var exception = Assert.Throws<InvalidOperationException>(() =>
-            services.AddInternalChatInfrastructure(configuration));
+        if (expectedError is not null)
+        {
+            var exception = Assert.Throws<InvalidOperationException>(() =>
+                services.AddInternalChatInfrastructure(configuration, hostEnvironment));
+            Assert.Contains(expectedError, exception.Message, StringComparison.Ordinal);
+            return;
+        }
 
-        Assert.Contains("IChatAttachmentScanner", exception.Message, StringComparison.Ordinal);
+        services.AddInternalChatInfrastructure(configuration, hostEnvironment);
+        var scanner = services.SingleOrDefault(descriptor => descriptor.ServiceType == typeof(IChatAttachmentScanner));
+        Assert.Equal(expectedScanner, scanner?.ImplementationType?.Name);
     }
 
     [Fact]
@@ -676,9 +695,6 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         using var scope = services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
         var attachments = scope.ServiceProvider.GetRequiredService<IChatAttachmentService>();
-        var scanWorker = services.GetServices<IHostedService>()
-            .OfType<ChatAttachmentScanHostedService>()
-            .Single();
 
         var direct = await repository.CreateDirectAsync(Actor(alice), new ChatParticipant(bob.Id), TestContext.Current.CancellationToken);
         var replay = await repository.CreateDirectAsync(Actor(bob), new ChatParticipant(alice.Id), TestContext.Current.CancellationToken);
@@ -692,18 +708,26 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
             new ChatAttachmentUpload(content, "private.txt", "text/plain", content.Length),
             TestContext.Current.CancellationToken);
         Assert.True(upload.Succeeded);
-        Assert.Equal("PendingScan", upload.Value!.ScanState);
+        Assert.Equal("Clean", upload.Value!.ScanState);
         Assert.Equal(1, storage.SaveCount);
+        Assert.Equal(1, scanner.ScanCount);
+        Assert.True(storage.OpenReadCount > 0);
 
+        // Both gates independently block attaching: a PendingScan chat state, and a Pending storage status.
+        const string pendingState = "PendingScan";
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE internal.chat_attachments SET scan_state = {pendingState} WHERE id = {upload.Value.AttachmentId}",
+            TestContext.Current.CancellationToken);
+        database.ChangeTracker.Clear();
         var pendingSend = await repository.SendAsync(
             Actor(alice), direct.Value.Id,
             new SendChatMessageCommand(Guid.NewGuid(), null, [upload.Value.AttachmentId]),
             TestContext.Current.CancellationToken);
         Assert.Equal(ChatOperationStatus.DependencyUnavailable, pendingSend.Status);
-
-        await scanWorker.ProcessBatchAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(1, scanner.ScanCount);
-        Assert.True(storage.OpenReadCount > 0);
+        const string cleanState = "Clean";
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE internal.chat_attachments SET scan_state = {cleanState} WHERE id = {upload.Value.AttachmentId}",
+            TestContext.Current.CancellationToken);
 
         const string pendingStatus = "Pending";
         await database.Database.ExecuteSqlInterpolatedAsync(
@@ -764,7 +788,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     }
 
     [Fact]
-    public async Task Rejected_scanner_verdict_never_becomes_clean_and_removes_shared_storage_object()
+    public async Task Rejected_scanner_verdict_fails_the_upload_never_becomes_clean_and_removes_the_object()
     {
         await using var database = _testDatabase.CreateDbContext();
         var (alice, bob, _) = await SeedEmployeesAsync(database);
@@ -774,9 +798,6 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         using var scope = services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
         var attachments = scope.ServiceProvider.GetRequiredService<IChatAttachmentService>();
-        var scanWorker = services.GetServices<IHostedService>()
-            .OfType<ChatAttachmentScanHostedService>()
-            .Single();
         var direct = await repository.CreateDirectAsync(
             Actor(alice),
             new ChatParticipant(bob.Id),
@@ -788,28 +809,127 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
             direct.Value!.Id,
             new ChatAttachmentUpload(content, "payload.bin", "application/octet-stream", content.Length),
             TestContext.Current.CancellationToken);
-        Assert.True(upload.Succeeded);
 
-        await scanWorker.ProcessBatchAsync(TestContext.Current.CancellationToken);
-
-        var chatState = await database.Database.SqlQueryRaw<string>(
-                "SELECT scan_state AS \"Value\" FROM internal.chat_attachments WHERE id = {0}",
-                upload.Value!.AttachmentId)
-            .SingleAsync(TestContext.Current.CancellationToken);
-        var storageState = await database.Database.SqlQueryRaw<string>(
-                "SELECT scan_status AS \"Value\" FROM internal.stored_file_objects WHERE id = {0}",
-                upload.Value.StoredFileObjectId)
-            .SingleAsync(TestContext.Current.CancellationToken);
-        Assert.Equal("SecurityRejected", chatState);
-        Assert.Equal("Infected", storageState);
+        Assert.False(upload.Succeeded);
+        Assert.Equal(ChatOperationStatus.Validation, upload.Status);
+        Assert.Equal("ASQ-CHAT-ATTACHMENT-REJECTED", upload.ErrorCode);
+        var (attachmentId, storedFileId) = await SingleAttachmentAsync(database);
+        Assert.Equal("SecurityRejected", await ScalarAsync(database, "SELECT scan_state AS \"Value\" FROM internal.chat_attachments WHERE id = {0}", attachmentId));
+        Assert.Equal("Infected", await ScalarAsync(database, "SELECT scan_status AS \"Value\" FROM internal.stored_file_objects WHERE id = {0}", storedFileId));
         Assert.Equal(1, storage.DeleteCount);
 
         var send = await repository.SendAsync(
             Actor(alice),
             direct.Value.Id,
-            new SendChatMessageCommand(Guid.NewGuid(), null, [upload.Value.AttachmentId]),
+            new SendChatMessageCommand(Guid.NewGuid(), null, [attachmentId]),
             TestContext.Current.CancellationToken);
         Assert.Equal(ChatOperationStatus.DependencyUnavailable, send.Status);
+        var download = await attachments.DownloadAsync(
+            Actor(alice), direct.Value.Id, attachmentId, TestContext.Current.CancellationToken);
+        Assert.False(download.Succeeded);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Scanner_failure_or_exception_fails_the_upload_closed_and_removes_the_file(bool scannerThrows)
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, _) = await SeedEmployeesAsync(database);
+        var storage = new RecordingFileStorage();
+        IChatAttachmentScanner scanner = scannerThrows
+            ? new ThrowingAttachmentScanner()
+            : new FixedAttachmentScanner(ChatAttachmentScanDisposition.ScanFailed);
+        await using var services = CreateChatServices(database, TimeProvider.System, storage, scanner);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var attachments = scope.ServiceProvider.GetRequiredService<IChatAttachmentService>();
+        var direct = await repository.CreateDirectAsync(Actor(alice), new ChatParticipant(bob.Id), TestContext.Current.CancellationToken);
+
+        await using var content = new MemoryStream("hello"u8.ToArray());
+        var upload = await attachments.UploadAsync(
+            Actor(alice), direct.Value!.Id,
+            new ChatAttachmentUpload(content, "note.txt", "text/plain", content.Length),
+            TestContext.Current.CancellationToken);
+
+        Assert.False(upload.Succeeded);
+        Assert.Equal(ChatOperationStatus.DependencyUnavailable, upload.Status);
+        Assert.Equal("ASQ-CHAT-ATTACHMENT-SCAN-UNAVAILABLE", upload.ErrorCode);
+        Assert.Equal(1, storage.DeleteCount);
+        Assert.Equal("0", await ScalarAsync(database, "SELECT count(*)::text AS \"Value\" FROM internal.chat_attachments WHERE scan_state = 'Clean'"));
+        Assert.Equal("0", await ScalarAsync(database, "SELECT count(*)::text AS \"Value\" FROM internal.stored_file_objects WHERE scan_status = 'Clean'"));
+    }
+
+    [Fact]
+    public async Task Oversize_and_disallowed_type_uploads_are_rejected_before_storage_and_scanning()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, _) = await SeedEmployeesAsync(database);
+        var storage = new RecordingFileStorage();
+        var scanner = new FixedAttachmentScanner(ChatAttachmentScanDisposition.Clean);
+        await using var services = CreateChatServices(database, TimeProvider.System, storage, scanner);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var attachments = scope.ServiceProvider.GetRequiredService<IChatAttachmentService>();
+        var direct = await repository.CreateDirectAsync(Actor(alice), new ChatParticipant(bob.Id), TestContext.Current.CancellationToken);
+
+        await using var small = new MemoryStream("x"u8.ToArray());
+        var oversize = await attachments.UploadAsync(
+            Actor(alice), direct.Value!.Id,
+            new ChatAttachmentUpload(small, "big.txt", "text/plain", 2 * 1024 * 1024),
+            TestContext.Current.CancellationToken);
+        Assert.Equal("ASQ-CHAT-ATTACHMENT-TOO-LARGE", oversize.ErrorCode);
+
+        await using var exe = new MemoryStream("MZ"u8.ToArray());
+        var disallowed = await attachments.UploadAsync(
+            Actor(alice), direct.Value.Id,
+            new ChatAttachmentUpload(exe, "run.exe", "application/x-msdownload", exe.Length),
+            TestContext.Current.CancellationToken);
+        Assert.Equal(ChatOperationStatus.Validation, disallowed.Status);
+
+        Assert.Equal(0, storage.SaveCount);
+        Assert.Equal(0, scanner.ScanCount);
+    }
+
+    [Fact]
+    public async Task Reconciliation_makes_progress_when_many_deleted_rows_precede_new_abandoned_uploads()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, _) = await SeedEmployeesAsync(database);
+        var clock = new AdjustableTimeProvider(DateTimeOffset.Parse("2026-09-19T10:00:00Z"));
+        var storage = new RecordingFileStorage();
+        await using var services = CreateChatServices(
+            database,
+            clock,
+            storage,
+            settingsOverride: new Dictionary<string, string?> { ["Chat:Attachments:MaxReconciliationRowsPerCycle"] = "1" });
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var attachments = scope.ServiceProvider.GetRequiredService<IChatAttachmentService>();
+        var reconciler = scope.ServiceProvider.GetRequiredService<IChatAttachmentReconciler>();
+        var direct = await repository.CreateDirectAsync(Actor(alice), new ChatParticipant(bob.Id), TestContext.Current.CancellationToken);
+        foreach (var name in new[] { "first.txt", "second.txt" })
+        {
+            await using var content = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(name));
+            Assert.True((await attachments.UploadAsync(
+                Actor(alice), direct.Value!.Id,
+                new ChatAttachmentUpload(content, name, "text/plain", content.Length),
+                TestContext.Current.CancellationToken)).Succeeded);
+            clock.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        clock.Advance(TimeSpan.FromHours(2));
+        await reconciler.ReconcileAsync(TestContext.Current.CancellationToken);
+        await reconciler.ReconcileAsync(TestContext.Current.CancellationToken);
+
+        var keys = await database.Database.SqlQueryRaw<string>(
+                "SELECT s.blob_key AS \"Value\" FROM internal.chat_attachments a JOIN internal.stored_file_objects s ON s.id = a.stored_file_object_id")
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, keys.Count);
+        foreach (var key in keys)
+        {
+            Assert.False(await storage.ExistsAsync(key, TestContext.Current.CancellationToken), $"bytes for {key} were never removed");
+        }
     }
 
     [Fact]
@@ -1428,7 +1548,8 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         IFileStorage? fileStorage = null,
         IChatAttachmentScanner? scanner = null,
         IChatEventPublisher? eventPublisher = null,
-        INotificationOutboxWriter? notificationWriter = null)
+        INotificationOutboxWriter? notificationWriter = null,
+        IReadOnlyDictionary<string, string?>? settingsOverride = null)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -1438,12 +1559,17 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
             ["Chat:Attachments:ReconciliationIntervalSeconds"] = "300",
             ["Chat:Attachments:MaxReconciliationRowsPerCycle"] = "100",
         };
+        foreach (var overridden in settingsOverride ?? new Dictionary<string, string?>())
+        {
+            settings[overridden.Key] = overridden.Value;
+        }
+
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(timeProvider);
         services.AddSingleton(fileStorage ?? new RecordingFileStorage());
-        services.AddSingleton(scanner ?? new FixedAttachmentScanner(ChatAttachmentScanDisposition.ScanFailed));
+        services.AddSingleton(scanner ?? new FixedAttachmentScanner(ChatAttachmentScanDisposition.Clean));
         if (eventPublisher is not null)
         {
             services.AddSingleton(eventPublisher);
@@ -1483,6 +1609,38 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     };
 
     private static ChatActor Actor(Employee employee) => new(employee.Id, employee.DisplayName);
+
+    private sealed class TestHostEnvironment(string environmentName) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = environmentName;
+
+        public string ApplicationName { get; set; } = "chat-tests";
+
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } =
+            new Microsoft.Extensions.FileProviders.NullFileProvider();
+    }
+
+    private sealed class ThrowingAttachmentScanner : IChatAttachmentScanner
+    {
+        public Task<ChatAttachmentScanDisposition> ScanAsync(
+            Stream content,
+            string fileName,
+            string contentType,
+            CancellationToken cancellationToken = default) =>
+            throw new IOException("scanner unavailable");
+    }
+
+    private static async Task<(Guid AttachmentId, Guid StoredFileId)> SingleAttachmentAsync(InternalSystemDbContext database)
+    {
+        var attachmentId = Guid.Parse(await ScalarAsync(database, "SELECT id::text AS \"Value\" FROM internal.chat_attachments"));
+        var storedFileId = Guid.Parse(await ScalarAsync(database, "SELECT stored_file_object_id::text AS \"Value\" FROM internal.chat_attachments WHERE id = {0}", attachmentId));
+        return (attachmentId, storedFileId);
+    }
+
+    private static Task<string> ScalarAsync(InternalSystemDbContext database, string sql, params object[] parameters) =>
+        database.Database.SqlQueryRaw<string>(sql, parameters).SingleAsync(TestContext.Current.CancellationToken);
 
     private sealed class FixedAttachmentScanner(ChatAttachmentScanDisposition disposition)
         : IChatAttachmentScanner

@@ -144,6 +144,9 @@ internal sealed class ChatAttachmentEntity
 
     public DateTimeOffset? DeletedAt { get; set; }
 
+    /// <summary>Set once the stored bytes are confirmed removed; keeps finished rows out of the cleanup window.</summary>
+    public DateTimeOffset? StorageRemovedAt { get; set; }
+
     public long RowVersion { get; set; }
 
     public ChatMessageEntity? Message { get; set; }

@@ -216,6 +216,7 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         builder.Property(entity => entity.ScanState).HasColumnName("scan_state").HasMaxLength(32).IsRequired();
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(entity => entity.DeletedAt).HasColumnName("deleted_at");
+        builder.Property(entity => entity.StorageRemovedAt).HasColumnName("storage_removed_at");
         builder.Property(entity => entity.RowVersion).HasColumnName("row_version").HasDefaultValue(0L).IsConcurrencyToken().IsRequired();
         builder.HasIndex(entity => new { entity.ConversationId, entity.MessageId }).HasDatabaseName("ix_chat_attachments_conversation_message");
         builder.HasIndex(entity => new { entity.ConversationId, entity.UploadedByEmployeeId, entity.MessageId })

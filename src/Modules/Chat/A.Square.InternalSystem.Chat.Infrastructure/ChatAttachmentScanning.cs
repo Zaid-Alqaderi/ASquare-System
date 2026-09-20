@@ -1,18 +1,16 @@
+using System.Buffers.Binary;
+using System.Net.Sockets;
+using System.Text;
 using A.Square.InternalSystem.Chat.Application;
-using A.Square.InternalSystem.Chat.Persistence.Configuration;
-using A.Square.InternalSystem.FileStorage;
-using A.Square.InternalSystem.Persistence.Abstractions;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace A.Square.InternalSystem.Chat.Infrastructure;
 
 /// <summary>
-/// Replaceable infrastructure scanner adapter. Implementations must fail closed:
-/// only a definitive clean verdict may return <see cref="ChatAttachmentScanDisposition.Clean"/>.
+/// Replaceable infrastructure scanner adapter, run inline during upload. Implementations must fail
+/// closed: only a definitive clean verdict may return <see cref="ChatAttachmentScanDisposition.Clean"/>;
+/// an unreachable scanner, a timeout or any error returns <see cref="ChatAttachmentScanDisposition.ScanFailed"/>.
 /// </summary>
 public interface IChatAttachmentScanner
 {
@@ -23,115 +21,142 @@ public interface IChatAttachmentScanner
         CancellationToken cancellationToken = default);
 }
 
-internal sealed class DevelopmentFailClosedChatAttachmentScanner : IChatAttachmentScanner
+/// <summary>Configuration under <c>Chat:Attachments:Scanner</c>.</summary>
+public sealed class ChatAttachmentScannerOptions
 {
-    public Task<ChatAttachmentScanDisposition> ScanAsync(
+    public const string ClamAvProvider = "ClamAv";
+
+    public const string DevelopmentProvider = "Development";
+
+    /// <summary><c>ClamAv</c> (clamd over TCP) or <c>Development</c> (Development/Testing only).</summary>
+    public string? Provider { get; set; }
+
+    public string? Host { get; set; }
+
+    public int Port { get; set; } = 3310;
+
+    public int TimeoutSeconds { get; set; } = 30;
+}
+
+/// <summary>
+/// ClamAV clamd client using the <c>INSTREAM</c> command over TCP. Fails closed: anything other than
+/// an explicit <c>OK</c> reply is not <c>Clean</c>.
+/// </summary>
+internal sealed class ClamAvChatAttachmentScanner(
+    IOptions<ChatAttachmentOptions> options,
+    ILogger<ClamAvChatAttachmentScanner> logger) : IChatAttachmentScanner
+{
+    private const int ChunkSize = 16 * 1024;
+    private const int MaxReplyBytes = 1024;
+
+    public async Task<ChatAttachmentScanDisposition> ScanAsync(
         Stream content,
         string fileName,
         string contentType,
         CancellationToken cancellationToken = default)
     {
-        _ = (content, fileName, contentType, cancellationToken);
-        return Task.FromResult(ChatAttachmentScanDisposition.ScanFailed);
-    }
-}
-
-internal sealed class ChatAttachmentScanHostedService(
-    IServiceScopeFactory scopeFactory,
-    IOptions<ChatAttachmentOptions> options,
-    ILogger<ChatAttachmentScanHostedService> logger) : BackgroundService
-{
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(
-            TimeSpan.FromSeconds(Math.Max(1, options.Value.ScannerPollIntervalSeconds)));
-        await ProcessBatchAsync(stoppingToken);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            await ProcessBatchAsync(stoppingToken);
-        }
-    }
-
-    internal async Task ProcessBatchAsync(CancellationToken cancellationToken)
-    {
+        _ = (fileName, contentType);
+        var settings = options.Value.Scanner;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, settings.TimeoutSeconds)));
         try
         {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<IInternalSystemDbSession>();
-            var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
-            var scanner = scope.ServiceProvider.GetRequiredService<IChatAttachmentScanner>();
-            var sink = scope.ServiceProvider.GetRequiredService<IChatAttachmentScanResultSink>();
-            var batchSize = Math.Max(1, options.Value.ScannerBatchSize);
-            var pending = await db.Set<ChatAttachmentEntity>()
-                .AsNoTracking()
-                .Include(attachment => attachment.StoredFileObject)
-                .Where(attachment => attachment.ScanState == "PendingScan"
-                    && attachment.DeletedAt == null)
-                .OrderBy(attachment => attachment.CreatedAt)
-                .Take(batchSize)
-                .Select(attachment => new PendingAttachment(
-                    attachment.Id,
-                    attachment.StoredFileObject.BlobKey,
-                    attachment.OriginalNameSnapshot,
-                    attachment.ValidatedContentType))
-                .ToListAsync(cancellationToken);
+            using var client = new TcpClient();
+            await client.ConnectAsync(settings.Host!, settings.Port, deadline.Token);
+            await using var network = client.GetStream();
+            await network.WriteAsync("zINSTREAM\0"u8.ToArray(), deadline.Token);
 
-            foreach (var attachment in pending)
+            var buffer = new byte[ChunkSize];
+            var prefix = new byte[4];
+            int read;
+            while ((read = await content.ReadAsync(buffer, deadline.Token)) > 0)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var disposition = ChatAttachmentScanDisposition.ScanFailed;
-                try
-                {
-                    await using var content = await storage.OpenReadAsync(
-                        attachment.StorageKey,
-                        cancellationToken);
-                    disposition = await scanner.ScanAsync(
-                        content,
-                        attachment.FileName,
-                        attachment.ContentType,
-                        cancellationToken);
-                    if (!Enum.IsDefined(disposition))
-                    {
-                        disposition = ChatAttachmentScanDisposition.ScanFailed;
-                    }
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception exception)
-                {
-                    logger.LogWarning(
-                        "Chat attachment scan failed with {FailureType}.",
-                        exception.GetType().Name);
-                }
-
-                var result = await sink.ApplyAsync(
-                    attachment.AttachmentId,
-                    disposition,
-                    cancellationToken);
-                if (!result.Succeeded)
-                {
-                    logger.LogWarning(
-                        "Chat attachment scan result was not applied: {ErrorCode}.",
-                        result.ErrorCode);
-                }
+                BinaryPrimitives.WriteInt32BigEndian(prefix, read);
+                await network.WriteAsync(prefix, deadline.Token);
+                await network.WriteAsync(buffer.AsMemory(0, read), deadline.Token);
             }
+
+            await network.WriteAsync(new byte[4], deadline.Token);
+            await network.FlushAsync(deadline.Token);
+            return Parse(await ReadReplyAsync(network, deadline.Token));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            throw;
         }
         catch (Exception exception)
         {
-            logger.LogWarning(
-                "Chat attachment scan batch failed with {FailureType}; the next cycle will retry.",
-                exception.GetType().Name);
+            // Includes the timeout (our own linked token), refused connections and protocol errors.
+            logger.LogWarning("Chat attachment scan failed closed with {FailureType}.", exception.GetType().Name);
+            return ChatAttachmentScanDisposition.ScanFailed;
         }
     }
 
-    private sealed record PendingAttachment(
-        Guid AttachmentId,
-        string StorageKey,
-        string FileName,
-        string ContentType);
+    internal static ChatAttachmentScanDisposition Parse(string reply)
+    {
+        var trimmed = reply.Trim('\0', '\n', '\r', ' ');
+        if (trimmed.EndsWith(" FOUND", StringComparison.Ordinal))
+        {
+            return ChatAttachmentScanDisposition.SecurityRejected;
+        }
+
+        return trimmed.EndsWith(": OK", StringComparison.Ordinal)
+            ? ChatAttachmentScanDisposition.Clean
+            : ChatAttachmentScanDisposition.ScanFailed;
+    }
+
+    private static async Task<string> ReadReplyAsync(NetworkStream network, CancellationToken cancellationToken)
+    {
+        var reply = new byte[MaxReplyBytes];
+        var length = 0;
+        while (length < reply.Length)
+        {
+            var read = await network.ReadAsync(reply.AsMemory(length), cancellationToken);
+            if (read == 0)
+            {
+                break;
+            }
+
+            length += read;
+            if (Array.IndexOf(reply, (byte)0, 0, length) >= 0)
+            {
+                break;
+            }
+        }
+
+        return Encoding.UTF8.GetString(reply, 0, length);
+    }
+}
+
+/// <summary>
+/// Development/Testing-only scanner: rejects the standard EICAR test string and marks everything else
+/// clean. Never registered outside Development/Testing.
+/// </summary>
+internal sealed class DevelopmentChatAttachmentScanner : IChatAttachmentScanner
+{
+    private static readonly byte[] Eicar =
+        "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"u8.ToArray();
+
+    private const int MaxInspectedBytes = 1024 * 1024;
+
+    public async Task<ChatAttachmentScanDisposition> ScanAsync(
+        Stream content,
+        string fileName,
+        string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        _ = (fileName, contentType);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int read;
+        while (buffer.Length < MaxInspectedBytes
+               && (read = await content.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            buffer.Write(chunk, 0, read);
+        }
+
+        return buffer.GetBuffer().AsSpan(0, (int)buffer.Length).IndexOf(Eicar) >= 0
+            ? ChatAttachmentScanDisposition.SecurityRejected
+            : ChatAttachmentScanDisposition.Clean;
+    }
 }

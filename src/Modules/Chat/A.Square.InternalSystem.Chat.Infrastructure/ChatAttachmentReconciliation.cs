@@ -41,8 +41,9 @@ internal sealed class FileSystemChatAttachmentReconciler(
         var cutoff = timeProvider.GetUtcNow().Subtract(TimeSpan.FromSeconds(settings.StagedFileMaxAgeSeconds));
         var candidates = await db.Set<ChatAttachmentEntity>()
             .Include(attachment => attachment.StoredFileObject)
-            .Where(attachment => attachment.DeletedAt != null
-                || (attachment.MessageId == null && attachment.CreatedAt <= cutoff))
+            .Where(attachment => attachment.StorageRemovedAt == null
+                && (attachment.DeletedAt != null
+                    || (attachment.MessageId == null && attachment.CreatedAt <= cutoff)))
             .OrderBy(attachment => attachment.CreatedAt)
             .Take(settings.MaxReconciliationRowsPerCycle)
             .ToListAsync(cancellationToken);
@@ -62,6 +63,9 @@ internal sealed class FileSystemChatAttachmentReconciler(
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        // Bytes are removed only after the deleted state is committed. Each row is then marked
+        // once its bytes are gone, so finished rows leave the bounded cleanup window and a failed
+        // delete is simply retried on the next cycle.
         var deleted = 0;
         foreach (var attachment in candidates)
         {
@@ -69,20 +73,29 @@ internal sealed class FileSystemChatAttachmentReconciler(
             try
             {
                 await fileStorage.DeleteAsync(attachment.StoredFileObject.BlobKey, cancellationToken);
-                deleted++;
             }
             catch (FileNotFoundException)
             {
-                deleted++;
+                // Already gone: nothing left to remove.
             }
             catch (IOException)
             {
                 logger.LogWarning("Unable to remove an abandoned chat attachment during reconciliation.");
+                continue;
             }
             catch (UnauthorizedAccessException)
             {
                 logger.LogWarning("Unable to remove an abandoned chat attachment during reconciliation.");
+                continue;
             }
+
+            attachment.StorageRemovedAt = timeProvider.GetUtcNow();
+            deleted++;
+        }
+
+        if (db.ChangeTracker.HasChanges())
+        {
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         return deleted;

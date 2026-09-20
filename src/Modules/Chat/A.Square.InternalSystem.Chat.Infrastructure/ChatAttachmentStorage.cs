@@ -21,9 +21,7 @@ public sealed class ChatAttachmentOptions
 
     public int MaxReconciliationRowsPerCycle { get; set; } = 100;
 
-    public int ScannerPollIntervalSeconds { get; set; } = 5;
-
-    public int ScannerBatchSize { get; set; } = 20;
+    public ChatAttachmentScannerOptions Scanner { get; set; } = new();
 
     internal bool IsUsable => MaxBytes > 0
         && MaxBytes <= 100 * 1024 * 1024;
@@ -38,6 +36,7 @@ internal sealed class FileSystemChatAttachmentStorage(
     IStoredFileObjectLifecycle storedFiles,
     IFileStorage fileStorage,
     IOptions<ChatAttachmentOptions> options,
+    IChatAttachmentScanner scanner,
     TimeProvider timeProvider,
     ILogger<FileSystemChatAttachmentStorage> logger)
     : IChatAttachmentService, IChatAttachmentReferenceResolver, IChatAttachmentScanResultSink
@@ -127,7 +126,7 @@ internal sealed class FileSystemChatAttachmentStorage(
             db.Add(entity);
             await db.SaveChangesAsync(cancellationToken);
             committed = true;
-            return ChatOperationResult<ChatAttachmentReference>.Success(ToReference(entity));
+            return await ScanInlineAsync(entity, storedFile.RelativePath, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -149,6 +148,56 @@ internal sealed class FileSystemChatAttachmentStorage(
                 await TryDeleteAsync(storedFile.RelativePath, CancellationToken.None);
             }
         }
+    }
+
+    /// <summary>
+    /// Scans the just-stored upload before the request returns. Only a definitive Clean verdict leaves
+    /// the attachment usable; a rejection or any scanner failure marks it unusable, removes the bytes
+    /// and fails the upload, so nothing is ever left Clean by accident.
+    /// </summary>
+    private async Task<ChatOperationResult<ChatAttachmentReference>> ScanInlineAsync(
+        ChatAttachmentEntity entity,
+        string storageKey,
+        CancellationToken cancellationToken)
+    {
+        var disposition = ChatAttachmentScanDisposition.ScanFailed;
+        try
+        {
+            await using var stored = await fileStorage.OpenReadAsync(storageKey, cancellationToken);
+            disposition = await scanner.ScanAsync(
+                stored,
+                entity.OriginalNameSnapshot,
+                entity.ValidatedContentType,
+                cancellationToken);
+            if (!Enum.IsDefined(disposition))
+            {
+                disposition = ChatAttachmentScanDisposition.ScanFailed;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The caller went away mid-scan: never leave the row pending with bytes on disk.
+            await ApplyAsync(entity.Id, ChatAttachmentScanDisposition.ScanFailed, CancellationToken.None);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning("Chat attachment scan could not run: {ExceptionType}.", exception.GetType().Name);
+            disposition = ChatAttachmentScanDisposition.ScanFailed;
+        }
+
+        var applied = await ApplyAsync(entity.Id, disposition, cancellationToken);
+        if (!applied.Succeeded)
+        {
+            return Failure<ChatAttachmentReference>(ChatOperationStatus.DependencyUnavailable, "ASQ-CHAT-ATTACHMENT-SCAN-UNAVAILABLE");
+        }
+
+        return disposition switch
+        {
+            ChatAttachmentScanDisposition.Clean => ChatOperationResult<ChatAttachmentReference>.Success(ToReference(entity)),
+            ChatAttachmentScanDisposition.SecurityRejected => Failure<ChatAttachmentReference>(ChatOperationStatus.Validation, "ASQ-CHAT-ATTACHMENT-REJECTED"),
+            _ => Failure<ChatAttachmentReference>(ChatOperationStatus.DependencyUnavailable, "ASQ-CHAT-ATTACHMENT-SCAN-UNAVAILABLE"),
+        };
     }
 
     public async Task<ChatOperationResult<ChatAttachmentDownload>> DownloadAsync(

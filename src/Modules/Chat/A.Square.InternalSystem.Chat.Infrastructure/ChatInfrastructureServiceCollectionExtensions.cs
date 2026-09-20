@@ -40,26 +40,12 @@ public static class ChatInfrastructureServiceCollectionExtensions
         var attachmentOptions = configuration?.GetSection("Chat:Attachments").Get<ChatAttachmentOptions>();
         if (chatPersistenceEnabled && attachmentOptions is { IsUsable: true })
         {
-            var hasScanner = services.Any(descriptor =>
-                descriptor.ServiceType == typeof(IChatAttachmentScanner));
-            if (!hasScanner && environment?.IsDevelopment() == true)
-            {
-                services.AddSingleton<IChatAttachmentScanner, DevelopmentFailClosedChatAttachmentScanner>();
-                hasScanner = true;
-            }
-
-            if (!hasScanner)
-            {
-                throw new InvalidOperationException(
-                    "Chat attachments require a configured IChatAttachmentScanner outside Development.");
-            }
-
+            RegisterAttachmentScanner(services, attachmentOptions.Scanner, environment);
             services.AddScoped<FileSystemChatAttachmentStorage>();
             services.AddScoped<IChatAttachmentReferenceResolver>(sp => sp.GetRequiredService<FileSystemChatAttachmentStorage>());
             services.AddScoped<IChatAttachmentService>(sp => sp.GetRequiredService<FileSystemChatAttachmentStorage>());
             services.AddScoped<IChatAttachmentScanResultSink>(sp => sp.GetRequiredService<FileSystemChatAttachmentStorage>());
             services.AddScoped<IChatAttachmentReconciler, FileSystemChatAttachmentReconciler>();
-            services.AddHostedService<ChatAttachmentScanHostedService>();
         }
         else
         {
@@ -86,5 +72,47 @@ public static class ChatInfrastructureServiceCollectionExtensions
             services.TryAddSingleton<IChatRepository, UnavailableChatRepository>();
         }
         return services;
+    }
+
+    /// <summary>
+    /// Selects the inline attachment scanner and fails startup when none can be configured safely.
+    /// A scanner registered directly in DI (tests, custom hosts) wins. Otherwise the configured provider
+    /// is used; the Development provider, or no provider at all, is allowed only in Development/Testing.
+    /// </summary>
+    private static void RegisterAttachmentScanner(
+        IServiceCollection services,
+        ChatAttachmentScannerOptions scanner,
+        IHostEnvironment? environment)
+    {
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(IChatAttachmentScanner)))
+        {
+            return;
+        }
+
+        var relaxed = environment?.IsDevelopment() == true || environment?.IsEnvironment("Testing") == true;
+        var provider = scanner.Provider?.Trim();
+        if (string.Equals(provider, ChatAttachmentScannerOptions.ClamAvProvider, StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(scanner.Host) || scanner.Port is < 1 or > 65535 || scanner.TimeoutSeconds < 1)
+            {
+                throw new InvalidOperationException(
+                    "Chat:Attachments:Scanner requires Host, a Port from 1 to 65535 and TimeoutSeconds of at least 1 when Provider is ClamAv.");
+            }
+
+            services.AddSingleton<IChatAttachmentScanner, ClamAvChatAttachmentScanner>();
+            return;
+        }
+
+        if (relaxed && (string.IsNullOrWhiteSpace(provider)
+            || string.Equals(provider, ChatAttachmentScannerOptions.DevelopmentProvider, StringComparison.OrdinalIgnoreCase)))
+        {
+            services.AddSingleton<IChatAttachmentScanner, DevelopmentChatAttachmentScanner>();
+            return;
+        }
+
+        throw new InvalidOperationException(
+            "Chat attachments require a virus scanner outside Development/Testing. "
+            + "Set Chat:Attachments:Scanner:Provider=ClamAv with Host, Port and TimeoutSeconds "
+            + "(the Development provider is not allowed here), or set Chat:Attachments:MaxBytes=0 to disable attachments.");
     }
 }
