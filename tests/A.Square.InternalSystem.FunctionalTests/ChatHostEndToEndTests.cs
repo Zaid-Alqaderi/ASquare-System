@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
+using A.Square.InternalSystem.PostgreSqlIntegrationTests;
 using System.Net.Http.Json;
 using System.Text.Json;
 using A.Square.InternalSystem.Chat.Application;
@@ -36,7 +37,7 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
     {
         var ct = TestContext.Current.CancellationToken;
         await using var chatFactory = CreateChatFactory();
-        var (alice, bob, carol, outsider) = await PrepareUsersAsync(chatFactory, ct);
+        var (alice, bob, carol, outsider, _) = await PrepareUsersAsync(chatFactory, ct);
         using var http = chatFactory.CreateClient();
 
         // Authentication chain: no token, and a token without Chat.Use, never reach Chat.
@@ -131,7 +132,7 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
     {
         var ct = TestContext.Current.CancellationToken;
         await using var chatFactory = CreateChatFactory();
-        var (alice, bob, _, _) = await PrepareUsersAsync(chatFactory, ct);
+        var (alice, bob, _, _, _) = await PrepareUsersAsync(chatFactory, ct);
         using var http = chatFactory.CreateClient();
 
         var bobEvents = new ConcurrentQueue<JsonElement>();
@@ -152,14 +153,142 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
             e => e.GetProperty("eventType").GetString() == "message.created");
     }
 
-    private WebApplicationFactory<Program> CreateChatFactory() =>
+    private const string EicarText = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+
+    [Fact]
+    public async Task Attachments_are_scanned_inline_delivered_live_and_downloadable_only_by_current_members()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storageRoot = Path.Combine(Path.GetTempPath(), $"asq-chat-e2e-{Guid.NewGuid():N}");
+        var clamd = new FakeClamdServer();
+        try
+        {
+            await using var chatFactory = CreateChatFactory(clamd.Port, storageRoot);
+            var (alice, bob, carol, _, dave) = await PrepareUsersAsync(chatFactory, ct);
+            using var http = chatFactory.CreateClient();
+            var bobEvents = new ConcurrentQueue<JsonElement>();
+            await using var bobHub = BuildHub(chatFactory, bob.Token, bobEvents);
+            await bobHub.StartAsync(ct);
+
+            var group = await CallAsync(http, alice, HttpMethod.Post, "group-conversations",
+                new { title = "Files", initialMembers = new[] { new { employeeId = bob.Id }, new { employeeId = carol.Id } } }, ct);
+            var groupId = group.Body.GetProperty("id").GetGuid();
+
+            // Clean upload: scanned inline, returned Clean, bytes stored through the shared storage root.
+            var payload = "attachment body"u8.ToArray();
+            var upload = await UploadAsync(http, alice, groupId, "hello.txt", "text/plain", payload, ct);
+            Assert.Equal(HttpStatusCode.Created, upload.Status);
+            Assert.Equal("Clean", upload.Body.GetProperty("scanState").GetString());
+            var attachmentId = upload.Body.GetProperty("attachmentId").GetGuid();
+            Assert.Single(clamd.ReceivedStreams);
+            Assert.NotEmpty(Directory.GetFiles(storageRoot, "*", SearchOption.AllDirectories));
+
+            // EICAR is rejected, the upload fails and the bytes are removed.
+            var filesBefore = Directory.GetFiles(storageRoot, "*", SearchOption.AllDirectories).Length;
+            var infected = await UploadAsync(http, alice, groupId, "eicar.txt", "text/plain", System.Text.Encoding.ASCII.GetBytes(EicarText), ct);
+            Assert.Equal(HttpStatusCode.BadRequest, infected.Status);
+            Assert.Equal("ASQ-CHAT-ATTACHMENT-REJECTED", infected.Body.GetProperty("title").GetString());
+            Assert.Equal(filesBefore, Directory.GetFiles(storageRoot, "*", SearchOption.AllDirectories).Length);
+
+            // A staged (unattached) upload is not downloadable by anyone.
+            Assert.Equal(HttpStatusCode.NotFound, (await DownloadAsync(http, alice, groupId, attachmentId, ct)).Status);
+
+            // Attach to a message: live delivery carries the attachment id.
+            var sent = await CallAsync(http, alice, HttpMethod.Post, $"conversations/{groupId}/messages",
+                new { clientMessageId = Guid.NewGuid(), body = "see attached", attachmentIds = new[] { attachmentId } }, ct);
+            Assert.Equal(HttpStatusCode.Created, sent.Status);
+            var live = await WaitForEventAsync(bobEvents, "message.created", ct);
+            Assert.Contains(live.GetProperty("message").GetProperty("attachmentIds").EnumerateArray(),
+                id => id.GetGuid() == attachmentId);
+
+            // Members download with hardened headers; non-members are denied.
+            var bobDownload = await DownloadAsync(http, bob, groupId, attachmentId, ct);
+            Assert.Equal(HttpStatusCode.OK, bobDownload.Status);
+            Assert.Equal(payload, bobDownload.Content);
+            Assert.Contains("attachment", bobDownload.ContentDisposition, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(HttpStatusCode.NotFound, (await DownloadAsync(http, dave, groupId, attachmentId, ct)).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await UploadAsync(http, dave, groupId, "x.txt", "text/plain", payload, ct)).Status);
+
+            // A removed member loses download access.
+            Assert.Equal(HttpStatusCode.OK, (await DownloadAsync(http, carol, groupId, attachmentId, ct)).Status);
+            Assert.Equal(HttpStatusCode.NoContent, (await CallAsync(http, alice, HttpMethod.Delete, $"conversations/{groupId}/members/{carol.Id}", null, ct)).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await DownloadAsync(http, carol, groupId, attachmentId, ct)).Status);
+
+            // Scanner down: the upload fails closed and nothing new is stored or marked clean.
+            var filesBeforeOutage = Directory.GetFiles(storageRoot, "*", SearchOption.AllDirectories).Length;
+            await clamd.DisposeAsync();
+            var outage = await UploadAsync(http, alice, groupId, "later.txt", "text/plain", payload, ct);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.Status);
+            Assert.Equal("ASQ-CHAT-ATTACHMENT-SCAN-UNAVAILABLE", outage.Body.GetProperty("title").GetString());
+            Assert.Equal(filesBeforeOutage, Directory.GetFiles(storageRoot, "*", SearchOption.AllDirectories).Length);
+        }
+        finally
+        {
+            await clamd.DisposeAsync();
+            if (Directory.Exists(storageRoot))
+            {
+                Directory.Delete(storageRoot, recursive: true);
+            }
+        }
+    }
+
+    private static async Task<(HttpStatusCode Status, JsonElement Body)> UploadAsync(
+        HttpClient http,
+        ChatUser user,
+        Guid conversationId,
+        string fileName,
+        string contentType,
+        byte[] content,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/internal/v1/chat/conversations/{conversationId}/attachments");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", user.Token);
+        request.Headers.Add("X-ASQ-File-Name", fileName);
+        request.Content = new ByteArrayContent(content);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        using var response = await http.SendAsync(request, ct);
+        var text = await response.Content.ReadAsStringAsync(ct);
+        using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(text) ? "null" : text);
+        return (response.StatusCode, document.RootElement.Clone());
+    }
+
+    private static async Task<(HttpStatusCode Status, byte[] Content, string ContentDisposition)> DownloadAsync(
+        HttpClient http,
+        ChatUser user,
+        Guid conversationId,
+        Guid attachmentId,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/internal/v1/chat/conversations/{conversationId}/attachments/{attachmentId}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", user.Token);
+        using var response = await http.SendAsync(request, ct);
+        return (
+            response.StatusCode,
+            await response.Content.ReadAsByteArrayAsync(ct),
+            response.Content.Headers.ContentDisposition?.ToString() ?? string.Empty);
+    }
+
+    private WebApplicationFactory<Program> CreateChatFactory(
+        int? clamdPort = null,
+        string? storageRoot = null) =>
         factory.WithWebHostBuilder(builder =>
         {
             // UseSetting, not ConfigureAppConfiguration: Program.cs reads Chat:Persistence:Enabled
             // eagerly while registering services, before app-configuration callbacks are applied.
             builder.UseSetting("Chat:Persistence:Enabled", "true");
-            // Attachments stay unusable here, so no scanner adapter is required.
-            builder.UseSetting("Chat:Attachments:MaxBytes", "0");
+            if (clamdPort is null)
+            {
+                // Attachments stay unusable here, so no scanner adapter is required.
+                builder.UseSetting("Chat:Attachments:MaxBytes", "0");
+                return;
+            }
+
+            builder.UseSetting("Chat:Attachments:MaxBytes", "1048576");
+            builder.UseSetting("Chat:Attachments:Scanner:Provider", "ClamAv");
+            builder.UseSetting("Chat:Attachments:Scanner:Host", "127.0.0.1");
+            builder.UseSetting("Chat:Attachments:Scanner:Port", clamdPort.Value.ToString());
+            builder.UseSetting("Chat:Attachments:Scanner:TimeoutSeconds", "5");
+            builder.UseSetting("FileStorage:RootPath", storageRoot!);
         });
 
     private static HubConnection BuildHub(
@@ -242,7 +371,7 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
         return (response.StatusCode, document.RootElement.Clone());
     }
 
-    private async Task<(ChatUser Alice, ChatUser Bob, ChatUser Carol, ChatUser Outsider)> PrepareUsersAsync(
+    private async Task<(ChatUser Alice, ChatUser Bob, ChatUser Carol, ChatUser Outsider, ChatUser Dave)> PrepareUsersAsync(
         WebApplicationFactory<Program> chatFactory,
         CancellationToken ct)
     {
@@ -331,7 +460,7 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
             return new ChatUser(id, issuer.Issue(id, now));
         }
 
-        var users = (NewUser("Alice", true), NewUser("Bob", true), NewUser("Carol", true), NewUser("Outsider", false));
+        var users = (NewUser("Alice", true), NewUser("Bob", true), NewUser("Carol", true), NewUser("Outsider", false), NewUser("Dave", true));
         await database.SaveChangesAsync(ct);
         return users;
     }

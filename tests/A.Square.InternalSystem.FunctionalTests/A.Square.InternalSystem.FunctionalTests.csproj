@@ -13,6 +13,9 @@
   </ItemGroup>
   <ItemGroup><Using Include="Xunit" /></ItemGroup>
   <ItemGroup>
+    <Compile Include="..\A.Square.InternalSystem.PostgreSqlIntegrationTests\FakeClamdServer.cs" Link="FakeClamdServer.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\A.Square.InternalSystem.Host\A.Square.InternalSystem.Host.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Email\A.Square.InternalSystem.Email.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />

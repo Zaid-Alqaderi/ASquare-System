@@ -27,6 +27,7 @@ public sealed class FakeClamdServer : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Behavior _behavior;
     private readonly Task _acceptLoop;
+    private int _disposed;
 
     public FakeClamdServer(Behavior behavior = Behavior.Normal)
     {
@@ -139,6 +140,11 @@ public sealed class FakeClamdServer : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+        {
+            return;
+        }
+
         await _stop.CancelAsync();
         _listener.Stop();
         await _acceptLoop;
