@@ -28,9 +28,14 @@ public sealed class ChatRateLimitingOptions
 
     public int AttachmentWindowSeconds { get; set; } = 60;
 
-    public int OperationPermitLimit { get; set; } = 2;
+    /// <summary>
+    /// Concurrent in-flight Chat requests per user (everything except send and upload, which have their
+    /// own windows). A screen load issues several reads at once, so this is well above one.
+    /// </summary>
+    public int OperationPermitLimit { get; set; } = 8;
 
-    public int QueueLimit { get; set; }
+    /// <summary>Requests beyond the permit limit wait in this queue instead of failing with 429.</summary>
+    public int QueueLimit { get; set; } = 16;
 
     public long MaxMessagePayloadBytes { get; set; } = 256 * 1024;
 

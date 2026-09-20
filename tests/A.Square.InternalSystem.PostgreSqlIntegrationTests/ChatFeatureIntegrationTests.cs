@@ -597,7 +597,48 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         Assert.Contains("AddChatMemberArchive aborted", failure.ToString(), StringComparison.Ordinal);
         var applied = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
         Assert.DoesNotContain(applied, id => id.EndsWith("_AddChatMemberArchive", StringComparison.Ordinal));
+
+        // The failed migration rolled back completely (DDL is transactional): the old shape is intact.
+        Assert.Equal("1", await IndexCountAsync(database, "ux_chat_conversations_active_direct_pair"));
+        Assert.Equal("0", await IndexCountAsync(database, "ux_chat_conversations_direct_pair"));
+        Assert.Equal("0", await ArchivedColumnCountAsync(database));
+
+        // After the data is fixed, re-running the migration succeeds.
+        await database.Database.ExecuteSqlRawAsync(
+            "DELETE FROM internal.chat_conversations WHERE archived_at IS NOT NULL",
+            TestContext.Current.CancellationToken);
+        await database.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("1", await ArchivedColumnCountAsync(database));
+        Assert.Equal("1", await IndexCountAsync(database, "ux_chat_conversations_direct_pair"));
     }
+
+    [Fact]
+    public async Task Member_archive_and_storage_removed_migrations_roll_back_and_reapply_cleanly()
+    {
+        await using var databaseHandle = await fixture.CreateTestDatabaseAsync(TestContext.Current.CancellationToken);
+        await using var database = databaseHandle.CreateDbContext();
+        Assert.Equal("1", await ArchivedColumnCountAsync(database));
+
+        await MigrateToAsync(database, PreArchiveMigration);
+
+        Assert.Equal("0", await ArchivedColumnCountAsync(database));
+        Assert.Equal("1", await IndexCountAsync(database, "ux_chat_conversations_active_direct_pair"));
+        Assert.Equal("0", await IndexCountAsync(database, "ux_chat_conversations_direct_pair"));
+        Assert.Equal("0", await ScalarAsync(database,
+            "SELECT count(*)::text AS \"Value\" FROM information_schema.columns WHERE table_schema = 'internal' AND table_name = 'chat_attachments' AND column_name = 'storage_removed_at'"));
+
+        await database.Database.MigrateAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("1", await ArchivedColumnCountAsync(database));
+        Assert.Equal("1", await IndexCountAsync(database, "ux_chat_conversations_direct_pair"));
+    }
+
+    private static Task<string> IndexCountAsync(InternalSystemDbContext database, string indexName) =>
+        ScalarAsync(database, "SELECT count(*)::text AS \"Value\" FROM pg_indexes WHERE schemaname = 'internal' AND indexname = {0}", indexName);
+
+    private static Task<string> ArchivedColumnCountAsync(InternalSystemDbContext database) =>
+        ScalarAsync(database,
+            "SELECT count(*)::text AS \"Value\" FROM information_schema.columns WHERE table_schema = 'internal' AND table_name = 'chat_conversation_members' AND column_name = 'archived_at'");
 
     private const string PreArchiveMigration = "20260919120000_ExpandNotificationOutboxAggregateTypes";
 
@@ -1330,6 +1371,93 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         Assert.Empty(writer.Calls);
     }
 
+    [Theory]
+    [InlineData("archive", "40001")]
+    [InlineData("archive", "40P01")]
+    [InlineData("unarchive", "40001")]
+    [InlineData("createDirect", "40001")]
+    [InlineData("createDirect", "40P01")]
+    [InlineData("createGroup", "40001")]
+    [InlineData("createGroup", "40P01")]
+    [InlineData("send", "40001")]
+    [InlineData("send", "40P01")]
+    [InlineData("addMember", "40001")]
+    [InlineData("addMember", "40P01")]
+    [InlineData("changeRole", "40001")]
+    [InlineData("changeRole", "40P01")]
+    [InlineData("removeMember", "40001")]
+    [InlineData("removeMember", "40P01")]
+    [InlineData("leave", "40001")]
+    [InlineData("leave", "40P01")]
+    [InlineData("transfer", "40001")]
+    [InlineData("transfer", "40P01")]
+    [InlineData("edit", "40001")]
+    [InlineData("edit", "40P01")]
+    [InlineData("delete", "40001")]
+    [InlineData("delete", "40P01")]
+    [InlineData("read", "40001")]
+    [InlineData("read", "40P01")]
+    public async Task Serialization_and_deadlock_failures_map_to_a_retry_conflict_for_every_mutating_operation(
+        string operation,
+        string sqlState)
+    {
+        var fault = new FaultInjectingInterceptor();
+        await using var database = _testDatabase.CreateDbContext(fault);
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        var dave = NewEmployee("Dave", DateTimeOffset.UtcNow);
+        database.Employees.Add(dave);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var ct = TestContext.Current.CancellationToken;
+
+        var group = await repo.CreateGroupAsync(
+            Actor(alice), new CreateGroupConversationCommand("Faults", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)]), ct);
+        Assert.True(group.Succeeded);
+        var groupId = group.Value!.Id;
+        var message = await repo.SendAsync(
+            Actor(alice), groupId, new SendChatMessageCommand(Guid.NewGuid(), "seed", []), ct);
+        Assert.True(message.Succeeded);
+        if (operation == "unarchive")
+        {
+            Assert.True((await repo.ArchiveAsync(Actor(bob), groupId, ct)).Succeeded);
+        }
+
+        database.ChangeTracker.Clear();
+        fault.SqlState = sqlState;
+        ChatOperationResult<bool>? boolResult = null;
+        ChatOperationResult<ChatConversationDto>? conversationResult = null;
+        ChatOperationResult<ChatMessageDto>? messageResult = null;
+        switch (operation)
+        {
+            case "archive": boolResult = await repo.ArchiveAsync(Actor(bob), groupId, ct); break;
+            case "unarchive": boolResult = await repo.UnarchiveAsync(Actor(bob), groupId, ct); break;
+            case "createDirect": conversationResult = await repo.CreateDirectAsync(Actor(bob), new ChatParticipant(ceo.Id), ct); break;
+            case "createGroup": conversationResult = await repo.CreateGroupAsync(Actor(alice), new CreateGroupConversationCommand("Other", [new ChatParticipant(bob.Id)]), ct); break;
+            case "send": messageResult = await repo.SendAsync(Actor(alice), groupId, new SendChatMessageCommand(Guid.NewGuid(), "again", []), ct); break;
+            case "addMember": boolResult = await repo.AddMemberAsync(Actor(alice), groupId, new AddChatMemberCommand(new ChatParticipant(dave.Id)), ct); break;
+            case "changeRole": boolResult = await repo.ChangeMemberRoleAsync(Actor(alice), groupId, new ChatParticipant(bob.Id), new ChangeChatMemberRoleCommand(ChatMembershipRole.Administrator), ct); break;
+            case "removeMember": boolResult = await repo.RemoveMemberAsync(Actor(alice), groupId, new ChatParticipant(bob.Id), ct); break;
+            case "leave": boolResult = await repo.LeaveAsync(Actor(bob), groupId, ct); break;
+            case "transfer": boolResult = await repo.TransferOwnershipAsync(Actor(alice), groupId, new TransferChatOwnershipCommand(new ChatParticipant(bob.Id)), ct); break;
+            case "edit": messageResult = await repo.EditAsync(Actor(alice), groupId, message.Value!.Id, new EditChatMessageCommand("edited", message.Value.RowVersion), ct); break;
+            case "delete": boolResult = await repo.DeleteAsync(Actor(alice), groupId, message.Value!.Id, message.Value.RowVersion, ct); break;
+            case "read": boolResult = await repo.MarkReadAsync(Actor(bob), groupId, new MarkChatReadCommand(message.Value!.Sequence), ct); break;
+            default: throw new ArgumentOutOfRangeException(nameof(operation), operation, null);
+        }
+
+        fault.SqlState = null;
+        var failed = boolResult is not null
+            ? (boolResult.Succeeded, boolResult.Status, boolResult.ErrorCode)
+            : conversationResult is not null
+                ? (conversationResult.Succeeded, conversationResult.Status, conversationResult.ErrorCode)
+                : (messageResult!.Succeeded, messageResult.Status, messageResult.ErrorCode);
+        Assert.False(failed.Succeeded);
+        Assert.Equal(ChatOperationStatus.Conflict, failed.Status);
+        Assert.Equal("ASQ-CHAT-RETRY", failed.ErrorCode);
+    }
+
     [Fact]
     public async Task Group_creation_requires_at_least_one_other_member()
     {
@@ -1669,6 +1797,48 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         {
             Events.Add(realtimeEvent);
             return ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>Throws a PostgreSQL error with the given SQLSTATE on the next writing command while armed.</summary>
+    private sealed class FaultInjectingInterceptor : DbCommandInterceptor
+    {
+        public string? SqlState { get; set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            ThrowIfArmed(command);
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            ThrowIfArmed(command);
+            return ValueTask.FromResult(result);
+        }
+
+        private void ThrowIfArmed(DbCommand command)
+        {
+            if (SqlState is null)
+            {
+                return;
+            }
+
+            var text = command.CommandText.TrimStart();
+            if (text.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase)
+                || text.StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase)
+                || text.StartsWith("DELETE", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new Npgsql.PostgresException("injected", "ERROR", "ERROR", SqlState);
+            }
         }
     }
 

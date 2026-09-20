@@ -106,6 +106,8 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
         var groupId = group.Body.GetProperty("id").GetGuid();
 
         Assert.Equal(HttpStatusCode.NoContent, (await CallAsync(http, carol, HttpMethod.Post, $"conversations/{groupId}/leave", null, ct)).Status);
+        // The leaver is notified once (alsoIncludeEmployeeId): one event for being added, one for leaving.
+        await WaitForCountAsync(carolEvents, "conversation.membershipChanged", 2, ct);
         Assert.DoesNotContain((await CallAsync(http, carol, HttpMethod.Get, "conversations", null, ct)).Body.EnumerateArray(),
             c => c.GetProperty("id").GetGuid() == groupId);
         var afterLeave = await CallAsync(http, carol, HttpMethod.Post, $"conversations/{groupId}/messages",
@@ -346,6 +348,26 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
             return Task.CompletedTask;
         };
         return hub;
+    }
+
+    private static async Task WaitForCountAsync(
+        ConcurrentQueue<JsonElement> events,
+        string eventType,
+        int count,
+        CancellationToken ct)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            if (events.Count(e => e.GetProperty("eventType").GetString() == eventType) >= count)
+            {
+                return;
+            }
+
+            await Task.Delay(50, ct);
+        }
+
+        throw new TimeoutException($"Fewer than {count} '{eventType}' events were delivered within 10 seconds.");
     }
 
     private static async Task<JsonElement> WaitForEventAsync(
