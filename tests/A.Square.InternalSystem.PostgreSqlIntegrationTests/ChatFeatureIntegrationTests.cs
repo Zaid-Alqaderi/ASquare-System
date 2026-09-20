@@ -1338,6 +1338,30 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task Chat_queues_no_email_unless_email_notifications_are_enabled()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        var writer = new RecordingNotificationOutboxWriter();
+        await using var services = CreateChatServices(
+            database,
+            TimeProvider.System,
+            notificationWriter: writer,
+            settingsOverride: new Dictionary<string, string?> { ["Chat:Notifications:EmailEnabled"] = "false" });
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var ct = TestContext.Current.CancellationToken;
+
+        var direct = await repository.CreateDirectAsync(Actor(alice), new ChatParticipant(bob.Id), ct);
+        Assert.True((await repository.SendAsync(Actor(alice), direct.Value!.Id, new SendChatMessageCommand(Guid.NewGuid(), "hi", []), ct)).Succeeded);
+        var group = await repository.CreateGroupAsync(
+            Actor(alice), new CreateGroupConversationCommand("Quiet", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)]), ct);
+        Assert.True((await repository.RemoveMemberAsync(Actor(alice), group.Value!.Id, new ChatParticipant(bob.Id), ct)).Succeeded);
+
+        Assert.Empty(writer.Calls);
+    }
+
+    [Fact]
     public async Task Removed_member_receives_no_notification_for_subsequent_group_messages()
     {
         await using var database = _testDatabase.CreateDbContext();
@@ -1682,6 +1706,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         var settings = new Dictionary<string, string?>
         {
             ["Chat:Persistence:Enabled"] = "true",
+            ["Chat:Notifications:EmailEnabled"] = "true",
             ["Chat:Attachments:MaxBytes"] = "1048576",
             ["Chat:Attachments:StagedFileMaxAgeSeconds"] = "3600",
             ["Chat:Attachments:ReconciliationIntervalSeconds"] = "300",

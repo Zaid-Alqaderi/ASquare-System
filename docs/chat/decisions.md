@@ -45,11 +45,12 @@ Status words follow the phase pack: `IMPLEMENTED` / `VERIFIED` / `NOT IMPLEMENTE
 
 | Field | Value |
 |---|---|
-| Default | In-solution hosted worker calling ClamAV via `IChatAttachmentScanResultSink` |
-| Applied value | **Same default** (Phase 4 plan) |
-| Status | **NOT IMPLEMENTED** in repo; ClamAV daemon **UNKNOWN** / **BLOCKED** for infra |
-| Evidence | Zero `ClamAV`/`clamav`/`clamd` matches in `ASquare-System`. Port `IChatAttachmentScanResultSink` exists (`ChatContracts.cs:106-116`); only test caller found (`ChatFeatureIntegrationTests.cs:151`). Submission docs lock **Microsoft Defender for Storage** for careers/services (D-16), not Chat filesystem attachments. |
-| Human question | Confirm ClamAV sidecar (host/port) for Chat, or override D3 to a different scanner product. |
+| Decision (2026-09-20) | Built-in, automatic, **inline during upload**. ClamAV via clamd `INSTREAM` over TCP. No scan worker, no manual step |
+| Status | **IMPLEMENTED**. `ClamAvChatAttachmentScanner`; config `Chat:Attachments:Scanner:{Provider, Host, Port, TimeoutSeconds}`; `docker-compose.clamav.yml` |
+| Fail closed | Scanner unreachable, timeout, error or any non-`OK` reply: the upload fails, the file is removed, nothing is `Clean` |
+| Startup | Attachments enabled outside Development/Testing without `Provider=ClamAv` plus Host/Port/Timeout: the Host refuses to start. The Development provider (rejects EICAR, else Clean) is refused outside Development/Testing |
+| Evidence | Protocol suite against a fake clamd (VERIFIED); real ClamAV `clamav/clamav:stable` container under amd64 emulation: clean text `Clean`, EICAR `SecurityRejected` (VERIFIED, opt-in test with `CLAMD_HOST`). The Host end-to-end attachment test used the fake clamd, not real ClamAV |
+| Open | Signature updates and the production clamd deployment are infrastructure outside this repository |
 
 ---
 
@@ -84,12 +85,10 @@ Status words follow the phase pack: `IMPLEMENTED` / `VERIFIED` / `NOT IMPLEMENTE
 
 | Field | Value |
 |---|---|
-| Default | In-app unread badge + email for offline **mentions only** |
-| Applied value | **Email for direct messages and membership changes** (Phase 5 — mentions deferred) |
-| Status | **IMPLEMENTED** (partial) |
-| Evidence | Phase 5 reuses the existing `NotificationOutbox` table (owned by `Website.Submissions.Domain`). `INotificationOutboxWriter` added to `Persistence.Abstractions`; `EfNotificationOutboxWriter` in the Persistence project adds outbox rows to the EF change tracker atomically with each Chat mutation. `EfChatRepository` enqueues notifications in `SendAsync` (Direct conversations only), `AddMemberAsync`, and `RemoveMemberAsync` before `SaveChangesAsync`. `NotificationOutboxBackgroundService` (Submissions worker) extended with Chat notification email templates (`ChatDirectMessage`, `ChatMemberAdded`, `ChatMemberRemoved`). `ck_notification_outbox_aggregate_type` DB constraint expanded to include `'ChatMessage'` and `'ChatMembership'` (migration `20260919120000_ExpandNotificationOutboxAggregateTypes`). |
-| Deferred | @mention notifications (requires defining a mention syntax in message body), edit/delete/read-cursor events, per-group-message notifications for all members. |
-| Human question | None — partial implementation is live; mentions require product decision on mention format. |
+| Decision (2026-09-20) | **In-app only** (live delivery, replay, unread counts). No email, push or mobile notifications required |
+| Status | Email through the shared `NotificationOutbox` (direct messages, member added/removed) was built earlier and is now **off by default**: `Chat:Notifications:EmailEnabled=false`. It can be enabled without code changes |
+| Evidence | `Chat_queues_no_email_unless_email_notifications_are_enabled`; the earlier notification tests enable the flag explicitly. Outbox ownership (Submissions) remains an open architecture question if the flag is ever enabled |
+| Deferred | @mentions, per-group-message notifications, edit/delete/read events |
 
 ---
 

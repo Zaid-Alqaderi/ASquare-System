@@ -6,6 +6,7 @@ using A.Square.InternalSystem.Chat.Persistence.Configuration;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace A.Square.InternalSystem.Chat.Infrastructure;
@@ -16,7 +17,8 @@ internal sealed class EfChatRepository(
     IChatAttachmentReferenceResolver attachmentResolver,
     TimeProvider timeProvider,
     IChatEventPublisher eventPublisher,
-    INotificationOutboxWriter notificationWriter) : IChatRepository
+    INotificationOutboxWriter notificationWriter,
+    IOptions<ChatNotificationOptions> notificationOptions) : IChatRepository
 {
     private const string UniqueViolation = "23505";
     private const string SerializationFailure = "40001";
@@ -1488,7 +1490,14 @@ internal sealed class EfChatRepository(
     private static ChatOperationResult<T> DependencyUnavailable<T>(string code) =>
         ChatOperationResult<T>.Failure(ChatOperationStatus.DependencyUnavailable, code);
 
+    // Chat email is opt-in. Every enqueue site skips when there is no address, so returning null here
+    // is the single switch that keeps Chat in-app only by default.
     private Task<string?> FindWorkEmailAsync(Guid employeeId, CancellationToken cancellationToken) =>
+        !notificationOptions.Value.EmailEnabled
+            ? Task.FromResult<string?>(null)
+            : FindWorkEmailCoreAsync(employeeId, cancellationToken);
+
+    private Task<string?> FindWorkEmailCoreAsync(Guid employeeId, CancellationToken cancellationToken) =>
         db.Set<Employee>()
             .AsNoTracking()
             .Where(e => e.Id == employeeId)

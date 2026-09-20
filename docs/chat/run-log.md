@@ -44,3 +44,25 @@ config) were already delivered in `d9305dd`; they were re-verified by running th
 ## Final run
 Build: 0 warnings, 0 errors. Architecture 11/11, FileStorage 14/14, Functional 79/79,
 PostgreSQL integration 99/99 (203 total).
+
+## Frontend-readiness gate run (2026-09-20)
+
+Split the earlier uncommitted work into five commits, then one commit per task.
+
+| Task | Commit summary | Tests |
+|---|---|---|
+| B1 middleware | `HostScopeValidationTests` failed before the fix ("Cannot resolve scoped service ... from root provider") | pass after |
+| Task 1: B2 | Hub identity now comes from the principal (same `ChatActorResolver` as HTTP). `Hub_connects_...on_every_transport`: LongPolling failed before the fix; all three pass after | 3 transports |
+| Task 2: scanner | Inline ClamAV (`INSTREAM`), startup validation, compose file. Reconciliation starvation found and fixed (`storage_removed_at`, migration `AddChatAttachmentStorageRemoved`); repro test failed first | 13 scanner tests + 8 config cases + inline-scan tests; real clamd verified against a container |
+| Task 3: attachments on the real Host | Upload, EICAR rejected, live delivery, download authorization, scanner-down fails closed | 1 E2E |
+| Task 4: authorization grid | 178 cells over HTTP plus a hub test; no bypass | see `chat/authorization-grid-results.md` |
+| Task 5: hardening | `OperationPermitLimit=2` falsely throttled screen loads (30 of 50 reads got 429); defaults now 8 + queue 16, proven by a test that failed first. Fault injection of `40001`/`40P01` on all 12 mutating operations. Startup failure tests. Migration rollback/reapply | 25 + 1 + 2 + 2 |
+| Task 6 | `chat-frontend-handoff.md` | n/a |
+| Decision applied | Chat email gated off by default (`Chat:Notifications:EmailEnabled`) per "in-app only" | 1 |
+
+Deviations: the group-size and leave work share `EfChatRepository.cs` with the archive work and went in one commit;
+`ChatAttachmentScanHostedService` and its polling options were removed (replaced by the inline flow); three
+existing attachment tests were rewritten for the inline flow.
+
+Final: build 0 warnings / 0 errors; EF snapshot matches the model; Architecture 11, FileStorage 14,
+Functional 89, PostgreSQL integration 150 (includes the real-clamd test): 264 passed, 0 failed, 0 skipped.

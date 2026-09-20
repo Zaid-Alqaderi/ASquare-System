@@ -2,6 +2,15 @@ using A.Square.InternalSystem.Persistence.Abstractions;
 
 namespace A.Square.InternalSystem.Chat.Infrastructure;
 
+/// <summary>
+/// Configuration under <c>Chat:Notifications</c>. Chat is in-app only (live delivery, replay, unread
+/// counts); email through the shared notification outbox is off unless explicitly enabled.
+/// </summary>
+public sealed class ChatNotificationOptions
+{
+    public bool EmailEnabled { get; set; }
+}
+
 internal static class ChatNotificationTypes
 {
     /// <summary>New message delivered in a direct (one-to-one) conversation.</summary>

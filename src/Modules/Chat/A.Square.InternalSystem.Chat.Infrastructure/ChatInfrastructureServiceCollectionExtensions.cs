@@ -20,9 +20,11 @@ public static class ChatInfrastructureServiceCollectionExtensions
             && bool.TryParse(configuration["Chat:Persistence:Enabled"], out var enabled)
             && enabled;
         services.AddOptions<ChatAttachmentOptions>();
+        services.AddOptions<ChatNotificationOptions>();
         if (configuration is not null)
         {
             services.Configure<ChatAttachmentOptions>(configuration.GetSection("Chat:Attachments"));
+            services.Configure<ChatNotificationOptions>(configuration.GetSection("Chat:Notifications"));
         }
         if (chatPersistenceEnabled)
         {

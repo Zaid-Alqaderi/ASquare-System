@@ -1,7 +1,8 @@
 # Chat realtime and recovery contract
 
-Durable rows in `chat_message_events` are authoritative. SignalR delivery is best-effort and
-uses only `user:{employeeId}` groups. Clients recover with
+Durable rows in `chat_message_events` are authoritative. SignalR delivery is best-effort, uses only
+`user:{employeeId}` groups and works on WebSockets, Server-Sent Events and Long Polling (verified).
+The hub resolves identity from the authenticated principal, the same path as HTTP. Clients recover with
 `GET /api/internal/v1/chat/conversations/{conversationId}/events?afterPosition={cursor}`.
 
 | Event | Live recipients | Removed member | New member | Persisted | Recovery |
