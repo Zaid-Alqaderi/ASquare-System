@@ -12,10 +12,12 @@ namespace A.Square.InternalSystem.Host;
 /// </summary>
 internal sealed class ChatEmployeeIdentityMiddleware(
     RequestDelegate next,
-    IExternalRequestIdentityAccessor identityAccessor,
-    ICurrentEmployeeContextResolver employeeResolver)
+    IExternalRequestIdentityAccessor identityAccessor)
 {
-    public async Task InvokeAsync(HttpContext context)
+    // The resolver is scoped (it wraps the request's DbContext), so it must be injected per
+    // request here. A constructor parameter would capture one DbContext for the app's lifetime
+    // and crash whenever two requests overlap (for example a SignalR poll and send).
+    public async Task InvokeAsync(HttpContext context, ICurrentEmployeeContextResolver employeeResolver)
     {
         var identity = await identityAccessor.ReadAsync(context.RequestAborted);
         if (identity.IsAuthenticated && !string.IsNullOrWhiteSpace(identity.SubjectId))
