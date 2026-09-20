@@ -87,9 +87,9 @@ Status is what the code does today. Class is **PROPOSED**.
 
 | Gap | Current state (evidence) | Proposed class |
 |---|---|---|
-| Per-user archive | Not implemented. Archive is conversation-global: `EfChatRepository.cs:147-149` sets `conversation.ArchivedAt`; list filter and realtime audience read it (`EfChatRepository.cs:63`, `EfChatRealtimeAudience.cs:26`). Any member archiving hides it for everyone. `decisions.md` D4/D5 already set the target as per-member. | **CURRENT PHASE**: existing decision, and current behavior is a correctness surprise |
-| Self-leave | Not implemented. `DELETE .../members/{employeeId}` requires actor role Owner/Administrator and a Group conversation (`EfChatRepository.cs:~865`). A plain member cannot leave. | **CURRENT PHASE**: pairs with the D8 ownership rules |
-| Group-size invariants | Not enforced. `CreateGroupAsync` allows a one-person group; frontend allows zero other members (`ManagementPages.tsx:277`). Owner removal already requires transfer. Target in D8 is creator + ≥1. | **CURRENT PHASE**: D8 is `CONFIRM-NEEDED` |
+| Per-user archive | **Implemented 2026-09-20 (D4/D5)**; original finding: not implemented. Archive is conversation-global: `EfChatRepository.cs:147-149` sets `conversation.ArchivedAt`; list filter and realtime audience read it (`EfChatRepository.cs:63`, `EfChatRealtimeAudience.cs:26`). Any member archiving hides it for everyone. `decisions.md` D4/D5 already set the target as per-member. | **CURRENT PHASE**: existing decision, and current behavior is a correctness surprise |
+| Self-leave | **Implemented 2026-09-20 (D10)**; original finding: not implemented. `DELETE .../members/{employeeId}` requires actor role Owner/Administrator and a Group conversation (`EfChatRepository.cs:~865`). A plain member cannot leave. | **CURRENT PHASE**: pairs with the D8 ownership rules |
+| Group-size invariants | **Implemented 2026-09-20 (D8)**; original finding: not enforced. `CreateGroupAsync` allows a one-person group; frontend allows zero other members (`ManagementPages.tsx:277`). Owner removal already requires transfer. Target in D8 is creator + ≥1. | **CURRENT PHASE**: D8 is `CONFIRM-NEEDED` |
 | Reactions | No code. | **LATER** |
 | Typing indicators | No code. | **LATER** |
 | Presence | No code, and no connection tracker exists (also blocked by 5.2 single-instance assumptions). | **LATER** |

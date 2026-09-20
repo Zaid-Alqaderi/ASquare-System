@@ -112,9 +112,45 @@ See 6.2. Build passes; 33 tests pass; 144 could not run (Docker).
 | SignalR | Works, single instance, no live-socket E2E test |
 | Authorization | Covered by tests not run here |
 | Authentication | Temporary Human JWT accessor; production accessor is out of scope |
+| Notifications | Before: Chat not connected to the outbox. After: direct-message and member add/remove emails via the shared `NotificationOutbox`. Group messages, @mentions and edit/delete/read events are not notified. See caveat below |
+| Persistence | Before: one Chat/FileStorage migration. After: four Chat-related migrations, one stream, one snapshot. Not applied to a database in this session |
+| Concurrency | Stale-write and race regression tests exist (`Stale_conversation_mutations_return_conflict_...`, `Concurrent_member_add_...`, `Concurrent_read_cursor_updates_never_regress`, `Stale_archive_returns_conversation_conflict`). **Not run here (Docker)** |
+| Tests | 33 passed, 144 not executed. Chat integration tests are among the unexecuted |
+| Production readiness | **Not production ready.** Blockers: no real scanner (D3), 144 unexecuted tests, no live-socket E2E test, open decisions D0/D1/D8 and outbox ownership |
+
+**Caveat on Notifications:** plan §8 says "Do NOT add email/push/typing/presence/reactions/search",
+while Phase 5 says to reuse `NotificationOutbox` if cleanly supported. The outbox path sends email,
+so this work sits on the boundary between those two rules. It reuses the existing outbox (no second
+system), but if §8 was meant to exclude Chat email entirely, the D6 notification work should be
+reverted or gated.
 
 ## Required before sign-off
 
 1. Run `FunctionalTests` and `PostgreSqlIntegrationTests` on a machine with Docker.
 2. Decide D0, D1, D3, D8 and the outbox-ownership question.
 3. Optionally add one real SignalR connection test for the login → socket → send → receive flow.
+
+---
+
+## Update 2026-09-20: full run with Docker
+
+Docker Desktop was started and every assembly was run directly against real PostgreSQL 17
+containers (after the D8 group-size and D10 self-leave changes).
+
+| Assembly | Total | Passed | Failed |
+|---|---|---|---|
+| ArchitectureTests | 11 | 11 | 0 |
+| FileStorageTests | 14 | 14 | 0 |
+| FunctionalTests | 78 | 78 | 0 |
+| PostgreSqlIntegrationTests | 95 | 95 | 0 |
+
+This supersedes the "144 tests not executed" result in 6.2 and the "not run" notes above:
+the Chat authorization, concurrency, attachment, catch-up, notification and migration tests now
+execute and pass, and the migrations apply cleanly.
+
+One fix was needed: `FoundationPersistenceTests` had a stale expected-migration list that lacked
+`20260919120000_ExpandNotificationOutboxAggregateTypes` (same cause as the architecture-test
+count fixed earlier). No production code was changed.
+
+Still true: no test opens a real SignalR connection, no real scanner exists (D3), and D0, D1 and
+the outbox-ownership question remain open, so "not production ready" stands.

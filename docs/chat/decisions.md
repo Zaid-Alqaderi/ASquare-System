@@ -58,10 +58,12 @@ Status words follow the phase pack: `IMPLEMENTED` / `VERIFIED` / `NOT IMPLEMENTE
 | Field | Value |
 |---|---|
 | Default | **Per-member** (`archived_at` on member row) |
-| Applied value | **Per-member** (Phase 2.6 will migrate; current code is conversation-global) |
-| Status | Current behavior **VERIFIED** as global; target **CONFIRM-NEEDED** only if product rejects the default |
-| Evidence today | `ChatConversationEntity.ArchivedAt` (`ChatEntities.cs:20`); any active member can archive/unarchive (`EfChatRepository.cs:83-138`); list filter uses conversation `ArchivedAt` (`EfChatRepository.cs:56-58`); unique direct-pair index filtered by conversation `archived_at IS NULL` (`ChatEntityModelContributor.cs:65-68`). |
+| Applied value | **Per-member** |
+| Status | **IMPLEMENTED** 2026-09-20 (migration `20260920131432_AddChatMemberArchive`). Tested against PostgreSQL 17 |
+| Evidence before | Archive was conversation-global: `ChatConversationEntity.ArchivedAt`, any active member could archive for everyone, and the direct-pair unique index was filtered on conversation `archived_at IS NULL`. Replaced by this change |
 | Phase note | Expand/contract: add member `archived_at`, keep deprecated conversation column until a later contract migration. |
+| Implemented | `archived_at` on the member row; archive/unarchive act only on the caller's own row, are idempotent, and never lock the conversation (read, mark-read, replay, send, membership changes all still work). Reopening an existing direct conversation reuses it and unarchives it **for the caller only**. The unique direct-pair index no longer excludes archived rows (renamed `ux_chat_conversations_direct_pair`). The migration backfills every active member of a legacy-archived conversation and **aborts with a clear message** if a pair has duplicate direct conversations |
+| Deprecated | `chat_conversations.archived_at` is unused and kept until a later contract migration (drop only after the backfill is confirmed in production) |
 
 ---
 
@@ -71,9 +73,10 @@ Status words follow the phase pack: `IMPLEMENTED` / `VERIFIED` / `NOT IMPLEMENTE
 |---|---|
 | Default | **Auto-unarchive that member** (clear their `archived_at` in the send transaction) |
 | Applied value | **Default retained** |
-| Status | **CONFIRM-NEEDED** |
-| Evidence | Not implemented today (archive is conversation-global). Depends on D4. |
-| Human question | Should a new message from another participant automatically unarchive the conversation for an archiving member? |
+| Status | **IMPLEMENTED** 2026-09-20 |
+| Confirmed behavior | Sending a message unarchives the conversation for the sender and for every other active member, in the same transaction as the message insert |
+| Evidence | `EfChatRepository.SendAsync` clears `ArchivedAt` on every active member inside the serializable send transaction; test `Sending_a_message_unarchives_the_conversation_for_every_active_member` |
+| Human question | None |
 
 ---
 
@@ -106,10 +109,26 @@ Status words follow the phase pack: `IMPLEMENTED` / `VERIFIED` / `NOT IMPLEMENTE
 | Field | Value |
 |---|---|
 | Default | Creator + at least 1 other active member; exactly one active Owner at all times |
-| Applied value | **Default retained for Phase 2.7** |
-| Status | **CONFIRM-NEEDED** (contradicts current create path) |
-| Evidence today | Domain only enforces distinct valid members + title (`ChatConversationRules`, `ChatConversation.cs:80-107`) — **no** minimum size. `CreateGroupAsync` appends creator and allows a one-person group (`EfChatRepository.cs:240-288`). Owner cannot be removed without transfer (`EfChatRepository.cs:642-645`); only Owner transfers (`655-691`); Direct forbids membership changes (API + repository). Frontend allows group create with title and zero other members (`ManagementPages.tsx:277`). |
-| Human question | Confirm creator + ≥1 other is required, and that removing the last non-owner leaving one member must fail (no auto-archive/close in Phase 2). |
+| Applied value | **Creator + at least 1 other active member**, enforced on create, remove and leave (`ChatConversationRules.MinimumActiveGroupMembers = 2`) |
+| Status | **IMPLEMENTED** (2026-09-20; confirmed by product owner). Integration tests written but not run (no Docker) |
+| Behavior | Create with no other member: `400 ASQ-CHAT-GROUP-MINIMUM-MEMBERS`. Remove or leave that would leave fewer than two active members: `409 ASQ-CHAT-GROUP-MINIMUM-MEMBERS`. No auto-archive or close. Concurrent shrink is guarded by the conversation `RowVersion` |
+| Evidence | `EfChatRepository.CreateGroupAsync`, `RemoveMemberAsync`, `LeaveAsync`, `WouldDropBelowMinimum`. Owner cannot be removed or leave without transfer (`ASQ-CHAT-OWNER-TRANSFER-REQUIRED`); only Owner transfers; Direct forbids membership changes |
+| Known gap | A two-person group can never be left or shrunk; the only exit is archive (D4). A group that existed with one member before this change is not migrated and stays usable |
+| Human question | None |
+
+---
+
+## D10 — Self-leave
+
+| Field | Value |
+|---|---|
+| Decision | A non-owner member can leave a Group conversation |
+| Status | **IMPLEMENTED** (2026-09-20). Integration tests written but not run (no Docker) |
+| Endpoint | `POST /api/internal/v1/chat/conversations/{conversationId}/leave` → `204` |
+| Rules | Group only (Direct: `409 ASQ-CHAT-DIRECT-IMMUTABLE`); Owner must transfer first (`409 ASQ-CHAT-OWNER-TRANSFER-REQUIRED`); cannot drop below two active members (`409 ASQ-CHAT-GROUP-MINIMUM-MEMBERS`); non-member or unknown conversation `404` |
+| Effects | Sets `LeftAt`, bumps conversation `RowVersion`, writes a membership event, publishes `conversation.membershipChanged` to the leaver once. **No email** to the leaver. History is preserved (no hard delete) |
+| Rejoin | Reuses `AddMemberAsync`: a new member row is created and `VisibleFromSequence` starts after the latest message, so messages sent while away stay hidden |
+| Human question | None |
 
 ---
 
