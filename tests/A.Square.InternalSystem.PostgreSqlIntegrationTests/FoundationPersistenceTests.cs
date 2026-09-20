@@ -130,7 +130,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "ux_stored_file_objects_container_key",
             "ck_stored_file_objects_size",
             "pk_chat_conversations",
-            "ux_chat_conversations_active_direct_pair",
+            "ux_chat_conversations_direct_pair",
             "ck_chat_conversations_shape",
             "pk_chat_conversation_members",
             "ux_chat_conversation_members_active_employee",
@@ -184,6 +184,8 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260919103856_AddChatAndFileStorageFoundation",
                 "20260919114927_AddChatAttachmentConcurrencyToken",
                 "20260919115130_AddChatEventReplayPosition",
+                "20260919120000_ExpandNotificationOutboxAggregateTypes",
+                "20260920131432_AddChatMemberArchive",
             ],
             migrationHistory);
 

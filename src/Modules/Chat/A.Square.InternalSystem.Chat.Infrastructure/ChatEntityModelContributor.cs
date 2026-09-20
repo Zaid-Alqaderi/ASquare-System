@@ -63,8 +63,8 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         builder.Property(entity => entity.RowVersion).HasColumnName("row_version").HasDefaultValue(0L).IsConcurrencyToken().IsRequired();
 
         builder.HasIndex(entity => new { entity.DirectFirstEmployeeId, entity.DirectSecondEmployeeId })
-            .HasDatabaseName("ux_chat_conversations_active_direct_pair")
-            .HasFilter("\"archived_at\" IS NULL AND \"conversation_type\" = 'Direct'")
+            .HasDatabaseName("ux_chat_conversations_direct_pair")
+            .HasFilter("\"conversation_type\" = 'Direct'")
             .IsUnique();
 
         builder.HasOne<Employee>().WithMany().HasForeignKey(entity => entity.CreatedByEmployeeId)
@@ -120,6 +120,7 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         builder.Property(entity => entity.AddedByEmployeeId).HasColumnName("added_by_employee_id").IsRequired();
         builder.Property(entity => entity.JoinedAt).HasColumnName("joined_at").IsRequired();
         builder.Property(entity => entity.LeftAt).HasColumnName("left_at");
+        builder.Property(entity => entity.ArchivedAt).HasColumnName("archived_at");
         builder.Property(entity => entity.VisibleFromSequence).HasColumnName("visible_from_sequence").HasDefaultValue(0L).IsRequired();
         builder.Property(entity => entity.VisibleFromEventPosition).HasColumnName("visible_from_event_position").HasDefaultValue(0L).IsRequired();
         builder.Property(entity => entity.LastReadSequence).HasColumnName("last_read_sequence").HasDefaultValue(0L).IsRequired();

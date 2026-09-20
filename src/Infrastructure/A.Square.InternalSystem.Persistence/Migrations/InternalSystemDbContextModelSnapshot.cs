@@ -286,8 +286,8 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
                     b.HasIndex("DirectFirstEmployeeId", "DirectSecondEmployeeId")
                         .IsUnique()
-                        .HasDatabaseName("ux_chat_conversations_active_direct_pair")
-                        .HasFilter("\"archived_at\" IS NULL AND \"conversation_type\" = 'Direct'");
+                        .HasDatabaseName("ux_chat_conversations_direct_pair")
+                        .HasFilter("\"conversation_type\" = 'Direct'");
 
                     b.ToTable("chat_conversations", "internal", t =>
                         {
@@ -305,6 +305,10 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.Property<Guid>("AddedByEmployeeId")
                         .HasColumnType("uuid")
                         .HasColumnName("added_by_employee_id");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
 
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uuid")

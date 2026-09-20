@@ -17,6 +17,7 @@ internal sealed class ChatConversationEntity
 
     public Guid? DirectSecondEmployeeId { get; set; }
 
+    /// <summary>Deprecated (D4): superseded by the per-member <c>archived_at</c>; no code reads or writes it. Dropped by a later contract migration.</summary>
     public DateTimeOffset? ArchivedAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
@@ -49,6 +50,9 @@ internal sealed class ChatConversationMemberEntity
     public DateTimeOffset JoinedAt { get; set; }
 
     public DateTimeOffset? LeftAt { get; set; }
+
+    /// <summary>Per-member archive flag (D4). Null means the conversation is in this member's inbox.</summary>
+    public DateTimeOffset? ArchivedAt { get; set; }
 
     public long VisibleFromSequence { get; set; }
 
