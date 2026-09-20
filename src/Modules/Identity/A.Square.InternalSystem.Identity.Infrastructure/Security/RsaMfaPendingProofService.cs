@@ -133,8 +133,12 @@ internal sealed class RsaMfaPendingProofService :
             return IdentityResult<HumanAccessPayload>.Failure(result.Error!.Code, result.Error.Message);
         }
 
+        var jwt = new JsonWebToken(token);
         return IdentityResult<HumanAccessPayload>.Success(
-            new HumanAccessPayload(result.Value!.EmployeeId, result.Value.JwtId));
+            new HumanAccessPayload(
+                result.Value!.EmployeeId,
+                result.Value.JwtId,
+                new DateTimeOffset(jwt.ValidTo, TimeSpan.Zero)));
     }
 
     public IdentityResult<SignedProofPayload> ValidateEmployeeActivation(string token, DateTimeOffset now) =>

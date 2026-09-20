@@ -75,6 +75,7 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
                 .Validate(completed.AccessToken, now);
             Assert.True(access.Succeeded);
             Assert.Equal(seeded.EmployeeId, access.Value!.EmployeeId);
+            Assert.Equal(now.Add(IdentityDurations.HumanAccess), access.Value.ExpiresAt);
         }
     }
 

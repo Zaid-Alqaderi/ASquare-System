@@ -33,7 +33,12 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
     private bool _schemaMigrated;
     private bool _websiteContentSeeded;
 
-    public async ValueTask InitializeAsync() => await _container.StartAsync(TestContext.Current.CancellationToken);
+    public async ValueTask InitializeAsync()
+    {
+        await _container.StartAsync(TestContext.Current.CancellationToken);
+        await MigrateStandaloneAsync(TestContext.Current.CancellationToken);
+        _schemaMigrated = true;
+    }
 
     public async Task EnsureSchemaMigratedAsync(CancellationToken cancellationToken)
     {
@@ -45,15 +50,29 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
                 return;
             }
 
-            await using var scope = Services.CreateAsyncScope();
-            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
-            await database.Database.MigrateAsync(cancellationToken);
+            await MigrateStandaloneAsync(cancellationToken);
             _schemaMigrated = true;
         }
         finally
         {
             _seedGate.Release();
         }
+    }
+
+    private async Task MigrateStandaloneAsync(CancellationToken cancellationToken)
+    {
+        var options = new DbContextOptionsBuilder<InternalSystemDbContext>()
+            .UseNpgsql(_container.GetConnectionString(), npgsql =>
+            {
+                npgsql.MigrationsAssembly(typeof(InternalSystemDbContext).Assembly.FullName);
+                npgsql.MigrationsHistoryTable("__ef_migrations_history", "internal");
+            })
+            .Options;
+
+        await using var context = new InternalSystemDbContext(
+            options,
+            InternalModelConfigurationCatalog.CreateApprovedContributors());
+        await context.Database.MigrateAsync(cancellationToken);
     }
 
     public async Task EnsureIdentitySeedAsync(CancellationToken cancellationToken)

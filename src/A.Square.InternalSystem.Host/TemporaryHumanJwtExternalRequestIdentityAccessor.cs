@@ -18,13 +18,13 @@ public sealed class TemporaryHumanJwtExternalRequestIdentityAccessor(
 
     public ValueTask<ExternalRequestIdentity> ReadAsync(CancellationToken cancellationToken = default)
     {
-        var request = httpContextAccessor.HttpContext?.Request;
-        if (request is null)
+        var context = httpContextAccessor.HttpContext;
+        if (context is null)
         {
             return ValueTask.FromResult(Anonymous);
         }
 
-        if (!TryReadCredential(request, out var credential))
+        if (!TryReadCredential(context, out var credential))
         {
             return ValueTask.FromResult(Anonymous);
         }
@@ -42,8 +42,15 @@ public sealed class TemporaryHumanJwtExternalRequestIdentityAccessor(
             result.Value.EmployeeId.ToString()));
     }
 
-    private static bool TryReadCredential(HttpRequest request, out string credential)
+    private static bool TryReadCredential(HttpContext context, out string credential)
     {
+        if (ChatHubAccessToken.TryGet(context, out var hubToken) && !string.IsNullOrEmpty(hubToken))
+        {
+            credential = hubToken;
+            return true;
+        }
+
+        var request = context.Request;
         if (request.Cookies.TryGetValue(HumanAccess.AccessCookieName, out var cookie)
             && !string.IsNullOrWhiteSpace(cookie))
         {

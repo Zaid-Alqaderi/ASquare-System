@@ -12,6 +12,9 @@
   <ItemGroup><Using Include="Xunit" /></ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.FileStorage\A.Square.InternalSystem.FileStorage.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Chat\A.Square.InternalSystem.Chat.Persistence\A.Square.InternalSystem.Chat.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\BuildingBlocks\A.Square.InternalSystem.FileStorage.Persistence.Configuration\A.Square.InternalSystem.FileStorage.Persistence.Configuration.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Application\A.Square.InternalSystem.Identity.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Domain\A.Square.InternalSystem.Identity.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Infrastructure\A.Square.InternalSystem.Identity.Infrastructure.csproj" />

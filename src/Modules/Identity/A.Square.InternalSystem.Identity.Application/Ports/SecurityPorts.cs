@@ -45,7 +45,10 @@ public interface IWorkerSecretHasher
 
 public sealed record MfaPendingProofPayload(Guid EmployeeId, string JwtId);
 
-public sealed record HumanAccessPayload(Guid EmployeeId, string JwtId);
+public sealed record HumanAccessPayload(
+    Guid EmployeeId,
+    string JwtId,
+    DateTimeOffset ExpiresAt);
 
 public interface IMfaPendingProofIssuer
 {

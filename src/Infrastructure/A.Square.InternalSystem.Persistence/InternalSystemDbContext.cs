@@ -7,7 +7,8 @@ namespace A.Square.InternalSystem.Persistence;
 
 public sealed class InternalSystemDbContext(
     DbContextOptions<InternalSystemDbContext> options,
-    IEnumerable<IInternalModelConfigurationContributor> configurationContributors) : DbContext(options)
+    IEnumerable<IInternalModelConfigurationContributor> configurationContributors)
+    : DbContext(options), IInternalSystemDbSession
 {
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Employee> Employees => Set<Employee>();

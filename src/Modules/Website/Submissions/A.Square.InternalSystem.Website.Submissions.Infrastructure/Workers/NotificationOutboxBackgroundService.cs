@@ -134,10 +134,60 @@ internal sealed class NotificationOutboxBackgroundService(
             NotificationTypes.CareerApplicationReceipt => (
                 $"We received your application ({referenceCode})",
                 $"Thank you. Your career application reference code is {referenceCode}."),
+            "ChatDirectMessage" => BuildChatDirectMessageEmail(row),
+            "ChatMemberAdded" => BuildChatMemberAddedEmail(row),
+            "ChatMemberRemoved" => BuildChatMemberRemovedEmail(row),
             _ => (
                 "A Square notification",
                 $"Reference: {referenceCode}"),
         };
+    }
+
+    private static (string, string) BuildChatDirectMessageEmail(NotificationOutbox row)
+    {
+        var senderName = TryReadStringProperty(row.PayloadJson, "senderName") ?? "A colleague";
+        var preview = TryReadStringProperty(row.PayloadJson, "preview");
+        var body = string.IsNullOrWhiteSpace(preview)
+            ? $"You have a new direct message from {senderName} on A.Square Chat."
+            : $"You have a new direct message from {senderName}: \"{preview}\"";
+        return ($"New message from {senderName}", body);
+    }
+
+    private static (string, string) BuildChatMemberAddedEmail(NotificationOutbox row)
+    {
+        var title = TryReadStringProperty(row.PayloadJson, "conversationTitle");
+        var actor = TryReadStringProperty(row.PayloadJson, "actorName") ?? "A colleague";
+        var label = string.IsNullOrWhiteSpace(title) ? "a group conversation" : $"\"{title}\"";
+        return (
+            $"You were added to {label}",
+            $"{actor} added you to {label} on A.Square Chat.");
+    }
+
+    private static (string, string) BuildChatMemberRemovedEmail(NotificationOutbox row)
+    {
+        var title = TryReadStringProperty(row.PayloadJson, "conversationTitle");
+        var label = string.IsNullOrWhiteSpace(title) ? "a group conversation" : $"\"{title}\"";
+        return (
+            $"You were removed from {label}",
+            $"You have been removed from {label} on A.Square Chat.");
+    }
+
+    private static string? TryReadStringProperty(string payloadJson, string key)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payloadJson);
+            if (document.RootElement.TryGetProperty(key, out var value)
+                && value.ValueKind == JsonValueKind.String)
+            {
+                return value.GetString();
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return null;
     }
 
     private static string? TryReadReferenceCode(string payloadJson)

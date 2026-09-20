@@ -78,7 +78,7 @@ public sealed class NotificationOutboxConfiguration : IEntityTypeConfiguration<N
                 "attempt_count >= 0");
             table.HasCheckConstraint(
                 "ck_notification_outbox_aggregate_type",
-                "aggregate_type IN ('CareerApplication', 'ServiceRequest', 'MeetingBooking')");
+                "aggregate_type IN ('CareerApplication', 'ServiceRequest', 'MeetingBooking', 'ChatMessage', 'ChatMembership')");
             table.HasCheckConstraint(
                 "ck_notification_outbox_status",
                 "status IN ('Pending', 'Processing', 'Sent', 'Failed', 'DeadLetter')");

@@ -222,6 +222,54 @@ public sealed class LocalFileStorageTests : IDisposable
         Assert.Equal((long)chunkSize * chunkCount, new FileInfo(storedPath).Length);
     }
 
+    [Fact]
+    public async Task SaveAsync_removes_partial_file_when_source_read_fails()
+    {
+        await using var content = new ThrowingReadStream();
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            _storage.SaveAsync(content, "partial.bin", "failed", CancellationToken));
+
+        var failedDirectory = Path.Combine(_root.FullName, "failed");
+        Assert.True(!Directory.Exists(failedDirectory)
+            || !Directory.EnumerateFiles(failedDirectory).Any());
+    }
+
+    private sealed class ThrowingReadStream : Stream
+    {
+        private bool _firstRead = true;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            if (_firstRead)
+            {
+                _firstRead = false;
+                buffer.Span[0] = 1;
+                return ValueTask.FromResult(1);
+            }
+
+            return ValueTask.FromException<int>(new IOException("read failed"));
+        }
+
+        public override void Flush() => throw new NotSupportedException();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     private sealed class NonSeekableStreamWrapper : Stream
     {
         private readonly Stream _inner;

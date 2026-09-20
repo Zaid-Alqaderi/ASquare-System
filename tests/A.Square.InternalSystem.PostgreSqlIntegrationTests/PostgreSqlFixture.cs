@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -61,16 +62,22 @@ public sealed class PostgreSqlTestDatabase(
 
     public string ConnectionString { get; } = connectionString;
 
-    public InternalSystemDbContext CreateDbContext()
+    public InternalSystemDbContext CreateDbContext(params IInterceptor[] interceptors)
     {
-        var options = new DbContextOptionsBuilder<InternalSystemDbContext>()
+        var optionsBuilder = new DbContextOptionsBuilder<InternalSystemDbContext>()
             .UseNpgsql(ConnectionString, npgsql =>
             {
                 npgsql.MigrationsAssembly(typeof(InternalSystemDbContext).Assembly.FullName);
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", "internal");
-            })
-            .Options;
-        return new InternalSystemDbContext(options, InternalModelConfigurationCatalog.CreateApprovedContributors());
+            });
+        if (interceptors.Length > 0)
+        {
+            optionsBuilder.AddInterceptors(interceptors);
+        }
+
+        return new InternalSystemDbContext(
+            optionsBuilder.Options,
+            InternalModelConfigurationCatalog.CreateApprovedContributors());
     }
 
     public async ValueTask DisposeAsync()

@@ -5,6 +5,7 @@
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/A.Square.InternalSystem.Application.Abstractions/A.Square.InternalSystem.Application.Abstractions.csproj" />
     <Project Path="src/BuildingBlocks/A.Square.InternalSystem.Domain.Abstractions/A.Square.InternalSystem.Domain.Abstractions.csproj" />
+    <Project Path="src/BuildingBlocks/A.Square.InternalSystem.FileStorage.Persistence.Configuration/A.Square.InternalSystem.FileStorage.Persistence.Configuration.csproj" />
     <Project Path="src/BuildingBlocks/A.Square.InternalSystem.Persistence.Abstractions/A.Square.InternalSystem.Persistence.Abstractions.csproj" />
   </Folder>
   <Folder Name="/src/Infrastructure/">
@@ -20,6 +21,13 @@
     <Project Path="src/Modules/Careers/A.Square.InternalSystem.Careers.Domain/A.Square.InternalSystem.Careers.Domain.csproj" />
     <Project Path="src/Modules/Careers/A.Square.InternalSystem.Careers.Infrastructure/A.Square.InternalSystem.Careers.Infrastructure.csproj" />
     <Project Path="src/Modules/Careers/A.Square.InternalSystem.Careers.Persistence/A.Square.InternalSystem.Careers.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Chat/">
+    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Api/A.Square.InternalSystem.Chat.Api.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Application/A.Square.InternalSystem.Chat.Application.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Domain/A.Square.InternalSystem.Chat.Domain.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Persistence/A.Square.InternalSystem.Chat.Persistence.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Persistence.Configuration/A.Square.InternalSystem.Chat.Persistence.Configuration.csproj" />
   </Folder>
   <Folder Name="/src/Modules/ContentGovernance/">
     <Project Path="src/Modules/ContentGovernance/A.Square.InternalSystem.ContentGovernance.Domain/A.Square.InternalSystem.ContentGovernance.Domain.csproj" />

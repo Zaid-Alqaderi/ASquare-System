@@ -126,6 +126,20 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "ux_meeting_types_code",
             "ix_meeting_bookings_meeting_type_id",
             "ux_meeting_bookings_service_request_id",
+            "pk_stored_file_objects",
+            "ux_stored_file_objects_container_key",
+            "ck_stored_file_objects_size",
+            "pk_chat_conversations",
+            "ux_chat_conversations_active_direct_pair",
+            "ck_chat_conversations_shape",
+            "pk_chat_conversation_members",
+            "ux_chat_conversation_members_active_employee",
+            "pk_chat_messages",
+            "ux_chat_messages_conversation_sequence",
+            "pk_chat_attachments",
+            "ux_chat_attachments_stored_file_object",
+            "pk_chat_message_events",
+            "ux_chat_message_events_conversation_position",
         };
         var requiredIdentity = new[]
         {
@@ -147,9 +161,9 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         };
         Assert.All(required, name => Assert.Contains(name, names));
         Assert.All(requiredIdentity, name => Assert.Contains(name, names));
-        Assert.Equal(442, names.Count(name => !IsIdentityModuleSchemaObject(name)));
+        Assert.Equal(491, names.Count(name => !IsIdentityModuleSchemaObject(name)));
         Assert.Equal(79, names.Count(IsIdentityModuleSchemaObject));
-        Assert.Equal(521, names.Count);
+        Assert.Equal(570, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -167,6 +181,9 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260917155434_AddHomeContactPublicationEvents",
                 "20260917173745_AddMeetingBookingStatusHistory",
                 "20260918111649_AddMeetingTypesAndServiceRequestLink",
+                "20260919103856_AddChatAndFileStorageFoundation",
+                "20260919114927_AddChatAttachmentConcurrencyToken",
+                "20260919115130_AddChatEventReplayPosition",
             ],
             migrationHistory);
 

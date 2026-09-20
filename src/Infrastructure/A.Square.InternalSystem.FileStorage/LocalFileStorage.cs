@@ -62,15 +62,31 @@ public sealed class LocalFileStorage : IFileStorage
         var absolutePath = Path.GetFullPath(Path.Combine(destinationDirectory, storedFileName));
         StoragePathGuard.EnsureUnderRoot(_rootFullPath, absolutePath);
 
-        await using (var fileStream = new FileStream(
-                         absolutePath,
-                         FileMode.CreateNew,
-                         FileAccess.Write,
-                         FileShare.None,
-                         bufferSize: 81920,
-                         useAsync: true))
+        try
         {
+            await using var fileStream = new FileStream(
+                absolutePath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 81920,
+                useAsync: true);
             await content.CopyToAsync(fileStream, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(absolutePath);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+
+            throw;
         }
 
         var fileInfo = new FileInfo(absolutePath);

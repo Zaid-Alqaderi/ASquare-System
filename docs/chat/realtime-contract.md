@@ -1,0 +1,27 @@
+# Chat realtime and recovery contract
+
+Durable rows in `chat_message_events` are authoritative. SignalR delivery is best-effort and
+uses only `user:{employeeId}` groups. Clients recover with
+`GET /api/internal/v1/chat/conversations/{conversationId}/events?afterPosition={cursor}`.
+
+| Event | Live recipients | Removed member | New member | Persisted | Recovery |
+|---|---|---|---|---|---|
+| `message.created` | Active members whose `VisibleFromSequence` includes the message | No future delivery | Messages from visibility point onward | Yes | Event replay; message is authoritative current state |
+| `message.updated` | Same visibility rule as the original message | No future delivery | Hidden when the message predates visibility | Yes | Event replay; current message state |
+| `message.deleted` | Same visibility rule as the original message | No future delivery | Hidden when the message predates visibility | Yes | Event replay; deleted state |
+| `conversation.membershipChanged` | Active members; a removed member is additionally notified once | One best-effort removal event, then no delivery or replay access | Receives changes from its join time | Yes | Active members replay; clients refetch conversations/participants |
+| `read.updated` | Active members | No future delivery | Receives updates from its join time | Yes | Event replay contains actor and read sequence |
+
+## Cursor and authorization
+
+- `Position` is a generated, monotonic event cursor. `NextPosition` is returned with every page.
+- Catch-up requires current active membership in a non-archived conversation.
+- Message events are filtered by `VisibleFromSequence`.
+- All events are filtered by the membership's `VisibleFromEventPosition`; message events also
+  enforce `VisibleFromSequence`.
+- A removed member receives `404` from catch-up immediately, even if it knows the conversation ID.
+- SignalR failure never rolls back a committed command; clients must replay from their last cursor.
+
+The replay payload intentionally returns the current authoritative message state rather than a
+historical body snapshot. Membership events are invalidation signals, so clients refetch the
+conversation list and participant state after receiving one.
