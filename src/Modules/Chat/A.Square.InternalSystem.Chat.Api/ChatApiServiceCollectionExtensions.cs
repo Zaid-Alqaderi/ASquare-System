@@ -1,6 +1,6 @@
-using Microsoft.Extensions.DependencyInjection;
 using A.Square.InternalSystem.Chat.Application;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace A.Square.InternalSystem.Chat.Api;
 

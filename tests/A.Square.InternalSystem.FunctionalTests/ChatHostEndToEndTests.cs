@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
-using A.Square.InternalSystem.PostgreSqlIntegrationTests;
 using System.Net.Http.Json;
 using System.Text.Json;
 using A.Square.InternalSystem.Chat.Application;
@@ -11,6 +10,7 @@ using A.Square.InternalSystem.Identity.Domain.Authorization;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.PostgreSqlIntegrationTests;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Mvc.Testing;

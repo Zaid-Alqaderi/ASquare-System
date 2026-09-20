@@ -8,12 +8,12 @@ using A.Square.InternalSystem.FileStorage.Persistence.Configuration;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.Website.Submissions.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using A.Square.InternalSystem.Website.Submissions.Domain;
 
 namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 

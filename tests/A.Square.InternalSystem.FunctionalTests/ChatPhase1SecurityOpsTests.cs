@@ -12,8 +12,6 @@ using A.Square.InternalSystem.Host;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Organization.Domain;
-using IdentityRole = A.Square.InternalSystem.Identity.Domain.Authorization.Role;
-using IdentityEmployeeRole = A.Square.InternalSystem.Identity.Domain.Authorization.EmployeeRole;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -24,6 +22,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using IdentityEmployeeRole = A.Square.InternalSystem.Identity.Domain.Authorization.EmployeeRole;
+using IdentityRole = A.Square.InternalSystem.Identity.Domain.Authorization.Role;
 
 namespace A.Square.InternalSystem.FunctionalTests;
 

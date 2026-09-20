@@ -1,6 +1,6 @@
-using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Chat.Persistence.Configuration;
 using A.Square.InternalSystem.FileStorage;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

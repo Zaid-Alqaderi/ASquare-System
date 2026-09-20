@@ -119,10 +119,10 @@ public sealed class MeetingBookingConfiguration : IEntityTypeConfiguration<Meeti
             .HasDatabaseName("ix_meeting_bookings_meeting_type_id");
 
         builder.HasIndex(booking => new
-            {
-                booking.BusinessStatus,
-                booking.CreatedAt,
-            })
+        {
+            booking.BusinessStatus,
+            booking.CreatedAt,
+        })
             .HasDatabaseName("ix_meeting_bookings_business_status_created_at");
 
         builder.ToTable(table =>

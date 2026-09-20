@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using A.Square.InternalSystem.Chat.Application;
 using A.Square.InternalSystem.Chat.Domain;
 using A.Square.InternalSystem.Chat.Persistence.Configuration;
@@ -7,7 +8,6 @@ using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Security.Cryptography;
 
 namespace A.Square.InternalSystem.Chat.Infrastructure;
 
