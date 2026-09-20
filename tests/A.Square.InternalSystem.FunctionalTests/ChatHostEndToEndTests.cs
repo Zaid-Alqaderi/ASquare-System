@@ -28,7 +28,7 @@ namespace A.Square.InternalSystem.FunctionalTests;
 /// SignalR) with Chat enabled: Human JWT → Chat.Use → actor resolution → HTTP and hub.
 /// </summary>
 [Collection(HostCollection.Name)]
-public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory factory)
+public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFactory factory)
 {
     private sealed record ChatUser(Guid Id, string Token);
 
@@ -234,7 +234,7 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
 
     private static async Task<(HttpStatusCode Status, JsonElement Body)> UploadAsync(
         HttpClient http,
-        ChatUser user,
+        ChatUser? user,
         Guid conversationId,
         string fileName,
         string contentType,
@@ -242,7 +242,11 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
         CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/internal/v1/chat/conversations/{conversationId}/attachments");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", user.Token);
+        if (user is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", user.Token);
+        }
+
         request.Headers.Add("X-ASQ-File-Name", fileName);
         request.Content = new ByteArrayContent(content);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
@@ -254,13 +258,17 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
 
     private static async Task<(HttpStatusCode Status, byte[] Content, string ContentDisposition)> DownloadAsync(
         HttpClient http,
-        ChatUser user,
+        ChatUser? user,
         Guid conversationId,
         Guid attachmentId,
         CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/internal/v1/chat/conversations/{conversationId}/attachments/{attachmentId}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", user.Token);
+        if (user is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", user.Token);
+        }
+
         using var response = await http.SendAsync(request, ct);
         return (
             response.StatusCode,
@@ -270,12 +278,29 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
 
     private WebApplicationFactory<Program> CreateChatFactory(
         int? clamdPort = null,
-        string? storageRoot = null) =>
+        string? storageRoot = null,
+        bool developmentScanner = false,
+        bool relaxedRateLimits = false) =>
         factory.WithWebHostBuilder(builder =>
         {
             // UseSetting, not ConfigureAppConfiguration: Program.cs reads Chat:Persistence:Enabled
             // eagerly while registering services, before app-configuration callbacks are applied.
             builder.UseSetting("Chat:Persistence:Enabled", "true");
+            if (relaxedRateLimits)
+            {
+                builder.UseSetting("Chat:RateLimiting:MessagePermitLimit", "100000");
+                builder.UseSetting("Chat:RateLimiting:AttachmentPermitLimit", "100000");
+            }
+
+            if (developmentScanner)
+            {
+                // The Development provider is allowed only in Development/Testing.
+                builder.UseSetting("Chat:Attachments:MaxBytes", "1048576");
+                builder.UseSetting("Chat:Attachments:Scanner:Provider", "Development");
+                builder.UseSetting("FileStorage:RootPath", storageRoot!);
+                return;
+            }
+
             if (clamdPort is null)
             {
                 // Attachments stay unusable here, so no scanner adapter is required.
@@ -375,6 +400,18 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
         WebApplicationFactory<Program> chatFactory,
         CancellationToken ct)
     {
+        var users = await CreateUsersAsync(
+            chatFactory,
+            [("Alice", true), ("Bob", true), ("Carol", true), ("Outsider", false), ("Dave", true)],
+            ct);
+        return (users[0], users[1], users[2], users[3], users[4]);
+    }
+
+    private async Task<IReadOnlyList<ChatUser>> CreateUsersAsync(
+        WebApplicationFactory<Program> chatFactory,
+        IReadOnlyList<(string Name, bool GrantChat)> specs,
+        CancellationToken ct)
+    {
         await factory.EnsureIdentitySeedAsync(ct);
         await using var scope = chatFactory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
@@ -460,7 +497,7 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
             return new ChatUser(id, issuer.Issue(id, now));
         }
 
-        var users = (NewUser("Alice", true), NewUser("Bob", true), NewUser("Carol", true), NewUser("Outsider", false), NewUser("Dave", true));
+        var users = specs.Select(spec => NewUser(spec.Name, spec.GrantChat)).ToArray();
         await database.SaveChangesAsync(ct);
         return users;
     }
