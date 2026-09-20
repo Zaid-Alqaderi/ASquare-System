@@ -1,0 +1,308 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using A.Square.InternalSystem.Chat.Application;
+using A.Square.InternalSystem.Identity.Application;
+using A.Square.InternalSystem.Identity.Application.Ports;
+using A.Square.InternalSystem.Identity.Domain.Authorization;
+using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
+using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using IdentityRole = A.Square.InternalSystem.Identity.Domain.Authorization.Role;
+using OrgEmployee = A.Square.InternalSystem.Organization.Domain.Employee;
+
+namespace A.Square.InternalSystem.FunctionalTests;
+
+/// <summary>
+/// Drives the real Host (real Identity token issuing and validation, real PostgreSQL, real
+/// SignalR) with Chat enabled: Human JWT → Chat.Use → actor resolution → HTTP and hub.
+/// </summary>
+[Collection(HostCollection.Name)]
+public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory factory)
+{
+    private sealed record ChatUser(Guid Id, string Token);
+
+    [Fact]
+    public async Task Login_token_to_direct_conversation_live_delivery_read_cursor_leave_and_archive_flow()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var chatFactory = CreateChatFactory();
+        var (alice, bob, carol, outsider) = await PrepareUsersAsync(chatFactory, ct);
+        using var http = chatFactory.CreateClient();
+
+        // Authentication chain: no token, and a token without Chat.Use, never reach Chat.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await CallAsync(http, null, HttpMethod.Get, "conversations", null, ct)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await CallAsync(http, outsider, HttpMethod.Get, "conversations", null, ct)).Status);
+
+        // Bob connects to the hub; only the per-user group is joined.
+        var bobEvents = new ConcurrentQueue<JsonElement>();
+        await using var bobHub = BuildHub(chatFactory, bob.Token, bobEvents);
+        await bobHub.StartAsync(ct);
+
+        // Alice opens a direct conversation with Bob and sends a message.
+        var created = await CallAsync(http, alice, HttpMethod.Post, "direct-conversations",
+            new { otherParticipant = new { employeeId = bob.Id } }, ct);
+        Assert.Equal(HttpStatusCode.Created, created.Status);
+        var directId = created.Body.GetProperty("id").GetGuid();
+
+        var sent = await CallAsync(http, alice, HttpMethod.Post, $"conversations/{directId}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = "hello bob", attachmentIds = Array.Empty<Guid>() }, ct);
+        Assert.Equal(HttpStatusCode.Created, sent.Status);
+        var sequence = sent.Body.GetProperty("sequence").GetInt64();
+
+        // Persisted message + event, and live delivery to Bob.
+        var live = await WaitForEventAsync(bobEvents, "message.created", ct);
+        Assert.Equal(directId, live.GetProperty("conversationId").GetGuid());
+        var messages = await CallAsync(http, bob, HttpMethod.Get, $"conversations/{directId}/messages", null, ct);
+        Assert.Equal("hello bob", Assert.Single(messages.Body.EnumerateArray()).GetProperty("body").GetString());
+        var replay = await CallAsync(http, bob, HttpMethod.Get, $"conversations/{directId}/events?afterPosition=0&limit=100", null, ct);
+        Assert.Contains(replay.Body.GetProperty("events").EnumerateArray(),
+            e => e.GetProperty("eventType").GetString() == "message.created");
+
+        // Read cursor is persisted.
+        Assert.Equal(HttpStatusCode.NoContent, (await CallAsync(http, bob, HttpMethod.Put, $"conversations/{directId}/read", new { sequence }, ct)).Status);
+        var bobList = await CallAsync(http, bob, HttpMethod.Get, "conversations", null, ct);
+        var bobDirect = Assert.Single(bobList.Body.EnumerateArray(), c => c.GetProperty("id").GetGuid() == directId);
+        Assert.Equal(sequence, bobDirect.GetProperty("lastReadSequence").GetInt64());
+        Assert.Equal(0, bobDirect.GetProperty("unreadCount").GetInt64());
+
+        // Per-member archive: Bob archives, Alice is unaffected, a new message unarchives Bob.
+        Assert.Equal(HttpStatusCode.NoContent, (await CallAsync(http, bob, HttpMethod.Put, $"conversations/{directId}/archive", null, ct)).Status);
+        Assert.Empty((await CallAsync(http, bob, HttpMethod.Get, "conversations", null, ct)).Body.EnumerateArray());
+        Assert.Contains((await CallAsync(http, alice, HttpMethod.Get, "conversations", null, ct)).Body.EnumerateArray(),
+            c => c.GetProperty("id").GetGuid() == directId);
+        Assert.Equal(HttpStatusCode.Created, (await CallAsync(http, alice, HttpMethod.Post, $"conversations/{directId}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = "still there?", attachmentIds = Array.Empty<Guid>() }, ct)).Status);
+        Assert.Contains((await CallAsync(http, bob, HttpMethod.Get, "conversations", null, ct)).Body.EnumerateArray(),
+            c => c.GetProperty("id").GetGuid() == directId && !c.GetProperty("isArchived").GetBoolean());
+
+        // Reopening the direct conversation reuses it.
+        var reopened = await CallAsync(http, alice, HttpMethod.Post, "direct-conversations",
+            new { otherParticipant = new { employeeId = bob.Id } }, ct);
+        Assert.Equal(directId, reopened.Body.GetProperty("id").GetGuid());
+
+        // Group: minimum size, leave, loses access, no future delivery.
+        var carolEvents = new ConcurrentQueue<JsonElement>();
+        await using var carolHub = BuildHub(chatFactory, carol.Token, carolEvents);
+        await carolHub.StartAsync(ct);
+        var solo = await CallAsync(http, alice, HttpMethod.Post, "group-conversations",
+            new { title = "Solo", initialMembers = Array.Empty<object>() }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, solo.Status);
+        Assert.Equal("ASQ-CHAT-GROUP-MINIMUM-MEMBERS", solo.Body.GetProperty("title").GetString());
+
+        var group = await CallAsync(http, alice, HttpMethod.Post, "group-conversations",
+            new { title = "Team", initialMembers = new[] { new { employeeId = bob.Id }, new { employeeId = carol.Id } } }, ct);
+        Assert.Equal(HttpStatusCode.Created, group.Status);
+        var groupId = group.Body.GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await CallAsync(http, carol, HttpMethod.Post, $"conversations/{groupId}/leave", null, ct)).Status);
+        Assert.DoesNotContain((await CallAsync(http, carol, HttpMethod.Get, "conversations", null, ct)).Body.EnumerateArray(),
+            c => c.GetProperty("id").GetGuid() == groupId);
+        var afterLeave = await CallAsync(http, carol, HttpMethod.Post, $"conversations/{groupId}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = "am I in?", attachmentIds = Array.Empty<Guid>() }, ct);
+        Assert.Equal(HttpStatusCode.NotFound, afterLeave.Status);
+
+        var belowMinimum = await CallAsync(http, alice, HttpMethod.Delete, $"conversations/{groupId}/members/{bob.Id}", null, ct);
+        Assert.Equal(HttpStatusCode.Conflict, belowMinimum.Status);
+        Assert.Equal("ASQ-CHAT-GROUP-MINIMUM-MEMBERS", belowMinimum.Body.GetProperty("title").GetString());
+
+        carolEvents.Clear();
+        Assert.Equal(HttpStatusCode.Created, (await CallAsync(http, alice, HttpMethod.Post, $"conversations/{groupId}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = "after carol left", attachmentIds = Array.Empty<Guid>() }, ct)).Status);
+        await WaitForEventAsync(bobEvents, "message.created", ct);
+        await Task.Delay(500, ct);
+        Assert.DoesNotContain(carolEvents, e => e.GetProperty("eventType").GetString() == "message.created");
+    }
+
+    private WebApplicationFactory<Program> CreateChatFactory() =>
+        factory.WithWebHostBuilder(builder =>
+        {
+            // UseSetting, not ConfigureAppConfiguration: Program.cs reads Chat:Persistence:Enabled
+            // eagerly while registering services, before app-configuration callbacks are applied.
+            builder.UseSetting("Chat:Persistence:Enabled", "true");
+            // Attachments stay unusable here, so no scanner adapter is required.
+            builder.UseSetting("Chat:Attachments:MaxBytes", "0");
+        });
+
+    private static HubConnection BuildHub(
+        WebApplicationFactory<Program> chatFactory,
+        string token,
+        ConcurrentQueue<JsonElement> sink)
+    {
+        var hub = new HubConnectionBuilder()
+            .WithUrl(new Uri(chatFactory.Server.BaseAddress, "/hubs/chat"), options =>
+            {
+                options.Transports = HttpTransportType.WebSockets;
+                options.HttpMessageHandlerFactory = _ => chatFactory.Server.CreateHandler();
+                options.WebSocketFactory = async (context, cancellationToken) =>
+                {
+                    // The real client attaches the bearer to the socket request; a TestServer
+                    // socket client does not, so do it here.
+                    var socketClient = chatFactory.Server.CreateWebSocketClient();
+                    socketClient.ConfigureRequest = request =>
+                        request.Headers.Authorization = new Microsoft.Extensions.Primitives.StringValues($"Bearer {token}");
+                    return await socketClient.ConnectAsync(context.Uri, cancellationToken);
+                };
+                options.AccessTokenProvider = () => Task.FromResult<string?>(token);
+            })
+            .Build();
+        hub.On<JsonElement>("chatEvent", chatEvent => sink.Enqueue(chatEvent.Clone()));
+        hub.Closed += error =>
+        {
+            sink.Enqueue(JsonSerializer.SerializeToElement(new { eventType = "hub.closed", error = error?.Message }));
+            return Task.CompletedTask;
+        };
+        return hub;
+    }
+
+    private static async Task<JsonElement> WaitForEventAsync(
+        ConcurrentQueue<JsonElement> events,
+        string eventType,
+        CancellationToken ct)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            foreach (var chatEvent in events)
+            {
+                if (chatEvent.GetProperty("eventType").GetString() == eventType)
+                {
+                    return chatEvent;
+                }
+            }
+
+            await Task.Delay(50, ct);
+        }
+
+        throw new TimeoutException(
+            $"No '{eventType}' event was delivered over SignalR within 10 seconds. Received: [{string.Join("; ", events.Select(e => e.ToString()))}]");
+    }
+
+    private static async Task<(HttpStatusCode Status, JsonElement Body)> CallAsync(
+        HttpClient http,
+        ChatUser? user,
+        HttpMethod method,
+        string path,
+        object? body,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(method, $"/api/internal/v1/chat/{path}");
+        if (user is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", user.Token);
+        }
+
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
+        using var response = await http.SendAsync(request, ct);
+        var text = await response.Content.ReadAsStringAsync(ct);
+        using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(text) ? "null" : text);
+        return (response.StatusCode, document.RootElement.Clone());
+    }
+
+    private async Task<(ChatUser Alice, ChatUser Bob, ChatUser Carol, ChatUser Outsider)> PrepareUsersAsync(
+        WebApplicationFactory<Program> chatFactory,
+        CancellationToken ct)
+    {
+        await factory.EnsureIdentitySeedAsync(ct);
+        await using var scope = chatFactory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+        var issuer = scope.ServiceProvider.GetRequiredService<IHumanAccessTokenIssuer>();
+        var now = DateTimeOffset.UtcNow;
+
+        var permission = await database.Set<Permission>()
+            .SingleOrDefaultAsync(p => p.NormalizedName == ChatAuthorization.Use.ToUpperInvariant(), ct);
+        if (permission is null)
+        {
+            permission = new Permission
+            {
+                Id = Guid.NewGuid(),
+                Name = ChatAuthorization.Use,
+                NormalizedName = ChatAuthorization.Use.ToUpperInvariant(),
+                Description = "Use internal chat",
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+            database.Set<Permission>().Add(permission);
+        }
+
+        var role = await database.Set<IdentityRole>().SingleOrDefaultAsync(r => r.NormalizedName == "CHATUSER", ct);
+        if (role is null)
+        {
+            role = new IdentityRole
+            {
+                Id = Guid.NewGuid(),
+                Name = "ChatUser",
+                NormalizedName = "CHATUSER",
+                Description = "End-to-end chat access",
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+            database.Set<IdentityRole>().Add(role);
+            database.Set<RolePermission>().Add(new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = role.Id,
+                PermissionId = permission.Id,
+                GrantedAt = now,
+            });
+        }
+
+        ChatUser NewUser(string name, bool grantChat)
+        {
+            var id = Guid.NewGuid();
+            var email = $"chat-e2e-{id:N}@example.test";
+            database.Set<A.Square.InternalSystem.Identity.Domain.Employees.Employee>()
+                .Add(IdentityEmployeeFactory.CreateActive(email, name, "E2E", now, id));
+            database.Employees.Add(new OrgEmployee
+            {
+                Id = id,
+                EmployeeNumber = id.ToString("N"),
+                DisplayName = $"{name} E2E",
+                WorkEmail = email,
+                EmploymentStatus = EmploymentStatus.Active,
+                HiredAt = now,
+                ActivatedAt = now,
+                CreatedAt = now,
+                UpdatedAt = now,
+            });
+            database.EmployeeIdentityLinks.Add(new EmployeeIdentityLink
+            {
+                Id = Guid.NewGuid(),
+                EmployeeId = id,
+                IdentityProvider = HumanAccess.TemporaryProvider,
+                TenantId = null,
+                SubjectId = id.ToString(),
+                LinkedAt = now,
+            });
+            if (grantChat)
+            {
+                database.Set<EmployeeRole>().Add(new EmployeeRole
+                {
+                    Id = Guid.NewGuid(),
+                    EmployeeId = id,
+                    RoleId = role.Id,
+                    AssignedAt = now,
+                });
+            }
+
+            return new ChatUser(id, issuer.Issue(id, now));
+        }
+
+        var users = (NewUser("Alice", true), NewUser("Bob", true), NewUser("Carol", true), NewUser("Outsider", false));
+        await database.SaveChangesAsync(ct);
+        return users;
+    }
+}
