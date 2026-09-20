@@ -123,6 +123,35 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
         Assert.DoesNotContain(carolEvents, e => e.GetProperty("eventType").GetString() == "message.created");
     }
 
+    [Theory]
+    [InlineData(HttpTransportType.WebSockets)]
+    [InlineData(HttpTransportType.ServerSentEvents)]
+    [InlineData(HttpTransportType.LongPolling)]
+    public async Task Hub_connects_delivers_live_events_and_supports_replay_on_every_transport(HttpTransportType transport)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var chatFactory = CreateChatFactory();
+        var (alice, bob, _, _) = await PrepareUsersAsync(chatFactory, ct);
+        using var http = chatFactory.CreateClient();
+
+        var bobEvents = new ConcurrentQueue<JsonElement>();
+        await using var bobHub = BuildHub(chatFactory, bob.Token, bobEvents, transport);
+        await bobHub.StartAsync(ct);
+        Assert.Equal(HubConnectionState.Connected, bobHub.State);
+
+        var direct = await CallAsync(http, alice, HttpMethod.Post, "direct-conversations",
+            new { otherParticipant = new { employeeId = bob.Id } }, ct);
+        var directId = direct.Body.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, (await CallAsync(http, alice, HttpMethod.Post, $"conversations/{directId}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = $"over {transport}", attachmentIds = Array.Empty<Guid>() }, ct)).Status);
+
+        var live = await WaitForEventAsync(bobEvents, "message.created", ct);
+        Assert.Equal(directId, live.GetProperty("conversationId").GetGuid());
+        var replay = await CallAsync(http, bob, HttpMethod.Get, $"conversations/{directId}/events?afterPosition=0&limit=100", null, ct);
+        Assert.Contains(replay.Body.GetProperty("events").EnumerateArray(),
+            e => e.GetProperty("eventType").GetString() == "message.created");
+    }
+
     private WebApplicationFactory<Program> CreateChatFactory() =>
         factory.WithWebHostBuilder(builder =>
         {
@@ -136,12 +165,13 @@ public sealed class ChatHostEndToEndTests(InternalSystemWebApplicationFactory fa
     private static HubConnection BuildHub(
         WebApplicationFactory<Program> chatFactory,
         string token,
-        ConcurrentQueue<JsonElement> sink)
+        ConcurrentQueue<JsonElement> sink,
+        HttpTransportType transport = HttpTransportType.WebSockets)
     {
         var hub = new HubConnectionBuilder()
             .WithUrl(new Uri(chatFactory.Server.BaseAddress, "/hubs/chat"), options =>
             {
-                options.Transports = HttpTransportType.WebSockets;
+                options.Transports = transport;
                 options.HttpMessageHandlerFactory = _ => chatFactory.Server.CreateHandler();
                 options.WebSocketFactory = async (context, cancellationToken) =>
                 {
