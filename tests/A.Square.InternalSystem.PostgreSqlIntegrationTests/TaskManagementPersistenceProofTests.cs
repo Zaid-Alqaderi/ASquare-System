@@ -13,6 +13,7 @@ namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 public sealed class TaskManagementPersistenceProofTests(PostgreSqlFixture fixture) : IAsyncLifetime
 {
     private const string TaskMigrationId = "20260920005925_AddTaskManagement";
+    private const string FilesMigrationId = "20260920151313_AddFilesRepository";
     private const string SixMigrationId = "20260918202831_AddVendorDirectory";
     private PostgreSqlTestDatabase _testDatabase = null!;
 
@@ -27,8 +28,8 @@ public sealed class TaskManagementPersistenceProofTests(PostgreSqlFixture fixtur
     {
         await using var database = _testDatabase.CreateDbContext();
         var migrations = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(7, migrations.Count());
-        Assert.Equal(TaskMigrationId, migrations.Last());
+        Assert.Equal(8, migrations.Count());
+        Assert.Equal(FilesMigrationId, migrations.Last());
 
         Assert.Equal(
             ["task_assignment_status_history", "task_assignments", "tasks"],
@@ -82,7 +83,7 @@ public sealed class TaskManagementPersistenceProofTests(PostgreSqlFixture fixtur
         await upgradeDatabase.MigrateToAsync(null, TestContext.Current.CancellationToken);
         await using var after = upgradeDatabase.CreateDbContext();
         Assert.Equal(
-            7,
+            8,
             (await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Count());
         Assert.True(await TableExistsAsync(after, "tasks"));
         Assert.True(await TableExistsAsync(after, "task_assignments"));

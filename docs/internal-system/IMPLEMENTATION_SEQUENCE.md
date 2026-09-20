@@ -1,8 +1,8 @@
 ---
 title: A Square Internal System Implementation Sequence
-version: 1.5
+version: 1.6
 status: active-plan
-last_updated: 2026-09-10
+last_updated: 2026-09-20
 ---
 
 # 1. Goal
@@ -14,7 +14,7 @@ Implement the internal system feature by feature while preserving one shared phy
 - Base branch: `main`
 - The combined repository places the Next.js frontend under `frontend/`.
 - The shared .NET 10 foundation uses the root solution, `src/`, and `tests/` structure.
-- The root `features/` directory contains coordination documentation only. **Current status:** Shared Audit + Profiles V1 + Calendar + Meeting Details backends are **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`; inventory **5 / 5 / 1 / 1 / 1**); other business features remain `Not started` unless an approved feature update explicitly records otherwise.
+- The root `features/` directory contains coordination documentation only. **Current status:** Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory + Task Management + Files Repository backends are **implemented**; [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (backend **implemented**; migration `20260920151313_AddFilesRepository`; inventory **8 / 8 / 1 / 1 / 1**; automated validation complete; manual acceptance pending). Other business features remain `Not started` unless an approved feature update explicitly records otherwise.
 - All contributors must synchronize from reviewed `main` before starting a new branch.
 
 # 3. Checkpoints
@@ -190,3 +190,26 @@ For each approved feature:
 | Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
 
 **Current status:** Shared Audit + Profiles V1 + Calendar + Meeting Details backends implemented; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified**; inventory **5 / 5 / 1 / 1 / 1**. Commit only after owner approval.
+
+## Checkpoint 7 — Vendor Directory — implemented
+
+[D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified**; migration `20260918202831_AddVendorDirectory`.
+
+## Checkpoint 8 — Task Management — implemented
+
+[D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified**; migration `20260920005925_AddTaskManagement`. Inventory **7 / 7 / 1 / 1 / 1**.
+
+## Checkpoint 9 — Files Repository / File Storage — implemented
+
+[D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified**; migration `20260920151313_AddFilesRepository`. Inventory **8 / 8 / 1 / 1 / 1**. Automated validation complete. Manual acceptance pending.
+
+Delivered:
+
+1. `src/Modules/FilesRepository` four-project module + `src/Modules/FileStorage` three-project foundation
+2. Additive migration 8 `20260920151313_AddFilesRepository` (migrations 1–7 unchanged)
+3. Route group `/api/v1/files` under current Host identity conventions
+4. Private local-filesystem (dev) / Azure Blob (prod) adapters; compensating delete; Clean-only download
+5. Shared Audit mutation mapping + module-owned download access audit
+6. Unit, functional, architecture, and PostgreSQL integration tests
+
+**Status:** Backend **implemented**. Automated validation **complete**. Manual acceptance pending.

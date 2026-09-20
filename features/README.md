@@ -27,7 +27,7 @@ The shared foundation supplies common architecture, persistence, identity-handof
 | 06 | Calendar | [Open](06-calendar/README.md) | **Implemented** (backend; D-009 Accepted / owner-ratified; migration `20260909194410_AddCalendarEntries`) | Calendar | No public overlap currently approved; reconcile any discovered overlap |
 | 07 | Task Management | [Open](07-task-management/README.md) | Not started | Tasks | No public overlap currently identified |
 | 08 | Vendors Directory | [Open](08-vendors-directory/README.md) | Not started | Vendors | No public overlap currently identified |
-| 09 | Files Repository | [Open](09-files-repository/README.md) | Not started | Files Repository, using File-storage foundation | Public attachment reuse/adaptation remains gated if introduced |
+| 09 | Files Repository | [Open](09-files-repository/README.md) | Backend implemented (D-014); automated validation complete; manual acceptance pending | Files Repository + File Storage foundation | Public attachment reuse/adaptation remains gated if introduced |
 | 10 | Profiles | [Open](10-profiles/README.md) | **Implemented** (V1 bio/phone backend per D-008) | Profiles | No public overlap currently identified |
 | 11 | Meeting Details | [Open](11-meeting-details/README.md) | **Implemented** (backend; [D-010](../docs/internal-system/decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified**; migration `20260910165614_AddMeetingDetails`) | Meeting Details | No public overlap currently identified |
 | 12 | Employment Portal | [Open](12-employment-portal/README.md) | Not started | Employment Portal; identity operations remain Authentication integration-owned | No public overlap currently identified |

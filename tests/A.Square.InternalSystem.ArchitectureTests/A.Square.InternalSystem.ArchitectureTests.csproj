@@ -27,6 +27,8 @@
     <ProjectReference Include="..\..\src\Modules\MeetingDetails\A.Square.InternalSystem.MeetingDetails.Persistence\A.Square.InternalSystem.MeetingDetails.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\VendorDirectory\A.Square.InternalSystem.VendorDirectory.Infrastructure\A.Square.InternalSystem.VendorDirectory.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\TaskManagement\A.Square.InternalSystem.TaskManagement.Infrastructure\A.Square.InternalSystem.TaskManagement.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Infrastructure\A.Square.InternalSystem.FileStorage.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Infrastructure\A.Square.InternalSystem.FilesRepository.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Application\A.Square.InternalSystem.Organization.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\A.Square.InternalSystem.Organization.Infrastructure\A.Square.InternalSystem.Organization.Infrastructure.csproj" />

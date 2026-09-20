@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="Azure.Storage.Blobs" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.FileStorage.Application\A.Square.InternalSystem.FileStorage.Application.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.FileStorage.Domain\A.Square.InternalSystem.FileStorage.Domain.csproj" />
+  </ItemGroup>
+</Project>

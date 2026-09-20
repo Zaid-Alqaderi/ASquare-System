@@ -10,7 +10,7 @@ authority: checkpoint-3c-approved
 
 This document is the approved logical database baseline for the internal A Square company-management system. It translates the locked functional and RBAC requirements into shared PostgreSQL tables, relationships, ownership boundaries and lifecycle constraints before ASP.NET Core implementation begins.
 
-| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify the 11 dedicated-internal foundation tables; Shared Audit and Profiles V1 physical models are additionally **owner-ratified and implemented** (V1 bio/phone under D-008; photo/skills deferred). Calendar physical tables and V1 behavior clarifications are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented**. Meeting Details backend is **implemented**. [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`). Vendor Directory is **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) and **implemented**. Task Management physical/behavior design is **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
+| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify the 11 dedicated-internal foundation tables; Shared Audit and Profiles V1 physical models are additionally **owner-ratified and implemented** (V1 bio/phone under D-008; photo/skills deferred). Calendar physical tables and V1 behavior clarifications are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented**. Meeting Details backend is **implemented**. [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`). Vendor Directory is **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) and **implemented**. Task Management physical/behavior design is **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository / File Storage physical/behavior design is **Accepted / owner-ratified** in [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
 |---|
 
 ## 1.1 Included modules
@@ -41,9 +41,9 @@ This document is the approved logical database baseline for the internal A Squar
 
 - Recurring calendar series in version one.
 
-- Exact file-size, file-type, malware-scanning and Blob-container configuration.
+- Exact file-size, file-type, malware-scanning and Blob-container configuration for modules other than Files Repository V1 (Files V1 values are ratified in [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md)).
 
-- Physical mappings for modules beyond the ratified shared foundation.
+- Physical mappings for modules beyond the ratified shared foundation and Accepted feature packets (including Accepted D-014 for Files Repository / File Storage).
 
 # 2. Locked canonical modeling rules
 
@@ -86,9 +86,9 @@ Each table has one write owner. Other modules reference it through keys or appli
 | Meeting Details           | meeting_details; discussion points; decisions; action items                    | Tasks through optional link (deferred from Meeting Details V1 physical per Accepted D-010) |
 | Tasks                     | tasks; task_assignments; assignment status history                             | Meeting action-item traceability         |
 | Vendors                   | vendors; contacts; offerings; links                                            | Events workflows                         |
-| File storage              | stored_file_objects                                                            | Repository, Profiles (future photograph) and Chat |
+| File Storage              | stored_file_objects                                                            | Repository, Profiles (future photograph) and Chat |
 | Files Repository          | repository_files; versions; access audit                                       | All active employees                     |
-| Chat                      | conversations; memberships; messages; events; attachments                      | File-storage foundation                  |
+| Chat                      | conversations; memberships; messages; events; attachments                      | File Storage foundation                  |
 | Shared audit/integration  | shared_audit_events (physical model owner-ratified (design) and implemented); notification outbox where applicable | Sensitive modules via contract-only writes |
 
 # 4. Shared organization and employment foundation
@@ -566,22 +566,25 @@ At most one active primary contact is permitted per vendor.
 
 # 10. File storage and Files Repository
 
+| **Accepted D-014:** Physical columns, constraints, company-wide V1 authorization (no per-file visibility scopes), UUID concurrency, Shared Audit / access-audit split, storage providers, allow-list, and migration `20260920151313_AddFilesRepository` are governed by [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md). Backend is **implemented**. Automated validation complete. Manual acceptance pending. |
+|---|
+
 ## 10.1 stored_file_objects
 
-Private Azure Blob metadata shared by Repository, Profiles and Chat. PostgreSQL does not store file bytes.
+Private object-storage metadata shared by Repository, Profiles (future photograph) and Chat. PostgreSQL does not store file bytes.
 
-**Owner:** File-storage foundation
+**Owner:** File Storage foundation
 
 | **Column**               | **Meaning and rule**                                                |
 |--------------------------|---------------------------------------------------------------------|
 | id                       | Stored-object UUID.                                                 |
 | blob_container, blob_key | Private internal storage coordinates; never exposed as public URLs. |
-| content_type, size_bytes | Validated media type and size.                                      |
-| sha256_hash              | Integrity and duplicate-detection hash.                             |
+| content_type, size_bytes | Validated allow-listed media type and size (1..104857600).          |
+| sha256_hash              | Integrity hash (64 lowercase hex); not exposed in ordinary APIs.    |
 | scan_status              | Pending, Clean, Infected or Failed.                                 |
 | scanned_at, created_at   | Scan completion and upload times.                                   |
 
-Only Clean objects may become downloadable. Temporary access URLs are generated only after backend authorization and are not persisted as business data.
+Only Clean objects may become downloadable. V1 downloads stream through the authorized backend; public blob URLs and SAS URLs are not used in V1.
 
 ## 10.2 repository_files
 
@@ -594,14 +597,16 @@ Logical company-wide repository file. Ownership remains with the original upload
 | id                                   | Repository-file UUID.                                     |
 | display_name, description            | User-facing metadata.                                     |
 | owner_employee_id                    | Original uploader; never silently changed by replacement. |
-| current_version_id                   | Current clean repository_file_versions row.               |
+| current_version_id                   | Current repository_file_versions row (same logical file). |
 | created_at, updated_at               | UTC record timestamps.                                    |
-| archived_at, archived_by_employee_id | Archive attribution.                                      |
-| row_version                          | Optimistic-concurrency token.                             |
+| archived_at, archived_by_employee_id | Archive attribution (paired).                             |
+| row_version                          | UUID optimistic-concurrency token.                        |
+
+V1 has **no** per-file visibility scope or visibility-department columns. Future scoped visibility requires a separately approved additive migration.
 
 ## 10.3 repository_file_versions
 
-Immutable version history. Replacement creates a new Blob object and a new version row.
+Immutable version history. Replacement creates a new stored object and a new version row.
 
 **Owner:** Files Repository
 
@@ -610,13 +615,13 @@ Immutable version history. Replacement creates a new Blob object and a new versi
 | id                                   | Version UUID.                                     |
 | repository_file_id                   | Logical parent.                                   |
 | version_number                       | Sequential number unique within the logical file. |
-| stored_file_object_id                | Immutable Blob metadata object.                   |
-| original_file_name                   | Original uploaded name.                           |
+| stored_file_object_id                | Immutable stored-object reference (1:1).          |
+| original_file_name                   | Original uploaded name (metadata only).           |
 | uploaded_by_employee_id, uploaded_at | Version attribution.                              |
 
 ## 10.4 repository_file_access_audit_events
 
-Append-only download audit without file bytes, URLs or Blob keys.
+Append-only download audit without file bytes, URLs, storage keys, filenames, or hashes.
 
 **Owner:** Files Repository
 
@@ -630,13 +635,13 @@ Append-only download audit without file bytes, URLs or Blob keys.
 
 ## 10.5 Repository authorization
 
-- Every active employee may upload, view and download clean non-archived repository files.
+- Every active employee may upload, list, view, and download clean non-archived repository files company-wide.
 
 - Only the original uploader and CEO may rename, replace, archive or restore a repository file.
 
-- Global administrators receive no extra file-management authority unless they are the uploader.
+- Global administrators receive no extra file-management authority unless they are the uploader or CEO.
 
-- Every active employee may view immutable version history.
+- Every active employee may view immutable version history for active files; archived direct access follows uploader/CEO rules in D-014.
 
 - Chat attachments and profile photographs reuse stored_file_objects but are not automatically Repository files.
 
@@ -861,7 +866,7 @@ Checkpoint 3B/3C.6 remains open. An exported public-backend snapshot has been ob
 
 - Map public Careers, Services, content and submissions to the internal management modules.
 
-- Confirm whether stored_file_objects can be shared or needs adapters to existing attachment tables.
+- Confirm whether internal `stored_file_objects` (File Storage foundation per [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md)) can be shared or needs adapters to existing public attachment tables.
 
 - Record every preserved table owner and migration boundary.
 

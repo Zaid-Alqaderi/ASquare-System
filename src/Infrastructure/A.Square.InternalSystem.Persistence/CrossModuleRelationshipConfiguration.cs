@@ -1,4 +1,6 @@
 using A.Square.InternalSystem.Calendar.Domain;
+using A.Square.InternalSystem.FilesRepository.Domain;
+using A.Square.InternalSystem.FileStorage.Domain;
 using A.Square.InternalSystem.MeetingDetails.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Profiles.Domain;
@@ -162,5 +164,40 @@ internal static class CrossModuleRelationshipConfiguration
             .HasForeignKey(history => history.ChangedByEmployeeId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_task_assignment_status_history_changed_by");
+
+        modelBuilder.Entity<RepositoryFile>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(file => file.OwnerEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_repository_files_owner");
+
+        modelBuilder.Entity<RepositoryFile>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(file => file.ArchivedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_repository_files_archived_by");
+
+        modelBuilder.Entity<RepositoryFileVersion>()
+            .HasOne<StoredFileObject>()
+            .WithMany()
+            .HasForeignKey(version => version.StoredFileObjectId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_repository_file_versions_stored_object");
+
+        modelBuilder.Entity<RepositoryFileVersion>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(version => version.UploadedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_repository_file_versions_uploaded_by");
+
+        modelBuilder.Entity<RepositoryFileAccessAuditEvent>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(audit => audit.ActorEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_repository_file_access_audit_actor");
     }
 }

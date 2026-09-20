@@ -894,3 +894,31 @@ Status: **Accepted / owner-ratified** via [D-013](decisions/D-013-TASK-MANAGEMEN
 - Supporting: `ix_tasks_deadline_at`, `ix_tasks_archived_at_updated_at`, `ix_tasks_created_by_archived_at`, `ix_tasks_archived_by_employee_id`, `ix_tasks_cancelled_by_employee_id`, `ix_task_assignments_assignee_status`, `ix_task_assignments_department_status`, `ix_task_assignments_task_status`, `ix_task_assignments_assigned_by_employee_id`, `ix_task_assignments_withdrawn_by_employee_id`, `ix_task_assignments_replacement_assignment_id`, `ix_task_assignment_status_history_changed_at`, `ix_task_assignment_status_history_changed_by_employee_id`.
 
 UUID `row_version` tokens protect tasks and assignments independently. `assignee_department_id_snapshot` is nullable; the department FK applies only when non-null. History is append-only. Exact expressions and behavior are governed by D-013.
+
+---
+
+# Files Repository and File Storage constraints and indexes (Accepted / owner-ratified; backend implemented)
+
+Status: **Accepted / owner-ratified** via [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md). Backend is **implemented** (migration `20260920151313_AddFilesRepository`). Inventory **8 / 8 / 1 / 1 / 1**. Automated validation complete. Manual acceptance pending.
+
+## Primary keys and foreign keys
+
+- Primary keys: `pk_stored_file_objects`, `pk_repository_files`, `pk_repository_file_versions`, `pk_repository_file_access_audit_events`.
+- Central Restrict FKs: `fk_repository_files_owner`, `fk_repository_files_archived_by`, `fk_repository_file_versions_stored_object`, `fk_repository_file_versions_uploaded_by`, `fk_repository_file_access_audit_actor`.
+- Files Repository–owned Restrict FKs: `fk_repository_files_current_version` (composite same-file current version), `fk_repository_file_versions_file`, `fk_repository_file_access_audit_file`, `fk_repository_file_access_audit_version`.
+
+## CHECK constraints
+
+- Stored objects: `ck_stored_file_objects_size_bytes`, `ck_stored_file_objects_content_type`, `ck_stored_file_objects_container`, `ck_stored_file_objects_blob_key`, `ck_stored_file_objects_sha256`, `ck_stored_file_objects_scan_status`, `ck_stored_file_objects_scan_pair`.
+- Repository files: `ck_repository_files_display_name`, `ck_repository_files_description`, `ck_repository_files_archive_pair`, `ck_repository_files_timestamp_chronology`.
+- Versions: `ck_repository_file_versions_number`, `ck_repository_file_versions_original_name`.
+- Access audit: `ck_repository_file_access_audit_outcome`.
+
+## Unique and supporting indexes
+
+- `ak_repository_file_versions_file_id`: UNIQUE (`repository_file_id`, `id`).
+- `ux_repository_file_versions_number`: UNIQUE (`repository_file_id`, `version_number`).
+- `ux_repository_file_versions_stored_object`: UNIQUE (`stored_file_object_id`).
+- Supporting: `ix_repository_files_archived_at_updated_at`, `ix_repository_files_owner_archived_at`, `ix_repository_file_versions_file_uploaded_at`, `ix_repository_file_access_audit_file_accessed_at`, `ix_repository_file_access_audit_actor_accessed_at`, `ix_stored_file_objects_sha256_hash`, plus ratified EF FK supporting indexes listed in D-014.
+
+UUID `repository_files.row_version` protects the logical file. Versions and access-audit rows are immutable/append-only. Exact expressions and behavior are governed by D-014.

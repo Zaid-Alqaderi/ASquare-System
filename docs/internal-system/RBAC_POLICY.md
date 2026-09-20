@@ -100,7 +100,7 @@ Client-supplied role, department, committee or ownership claims are never suffic
 | Profiles | Active employee directory | Created with employee onboarding | Employee edits permitted own fields; CEO any profile; employment fields CEO-only |
 | Tasks | Assignee own tasks (including historical); Head by non-null assignment department snapshot or personal assignment; global administrator and CEO all tasks | CEO/global administrator globally; Head only when every assignment has a non-null snapshot inside Head scope | Assignee controls own assignment lifecycle; creators manage within scope; cancellation original creator or CEO; archive/restore per [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) |
 | Vendors | Events employees, active committee members and CEO | Events Head and CEO | Events Head and CEO |
-| Repository files | All active employees | All active employees upload | Original uploader and CEO manage logical file |
+| Repository files | All active employees (company-wide; no per-file scopes) | All active employees upload | Original uploader and CEO manage logical file; archive inclusion per [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) |
 | Employment Portal | CEO only | CEO only | CEO only |
 | Chat | Explicit active conversation members | All active employees may create Direct/Group conversations | Membership, sender and owner/administrator rules; no CEO override to content |
 
@@ -202,7 +202,18 @@ Visibility is inherited exclusively from the parent calendar entry.
 - Committee authority is derived only from active organizational-group membership and never from the `Administration` role.
 - List denial is 403. Per-ID access without view is an indistinguishable 404 with no denial audit. A visible unauthorized mutation is 403 with a denial audit.
 
-# 12. Tasks
+# 12. Files Repository
+
+[D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (backend **implemented**; automated validation complete; manual acceptance pending).
+
+- Every caller must be an authenticated, linked, **active** employee.
+- V1 is company-wide: every active employee may upload, list, view metadata, view version history, and download clean non-archived files. There are **no** per-file visibility scopes and no client-selected visibility.
+- Manage (rename/metadata, replace, archive, restore) is limited to the original uploader or CEO. Global Administration, Administration Committee membership, Head of Department, and department membership grant no additional manage authority.
+- Default lists exclude archived files. With `includeArchived=true`, CEO may include every archived file; an ordinary active employee may include only archived files they originally uploaded. Direct archived metadata/versions/download access is limited to original uploader or CEO.
+- Missing file and hidden archived file return indistinguishable **404** with no manage-denial audit. A visible active file mutated by a non-owner/non-CEO returns **403** plus one privacy-safe `FileManageDenied` Shared Audit event.
+- Exact physical model, storage ownership, allow-list, scanning, concurrency, and audit rules are governed by D-014.
+
+# 13. Tasks
 
 - One task may have multiple independent assignment rows.
 - A regular employee sees tasks to which that employee is currently or historically assigned, including the complete assignee list for those visible tasks.
@@ -214,7 +225,7 @@ Visibility is inherited exclusively from the parent calendar entry.
 - Per-ID access without visibility or action-specific cancel authority is an indistinguishable **404** with no denial audit. A visible unauthorized mutation is **403** plus a privacy-safe denial audit.
 - Exact physical model, list filters, archive/restore, concurrency, and Shared Audit rules are governed by [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (**Accepted / owner-ratified** design).
 
-# 13. Private Chat exception
+# 14. Private Chat exception
 
 The CEO does not automatically receive access to employee private conversations, attachments, identifiers, searches or unread counts. Explicit active membership is required. System security metadata may be retained without exposing message content.
 

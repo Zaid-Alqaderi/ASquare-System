@@ -18,5 +18,6 @@
     <ProjectReference Include="..\..\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
     <ProjectReference Include="..\..\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Employment\A.Square.InternalSystem.Employment.Application\A.Square.InternalSystem.Employment.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Infrastructure\A.Square.InternalSystem.FileStorage.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

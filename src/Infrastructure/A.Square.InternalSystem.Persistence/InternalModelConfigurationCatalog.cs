@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using A.Square.InternalSystem.Calendar.Persistence;
+using A.Square.InternalSystem.FilesRepository.Infrastructure;
+using A.Square.InternalSystem.FileStorage.Infrastructure;
 using A.Square.InternalSystem.MeetingDetails.Persistence;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
@@ -22,6 +24,8 @@ public static class InternalModelConfigurationCatalog
             new MeetingDetailsModelConfigurationContributor(),
             new VendorDirectoryModelConfigurationContributor(),
             new TaskManagementModelConfigurationContributor(),
+            new FileStorageModelConfigurationContributor(),
+            new FilesRepositoryModelConfigurationContributor(),
         ];
 
     public static void Apply(

@@ -8,5 +8,7 @@
     <ProjectReference Include="..\Modules\MeetingDetails\A.Square.InternalSystem.MeetingDetails.Api\A.Square.InternalSystem.MeetingDetails.Api.csproj" />
     <ProjectReference Include="..\Modules\VendorDirectory\A.Square.InternalSystem.VendorDirectory.Api\A.Square.InternalSystem.VendorDirectory.Api.csproj" />
     <ProjectReference Include="..\Modules\TaskManagement\A.Square.InternalSystem.TaskManagement.Api\A.Square.InternalSystem.TaskManagement.Api.csproj" />
+    <ProjectReference Include="..\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Api\A.Square.InternalSystem.FilesRepository.Api.csproj" />
+    <ProjectReference Include="..\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Infrastructure\A.Square.InternalSystem.FileStorage.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

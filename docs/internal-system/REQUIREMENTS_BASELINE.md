@@ -21,13 +21,13 @@ This document consolidates the functional behavior and authorization decisions a
 
 - Authentication and the Cloudflare Access boundary are implemented by another team member; this document defines the backend identity handoff and authorization behavior that ASP.NET Core must enforce.
 
-- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit, Profiles V1, Calendar, Meeting Details, and Vendor Directory backends are implemented. Vendor Directory physical model and behavior are **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); migration `20260918202831_AddVendorDirectory` is generated; inventory **7 / 7 / 1 / 1 / 1** after Task Management. Task Management physical model and behavior are **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Recurrence remains deferred. Other later feature physical models still require focused approval before implementation or migration.
+- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit, Profiles V1, Calendar, Meeting Details, and Vendor Directory backends are implemented. Vendor Directory physical model and behavior are **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); migration `20260918202831_AddVendorDirectory` is generated. Task Management physical model and behavior are **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository physical model and behavior are **Accepted / owner-ratified** in [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending; inventory **8 / 8 / 1 / 1 / 1**). Recurrence remains deferred. Other later feature physical models still require focused approval before implementation or migration.
 
 ## Current implementation context
 
 - The combined `a2mbyd/ASquare-System` repository contains the Next.js frontend under `frontend/` and the shared ASP.NET Core foundation under the root solution, `src/`, and `tests/` structure.
 
-- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory backends are **implemented**. Vendor Directory is governed by Accepted D-012; approved post-migration inventory is **6 / 6 / 1 / 1 / 1**. Task Management is governed by Accepted D-013 (backend **implemented**; migration `20260920005925_AddTaskManagement`). Other business features remain unimplemented unless explicitly updated.
+- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory backends are **implemented**. Vendor Directory is governed by Accepted D-012; approved post-migration inventory is **6 / 6 / 1 / 1 / 1**. Task Management is governed by Accepted D-013 (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository is governed by Accepted D-014 (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). Other business features remain unimplemented unless explicitly updated.
 
 - An exported snapshot of the public website backend has been inspected and includes `PublicWebsiteDbContext`, its EF Core migration history and the Departments, Services, Careers, Company Content, Portfolio and Submissions modules.
 
@@ -144,7 +144,7 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 | Profiles            | All active employees: directory fields             | Self-service fields; CEO all (V1 bio/phone scope: D-008 Accepted / owner-ratified) | Employment fields: CEO only |
 | Tasks               | Assignee (incl. historical); Head by snapshot or personal assignment; global Admin/CEO all | CEO/global Admin globally; Head when every assignment snapshot in scope | Assignee accepts/progresses; cancel creator/CEO; archive/restore per D-013 |
 | Vendors             | Events employees + committee + CEO                 | Events Head + CEO                             | Events Head + CEO           |
-| Files               | All active employees                               | All upload; uploader/CEO manage               | Not applicable              |
+| Files               | All active employees (company-wide V1; no per-file scopes) | All upload; uploader/CEO manage | Soft archive per D-014 |
 | Employment Portal   | CEO only                                           | CEO only                                      | CEO only                    |
 | Chat                | Conversation members only                          | Active employees                              | Sender/member rules         |
 
@@ -487,27 +487,34 @@ Vendor records capture vendor name, category, services provided, contact person,
 
 ## 10.3 File Repository access
 
-- Every active employee may upload, view and download repository files.
+- Every active employee may upload, list, view metadata, view version history, and download clean non-archived repository files company-wide.
 
-- Only the uploader and CEO may rename, replace, archive or restore a file.
+- V1 has **no** per-file visibility scopes, department filters, committee-only files, or CEO-only files. Future scoped visibility requires a separately approved additive migration.
+
+- Only the original uploader and CEO may rename/update metadata, replace content, archive, or restore a file.
+
+- Global Administration, Administration Committee membership, Head of Department, and department membership grant no additional Files Repository management authority.
 
 - Other employees cannot modify or archive another employee's file.
 
-- Archived files are hidden from normal lists.
+- Archived files are hidden from the default list. With `includeArchived=true`, CEO may include every archived file; an ordinary active employee may include only archived files they originally uploaded. Direct metadata, versions, and download access to an archived file is limited to its original uploader or CEO.
 
 - Deactivation immediately removes repository access.
 
+| **Accepted D-014:** Company-wide V1 visibility; uploader/CEO manage; UUID concurrency; Shared Audit for mutations; module-owned download access audit; File Storage owns `stored_file_objects`; explicit 100 MiB allow-list; no public/SAS URLs; migration `20260920151313_AddFilesRepository` generated; backend **implemented**; automated validation complete; manual acceptance pending. See [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md). |
+|---|
+
 ## 10.4 File storage and security
 
-- File bytes are stored in Azure Blob Storage; PostgreSQL stores metadata, storage key, uploader and audit history.
+- File bytes are stored in private object storage (development local-filesystem adapter; production private Azure Blob with managed identity). PostgreSQL stores metadata, storage coordinates, uploader attribution, versions, scan state, and audit history. PostgreSQL does not store file bytes.
 
-- Files remain private and are downloaded through authorized backend operations.
+- Files remain private and are downloaded only through authorized backend streaming. V1 does not issue public blob URLs or SAS URLs.
 
-- Uploads enforce file-type and size restrictions and are scanned before availability.
+- Uploads enforce the ratified extension/MIME allow-list and the 100 MiB size ceiling, compute SHA-256, and require a Clean scan result before a repository version becomes available.
 
-- Replacing a file creates a new version instead of destroying the prior version.
+- Replacing a file creates a new immutable version instead of destroying the prior version. Ownership never changes on replacement.
 
-- Upload, download, replacement and archive actions are audited.
+- Upload, replacement, metadata update, archive, and restore actions are audited through Shared Audit. Download outcomes are recorded in the Files Repository–owned access-audit table.
 
 # 11. Employment Portal
 

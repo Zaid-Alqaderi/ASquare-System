@@ -2,7 +2,7 @@
 
 This model implements the locked logical foundation in the dedicated internal PostgreSQL database established by D-007. All tables use the `internal` schema, UUID primary keys, lowercase `snake_case`, `timestamptz` instants and restrictive historical foreign keys.
 
-| **Packet status:** The 11-table shared foundation below remains **ratified and implemented**. Sections **Shared Audit physical model** and **Profiles V1 physical model** are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation: `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`). [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 biography/work-phone delivery scope; photograph and skills remain approved deferred future requirements. The **Calendar physical model** section is **Accepted / owner-ratified** per [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and backend **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`). Vendor Directory physical and behavior design is **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260918202831_AddVendorDirectory`). Task Management physical and behavior design is **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260920005925_AddTaskManagement`). Inventory **7 / 7 / 1 / 1 / 1**. Recurrence remains deferred. |
+| **Packet status:** The 11-table shared foundation below remains **ratified and implemented**. Sections **Shared Audit physical model** and **Profiles V1 physical model** are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation: `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`). [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 biography/work-phone delivery scope; photograph and skills remain approved deferred future requirements. The **Calendar physical model** section is **Accepted / owner-ratified** per [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and backend **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`). Vendor Directory physical and behavior design is **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260918202831_AddVendorDirectory`). Task Management physical and behavior design is **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260920005925_AddTaskManagement`). Files Repository / File Storage physical and behavior design is **Accepted / owner-ratified** in [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). Inventory **8 / 8 / 1 / 1 / 1**. Recurrence remains deferred. |
 |---|
 
 The logical `Project` calendar-entry type is outside this 11-table shared physical foundation. It is a Calendar-owned date-range with exclusive Department or CompanyWide scope, not a separate `projects` table or project-management feature. It does not change `InitialInternalFoundation`. Calendar physical tables, PostgreSQL `date` mapping, constraints, indexes, ownership and migration ordering are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); migration `20260909194410_AddCalendarEntries` is **implemented**.
@@ -703,3 +703,22 @@ Task Management solely owns `internal.tasks`, `internal.task_assignments`, and `
 `task_assignment_status_history` is append-only with UUID `operation_id` idempotency and UUID `version_before` / `version_after` tokens (no numeric increments).
 
 Exact columns, constraints, indexes, FKs, lifecycle, API, authorization, concurrency, and minimized Shared Audit contracts are governed by D-013.
+
+---
+
+# Files Repository and File Storage physical model (Accepted / owner-ratified; backend implemented)
+
+Status: **Accepted / owner-ratified** via [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md). Backend is **implemented** (migration `20260920151313_AddFilesRepository`). Automated validation complete. Manual acceptance pending. Inventory **8 / 8 / 1 / 1 / 1**.
+
+## Sole write owners and physical tables
+
+- **File Storage foundation** solely owns `internal.stored_file_objects` (private object metadata; no file bytes in PostgreSQL).
+- **Files Repository** solely owns `internal.repository_files`, `internal.repository_file_versions`, and `internal.repository_file_access_audit_events`.
+- Central Persistence owns command/query implementations (when implemented), Shared Audit validation, migrations, and cross-module employee / stored-object FKs.
+- Module root (to implement): `src/Modules/FilesRepository` (Api, Application, Domain, Infrastructure). File Storage foundation ownership is ratified; its concrete module is **not** implemented by the documentation phase.
+
+`repository_files` stores company-wide logical files with immutable `owner_employee_id`, display/description metadata, paired archive attribution, UUID `row_version`, and a composite current-version FK to a version of the same logical file. V1 has **no** per-file visibility columns.
+
+`repository_file_versions` are immutable, uniquely numbered per file, and each references exactly one stored object (`stored_file_object_id` UNIQUE). `repository_file_access_audit_events` are append-only download outcomes.
+
+Exact columns, constraints, indexes, FKs, lifecycle, API, authorization, storage providers, allow-list, scanning, concurrency, Shared Audit, and access-audit contracts are governed by D-014.

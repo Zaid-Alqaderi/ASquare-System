@@ -1,5 +1,7 @@
 using A.Square.InternalSystem.Calendar.Domain;
 using A.Square.InternalSystem.Domain.Abstractions;
+using A.Square.InternalSystem.FilesRepository.Domain;
+using A.Square.InternalSystem.FileStorage.Domain;
 using A.Square.InternalSystem.MeetingDetails.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
@@ -45,6 +47,10 @@ public sealed class InternalSystemDbContext(
     public DbSet<TaskItem> TaskItems => Set<TaskItem>();
     public DbSet<TaskAssignment> TaskAssignments => Set<TaskAssignment>();
     public DbSet<TaskAssignmentStatusHistory> TaskAssignmentStatusHistories => Set<TaskAssignmentStatusHistory>();
+    public DbSet<StoredFileObject> StoredFileObjects => Set<StoredFileObject>();
+    public DbSet<RepositoryFile> RepositoryFiles => Set<RepositoryFile>();
+    public DbSet<RepositoryFileVersion> RepositoryFileVersions => Set<RepositoryFileVersion>();
+    public DbSet<RepositoryFileAccessAuditEvent> RepositoryFileAccessAuditEvents => Set<RepositoryFileAccessAuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -85,11 +91,19 @@ public sealed class InternalSystemDbContext(
                 (entry.Entity is EmployeeStatusHistory ||
                  entry.Entity is EmploymentChangeSet ||
                  entry.Entity is SharedAuditEvent ||
-                 entry.Entity is TaskAssignmentStatusHistory));
+                 entry.Entity is TaskAssignmentStatusHistory ||
+                 entry.Entity is RepositoryFileVersion ||
+                 entry.Entity is RepositoryFileAccessAuditEvent));
         if (rewrittenAuditRecord is not null)
         {
             throw new InvalidOperationException(
                 $"{rewrittenAuditRecord.Metadata.GetTableName()} is append-only and cannot be updated.");
+        }
+
+        if (ChangeTracker.Entries<RepositoryFileVersion>().Any(entry => entry.State == EntityState.Deleted) ||
+            ChangeTracker.Entries<RepositoryFileAccessAuditEvent>().Any(entry => entry.State == EntityState.Deleted))
+        {
+            throw new InvalidOperationException("Repository file versions and access-audit events are append-only.");
         }
 
         if (ChangeTracker.Entries().Any(entry => entry.State == EntityState.Deleted))

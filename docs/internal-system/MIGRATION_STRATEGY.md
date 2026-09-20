@@ -134,3 +134,28 @@ Additive order (does not change migrations 1–6):
 | Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
 
 Inventory: **7 / 7 / 1 / 1 / 1**. Migrations 1–6 and their designers remain byte-for-byte unchanged. No Meeting Details `linked_task_id` is included.
+
+## Files Repository sequence (Accepted / owner-ratified; backend implemented)
+
+Documentation packet status: **Accepted / owner-ratified** via [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md), with matching Accepted sections in [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) and [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md). Files Repository / File Storage backend is **implemented** (migration `20260920151313_AddFilesRepository`). Automated validation complete. Manual acceptance pending.
+
+Additive order (does not change migrations 1–7):
+
+1. `20260903050237_InitialInternalFoundation` (implemented; do not modify)
+2. `20260908212048_AddSharedAuditFoundation` (implemented; do not modify)
+3. `20260908212823_AddEmployeeProfiles` (implemented; do not modify)
+4. `20260909194410_AddCalendarEntries` (implemented; do not modify)
+5. `20260910165614_AddMeetingDetails` (implemented; do not modify)
+6. `20260918202831_AddVendorDirectory` (implemented; do not modify)
+7. `20260920005925_AddTaskManagement` (implemented; do not modify)
+8. `20260920151313_AddFilesRepository` — `internal.stored_file_objects`, `repository_files`, `repository_file_versions`, and `repository_file_access_audit_events`
+
+| Artifact | Count | Actual |
+|---|---|---|
+| Migrations | 8 | Existing seven plus `20260920151313_AddFilesRepository` |
+| Migration designers | 8 | Matching `.Designer.cs` files |
+| Model snapshots | 1 | `InternalSystemDbContextModelSnapshot` |
+| Production `DbContext` | 1 | `InternalSystemDbContext` |
+| Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
+
+Inventory: **8 / 8 / 1 / 1 / 1**. Migrations 1–7 and their designers remain byte-for-byte unchanged.

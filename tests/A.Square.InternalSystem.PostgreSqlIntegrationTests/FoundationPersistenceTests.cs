@@ -52,8 +52,12 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "meeting_discussion_points",
                 "organizational_group_memberships",
                 "organizational_groups",
+                "repository_file_access_audit_events",
+                "repository_file_versions",
+                "repository_files",
                 "roles",
                 "shared_audit_events",
+                "stored_file_objects",
                 "task_assignment_status_history",
                 "task_assignments",
                 "tasks",
@@ -148,6 +152,28 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "fk_task_assignments_replacement",
             "ix_tasks_deadline_at",
             "ix_tasks_created_by_archived_at",
+            "pk_stored_file_objects",
+            "pk_repository_files",
+            "pk_repository_file_versions",
+            "pk_repository_file_access_audit_events",
+            "ak_repository_file_versions_file_id",
+            "ux_repository_file_versions_number",
+            "ux_repository_file_versions_stored_object",
+            "fk_repository_files_current_version",
+            "fk_repository_file_versions_file",
+            "fk_repository_file_versions_stored_object",
+            "ck_stored_file_objects_size_bytes",
+            "ck_repository_files_archive_pair",
+            "ck_repository_file_access_audit_outcome",
+            "ix_stored_file_objects_sha256_hash",
+            "ix_repository_files_archived_at_updated_at",
+            "ix_repository_files_owner_archived_at",
+            "ix_repository_files_archived_by_employee_id",
+            "ix_repository_file_versions_file_uploaded_at",
+            "ix_repository_file_versions_uploaded_by_employee_id",
+            "ix_repository_file_access_audit_file_accessed_at",
+            "ix_repository_file_access_audit_actor_accessed_at",
+            "ix_repository_file_access_audit_version_id",
         };
         Assert.All(required, name => Assert.Contains(name, names));
         Assert.DoesNotContain("ix_calendar_entries_archived_by_employee_id", names);
@@ -159,7 +185,8 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         Assert.DoesNotContain("ix_vendors_created_by_employee_id", names);
         Assert.DoesNotContain("ix_vendors_archived_by_employee_id", names);
         Assert.DoesNotContain("ix_tasks_title", names);
-        Assert.Equal(231, names.Count);
+        Assert.DoesNotContain("ix_repository_files_id_current_version_id", names);
+        Assert.Equal(270, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -173,6 +200,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260910165614_AddMeetingDetails",
                 "20260918202831_AddVendorDirectory",
                 "20260920005925_AddTaskManagement",
+                "20260920151313_AddFilesRepository",
             ],
             migrationHistory);
 

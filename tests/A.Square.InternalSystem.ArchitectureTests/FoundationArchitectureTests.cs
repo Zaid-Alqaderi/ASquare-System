@@ -6,6 +6,8 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Persistence;
+using A.Square.InternalSystem.FilesRepository.Infrastructure;
+using A.Square.InternalSystem.FileStorage.Infrastructure;
 using A.Square.InternalSystem.MeetingDetails.Persistence;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Organization.Persistence;
@@ -136,7 +138,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Equal(7, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
+        Assert.Equal(8, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
 
         var migrationsDirectory = Path.Combine(
@@ -145,9 +147,9 @@ public sealed partial class FoundationArchitectureTests
             "Infrastructure",
             "A.Square.InternalSystem.Persistence",
             "Migrations");
-        Assert.Equal(7, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
+        Assert.Equal(8, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
         Assert.Single(Directory.GetFiles(migrationsDirectory, "*ModelSnapshot.cs"));
-        Assert.Equal(7, Directory.GetFiles(migrationsDirectory, "*.cs")
+        Assert.Equal(8, Directory.GetFiles(migrationsDirectory, "*.cs")
             .Count(path =>
                 !path.EndsWith("Designer.cs", StringComparison.OrdinalIgnoreCase) &&
                 !path.EndsWith("ModelSnapshot.cs", StringComparison.OrdinalIgnoreCase)));
@@ -189,7 +191,7 @@ public sealed partial class FoundationArchitectureTests
     public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
     {
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
-        Assert.Equal(7, approved.Length);
+        Assert.Equal(9, approved.Length);
         Assert.Collection(
             approved,
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
@@ -198,7 +200,9 @@ public sealed partial class FoundationArchitectureTests
             contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<VendorDirectoryModelConfigurationContributor>(contributor),
-            contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor));
+            contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<FileStorageModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<FilesRepositoryModelConfigurationContributor>(contributor));
         Assert.Equal(
             approved.Length,
             approved.Select(contributor => contributor.GetType().FullName).Distinct(StringComparer.Ordinal).Count());
@@ -207,6 +211,8 @@ public sealed partial class FoundationArchitectureTests
         Assert.Collection(
             approved.OrderBy(contributor => contributor.GetType().FullName, StringComparer.Ordinal),
             contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<FileStorageModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<FilesRepositoryModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
@@ -216,7 +222,7 @@ public sealed partial class FoundationArchitectureTests
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(27, productionModel.Model.GetEntityTypes().Count());
+        Assert.Equal(31, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
@@ -291,6 +297,72 @@ public sealed partial class FoundationArchitectureTests
             meetingDetailsIndexNames);
         Assert.DoesNotContain("ix_meeting_details_recorded_by_employee_id", meetingDetailsIndexNames);
         Assert.DoesNotContain("ix_meeting_action_items_owner_employee_id", meetingDetailsIndexNames);
+    }
+
+    [Fact]
+    public void Files_repository_and_file_storage_obey_ownership_and_package_boundaries()
+    {
+        var graph = LoadProductionGraph();
+
+        var filesRepoProjects = graph.Values
+            .Where(project => project.Name.StartsWith("A.Square.InternalSystem.FilesRepository.", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Equal(4, filesRepoProjects.Length);
+        Assert.All(
+            filesRepoProjects,
+            project =>
+            {
+                Assert.DoesNotContain(project.Packages, package => package.StartsWith("Azure.", StringComparison.Ordinal));
+                Assert.DoesNotContain(
+                    project.References,
+                    reference => graph[reference].Name == "A.Square.InternalSystem.Persistence");
+            });
+
+        var fileStorageProjects = graph.Values
+            .Where(project => project.Name.StartsWith("A.Square.InternalSystem.FileStorage.", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Equal(3, fileStorageProjects.Length);
+        Assert.All(
+            fileStorageProjects,
+            project =>
+            {
+                Assert.DoesNotContain(
+                    project.References,
+                    reference => graph[reference].Name.EndsWith(".Api", StringComparison.Ordinal));
+                Assert.DoesNotContain(
+                    project.References,
+                    reference => graph[reference].Name == "A.Square.InternalSystem.Persistence");
+            });
+
+        var fileStorageInfrastructure = graph.Values.Single(
+            project => project.Name == "A.Square.InternalSystem.FileStorage.Infrastructure");
+        Assert.Contains(fileStorageInfrastructure.Packages, package => package.Equals("Azure.Storage.Blobs", StringComparison.Ordinal));
+        Assert.Contains(fileStorageInfrastructure.Packages, package => package.Equals("Azure.Identity", StringComparison.Ordinal));
+
+        var filesRepoApplication = graph.Values.Single(
+            project => project.Name == "A.Square.InternalSystem.FilesRepository.Application");
+        Assert.Contains(
+            filesRepoApplication.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FileStorage.Application");
+        Assert.Contains(
+            filesRepoApplication.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FileStorage.Domain");
+        Assert.DoesNotContain(
+            filesRepoApplication.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FileStorage.Infrastructure");
+
+        Assert.DoesNotContain(
+            fileStorageProjects,
+            project => project.References.Any(reference =>
+                graph[reference].Name.StartsWith("A.Square.InternalSystem.FilesRepository.", StringComparison.Ordinal)));
+
+        var central = graph.Values.Single(project => project.Name == "A.Square.InternalSystem.Persistence");
+        Assert.Contains(
+            central.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FilesRepository.Application");
+        Assert.Contains(
+            central.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FileStorage.Application");
     }
 
     [Fact]

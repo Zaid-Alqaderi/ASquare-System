@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.Calendar.Domain;
+using A.Square.InternalSystem.FilesRepository.Domain;
 using A.Square.InternalSystem.MeetingDetails.Domain;
 using A.Square.InternalSystem.VendorDirectory.Domain;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Conventions.Infrastructure;
 namespace A.Square.InternalSystem.Persistence;
 
 /// <summary>
-/// Prevents EF from creating convention indexes on foreign keys that D-009 / D-010 / D-012 did not ratify.
+/// Prevents EF from creating convention indexes on foreign keys that D-009 / D-010 / D-012 / D-014 did not ratify.
 /// </summary>
 internal sealed class SuppressUnratifiedForeignKeyIndexConvention : ForeignKeyIndexConvention
 {
@@ -33,6 +34,14 @@ internal sealed class SuppressUnratifiedForeignKeyIndexConvention : ForeignKeyIn
 
     private static bool ShouldSuppress(Type? entityType, IReadOnlyList<IConventionProperty> properties)
     {
+        if (entityType == typeof(RepositoryFile) &&
+            properties.Count == 2 &&
+            properties[0].Name == nameof(RepositoryFile.Id) &&
+            properties[1].Name == nameof(RepositoryFile.CurrentVersionId))
+        {
+            return true;
+        }
+
         if (properties.Count != 1)
         {
             return false;

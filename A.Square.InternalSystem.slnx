@@ -58,6 +58,17 @@
     <Project Path="src/Modules/TaskManagement/A.Square.InternalSystem.TaskManagement.Domain/A.Square.InternalSystem.TaskManagement.Domain.csproj" />
     <Project Path="src/Modules/TaskManagement/A.Square.InternalSystem.TaskManagement.Infrastructure/A.Square.InternalSystem.TaskManagement.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/FileStorage/">
+    <Project Path="src/Modules/FileStorage/A.Square.InternalSystem.FileStorage.Application/A.Square.InternalSystem.FileStorage.Application.csproj" />
+    <Project Path="src/Modules/FileStorage/A.Square.InternalSystem.FileStorage.Domain/A.Square.InternalSystem.FileStorage.Domain.csproj" />
+    <Project Path="src/Modules/FileStorage/A.Square.InternalSystem.FileStorage.Infrastructure/A.Square.InternalSystem.FileStorage.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/FilesRepository/">
+    <Project Path="src/Modules/FilesRepository/A.Square.InternalSystem.FilesRepository.Api/A.Square.InternalSystem.FilesRepository.Api.csproj" />
+    <Project Path="src/Modules/FilesRepository/A.Square.InternalSystem.FilesRepository.Application/A.Square.InternalSystem.FilesRepository.Application.csproj" />
+    <Project Path="src/Modules/FilesRepository/A.Square.InternalSystem.FilesRepository.Domain/A.Square.InternalSystem.FilesRepository.Domain.csproj" />
+    <Project Path="src/Modules/FilesRepository/A.Square.InternalSystem.FilesRepository.Infrastructure/A.Square.InternalSystem.FilesRepository.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Tools/">
     <Project Path="src/Tools/A.Square.InternalSystem.Bootstrap.Cli/A.Square.InternalSystem.Bootstrap.Cli.csproj" />
   </Folder>
@@ -72,5 +83,6 @@
     <Project Path="tests/A.Square.InternalSystem.Employment.UnitTests/A.Square.InternalSystem.Employment.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.VendorDirectory.UnitTests/A.Square.InternalSystem.VendorDirectory.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.TaskManagement.UnitTests/A.Square.InternalSystem.TaskManagement.UnitTests.csproj" />
+    <Project Path="tests/A.Square.InternalSystem.FilesRepository.UnitTests/A.Square.InternalSystem.FilesRepository.UnitTests.csproj" />
   </Folder>
 </Solution>

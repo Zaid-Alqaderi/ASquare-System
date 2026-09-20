@@ -1,6 +1,7 @@
 using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Employment.Application;
+using A.Square.InternalSystem.FileStorage.Infrastructure;
 using A.Square.InternalSystem.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -355,8 +356,18 @@ internal static class Program
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddSingleton<IExternalRequestIdentityAccessor, UnauthenticatedBootstrapIdentityAccessor>();
         builder.Services.AddInternalPersistence(builder.Configuration);
+        // Tooling composition: fail-closed File Storage so DI validates without Azure/local roots.
+        builder.Services.AddFileStorageInfrastructure(
+            builder.Configuration,
+            builder.Environment,
+            FileStorageCompositionKind.ToolingHost);
         return builder;
     }
+
+    /// <summary>
+    /// Test seam for composition-root regression coverage. Production commands use <see cref="CreateHost"/>.
+    /// </summary>
+    internal static HostApplicationBuilder CreateHostBuilderForTests() => CreateHostBuilder();
 
     private static IHost CreateHost() => CreateHostBuilder().Build();
 

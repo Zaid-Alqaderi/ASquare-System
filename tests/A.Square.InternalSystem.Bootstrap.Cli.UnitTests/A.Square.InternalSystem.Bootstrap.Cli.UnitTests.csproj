@@ -19,5 +19,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Tools\A.Square.InternalSystem.Bootstrap.Cli\A.Square.InternalSystem.Bootstrap.Cli.csproj" />
     <ProjectReference Include="..\..\src\Modules\Employment\A.Square.InternalSystem.Employment.Application\A.Square.InternalSystem.Employment.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Application\A.Square.InternalSystem.FileStorage.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Infrastructure\A.Square.InternalSystem.FileStorage.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Application\A.Square.InternalSystem.FilesRepository.Application.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
   </ItemGroup>
 </Project>

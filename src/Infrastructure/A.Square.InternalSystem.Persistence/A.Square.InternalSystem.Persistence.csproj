@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="A.Square.InternalSystem.PostgreSqlIntegrationTests" />
+    <InternalsVisibleTo Include="A.Square.InternalSystem.FilesRepository.UnitTests" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
@@ -36,5 +37,11 @@
     <ProjectReference Include="..\..\Modules\TaskManagement\A.Square.InternalSystem.TaskManagement.Domain\A.Square.InternalSystem.TaskManagement.Domain.csproj" />
     <ProjectReference Include="..\..\Modules\TaskManagement\A.Square.InternalSystem.TaskManagement.Application\A.Square.InternalSystem.TaskManagement.Application.csproj" />
     <ProjectReference Include="..\..\Modules\TaskManagement\A.Square.InternalSystem.TaskManagement.Infrastructure\A.Square.InternalSystem.TaskManagement.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Application\A.Square.InternalSystem.FileStorage.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Domain\A.Square.InternalSystem.FileStorage.Domain.csproj" />
+    <ProjectReference Include="..\..\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Infrastructure\A.Square.InternalSystem.FileStorage.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Application\A.Square.InternalSystem.FilesRepository.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Domain\A.Square.InternalSystem.FilesRepository.Domain.csproj" />
+    <ProjectReference Include="..\..\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Infrastructure\A.Square.InternalSystem.FilesRepository.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

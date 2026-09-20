@@ -66,13 +66,21 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
         return (factory, recorder);
     }
 
+    public string FileStorageRootPath { get; } =
+        Path.Combine(Path.GetTempPath(), "a-square-functional-files", Guid.NewGuid().ToString("N"));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        Directory.CreateDirectory(FileStorageRootPath);
         builder.UseEnvironment("Testing");
         builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:InternalDatabase"] = _container.GetConnectionString(),
+                ["FileStorage:UseLocalFileSystem"] = "true",
+                ["FileStorage:AllowDevelopmentCleanScan"] = "true",
+                ["FileStorage:ContainerName"] = "internal-files",
+                ["FileStorage:LocalRootPath"] = FileStorageRootPath,
             }));
     }
 
