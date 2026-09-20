@@ -52,6 +52,12 @@
     <Project Path="src/Modules/VendorDirectory/A.Square.InternalSystem.VendorDirectory.Domain/A.Square.InternalSystem.VendorDirectory.Domain.csproj" />
     <Project Path="src/Modules/VendorDirectory/A.Square.InternalSystem.VendorDirectory.Infrastructure/A.Square.InternalSystem.VendorDirectory.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/TaskManagement/">
+    <Project Path="src/Modules/TaskManagement/A.Square.InternalSystem.TaskManagement.Api/A.Square.InternalSystem.TaskManagement.Api.csproj" />
+    <Project Path="src/Modules/TaskManagement/A.Square.InternalSystem.TaskManagement.Application/A.Square.InternalSystem.TaskManagement.Application.csproj" />
+    <Project Path="src/Modules/TaskManagement/A.Square.InternalSystem.TaskManagement.Domain/A.Square.InternalSystem.TaskManagement.Domain.csproj" />
+    <Project Path="src/Modules/TaskManagement/A.Square.InternalSystem.TaskManagement.Infrastructure/A.Square.InternalSystem.TaskManagement.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Tools/">
     <Project Path="src/Tools/A.Square.InternalSystem.Bootstrap.Cli/A.Square.InternalSystem.Bootstrap.Cli.csproj" />
   </Folder>
@@ -65,5 +71,6 @@
     <Project Path="tests/A.Square.InternalSystem.MeetingDetails.UnitTests/A.Square.InternalSystem.MeetingDetails.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Employment.UnitTests/A.Square.InternalSystem.Employment.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.VendorDirectory.UnitTests/A.Square.InternalSystem.VendorDirectory.UnitTests.csproj" />
+    <Project Path="tests/A.Square.InternalSystem.TaskManagement.UnitTests/A.Square.InternalSystem.TaskManagement.UnitTests.csproj" />
   </Folder>
 </Solution>

@@ -1405,6 +1405,289 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.TaskManagement.Domain.TaskAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<Guid>("AssignedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_by_employee_id");
+
+                    b.Property<Guid?>("AssigneeDepartmentIdSnapshot")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignee_department_id_snapshot");
+
+                    b.Property<Guid>("AssigneeEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignee_employee_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rejected_at");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<Guid?>("ReplacementAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replacement_assignment_id");
+
+                    b.Property<Guid>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("row_version");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.Property<DateTimeOffset?>("WithdrawnAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("withdrawn_at");
+
+                    b.Property<Guid?>("WithdrawnByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("withdrawn_by_employee_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_task_assignments");
+
+                    b.HasIndex("AssignedByEmployeeId")
+                        .HasDatabaseName("ix_task_assignments_assigned_by_employee_id");
+
+                    b.HasIndex("ReplacementAssignmentId")
+                        .HasDatabaseName("ix_task_assignments_replacement_assignment_id");
+
+                    b.HasIndex("WithdrawnByEmployeeId")
+                        .HasDatabaseName("ix_task_assignments_withdrawn_by_employee_id");
+
+                    b.HasIndex("AssigneeDepartmentIdSnapshot", "Status")
+                        .HasDatabaseName("ix_task_assignments_department_status");
+
+                    b.HasIndex("AssigneeEmployeeId", "Status")
+                        .HasDatabaseName("ix_task_assignments_assignee_status");
+
+                    b.HasIndex("TaskId", "AssigneeEmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_task_assignments_unresolved_assignee")
+                        .HasFilter("status IN ('PendingAcceptance', 'Accepted', 'InProgress', 'Rejected')");
+
+                    b.HasIndex("TaskId", "Status")
+                        .HasDatabaseName("ix_task_assignments_task_status");
+
+                    b.ToTable("task_assignments", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_task_assignments_completed", "status <> 'Completed' OR completed_at IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_task_assignments_rejection", "status <> 'Rejected' OR (rejected_at IS NOT NULL AND length(btrim(coalesce(rejection_reason, ''))) > 0)");
+
+                            t.HasCheckConstraint("ck_task_assignments_replacement", "status <> 'Replaced' OR (replacement_assignment_id IS NOT NULL AND replacement_assignment_id <> id)");
+
+                            t.HasCheckConstraint("ck_task_assignments_status", "status IN ('PendingAcceptance', 'Accepted', 'InProgress', 'Completed', 'Rejected', 'Withdrawn', 'Replaced')");
+
+                            t.HasCheckConstraint("ck_task_assignments_withdrawal", "status <> 'Withdrawn' OR (withdrawn_at IS NOT NULL AND withdrawn_by_employee_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.TaskManagement.Domain.TaskAssignmentStatusHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<Guid>("ChangedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("changed_by_employee_id");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("new_status");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<string>("PreviousStatus")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("previous_status");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("TaskAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_assignment_id");
+
+                    b.Property<Guid>("VersionAfter")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version_after");
+
+                    b.Property<Guid>("VersionBefore")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version_before");
+
+                    b.HasKey("Id")
+                        .HasName("pk_task_assignment_status_history");
+
+                    b.HasIndex("ChangedByEmployeeId")
+                        .HasDatabaseName("ix_task_assignment_status_history_changed_by_employee_id");
+
+                    b.HasIndex("TaskAssignmentId", "ChangedAt")
+                        .HasDatabaseName("ix_task_assignment_status_history_changed_at");
+
+                    b.HasIndex("TaskAssignmentId", "OperationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_task_assignment_status_history_operation");
+
+                    b.ToTable("task_assignment_status_history", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_task_assignment_status_history_rejection_reason", "new_status <> 'Rejected' OR length(btrim(coalesce(reason, ''))) > 0");
+
+                            t.HasCheckConstraint("ck_task_assignment_status_history_transition", "previous_status <> new_status AND version_before <> version_after");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.TaskManagement.Domain.TaskItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<Guid?>("ArchivedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by_employee_id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<Guid?>("CancelledByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancelled_by_employee_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_employee_id");
+
+                    b.Property<DateTimeOffset>("DeadlineAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deadline_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("priority");
+
+                    b.Property<Guid>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("time_zone_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tasks");
+
+                    b.HasIndex("ArchivedByEmployeeId")
+                        .HasDatabaseName("ix_tasks_archived_by_employee_id");
+
+                    b.HasIndex("CancelledByEmployeeId")
+                        .HasDatabaseName("ix_tasks_cancelled_by_employee_id");
+
+                    b.HasIndex("DeadlineAt")
+                        .HasDatabaseName("ix_tasks_deadline_at");
+
+                    b.HasIndex("ArchivedAt", "UpdatedAt")
+                        .HasDatabaseName("ix_tasks_archived_at_updated_at");
+
+                    b.HasIndex("CreatedByEmployeeId", "ArchivedAt")
+                        .HasDatabaseName("ix_tasks_created_by_archived_at");
+
+                    b.ToTable("tasks", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_tasks_archive_pair", "(archived_at IS NULL AND archived_by_employee_id IS NULL)\r\nOR\r\n(archived_at IS NOT NULL AND archived_by_employee_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_tasks_cancel_pair", "(cancelled_at IS NULL AND cancelled_by_employee_id IS NULL)\r\nOR\r\n(cancelled_at IS NOT NULL AND cancelled_by_employee_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_tasks_description_nonempty_when_present", "description IS NULL OR length(btrim(description)) > 0");
+
+                            t.HasCheckConstraint("ck_tasks_priority", "priority IN ('Low', 'Normal', 'High', 'Urgent')");
+
+                            t.HasCheckConstraint("ck_tasks_time_zone_id_nonempty", "length(btrim(time_zone_id)) > 0");
+
+                            t.HasCheckConstraint("ck_tasks_timestamp_chronology", "updated_at >= created_at\r\nAND (cancelled_at IS NULL OR cancelled_at >= created_at)\r\nAND (archived_at IS NULL OR archived_at >= created_at)\r\nAND (archived_at IS NULL OR updated_at >= archived_at)");
+
+                            t.HasCheckConstraint("ck_tasks_title_nonempty", "length(btrim(title)) > 0");
+                        });
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.VendorDirectory.Domain.Vendor", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1481,7 +1764,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
                     b.ToTable("vendors", "internal", t =>
                         {
-                            t.HasCheckConstraint("ck_vendors_archive_pair", "(archived_at IS NULL AND archived_by_employee_id IS NULL)\r\nOR\r\n(archived_at IS NOT NULL AND archived_by_employee_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_vendors_archive_pair", "(archived_at IS NULL AND archived_by_employee_id IS NULL)\nOR\n(archived_at IS NOT NULL AND archived_by_employee_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_vendors_category_nonempty", "btrim(category) <> ''");
 
@@ -1489,7 +1772,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_vendors_status", "status IN ('Active', 'Inactive')");
 
-                            t.HasCheckConstraint("ck_vendors_timestamp_chronology", "updated_at >= created_at\r\nAND (archived_at IS NULL OR archived_at >= created_at)\r\nAND (archived_at IS NULL OR updated_at >= archived_at)");
+                            t.HasCheckConstraint("ck_vendors_timestamp_chronology", "updated_at >= created_at\nAND (archived_at IS NULL OR archived_at >= created_at)\nAND (archived_at IS NULL OR updated_at >= archived_at)");
                         });
                 });
 
@@ -1557,7 +1840,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_vendor_contacts_full_name_nonempty", "btrim(full_name) <> ''");
 
-                            t.HasCheckConstraint("ck_vendor_contacts_timestamp_chronology", "updated_at >= created_at\r\nAND (removed_at IS NULL OR removed_at >= created_at)\r\nAND (removed_at IS NULL OR updated_at >= removed_at)");
+                            t.HasCheckConstraint("ck_vendor_contacts_timestamp_chronology", "updated_at >= created_at\nAND (removed_at IS NULL OR removed_at >= created_at)\nAND (removed_at IS NULL OR updated_at >= removed_at)");
                         });
                 });
 
@@ -1939,6 +2222,91 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasConstraintName("fk_shared_audit_events_actor_employee");
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.TaskManagement.Domain.TaskAssignment", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_assignments_assigned_by");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("AssigneeDepartmentIdSnapshot")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_task_assignments_department_snapshot");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AssigneeEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_assignments_assignee");
+
+                    b.HasOne("A.Square.InternalSystem.TaskManagement.Domain.TaskAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacementAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_task_assignments_replacement");
+
+                    b.HasOne("A.Square.InternalSystem.TaskManagement.Domain.TaskItem", "Task")
+                        .WithMany("Assignments")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_assignments_task");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("WithdrawnByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_task_assignments_withdrawn_by");
+
+                    b.Navigation("Task");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.TaskManagement.Domain.TaskAssignmentStatusHistory", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_assignment_status_history_changed_by");
+
+                    b.HasOne("A.Square.InternalSystem.TaskManagement.Domain.TaskAssignment", "TaskAssignment")
+                        .WithMany()
+                        .HasForeignKey("TaskAssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_assignment_status_history_assignment");
+
+                    b.Navigation("TaskAssignment");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.TaskManagement.Domain.TaskItem", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ArchivedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tasks_archived_by");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("CancelledByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tasks_cancelled_by");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tasks_created_by");
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.VendorDirectory.Domain.Vendor", b =>
                 {
                     b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
@@ -1989,6 +2357,11 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasConstraintName("fk_vendor_service_offerings_vendor");
 
                     b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.TaskManagement.Domain.TaskItem", b =>
+                {
+                    b.Navigation("Assignments");
                 });
 
             modelBuilder.Entity("A.Square.InternalSystem.VendorDirectory.Domain.Vendor", b =>

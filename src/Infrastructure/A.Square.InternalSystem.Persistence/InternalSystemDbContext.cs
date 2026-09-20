@@ -5,6 +5,7 @@ using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
+using A.Square.InternalSystem.TaskManagement.Domain;
 using A.Square.InternalSystem.VendorDirectory.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
@@ -41,6 +42,9 @@ public sealed class InternalSystemDbContext(
     public DbSet<VendorContact> VendorContacts => Set<VendorContact>();
     public DbSet<VendorServiceOffering> VendorServiceOfferings => Set<VendorServiceOffering>();
     public DbSet<VendorLink> VendorLinks => Set<VendorLink>();
+    public DbSet<TaskItem> TaskItems => Set<TaskItem>();
+    public DbSet<TaskAssignment> TaskAssignments => Set<TaskAssignment>();
+    public DbSet<TaskAssignmentStatusHistory> TaskAssignmentStatusHistories => Set<TaskAssignmentStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -80,7 +84,8 @@ public sealed class InternalSystemDbContext(
                 entry.State == EntityState.Modified &&
                 (entry.Entity is EmployeeStatusHistory ||
                  entry.Entity is EmploymentChangeSet ||
-                 entry.Entity is SharedAuditEvent));
+                 entry.Entity is SharedAuditEvent ||
+                 entry.Entity is TaskAssignmentStatusHistory));
         if (rewrittenAuditRecord is not null)
         {
             throw new InvalidOperationException(
@@ -120,6 +125,18 @@ public sealed class InternalSystemDbContext(
                      .Where(entry => entry.State is EntityState.Added or EntityState.Modified))
         {
             entry.Property(nameof(IOptimisticallyConcurrent.RowVersion)).CurrentValue = Guid.NewGuid();
+        }
+
+        foreach (var historyEntry in ChangeTracker.Entries<TaskAssignmentStatusHistory>()
+                     .Where(entry => entry.State == EntityState.Added))
+        {
+            var assignment = ChangeTracker.Entries<TaskAssignment>()
+                .Select(entry => entry.Entity)
+                .FirstOrDefault(entity => entity.Id == historyEntry.Entity.TaskAssignmentId);
+            if (assignment is not null)
+            {
+                historyEntry.Entity.VersionAfter = assignment.RowVersion;
+            }
         }
     }
 

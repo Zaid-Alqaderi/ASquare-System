@@ -6,6 +6,7 @@ using A.Square.InternalSystem.MeetingDetails.Api;
 using A.Square.InternalSystem.Organization.Api;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Profiles.Api;
+using A.Square.InternalSystem.TaskManagement.Api;
 using A.Square.InternalSystem.VendorDirectory.Api;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
@@ -19,6 +20,7 @@ builder.Services.AddProfilesModule();
 builder.Services.AddCalendarModule();
 builder.Services.AddMeetingDetailsModule();
 builder.Services.AddVendorDirectoryModule();
+builder.Services.AddTaskManagementModule();
 
 var app = builder.Build();
 
@@ -35,6 +37,7 @@ app.MapProfilesEndpoints();
 app.MapCalendarEndpoints();
 app.MapMeetingDetailsEndpoints();
 app.MapVendorDirectoryEndpoints();
+app.MapTaskManagementEndpoints();
 
 app.Run();
 

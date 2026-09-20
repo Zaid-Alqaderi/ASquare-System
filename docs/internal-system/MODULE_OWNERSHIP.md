@@ -1,15 +1,15 @@
 ---
 title: A Square Internal System Module and Table Ownership
-version: 1.5
-status: shared-foundation-ratified; shared-audit-profiles-v1-calendar-meeting-details-and-vendor-directory-implemented
-last_updated: 2026-09-18
+version: 1.6
+status: shared-foundation-ratified; shared-audit-profiles-v1-calendar-meeting-details-and-vendor-directory-implemented; task-management-implemented
+last_updated: 2026-09-20
 ---
 
 # 1. Rule
 
 Every physical table and migration has one write owner. A dependent module may read through an application contract or reference an owner-issued key, but must not update another module's table directly.
 
-The 11 shared-foundation table owners are ratified and implemented. Shared Audit (`shared_audit_events`) and Profiles V1 (`employee_profiles`) physical models are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation). Calendar physical tables are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`). Vendor Directory tables and behavior are **Accepted / owner-ratified** under [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260918202831_AddVendorDirectory`). Inventory: **6 / 6 / 1 / 1 / 1**. Recurrence remains deferred.
+The 11 shared-foundation table owners are ratified and implemented. Shared Audit (`shared_audit_events`) and Profiles V1 (`employee_profiles`) physical models are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation). Calendar physical tables are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`). Vendor Directory tables and behavior are **Accepted / owner-ratified** under [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260918202831_AddVendorDirectory`). Task Management tables and behavior are **Accepted / owner-ratified** under [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Inventory **7 / 7 / 1 / 1 / 1**. Recurrence remains deferred.
 
 # 2. Ownership matrix
 
@@ -23,7 +23,7 @@ The 11 shared-foundation table owners are ratified and implemented. Shared Audit
 | Profiles | `employee_profiles` (V1 owner-ratified and **implemented**; migration `20260908212823_AddEmployeeProfiles`); logical `employee_profile_skills` and photograph relationship remain approved requirements deferred from V1 by [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) (Accepted / owner-ratified) | Directory, participant display projections |
 | Calendar | `calendar_entries`, `calendar_entry_participants`, `calendar_external_participants` (**Accepted** physical model in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260909194410_AddCalendarEntries`) | Meeting Details |
 | Meeting Details | `meeting_details`, `meeting_discussion_points`, `meeting_decisions`, `meeting_action_items` (**Accepted** physical model in [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260910165614_AddMeetingDetails`) | Tasks through optional explicit link (deferred from Meeting Details V1 physical per Accepted D-010) |
-| Tasks | `tasks`, `task_assignments`, `task_assignment_status_history` | Meeting action-item traceability |
+| Tasks / **Task Management** | `tasks`, `task_assignments`, `task_assignment_status_history` (**Accepted** physical/behavior model in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260920005925_AddTaskManagement`) | Meeting action-item traceability (link deferred) |
 | **Vendor Directory** | `vendors`, `vendor_contacts`, `vendor_service_offerings`, `vendor_links` (**Accepted** physical model in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260918202831_AddVendorDirectory`) | Events workflows |
 | File-storage foundation | `stored_file_objects` | Profiles (future photograph), Files Repository, Chat |
 | Files Repository | `repository_files`, `repository_file_versions`, `repository_file_access_audit_events` | All active employees |
@@ -43,6 +43,7 @@ The 11 shared-foundation table owners are ratified and implemented. Shared Audit
 - Calendar owns both Department and CompanyWide Project entries within `calendar_entries`; this requirement introduces no `projects` table, multi-department association, separate Project module or write owner, and no project-management status, budgets, members, files, tasks or progress tracking.
 - Meeting Details does not duplicate calendar authorization or visibility fields.
 - Tasks own formal tasks; Meeting Details own meeting action items.
+- Task Management owns all three task tables. Central Persistence owns Task Management command/query implementations, Shared Audit validation, and cross-module employee/department FKs. There is no Task Management Persistence project. Module root: `src/Modules/TaskManagement` (Api, Application, Domain, Infrastructure). See [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md).
 - Vendor Directory owns all four vendor tables. Central Persistence owns Vendor Directory command/query implementations, Shared Audit validation, and `vendors.created_by_employee_id` / `archived_by_employee_id` cross-module FKs. There is no Vendor Directory Persistence project.
 
 | **Accepted D-010:** Central `CrossModuleRelationshipConfiguration` owns Meeting Details→Calendar and employee FKs; the Meeting Details contributor owns tables, same-module child FKs, CHECKs, ratified indexes, and concurrency. Meeting Details Domain must not reference Calendar.Domain or Organization.Domain. Calendar.Application owns `ICalendarMeetingDetailsParentAccess` (central Persistence implements it); MeetingDetails.Application may consume that narrow contract only; Calendar.Application must not reference Meeting Details. See [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). |
@@ -64,9 +65,11 @@ Before a later migration, ratify its physical fields, named constraints/indexes,
 5. `20260910165614_AddMeetingDetails` (implemented)
 6. `20260918202831_AddVendorDirectory` (implemented)
 
-Inventory: **6** migrations, **6** designers, **1** model snapshot, **1** production `DbContext`, **1** central migration stream: **6 / 6 / 1 / 1 / 1**. Do not rewrite or regenerate migrations 1–5.
+Inventory: **7** migrations, **7** designers, **1** model snapshot, **1** production `DbContext`, **1** central migration stream: **7 / 7 / 1 / 1 / 1**. Do not rewrite or regenerate migrations 1–6.
 
 Vendor Directory backend is **implemented** under Accepted D-012. Migration `20260918202831_AddVendorDirectory` is generated and validated.
+
+Task Management physical/behavior packet is **Accepted / owner-ratified** under [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md). Future additive migration `AddTaskManagement` is the approved seventh slot and must not be generated until implementation begins under that packet. Do not modify migrations 1–6.
 
 # 5. Dependency order
 
@@ -78,7 +81,7 @@ Vendor Directory backend is **implemented** under Accepted D-012. Migration `202
 6. File-storage foundation before Profiles photograph restoration
 7. Calendar — physical/behavior packet **Accepted** ([D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md)); backend and `20260909194410_AddCalendarEntries` **implemented**
 8. Meeting Details — backend **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`)
-9. Tasks and optional action-item link
+9. Task Management — physical/behavior packet **Accepted** ([D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md)); backend and `AddTaskManagement` **not** yet implemented; optional Meeting Details action-item link remains deferred
 10. Vendor Directory — backend **implemented**; physical/behavior packet **Accepted** ([D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md)); migration `20260918202831_AddVendorDirectory`
 11. Remaining modules according to their dependencies
 

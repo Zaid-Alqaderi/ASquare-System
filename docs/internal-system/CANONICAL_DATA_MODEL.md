@@ -1,8 +1,8 @@
 ---
 title: A Square Canonical Internal Data Model
-version: 1.4
+version: 1.5
 status: locked-logical-model
-last_updated: 2026-09-08
+last_updated: 2026-09-20
 authority: checkpoint-3c-approved
 ---
 
@@ -10,8 +10,8 @@ authority: checkpoint-3c-approved
 
 This document is the approved logical database baseline for the internal A Square company-management system. It translates the locked functional and RBAC requirements into shared PostgreSQL tables, relationships, ownership boundaries and lifecycle constraints before ASP.NET Core implementation begins.
 
-| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify the 11 dedicated-internal foundation tables; Shared Audit and Profiles V1 physical models are additionally **owner-ratified and implemented** (V1 bio/phone under D-008; photo/skills deferred). Calendar physical tables and V1 behavior clarifications are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented**. Meeting Details backend is **implemented**. [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`; inventory **5 / 5 / 1 / 1 / 1**). Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
-|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify the 11 dedicated-internal foundation tables; Shared Audit and Profiles V1 physical models are additionally **owner-ratified and implemented** (V1 bio/phone under D-008; photo/skills deferred). Calendar physical tables and V1 behavior clarifications are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented**. Meeting Details backend is **implemented**. [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`). Vendor Directory is **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) and **implemented**. Task Management physical/behavior design is **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
+|---|
 
 ## 1.1 Included modules
 
@@ -430,23 +430,27 @@ Structured follow-up item. Creating a meeting action item does not automatically
 
 # 8. Task Management
 
+| **Accepted D-013:** Exact physical columns, nullability (including nullable `assignee_department_id_snapshot`), UUID concurrency, optional description, archive actor pairing, constraints, indexes, API, authorization, lifecycle, and Shared Audit privacy are governed by [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md). The logical summary below remains the product vocabulary; where it conflicts with D-013, **D-013 wins**. Backend is **implemented** (migration `20260920005925_AddTaskManagement`). |
+|---|
+
 ## 8.1 tasks
 
-Shared task information. Overall workflow and timeline results are system-derived from assignments.
+Shared task information. Overall workflow and timeline results are system-derived from assignments and are **not** redundantly persisted.
 
 **Owner:** Task Management
 
 | **Column**                             | **Meaning and rule**                            |
 |----------------------------------------|-------------------------------------------------|
 | id                                     | Task UUID.                                      |
-| title, description                     | Required title and normalized requirements.     |
+| title                                  | Required normalized title (max 255).            |
+| description                            | Optional normalized description (max 4000).     |
 | priority                               | Low, Normal, High or Urgent.                    |
-| deadline_at, time_zone_id              | One shared UTC deadline and original time zone. |
+| deadline_at, time_zone_id              | Shared UTC deadline and required IANA time-zone identifier (display/context only). |
 | created_by_employee_id                 | Authorized creator.                             |
 | created_at, updated_at                 | UTC record timestamps.                          |
-| cancelled_at, cancelled_by_employee_id | Whole-task cancellation attribution.            |
-| archived_at                            | Optional archive timestamp.                     |
-| row_version                            | Optimistic-concurrency token.                   |
+| cancelled_at, cancelled_by_employee_id | Whole-task cancellation attribution (paired).   |
+| archived_at, archived_by_employee_id   | Optional archive attribution (paired).          |
+| row_version                            | UUID optimistic-concurrency token.              |
 
 ## 8.2 task_assignments
 
@@ -459,14 +463,14 @@ One independent lifecycle row per assignee. A task may have multiple assignments
 | id                                     | Assignment UUID.                                                                     |
 | task_id                                | Parent task.                                                                         |
 | assignee_employee_id                   | Assigned employee.                                                                   |
-| assignee_department_id_snapshot        | Department context when assigned.                                                    |
+| assignee_department_id_snapshot        | Nullable immutable department context when assigned; NULL when the assignee had no active department; non-null values FK to departments. |
 | status                                 | PendingAcceptance, Accepted, InProgress, Completed, Rejected, Withdrawn or Replaced. |
 | assigned_by_employee_id, assigned_at   | Assignment attribution.                                                              |
 | accepted_at, started_at, completed_at  | Positive workflow timestamps.                                                        |
-| rejected_at, rejection_reason          | Rejection data; reason required.                                                     |
+| rejected_at, rejection_reason          | Rejection data; reason required when Rejected.                                       |
 | withdrawn_at, withdrawn_by_employee_id | Authorized resolution/removal.                                                       |
-| replacement_assignment_id              | Optional replacement link.                                                           |
-| row_version                            | Independent concurrency token.                                                       |
+| replacement_assignment_id              | Optional replacement link (not self).                                                |
+| row_version                            | Independent UUID concurrency token.                                                  |
 
 A partial unique constraint prevents duplicate unresolved assignments for the same employee and task.
 
@@ -482,8 +486,8 @@ Append-only assignment transition history written in the same transaction as the
 | previous_status, new_status   | Transition endpoints.                       |
 | changed_by_employee_id        | Actor.                                      |
 | reason                        | Required for rejection; optional otherwise. |
-| operation_id                  | Idempotency identifier.                     |
-| version_before, version_after | Exactly one concurrency increment.          |
+| operation_id                  | Idempotency identifier (UUID).              |
+| version_before, version_after | Exact UUID concurrency tokens before/after (not numeric increments). |
 | changed_at                    | UTC transition time.                        |
 
 ## 8.4 Independent lifecycle and derived status
@@ -500,17 +504,19 @@ Append-only assignment transition history written in the same transaction as the
 
 - The overall task is CompletedOnTime only when all required assignments complete by the shared deadline.
 
+- Archive is limited to Cancelled or fully Completed tasks; restore clears archive metadata without reopening. Withdrawing the final unresolved assignment is forbidden; replacing it atomically is allowed. Department snapshots are nullable. See D-013.
+
 ## 8.5 Visibility and management
 
 | **Actor**            | **View**                                                         | **Manage**                                                  |
 |----------------------|------------------------------------------------------------------|-------------------------------------------------------------|
 | Assigned employee    | Current and historical assigned tasks; complete assignee list    | Own assignment workflow only                                |
-| Department Head      | Tasks involving an assignment in the department's stored context | Department-only tasks within scope                          |
-| Global administrator | All company tasks                                                | Global edit/reassignment; cancel only when original creator |
+| Department Head      | Snapshot-in-scope tasks (**non-null** snapshots only) **or** personally assigned tasks | Only when every assignment snapshot is non-null and in Head scope |
+| Global administrator | All company tasks                                                | Global edit/reassignment/archive/restore; cancel only when original creator |
 | CEO                  | All company tasks                                                | Full authority                                              |
 
-| **Cross-department protection:** A Head may view a cross-department task involving the Head's department and may see its complete assignee list, but cannot modify that task or its assignments. Historical employee access remains after withdrawal, replacement, completion or transfer. |
-|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Cross-department protection:** A Head may view a cross-department task involving the Head's department and may see its complete assignee list, but cannot modify that task or its assignments. Historical employee access remains after withdrawal, replacement, completion or transfer. Head list/GET visibility also includes personally assigned tasks. Creator cancel remains action-specific. |
+|---|
 
 # 9. Vendor Directory
 

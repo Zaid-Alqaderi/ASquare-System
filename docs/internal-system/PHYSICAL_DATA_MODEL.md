@@ -2,7 +2,7 @@
 
 This model implements the locked logical foundation in the dedicated internal PostgreSQL database established by D-007. All tables use the `internal` schema, UUID primary keys, lowercase `snake_case`, `timestamptz` instants and restrictive historical foreign keys.
 
-| **Packet status:** The 11-table shared foundation below remains **ratified and implemented**. Sections **Shared Audit physical model** and **Profiles V1 physical model** are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation: `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`). [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 biography/work-phone delivery scope; photograph and skills remain approved deferred future requirements. The **Calendar physical model** section is **Accepted / owner-ratified** per [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and backend **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`). Vendor Directory physical and behavior design is **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260918202831_AddVendorDirectory`). Inventory: **6 / 6 / 1 / 1 / 1**. Recurrence remains deferred. |
+| **Packet status:** The 11-table shared foundation below remains **ratified and implemented**. Sections **Shared Audit physical model** and **Profiles V1 physical model** are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation: `20260908212048_AddSharedAuditFoundation`, `20260908212823_AddEmployeeProfiles`). [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**: V1 biography/work-phone delivery scope; photograph and skills remain approved deferred future requirements. The **Calendar physical model** section is **Accepted / owner-ratified** per [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and backend **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`). Vendor Directory physical and behavior design is **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260918202831_AddVendorDirectory`). Task Management physical and behavior design is **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260920005925_AddTaskManagement`). Inventory **7 / 7 / 1 / 1 / 1**. Recurrence remains deferred. |
 |---|
 
 The logical `Project` calendar-entry type is outside this 11-table shared physical foundation. It is a Calendar-owned date-range with exclusive Department or CompanyWide scope, not a separate `projects` table or project-management feature. It does not change `InitialInternalFoundation`. Calendar physical tables, PostgreSQL `date` mapping, constraints, indexes, ownership and migration ordering are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); migration `20260909194410_AddCalendarEntries` is **implemented**.
@@ -685,3 +685,21 @@ Vendor Directory solely owns `internal.vendors`, `internal.vendor_contacts`, `in
 Child limits are: contact `full_name`/`job_title` 255, email 320, phone 64; offering `service_name` 255 and description 4000; link type 64 and HTTPS URL 2048. Children use nullable `removed_at`; PUT omission soft-removes active children. Maximum active rows are 100 per child type. Vendors and children are never hard-deleted through application behavior.
 
 Exact columns, constraints, indexes, FKs, lifecycle, API, authorization, concurrency, and minimized Shared Audit contracts are governed by D-012.
+
+---
+
+# Task Management physical model (Accepted / owner-ratified; implemented)
+
+Status: **Accepted / owner-ratified** via [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md). Backend is **implemented** (migration `20260920005925_AddTaskManagement`). Inventory **7 / 7 / 1 / 1 / 1**.
+
+## Sole write owner and physical tables
+
+Task Management solely owns `internal.tasks`, `internal.task_assignments`, and `internal.task_assignment_status_history`. Central Persistence owns command/query implementations, Shared Audit validation, migrations, and cross-module employee/department foreign keys. There is no Task Management Persistence project. Module root: `src/Modules/TaskManagement` (Api, Application, Domain, Infrastructure).
+
+`tasks` stores required `title` (255), optional `description` (4000), `priority`, `deadline_at` (`timestamptz`), required IANA `time_zone_id` (128), creation/update/cancel/archive attribution (paired cancel and archive actors), and UUID `row_version`. Derived workflow/timeline statuses are not persisted.
+
+`task_assignments` stores independent assignment lifecycles with nullable `assignee_department_id_snapshot` (immutable historical context when present; NULL for legitimate no-department assignees), UUID `row_version`, rejection/withdrawal/replacement metadata, and a partial unique unresolved-assignee index.
+
+`task_assignment_status_history` is append-only with UUID `operation_id` idempotency and UUID `version_before` / `version_after` tokens (no numeric increments).
+
+Exact columns, constraints, indexes, FKs, lifecycle, API, authorization, concurrency, and minimized Shared Audit contracts are governed by D-013.

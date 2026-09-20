@@ -868,3 +868,29 @@ Status: **Accepted / owner-ratified** via [D-012](decisions/D-012-VENDOR-DIRECTO
 - `ix_vendor_contacts_active_vendor_id`, `ix_vendor_service_offerings_active_vendor_id`, and `ix_vendor_links_active_vendor_id`: (`vendor_id`) WHERE `removed_at IS NULL`.
 
 UUID `vendors.row_version` protects the aggregate. PUT omission soft-removes children through `removed_at`; no Vendor Directory application path uses `EntityState.Deleted`. Exact expressions and behavior are governed by D-012.
+
+---
+
+# Task Management constraints and indexes (Accepted / owner-ratified; implemented)
+
+Status: **Accepted / owner-ratified** via [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md). Backend is **implemented** (migration `20260920005925_AddTaskManagement`). Inventory **7 / 7 / 1 / 1 / 1**.
+
+## Primary keys and foreign keys
+
+- Primary keys: `pk_tasks`, `pk_task_assignments`, `pk_task_assignment_status_history`.
+- Central Restrict FKs: `fk_tasks_created_by`, `fk_tasks_cancelled_by`, `fk_tasks_archived_by`, `fk_task_assignments_assignee`, `fk_task_assignments_assigned_by`, `fk_task_assignments_withdrawn_by`, `fk_task_assignments_department_snapshot` (nullable; enforced when non-null), `fk_task_assignment_status_history_changed_by`.
+- Task-owned Restrict FKs: `fk_task_assignments_task`, `fk_task_assignments_replacement`, `fk_task_assignment_status_history_assignment`.
+
+## CHECK constraints
+
+- Tasks: `ck_tasks_title_nonempty`, `ck_tasks_description_nonempty_when_present`, `ck_tasks_priority`, `ck_tasks_time_zone_id_nonempty`, `ck_tasks_cancel_pair`, `ck_tasks_archive_pair`, `ck_tasks_timestamp_chronology`.
+- Assignments: `ck_task_assignments_status`, `ck_task_assignments_rejection`, `ck_task_assignments_withdrawal`, `ck_task_assignments_replacement`, `ck_task_assignments_completed`.
+- History: `ck_task_assignment_status_history_transition`, `ck_task_assignment_status_history_rejection_reason`.
+
+## Unique and supporting indexes
+
+- `ux_task_assignments_unresolved_assignee`: UNIQUE (`task_id`, `assignee_employee_id`) WHERE status in PendingAcceptance/Accepted/InProgress/Rejected.
+- `ux_task_assignment_status_history_operation`: UNIQUE (`task_assignment_id`, `operation_id`).
+- Supporting: `ix_tasks_deadline_at`, `ix_tasks_archived_at_updated_at`, `ix_tasks_created_by_archived_at`, `ix_tasks_archived_by_employee_id`, `ix_tasks_cancelled_by_employee_id`, `ix_task_assignments_assignee_status`, `ix_task_assignments_department_status`, `ix_task_assignments_task_status`, `ix_task_assignments_assigned_by_employee_id`, `ix_task_assignments_withdrawn_by_employee_id`, `ix_task_assignments_replacement_assignment_id`, `ix_task_assignment_status_history_changed_at`, `ix_task_assignment_status_history_changed_by_employee_id`.
+
+UUID `row_version` tokens protect tasks and assignments independently. `assignee_department_id_snapshot` is nullable; the department FK applies only when non-null. History is append-only. Exact expressions and behavior are governed by D-013.

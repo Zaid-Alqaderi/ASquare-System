@@ -110,3 +110,27 @@ Additive order (does not change migrations 1–5):
 | Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
 
 Vendor Directory backend is **implemented**. [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified**. Migration `20260918202831_AddVendorDirectory` is validated; migrations 1–5 remain unchanged. Inventory: **6 / 6 / 1 / 1 / 1**.
+
+## Task Management sequence (Accepted / owner-ratified; backend implemented)
+
+Documentation packet status: **Accepted / owner-ratified** via [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md), with matching Accepted sections in [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) and [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md). Task Management backend is **implemented** (migration `20260920005925_AddTaskManagement`).
+
+Additive order (does not change migrations 1–6):
+
+1. `20260903050237_InitialInternalFoundation` (implemented; do not modify)
+2. `20260908212048_AddSharedAuditFoundation` (implemented; do not modify)
+3. `20260908212823_AddEmployeeProfiles` (implemented; do not modify)
+4. `20260909194410_AddCalendarEntries` (implemented; do not modify)
+5. `20260910165614_AddMeetingDetails` (implemented; do not modify)
+6. `20260918202831_AddVendorDirectory` (implemented; do not modify)
+7. `20260920005925_AddTaskManagement` — `internal.tasks`, `task_assignments`, and `task_assignment_status_history`
+
+| Artifact | Count | Actual |
+|---|---|---|
+| Migrations | 7 | Existing six plus `20260920005925_AddTaskManagement` |
+| Migration designers | 7 | Matching `.Designer.cs` files |
+| Model snapshots | 1 | `InternalSystemDbContextModelSnapshot` |
+| Production `DbContext` | 1 | `InternalSystemDbContext` |
+| Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
+
+Inventory: **7 / 7 / 1 / 1 / 1**. Migrations 1–6 and their designers remain byte-for-byte unchanged. No Meeting Details `linked_task_id` is included.

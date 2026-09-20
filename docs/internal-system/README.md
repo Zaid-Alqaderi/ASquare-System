@@ -2,7 +2,7 @@
 
 ## Status
 
-This directory is the version-controlled source of truth for the A Square internal company-management system. The functional requirements and Checkpoint 3C logical model are locked. D-007 ratifies the dedicated internal database and the implemented shared physical foundation. Shared Audit, Profiles V1, Calendar, Meeting Details, and Vendor Directory backends are implemented. Calendar is governed by Accepted D-009; Meeting Details by Accepted D-010. [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** and governs Vendor Directory; migration `20260918202831_AddVendorDirectory` is generated and validated. Inventory: **6 / 6 / 1 / 1 / 1**. Recurrence remains deferred. Public-schema reconciliation remains open for public-integrated features.
+This directory is the version-controlled source of truth for the A Square internal company-management system. The functional requirements and Checkpoint 3C logical model are locked. D-007 ratifies the dedicated internal database and the implemented shared physical foundation. Shared Audit, Profiles V1, Calendar, Meeting Details, and Vendor Directory backends are implemented. Calendar is governed by Accepted D-009; Meeting Details by Accepted D-010. [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** and governs Vendor Directory; migration `20260918202831_AddVendorDirectory` is generated and validated. [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** and governs Task Management V1; backend is **implemented** (migration `20260920005925_AddTaskManagement`). Inventory **7 / 7 / 1 / 1 / 1**. Automated validation complete; manual acceptance pending. Recurrence remains deferred. Public-schema reconciliation remains open for public-integrated features.
 
 ## Authority order
 
@@ -23,17 +23,17 @@ No contributor or agent may silently resolve a conflict. Record the conflict and
 
 | Document | Purpose | Status |
 |---|---|---|
-| `REQUIREMENTS_BASELINE.md` | All thirteen features and system-wide behavior | Locked (v1.3; D-008 Accepted / owner-ratified; V1 bio/phone **implemented**) |
-| `RBAC_POLICY.md` | Roles, groups, scopes and feature authorization | Locked (v1.3; Profiles §8 notes D-008 Accepted / owner-ratified; V1 bio/phone **implemented**) |
-| `CANONICAL_DATA_MODEL.md` | Logical tables, columns, relationships and invariants | Locked logical model (v1.4; Shared Audit + Profiles V1 design owner-ratified; V1 **implemented**) |
-| `PHYSICAL_DATA_MODEL.md` | Implemented physical models | Foundation through Vendor Directory; Vendor Directory **Accepted / owner-ratified** and backend implemented under [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) |
-| `DATABASE_CONSTRAINTS_AND_INDEXES.md` | Named physical enforcement | Foundation through Vendor Directory; exact Vendor Directory constraint/index/FK inventory governed by [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) |
+| `REQUIREMENTS_BASELINE.md` | All thirteen features and system-wide behavior | Locked (v1.4; D-008 Accepted / owner-ratified; V1 bio/phone **implemented**; Task §9 aligned to Accepted D-013) |
+| `RBAC_POLICY.md` | Roles, groups, scopes and feature authorization | Locked (v1.4; Profiles §8 notes D-008 Accepted / owner-ratified; V1 bio/phone **implemented**; Tasks §12 aligned to Accepted D-013) |
+| `CANONICAL_DATA_MODEL.md` | Logical tables, columns, relationships and invariants | Locked logical model (v1.5; Shared Audit + Profiles V1 design owner-ratified; V1 **implemented**; Task §8 aligned to Accepted D-013) |
+| `PHYSICAL_DATA_MODEL.md` | Implemented physical models | Foundation through Vendor Directory (**implemented**); Task Management **Accepted / owner-ratified** under [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`) |
+| `DATABASE_CONSTRAINTS_AND_INDEXES.md` | Named physical enforcement | Foundation through Vendor Directory; Task Management exact constraint/index/FK inventory governed by [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) |
 | `AUTHENTICATION_HANDOFF_CONTRACT.md` | Authentication-adapter and current-employee boundary | Ratified contract |
-| `MIGRATION_STRATEGY.md` | Single internal context and migration stream | Ratified by D-007; Vendor Directory migration `20260918202831_AddVendorDirectory` sixth after Meeting Details; inventory **6 / 6 / 1 / 1 / 1** |
-| `MODULE_OWNERSHIP.md` | Write owners, dependencies and migration boundaries | Foundation + Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory backends **implemented**; Vendor Directory **Accepted / owner-ratified** under [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) |
+| `MIGRATION_STRATEGY.md` | Single internal context and migration stream | Ratified by D-007; Vendor Directory migration sixth; Task Management seventh migration `20260920005925_AddTaskManagement` under [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md); inventory **7 / 7 / 1 / 1 / 1** |
+| `MODULE_OWNERSHIP.md` | Write owners, dependencies and migration boundaries | Foundation + Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory backends **implemented**; Task Management tables owned under [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (**Accepted / owner-ratified**; backend **implemented**) |
 | `PUBLIC_SITE_RECONCILIATION.md` | Public-schema inventory and reuse/adaptation decisions | Open gate |
 | `IMPLEMENTATION_SEQUENCE.md` | Branches, checkpoints and acceptance gates | Active plan (Checkpoint 3A Shared Audit + Checkpoint 4 Profiles V1 + Checkpoint 5 Calendar + Checkpoint 6 Meeting Details backends **implemented**; D-010 **Accepted / owner-ratified**) |
-| `decisions/` | Focused, durable decisions that must not be rediscovered | Locked where marked; D-012 **Accepted / owner-ratified** (Vendor Directory backend implemented) |
+| `decisions/` | Focused, durable decisions that must not be rediscovered | Locked where marked; D-012 **Accepted / owner-ratified** (Vendor Directory backend implemented); D-013 **Accepted / owner-ratified** (Task Management design) |
 
 The non-normative [feature coordination index](../../features/README.md) tracks implementation status, dependencies and evidence without changing these requirements.
 
@@ -74,7 +74,7 @@ The internal system covers:
 - Internal repository: `a2mbyd/ASquare-System`
 - The combined repository contains the Next.js frontend under `frontend/` and the shared .NET 10 modular-monolith foundation under the root solution, `src/`, and `tests/` structure.
 - The shared foundation includes internal persistence, host health endpoints and automated validation.
-- The root `features/` directory contains coordination documentation only. Shared Audit, Profiles V1, Calendar, Meeting Details, and Vendor Directory backends are **implemented**. Vendor Directory is governed by [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) (**Accepted / owner-ratified**); migration `20260918202831_AddVendorDirectory` is generated (inventory **6 / 6 / 1 / 1 / 1**). Other business features remain unimplemented.
+- The root `features/` directory contains coordination documentation only. Shared Audit, Profiles V1, Calendar, Meeting Details, and Vendor Directory backends are **implemented**. Vendor Directory is governed by [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) (**Accepted / owner-ratified**); migration `20260918202831_AddVendorDirectory` is generated (inventory **6 / 6 / 1 / 1 / 1**). Task Management is governed by [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (**Accepted / owner-ratified**); backend **implemented** (migration `20260920005925_AddTaskManagement`; inventory **7 / 7 / 1 / 1 / 1**). Other business features remain unimplemented.
 - The public website backend has a separate implemented schema and migration history.
 - The internal foundation has one `InternalSystemDbContext` and one migration stream. Vendor Directory adds four owned tables under `internal` and route group `/api/v1/vendors`; central Persistence owns its query/command services and Shared Audit validator.
 - Public-site reconciliation must be approved before any overlapping public integration or migration is created.
@@ -85,7 +85,8 @@ The internal system covers:
 2. Apply migrations only against disposable PostgreSQL containers until shared-environment deployment is separately approved.
 3. Designate the migration maintainer.
 4. Complete `PUBLIC_SITE_RECONCILIATION.md` before public-integrated work.
-5. Approved migration order: `20260903050237_InitialInternalFoundation` → `20260908212048_AddSharedAuditFoundation` → `20260908212823_AddEmployeeProfiles` → `20260909194410_AddCalendarEntries` → `20260910165614_AddMeetingDetails` → `20260918202831_AddVendorDirectory` (inventory **6 / 6 / 1 / 1 / 1**).
+5. Approved migration order: `20260903050237_InitialInternalFoundation` → `20260908212048_AddSharedAuditFoundation` → `20260908212823_AddEmployeeProfiles` → `20260909194410_AddCalendarEntries` → `20260910165614_AddMeetingDetails` → `20260918202831_AddVendorDirectory` → `20260920005925_AddTaskManagement` (inventory **7 / 7 / 1 / 1 / 1**).
 6. Meeting Details backend is **implemented** under Accepted D-010; do not modify migrations 1–4 (or rewrite published Meeting Details migration history).
+7. Task Management physical/behavior packet is **Accepted / owner-ratified** under [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**. Do not modify migrations 1–6.
 
-The remaining gate is intentional: no later migration may be generated from the logical model alone, and no internal migration may overlap the public migration stream before reconciliation approval. Vendor Directory is dedicated-internal, **Accepted / owner-ratified** under D-012, and approved for the sixth migration slot.
+The remaining gate is intentional: no later migration may be generated from the logical model alone, and no internal migration may overlap the public migration stream before reconciliation approval. Vendor Directory is dedicated-internal, **Accepted / owner-ratified** under D-012, and approved for the sixth migration slot. Task Management is dedicated-internal and **Accepted / owner-ratified** under D-013; migration `20260920005925_AddTaskManagement` is generated.

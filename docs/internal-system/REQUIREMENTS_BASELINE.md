@@ -1,8 +1,8 @@
 ---
 title: A Square Internal System Requirements Baseline
-version: 1.3
+version: 1.4
 status: locked
-last_updated: 2026-09-08
+last_updated: 2026-09-20
 authority: product-owner-approved requirements baseline
 ---
 
@@ -21,13 +21,13 @@ This document consolidates the functional behavior and authorization decisions a
 
 - Authentication and the Cloudflare Access boundary are implemented by another team member; this document defines the backend identity handoff and authorization behavior that ASP.NET Core must enforce.
 
-- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit, Profiles V1, Calendar, Meeting Details, and Vendor Directory backends are implemented. Vendor Directory physical model and behavior are **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); migration `20260918202831_AddVendorDirectory` is generated; inventory **6 / 6 / 1 / 1 / 1**. Recurrence remains deferred. Other later feature physical models still require focused approval before implementation or migration.
+- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit, Profiles V1, Calendar, Meeting Details, and Vendor Directory backends are implemented. Vendor Directory physical model and behavior are **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); migration `20260918202831_AddVendorDirectory` is generated; inventory **7 / 7 / 1 / 1 / 1** after Task Management. Task Management physical model and behavior are **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Recurrence remains deferred. Other later feature physical models still require focused approval before implementation or migration.
 
 ## Current implementation context
 
 - The combined `a2mbyd/ASquare-System` repository contains the Next.js frontend under `frontend/` and the shared ASP.NET Core foundation under the root solution, `src/`, and `tests/` structure.
 
-- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory backends are **implemented**. Vendor Directory is governed by Accepted D-012; approved post-migration inventory is **6 / 6 / 1 / 1 / 1**. Other business features remain unimplemented unless explicitly updated.
+- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory backends are **implemented**. Vendor Directory is governed by Accepted D-012; approved post-migration inventory is **6 / 6 / 1 / 1 / 1**. Task Management is governed by Accepted D-013 (backend **implemented**; migration `20260920005925_AddTaskManagement`). Other business features remain unimplemented unless explicitly updated.
 
 - An exported snapshot of the public website backend has been inspected and includes `PublicWebsiteDbContext`, its EF Core migration history and the Departments, Services, Careers, Company Content, Portfolio and Submissions modules.
 
@@ -142,7 +142,7 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 | On-site meetings    | All active employees                               | CEO only                                      | CEO only                    |
 | Meeting Details     | Inherited from parent calendar entry               | Parent-specific manager                       | Parent-specific manager     |
 | Profiles            | All active employees: directory fields             | Self-service fields; CEO all (V1 bio/phone scope: D-008 Accepted / owner-ratified) | Employment fields: CEO only |
-| Tasks               | Assignee; Head by department; global Admin/CEO all | CEO/global Admin globally; Head in department | Assignee accepts/progresses |
+| Tasks               | Assignee (incl. historical); Head by snapshot or personal assignment; global Admin/CEO all | CEO/global Admin globally; Head when every assignment snapshot in scope | Assignee accepts/progresses; cancel creator/CEO; archive/restore per D-013 |
 | Vendors             | Events employees + committee + CEO                 | Events Head + CEO                             | Events Head + CEO           |
 | Files               | All active employees                               | All upload; uploader/CEO manage               | Not applicable              |
 | Employment Portal   | CEO only                                           | CEO only                                      | CEO only                    |
@@ -401,19 +401,19 @@ Sensitive Profiles mutations use Shared Audit (`shared_audit_events`) through a 
 
 # 9. Task Management
 
-*Approved Requirements Wave 4 - corrected visibility rule incorporated*
+*Approved Requirements Wave 4 - corrected visibility rule incorporated; physical/behavior packet **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md)*
 
 ## 9.1 Creation and assignment
 
-- CEO and the two global administrators may create tasks for any active employee.
+- CEO and the two global administrators may create tasks for any active employee, including an employee with no active department (nullable department snapshot per D-013).
 
-- A Head may create tasks only for employees in their department.
+- A Head may create tasks only for active employees currently in the Head's scoped department (employees without an active department cannot be Head-assigned).
 
 - A task must have at least one assigned active employee.
 
-- Tasks record title, description, priority, deadline, creator and assignee.
+- Tasks record required title, optional description, priority, deadline, IANA time-zone identifier, creator and assignees.
 
-- Assignment and reassignment are audited.
+- Assignment and reassignment are audited through privacy-safe Shared Audit snapshots (no title, description, or rejection-reason text).
 
 ## 9.2 Workflow
 
@@ -422,13 +422,15 @@ Sensitive Profiles mutations use Shared Audit (`shared_audit_events`) through a 
 
 - Only the assigned employee may accept or reject the assignment.
 
-- Rejection requires a reason and returns the task to its creator for reassignment or cancellation.
+- Rejection requires a reason and returns the assignment to its creator for reassignment or cancellation.
 
-- The assignee may move an accepted task to InProgress and Completed.
+- The assignee may move an accepted assignment to InProgress and Completed.
 
 - The assignee cannot change the deadline or reassign the task.
 
-- The original creator or CEO may cancel the task.
+- The original creator or CEO may cancel the task. Creator cancel authority is action-specific even when ordinary list/GET visibility would hide the task.
+
+- Archive is limited to Cancelled or fully Completed tasks; restore clears archive metadata without reopening. Exact transition, archive, withdraw-last, replace, and idempotency rules are governed by [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md).
 
 ## 9.3 Timeline result
 
@@ -439,23 +441,26 @@ Sensitive Profiles mutations use Shared Audit (`shared_audit_events`) through a 
 | Completed on or before deadline | CompletedOnTime                       |
 | Completed after deadline        | CompletedLate                         |
 
-Workflow status and timeline status are separate. Users cannot manually select the timeline result.
+Workflow status and timeline status are separate. Users cannot manually select the timeline result. Past deadlines are allowed. `deadlineAt` is an offset-aware RFC 3339 instant normalized to UTC; `timeZoneId` is required IANA display/context metadata and does not shift the instant.
 
 ## 9.4 Task visibility - authoritative correction
 
 | **Actor**            | **Tasks visible to the actor**                           |
 |----------------------|----------------------------------------------------------|
-| Active employee      | Only tasks assigned to that employee                     |
-| Department Head      | All tasks assigned to employees in the Head's department |
+| Active employee      | Tasks assigned to that employee (including historical assignment rows) |
+| Department Head      | Tasks with a **non-null** assignment department snapshot in the Head's active Head scope, **or** tasks personally assigned to the Head (including historical). Null snapshots grant no department-based Head visibility. |
 | Global administrator | All company tasks                                        |
 | CEO                  | All company tasks                                        |
 
-| **Correction:** The earlier proposal that every employee could view every company task is superseded. Regular employees see only their own assigned tasks. |
-|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Correction:** The earlier proposal that every employee could view every company task is superseded. Regular employees see only their own assigned tasks. Head visibility uses **non-null** stored assignment department snapshots plus personal assignment history per [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md). Administration Committee membership alone grants no Task authority. |
+|---|
 
 ## 9.5 Task-management authority
 
-Users with task-creation authority may edit or reassign tasks within their permitted scope under the system-wide default rule. Cancellation is narrower: only the original creator or CEO may cancel. Only the assignee may accept, reject or report progress.
+Users with task-creation authority may edit, reassign, archive and restore tasks within their permitted scope under the system-wide default rule as refined by D-013 (Head manage only when every assignment snapshot is inside the Head's active scope). Cancellation is narrower: only the original creator or CEO may cancel. Only the assignee may accept, reject or report progress.
+
+| **Accepted D-013:** Per-ID access without visibility or action-specific cancel authority is an indistinguishable **404** with no denial audit. A visible unauthorized mutation is **403** plus a privacy-safe denial audit. Stale concurrency is **409** with no audit. List filters never expand visibility. Exact physical tables, UUID concurrency, list pagination, and Shared Audit codes are governed by [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md). Backend is **implemented** (migration `20260920005925_AddTaskManagement`). |
+|---|
 
 # 10. Vendor Directory and Files Repository
 

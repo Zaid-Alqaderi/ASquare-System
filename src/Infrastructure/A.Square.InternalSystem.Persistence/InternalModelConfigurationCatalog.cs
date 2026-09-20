@@ -5,6 +5,7 @@ using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Persistence;
 using A.Square.InternalSystem.SharedAudit.Persistence;
+using A.Square.InternalSystem.TaskManagement.Infrastructure;
 using A.Square.InternalSystem.VendorDirectory.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,6 +21,7 @@ public static class InternalModelConfigurationCatalog
             new CalendarModelConfigurationContributor(),
             new MeetingDetailsModelConfigurationContributor(),
             new VendorDirectoryModelConfigurationContributor(),
+            new TaskManagementModelConfigurationContributor(),
         ];
 
     public static void Apply(

@@ -4,6 +4,7 @@ using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.SharedAudit.Domain;
+using A.Square.InternalSystem.TaskManagement.Application;
 using A.Square.InternalSystem.VendorDirectory.Application;
 
 namespace A.Square.InternalSystem.Persistence;
@@ -32,6 +33,10 @@ public sealed class SharedAuditEventWriter(InternalSystemDbContext database) : I
         else if (string.Equals(request.ModuleCode, VendorDirectoryAuditCodes.ModuleCode, StringComparison.Ordinal))
         {
             SharedAuditVendorDirectorySnapshotValidator.Validate(request);
+        }
+        else if (string.Equals(request.ModuleCode, TaskManagementAuditCodes.ModuleCode, StringComparison.Ordinal))
+        {
+            SharedAuditTaskManagementSnapshotValidator.Validate(request);
         }
         else
         {

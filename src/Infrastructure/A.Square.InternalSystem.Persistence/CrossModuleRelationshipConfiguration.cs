@@ -3,6 +3,7 @@ using A.Square.InternalSystem.MeetingDetails.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Profiles.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
+using A.Square.InternalSystem.TaskManagement.Domain;
 using A.Square.InternalSystem.VendorDirectory.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -105,5 +106,61 @@ internal static class CrossModuleRelationshipConfiguration
             .HasForeignKey(vendor => vendor.ArchivedByEmployeeId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_vendors_archived_by");
+
+        modelBuilder.Entity<TaskItem>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(task => task.CreatedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_tasks_created_by");
+
+        modelBuilder.Entity<TaskItem>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(task => task.CancelledByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_tasks_cancelled_by");
+
+        modelBuilder.Entity<TaskItem>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(task => task.ArchivedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_tasks_archived_by");
+
+        modelBuilder.Entity<TaskAssignment>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(assignment => assignment.AssigneeEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_task_assignments_assignee");
+
+        modelBuilder.Entity<TaskAssignment>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(assignment => assignment.AssignedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_task_assignments_assigned_by");
+
+        modelBuilder.Entity<TaskAssignment>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(assignment => assignment.WithdrawnByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_task_assignments_withdrawn_by");
+
+        modelBuilder.Entity<TaskAssignment>()
+            .HasOne<Department>()
+            .WithMany()
+            .HasForeignKey(assignment => assignment.AssigneeDepartmentIdSnapshot)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_task_assignments_department_snapshot");
+
+        modelBuilder.Entity<TaskAssignmentStatusHistory>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(history => history.ChangedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_task_assignment_status_history_changed_by");
     }
 }

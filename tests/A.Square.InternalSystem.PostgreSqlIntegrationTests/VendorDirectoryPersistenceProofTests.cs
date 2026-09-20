@@ -14,6 +14,7 @@ namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixture) : IAsyncLifetime
 {
     private const string VendorMigrationId = "20260918202831_AddVendorDirectory";
+    private const string TaskMigrationId = "20260920005925_AddTaskManagement";
     private const string FiveMigrationId = "20260910165614_AddMeetingDetails";
     private PostgreSqlTestDatabase _testDatabase = null!;
 
@@ -28,8 +29,8 @@ public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixtu
     {
         await using var database = _testDatabase.CreateDbContext();
         var migrations = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(6, migrations.Count());
-        Assert.Equal(VendorMigrationId, migrations.Last());
+        Assert.Equal(7, migrations.Count());
+        Assert.Equal(TaskMigrationId, migrations.Last());
 
         Assert.Equal(
             ["vendor_contacts", "vendor_links", "vendor_service_offerings", "vendors"],
@@ -228,7 +229,7 @@ public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixtu
         await upgradeDatabase.MigrateToAsync(null, TestContext.Current.CancellationToken);
         await using var after = upgradeDatabase.CreateDbContext();
         Assert.Equal(
-            6,
+            7,
             (await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Count());
         Assert.True(await after.Employees.AnyAsync(
             item => item.Id == employeeId,

@@ -13,6 +13,7 @@ using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Persistence;
 using A.Square.InternalSystem.SharedAudit.Persistence;
+using A.Square.InternalSystem.TaskManagement.Infrastructure;
 using A.Square.InternalSystem.VendorDirectory.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -135,7 +136,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Equal(6, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
+        Assert.Equal(7, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
 
         var migrationsDirectory = Path.Combine(
@@ -144,9 +145,9 @@ public sealed partial class FoundationArchitectureTests
             "Infrastructure",
             "A.Square.InternalSystem.Persistence",
             "Migrations");
-        Assert.Equal(6, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
+        Assert.Equal(7, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
         Assert.Single(Directory.GetFiles(migrationsDirectory, "*ModelSnapshot.cs"));
-        Assert.Equal(6, Directory.GetFiles(migrationsDirectory, "*.cs")
+        Assert.Equal(7, Directory.GetFiles(migrationsDirectory, "*.cs")
             .Count(path =>
                 !path.EndsWith("Designer.cs", StringComparison.OrdinalIgnoreCase) &&
                 !path.EndsWith("ModelSnapshot.cs", StringComparison.OrdinalIgnoreCase)));
@@ -188,7 +189,7 @@ public sealed partial class FoundationArchitectureTests
     public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
     {
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
-        Assert.Equal(6, approved.Length);
+        Assert.Equal(7, approved.Length);
         Assert.Collection(
             approved,
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
@@ -196,7 +197,8 @@ public sealed partial class FoundationArchitectureTests
             contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor),
-            contributor => Assert.IsType<VendorDirectoryModelConfigurationContributor>(contributor));
+            contributor => Assert.IsType<VendorDirectoryModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor));
         Assert.Equal(
             approved.Length,
             approved.Select(contributor => contributor.GetType().FullName).Distinct(StringComparer.Ordinal).Count());
@@ -209,11 +211,12 @@ public sealed partial class FoundationArchitectureTests
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<VendorDirectoryModelConfigurationContributor>(contributor));
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(24, productionModel.Model.GetEntityTypes().Count());
+        Assert.Equal(27, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(

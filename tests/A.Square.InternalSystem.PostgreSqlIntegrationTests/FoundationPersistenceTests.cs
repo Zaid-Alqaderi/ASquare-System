@@ -54,6 +54,9 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "organizational_groups",
                 "roles",
                 "shared_audit_events",
+                "task_assignment_status_history",
+                "task_assignments",
+                "tasks",
                 "vendor_contacts",
                 "vendor_links",
                 "vendor_service_offerings",
@@ -136,6 +139,15 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "ix_vendor_links_active_vendor_id",
             "ix_vendors_archived_at",
             "ix_vendors_status_category_display_name",
+            "pk_tasks",
+            "pk_task_assignments",
+            "pk_task_assignment_status_history",
+            "ux_task_assignments_unresolved_assignee",
+            "ux_task_assignment_status_history_operation",
+            "fk_task_assignments_department_snapshot",
+            "fk_task_assignments_replacement",
+            "ix_tasks_deadline_at",
+            "ix_tasks_created_by_archived_at",
         };
         Assert.All(required, name => Assert.Contains(name, names));
         Assert.DoesNotContain("ix_calendar_entries_archived_by_employee_id", names);
@@ -146,7 +158,8 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         Assert.DoesNotContain("ix_meeting_action_items_owner_employee_id", names);
         Assert.DoesNotContain("ix_vendors_created_by_employee_id", names);
         Assert.DoesNotContain("ix_vendors_archived_by_employee_id", names);
-        Assert.Equal(188, names.Count);
+        Assert.DoesNotContain("ix_tasks_title", names);
+        Assert.Equal(231, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -159,6 +172,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260909194410_AddCalendarEntries",
                 "20260910165614_AddMeetingDetails",
                 "20260918202831_AddVendorDirectory",
+                "20260920005925_AddTaskManagement",
             ],
             migrationHistory);
 

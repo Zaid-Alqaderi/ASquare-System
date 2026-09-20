@@ -1,8 +1,8 @@
 ---
 title: A Square Internal System RBAC and Resource Authorization Policy
-version: 1.3
+version: 1.4
 status: locked
-last_updated: 2026-09-08
+last_updated: 2026-09-20
 ---
 
 # 1. Purpose
@@ -98,7 +98,7 @@ Client-supplied role, department, committee or ownership claims are never suffic
 | On-site meetings | All active employees | CEO only | CEO only |
 | Meeting Details | Whoever can view the parent calendar entry | Parent-specific manager | Parent-specific manager |
 | Profiles | Active employee directory | Created with employee onboarding | Employee edits permitted own fields; CEO any profile; employment fields CEO-only |
-| Tasks | Assignee own tasks; Head departmental tasks; global administrator and CEO all tasks | CEO/global administrator globally; Head within own department | Assignee controls own assignment lifecycle; creators manage within scope; cancellation original creator or CEO |
+| Tasks | Assignee own tasks (including historical); Head by non-null assignment department snapshot or personal assignment; global administrator and CEO all tasks | CEO/global administrator globally; Head only when every assignment has a non-null snapshot inside Head scope | Assignee controls own assignment lifecycle; creators manage within scope; cancellation original creator or CEO; archive/restore per [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) |
 | Vendors | Events employees, active committee members and CEO | Events Head and CEO | Events Head and CEO |
 | Repository files | All active employees | All active employees upload | Original uploader and CEO manage logical file |
 | Employment Portal | CEO only | CEO only | CEO only |
@@ -206,11 +206,13 @@ Visibility is inherited exclusively from the parent calendar entry.
 
 - One task may have multiple independent assignment rows.
 - A regular employee sees tasks to which that employee is currently or historically assigned, including the complete assignee list for those visible tasks.
-- A Head sees tasks containing an assignment whose stored department snapshot matches the Head's department.
-- A Head may not modify a cross-department task merely because one assignee belongs to the Head's department.
-- Global administrators and CEO see all company tasks.
+- A Head sees tasks containing an assignment whose **non-null** stored department snapshot matches the Head's **active** Head scope, **or** tasks personally assigned to the Head (including historical assignments). A null snapshot grants no department-based Head visibility.
+- A Head may not modify a cross-department task merely because one assignee belongs to the Head's department; manage requires every assignment snapshot to be **non-null** and inside the Head's active scope. Any null snapshot blocks Head manage (CEO/global Administration may still manage).
+- Global administrators and CEO see all company tasks and may assign any active employee, including employees with no active department. Administration Committee membership alone grants no Task authority.
 - Only an assignee accepts, rejects, starts or completes that assignee's assignment.
-- Only the original creator or CEO cancels the whole task.
+- Only the original creator or CEO cancels the whole task. Creator cancel authority is action-specific even when ordinary list/GET visibility would hide the task.
+- Per-ID access without visibility or action-specific cancel authority is an indistinguishable **404** with no denial audit. A visible unauthorized mutation is **403** plus a privacy-safe denial audit.
+- Exact physical model, list filters, archive/restore, concurrency, and Shared Audit rules are governed by [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (**Accepted / owner-ratified** design).
 
 # 13. Private Chat exception
 
