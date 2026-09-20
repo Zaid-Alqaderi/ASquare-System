@@ -16,7 +16,6 @@ internal sealed class EfChatRealtimeMembership(IInternalSystemDbSession db) : IC
             .AnyAsync(member =>
                 member.ConversationId == conversationId
                 && member.EmployeeId == actor.EmployeeId
-                && member.LeftAt == null
-                && member.Conversation.ArchivedAt == null,
+                && member.LeftAt == null,
                 cancellationToken);
 }

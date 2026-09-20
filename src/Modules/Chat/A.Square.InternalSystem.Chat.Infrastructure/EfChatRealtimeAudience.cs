@@ -22,8 +22,7 @@ internal sealed class EfChatRealtimeAudience(IInternalSystemDbSession db) : ICha
             .AsNoTracking()
             .Where(member => member.ConversationId == conversationId
                 && member.LeftAt == null
-                && (messageSequence == null || member.VisibleFromSequence <= messageSequence)
-                && member.Conversation.ArchivedAt == null)
+                && (messageSequence == null || member.VisibleFromSequence <= messageSequence))
             .Select(member => member.EmployeeId)
             .ToListAsync(cancellationToken);
 

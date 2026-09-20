@@ -64,8 +64,7 @@ internal sealed class FileSystemChatAttachmentStorage(
             .AsNoTracking()
             .AnyAsync(member => member.ConversationId == conversationId
                 && member.EmployeeId == actor.EmployeeId
-                && member.LeftAt == null
-                && member.Conversation.ArchivedAt == null, cancellationToken);
+                && member.LeftAt == null, cancellationToken);
         if (!membership)
         {
             return Failure<ChatAttachmentReference>(ChatOperationStatus.NotFound, "ASQ-CHAT-NOT-FOUND");
@@ -171,8 +170,7 @@ internal sealed class FileSystemChatAttachmentStorage(
         var member = await db.Set<ChatConversationMemberEntity>().AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.ConversationId == conversationId
                 && candidate.EmployeeId == actor.EmployeeId
-                && candidate.LeftAt == null
-                && candidate.Conversation.ArchivedAt == null, cancellationToken);
+                && candidate.LeftAt == null, cancellationToken);
         if (member is null)
         {
             return Failure<ChatAttachmentDownload>(ChatOperationStatus.NotFound, "ASQ-CHAT-NOT-FOUND");

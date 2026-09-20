@@ -203,6 +203,19 @@ public sealed class ChatController(
             : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
     }
 
+    [HttpPost("conversations/{conversationId:guid}/leave")]
+    public async Task<IActionResult> Leave(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.LeaveAsync(actor, conversationId, cancellationToken);
+        return result.Succeeded
+            ? NoContent()
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
     [HttpPost("conversations/{conversationId:guid}/ownership")]
     public async Task<IActionResult> TransferOwnership(
         Guid conversationId,

@@ -609,6 +609,7 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
         public Task<ChatOperationResult<bool>> AddMemberAsync(ChatActor actor, Guid conversationId, AddChatMemberCommand command, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<bool>> ChangeMemberRoleAsync(ChatActor actor, Guid conversationId, ChatParticipant member, ChangeChatMemberRoleCommand command, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<bool>> RemoveMemberAsync(ChatActor actor, Guid conversationId, ChatParticipant member, CancellationToken cancellationToken) => UnavailableBool();
+        public Task<ChatOperationResult<bool>> LeaveAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<bool>> TransferOwnershipAsync(ChatActor actor, Guid conversationId, TransferChatOwnershipCommand command, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<ChatMessageDto>> EditAsync(ChatActor actor, Guid conversationId, Guid messageId, EditChatMessageCommand command, CancellationToken cancellationToken) => Unavailable<ChatMessageDto>();
         public Task<ChatOperationResult<bool>> DeleteAsync(ChatActor actor, Guid conversationId, Guid messageId, long expectedVersion, CancellationToken cancellationToken) => UnavailableBool();

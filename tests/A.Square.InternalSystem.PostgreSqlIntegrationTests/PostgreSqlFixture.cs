@@ -19,7 +19,9 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await _container.DisposeAsync();
 
-    public async Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(CancellationToken cancellationToken)
+    public async Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(
+        CancellationToken cancellationToken,
+        bool migrate = true)
     {
         var databaseName = $"a_square_test_{Guid.NewGuid():N}";
         var adminConnectionString = new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
@@ -41,8 +43,12 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         var testDatabase = new PostgreSqlTestDatabase(databaseName, adminConnectionString, testConnectionString);
         try
         {
-            await using var context = testDatabase.CreateDbContext();
-            await context.Database.MigrateAsync(cancellationToken);
+            if (migrate)
+            {
+                await using var context = testDatabase.CreateDbContext();
+                await context.Database.MigrateAsync(cancellationToken);
+            }
+
             return testDatabase;
         }
         catch

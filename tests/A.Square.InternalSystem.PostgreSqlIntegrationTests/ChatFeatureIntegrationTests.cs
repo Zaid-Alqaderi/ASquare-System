@@ -421,45 +421,231 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     }
 
     [Fact]
-    public async Task Stale_archive_returns_conversation_conflict()
+    public async Task Archive_is_per_member_idempotent_and_not_a_lock()
     {
-        Guid conversationId;
-        Employee alice;
-        await using (var setup = _testDatabase.CreateDbContext())
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+
+        var direct = await repository.CreateDirectAsync(
+            Actor(alice), new ChatParticipant(bob.Id), TestContext.Current.CancellationToken);
+        Assert.True(direct.Succeeded);
+        var conversationId = direct.Value!.Id;
+        var hello = await repository.SendAsync(
+            Actor(bob), conversationId, new SendChatMessageCommand(Guid.NewGuid(), "hello", []),
+            TestContext.Current.CancellationToken);
+        Assert.True(hello.Succeeded);
+
+        Assert.True((await repository.ArchiveAsync(Actor(alice), conversationId, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await repository.ArchiveAsync(Actor(alice), conversationId, TestContext.Current.CancellationToken)).Succeeded);
+
+        var aliceInbox = await repository.ListForMemberAsync(Actor(alice), false, TestContext.Current.CancellationToken);
+        Assert.Empty(aliceInbox.Value!);
+        var aliceAll = await repository.ListForMemberAsync(Actor(alice), true, TestContext.Current.CancellationToken);
+        Assert.True(Assert.Single(aliceAll.Value!).IsArchived);
+        var bobInbox = await repository.ListForMemberAsync(Actor(bob), false, TestContext.Current.CancellationToken);
+        Assert.False(Assert.Single(bobInbox.Value!).IsArchived);
+
+        // Archive is a personal view flag, not a lock: the archiving member can still read,
+        // mark read and replay events without unarchiving.
+        var messages = await repository.ListMessagesAsync(
+            Actor(alice), conversationId, null, 50, TestContext.Current.CancellationToken);
+        Assert.Equal("hello", Assert.Single(messages.Value!).Body);
+        Assert.True((await repository.MarkReadAsync(
+            Actor(alice), conversationId, new MarkChatReadCommand(hello.Value!.Sequence),
+            TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await repository.ListEventsAsync(
+            Actor(alice), conversationId, 0, 100, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.Empty((await repository.ListForMemberAsync(
+            Actor(alice), false, TestContext.Current.CancellationToken)).Value!);
+
+        var outsider = await repository.ArchiveAsync(Actor(ceo), conversationId, TestContext.Current.CancellationToken);
+        Assert.Equal(ChatOperationStatus.NotFound, outsider.Status);
+
+        Assert.True((await repository.UnarchiveAsync(Actor(alice), conversationId, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await repository.UnarchiveAsync(Actor(alice), conversationId, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.False(Assert.Single((await repository.ListForMemberAsync(
+            Actor(alice), false, TestContext.Current.CancellationToken)).Value!).IsArchived);
+    }
+
+    [Fact]
+    public async Task Sending_a_message_unarchives_the_conversation_for_every_active_member()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+
+        var group = await repository.CreateGroupAsync(
+            Actor(alice),
+            new CreateGroupConversationCommand("Wake up", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)]),
+            TestContext.Current.CancellationToken);
+        Assert.True(group.Succeeded);
+        var conversationId = group.Value!.Id;
+        foreach (var member in new[] { alice, bob, ceo })
         {
-            var seeded = await SeedEmployeesAsync(setup);
-            alice = seeded.Alice;
-            await using var setupServices = CreateChatServices(setup, TimeProvider.System);
-            using var setupScope = setupServices.CreateScope();
-            var direct = await setupScope.ServiceProvider.GetRequiredService<IChatRepository>()
-                .CreateDirectAsync(
-                    Actor(alice),
-                    new ChatParticipant(seeded.Bob.Id),
-                    TestContext.Current.CancellationToken);
-            Assert.True(direct.Succeeded);
-            conversationId = direct.Value!.Id;
+            Assert.True((await repository.ArchiveAsync(
+                Actor(member), conversationId, TestContext.Current.CancellationToken)).Succeeded);
+            Assert.Empty((await repository.ListForMemberAsync(
+                Actor(member), false, TestContext.Current.CancellationToken)).Value!);
         }
 
-        await using var firstDatabase = _testDatabase.CreateDbContext();
-        await using var staleDatabase = _testDatabase.CreateDbContext();
-        _ = await firstDatabase.Set<ChatConversationEntity>().Include(conversation => conversation.Members)
-            .SingleAsync(conversation => conversation.Id == conversationId, TestContext.Current.CancellationToken);
-        _ = await staleDatabase.Set<ChatConversationEntity>().Include(conversation => conversation.Members)
-            .SingleAsync(conversation => conversation.Id == conversationId, TestContext.Current.CancellationToken);
-        await using var firstServices = CreateChatServices(firstDatabase, TimeProvider.System);
-        await using var staleServices = CreateChatServices(staleDatabase, TimeProvider.System);
-        using var firstScope = firstServices.CreateScope();
-        using var staleScope = staleServices.CreateScope();
+        // The sender was archived too, so sending must unarchive the sender and everyone else.
+        Assert.True((await repository.SendAsync(
+            Actor(ceo), conversationId, new SendChatMessageCommand(Guid.NewGuid(), "wake up", []),
+            TestContext.Current.CancellationToken)).Succeeded);
 
-        var first = await firstScope.ServiceProvider.GetRequiredService<IChatRepository>()
-            .ArchiveAsync(Actor(alice), conversationId, TestContext.Current.CancellationToken);
-        var stale = await staleScope.ServiceProvider.GetRequiredService<IChatRepository>()
-            .ArchiveAsync(Actor(alice), conversationId, TestContext.Current.CancellationToken);
-
-        Assert.True(first.Succeeded);
-        Assert.Equal(ChatOperationStatus.Conflict, stale.Status);
-        Assert.Equal("ASQ-CHAT-STALE-CONVERSATION", stale.ErrorCode);
+        foreach (var member in new[] { alice, bob, ceo })
+        {
+            var inbox = await repository.ListForMemberAsync(
+                Actor(member), false, TestContext.Current.CancellationToken);
+            Assert.False(Assert.Single(inbox.Value!, conversation => conversation.Id == conversationId).IsArchived);
+        }
     }
+
+    [Fact]
+    public async Task Reopening_a_direct_conversation_reuses_it_and_unarchives_only_for_the_caller()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, _) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+
+        var direct = await repository.CreateDirectAsync(
+            Actor(alice), new ChatParticipant(bob.Id), TestContext.Current.CancellationToken);
+        Assert.True(direct.Succeeded);
+        var conversationId = direct.Value!.Id;
+        Assert.True((await repository.ArchiveAsync(Actor(alice), conversationId, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await repository.ArchiveAsync(Actor(bob), conversationId, TestContext.Current.CancellationToken)).Succeeded);
+
+        var reopened = await repository.CreateDirectAsync(
+            Actor(alice), new ChatParticipant(bob.Id), TestContext.Current.CancellationToken);
+
+        Assert.True(reopened.Succeeded);
+        Assert.Equal(conversationId, reopened.Value!.Id);
+        Assert.False(reopened.Value.IsArchived);
+        Assert.Equal(conversationId, Assert.Single((await repository.ListForMemberAsync(
+            Actor(alice), false, TestContext.Current.CancellationToken)).Value!).Id);
+        Assert.Empty((await repository.ListForMemberAsync(
+            Actor(bob), false, TestContext.Current.CancellationToken)).Value!);
+        var directRows = await database.Database.SqlQueryRaw<long>(
+                "SELECT count(*)::bigint AS \"Value\" FROM internal.chat_conversations WHERE conversation_type = 'Direct'")
+            .SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(1L, directRows);
+    }
+
+    [Fact]
+    public async Task Member_archive_migration_backfills_active_members_and_keeps_legacy_column()
+    {
+        await using var legacy = await fixture.CreateTestDatabaseAsync(
+            TestContext.Current.CancellationToken, migrate: false);
+        await using var database = legacy.CreateDbContext();
+        await MigrateToAsync(database, PreArchiveMigration);
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        var archivedAt = DateTimeOffset.Parse("2026-09-01T10:00:00Z");
+        var archivedDirect = Guid.NewGuid();
+        var openGroup = Guid.NewGuid();
+        var archivedGroup = Guid.NewGuid();
+        await InsertLegacyConversationAsync(database, archivedDirect, "Direct", null, alice.Id, alice.Id, bob.Id, archivedAt);
+        await InsertLegacyConversationAsync(database, openGroup, "Group", "Open", alice.Id, null, null, null);
+        await InsertLegacyConversationAsync(database, archivedGroup, "Group", "Archived", alice.Id, null, null, archivedAt);
+        await InsertLegacyMemberAsync(database, archivedDirect, alice.Id, "Member", leftAt: null);
+        await InsertLegacyMemberAsync(database, archivedDirect, bob.Id, "Member", leftAt: null);
+        await InsertLegacyMemberAsync(database, openGroup, alice.Id, "Owner", leftAt: null);
+        await InsertLegacyMemberAsync(database, openGroup, bob.Id, "Member", leftAt: null);
+        await InsertLegacyMemberAsync(database, archivedGroup, alice.Id, "Owner", leftAt: null);
+        await InsertLegacyMemberAsync(database, archivedGroup, bob.Id, "Member", leftAt: DateTimeOffset.UtcNow);
+        await InsertLegacyMemberAsync(database, archivedGroup, ceo.Id, "Member", leftAt: null);
+
+        await database.Database.MigrateAsync(TestContext.Current.CancellationToken);
+
+        var archivedMembers = await database.Database.SqlQueryRaw<string>(
+                "SELECT conversation_id::text || ':' || employee_id::text AS \"Value\" FROM internal.chat_conversation_members WHERE archived_at IS NOT NULL")
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(
+            new[]
+            {
+                $"{archivedDirect}:{alice.Id}",
+                $"{archivedDirect}:{bob.Id}",
+                $"{archivedGroup}:{alice.Id}",
+                $"{archivedGroup}:{ceo.Id}",
+            }.Order(),
+            archivedMembers.Order());
+        var legacyColumnKept = await database.Database.SqlQueryRaw<long>(
+                "SELECT count(*)::bigint AS \"Value\" FROM internal.chat_conversations WHERE archived_at IS NOT NULL")
+            .SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2L, legacyColumnKept);
+    }
+
+    [Fact]
+    public async Task Member_archive_migration_aborts_with_a_clear_message_on_duplicate_direct_pairs()
+    {
+        await using var legacy = await fixture.CreateTestDatabaseAsync(
+            TestContext.Current.CancellationToken, migrate: false);
+        await using var database = legacy.CreateDbContext();
+        await MigrateToAsync(database, PreArchiveMigration);
+        var (alice, bob, _) = await SeedEmployeesAsync(database);
+        // Legal under the old index: one archived and one active direct conversation for a pair.
+        await InsertLegacyConversationAsync(
+            database, Guid.NewGuid(), "Direct", null, alice.Id, alice.Id, bob.Id, DateTimeOffset.Parse("2026-09-01T10:00:00Z"));
+        await InsertLegacyConversationAsync(
+            database, Guid.NewGuid(), "Direct", null, alice.Id, alice.Id, bob.Id, null);
+
+        var failure = await Assert.ThrowsAnyAsync<Exception>(
+            () => database.Database.MigrateAsync(TestContext.Current.CancellationToken));
+
+        Assert.Contains("AddChatMemberArchive aborted", failure.ToString(), StringComparison.Ordinal);
+        var applied = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(applied, id => id.EndsWith("_AddChatMemberArchive", StringComparison.Ordinal));
+    }
+
+    private const string PreArchiveMigration = "20260919120000_ExpandNotificationOutboxAggregateTypes";
+
+    private static Task MigrateToAsync(InternalSystemDbContext database, string targetMigration) =>
+        Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions
+            .GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(database.Database)
+            .MigrateAsync(targetMigration, TestContext.Current.CancellationToken);
+
+    private static Task InsertLegacyConversationAsync(
+        InternalSystemDbContext database,
+        Guid id,
+        string type,
+        string? title,
+        Guid createdBy,
+        Guid? first,
+        Guid? second,
+        DateTimeOffset? archivedAt) =>
+        database.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO internal.chat_conversations
+                (id, conversation_type, title, created_by_employee_id, direct_first_employee_id,
+                 direct_second_employee_id, archived_at, created_at, row_version)
+            VALUES ({0}, {1}, {2}::varchar, {3},
+                    LEAST({4}::uuid, {5}::uuid), GREATEST({4}::uuid, {5}::uuid),
+                    {6}::timestamptz, now(), 0)
+            """,
+            [id, type, title!, createdBy, first!, second!, archivedAt!],
+            TestContext.Current.CancellationToken);
+
+    private static Task InsertLegacyMemberAsync(
+        InternalSystemDbContext database,
+        Guid conversationId,
+        Guid employeeId,
+        string role,
+        DateTimeOffset? leftAt) =>
+        database.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO internal.chat_conversation_members
+                (id, conversation_id, employee_id, display_name_snapshot, member_role,
+                 added_by_employee_id, joined_at, left_at, visible_from_sequence, last_read_sequence, created_at)
+            VALUES ({0}, {1}, {2}, 'legacy', {3}, {2}, now() - interval '1 day', {4}::timestamptz, 0, 0, now())
+            """,
+            [Guid.NewGuid(), conversationId, employeeId, role, leftAt!],
+            TestContext.Current.CancellationToken);
 
     [Fact]
     public void Chat_attachments_fail_fast_outside_development_without_a_scanner_adapter()
@@ -964,7 +1150,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     public async Task Remove_member_creates_pending_notification_for_removed_member()
     {
         await using var database = _testDatabase.CreateDbContext();
-        var (alice, bob, _) = await SeedEmployeesAsync(database);
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
         var writer = new RecordingNotificationOutboxWriter();
         await using var services = CreateChatServices(database, TimeProvider.System, notificationWriter: writer);
         using var scope = services.CreateScope();
@@ -972,7 +1158,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
 
         var group = await repository.CreateGroupAsync(
             Actor(alice),
-            new CreateGroupConversationCommand("Notify on remove", [new ChatParticipant(bob.Id)]),
+            new CreateGroupConversationCommand("Notify on remove", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)]),
             TestContext.Current.CancellationToken);
         Assert.True(group.Succeeded);
         writer.Calls.Clear();
@@ -994,7 +1180,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     public async Task Removed_member_receives_no_notification_for_subsequent_group_messages()
     {
         await using var database = _testDatabase.CreateDbContext();
-        var (alice, bob, _) = await SeedEmployeesAsync(database);
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
         var writer = new RecordingNotificationOutboxWriter();
         await using var services = CreateChatServices(database, TimeProvider.System, notificationWriter: writer);
         using var scope = services.CreateScope();
@@ -1002,7 +1188,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
 
         var group = await repository.CreateGroupAsync(
             Actor(alice),
-            new CreateGroupConversationCommand("Post-removal silence", [new ChatParticipant(bob.Id)]),
+            new CreateGroupConversationCommand("Post-removal silence", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)]),
             TestContext.Current.CancellationToken);
         Assert.True(group.Succeeded);
 
@@ -1022,6 +1208,218 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         Assert.True(sent.Succeeded);
 
         Assert.Empty(writer.Calls);
+    }
+
+    [Fact]
+    public async Task Group_creation_requires_at_least_one_other_member()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, _, _) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+
+        var solo = await repository.CreateGroupAsync(
+            Actor(alice),
+            new CreateGroupConversationCommand("Solo", []),
+            TestContext.Current.CancellationToken);
+
+        Assert.False(solo.Succeeded);
+        Assert.Equal(ChatOperationStatus.Validation, solo.Status);
+        Assert.Equal("ASQ-CHAT-GROUP-MINIMUM-MEMBERS", solo.ErrorCode);
+        var listed = await repository.ListForMemberAsync(Actor(alice), true, TestContext.Current.CancellationToken);
+        Assert.Empty(listed.Value!);
+    }
+
+    [Fact]
+    public async Task Removing_the_last_non_owner_from_a_group_is_rejected()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, _) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+
+        var group = await repository.CreateGroupAsync(
+            Actor(alice),
+            new CreateGroupConversationCommand("Pair", [new ChatParticipant(bob.Id)]),
+            TestContext.Current.CancellationToken);
+        Assert.True(group.Succeeded);
+
+        var removed = await repository.RemoveMemberAsync(
+            Actor(alice), group.Value!.Id, new ChatParticipant(bob.Id), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ChatOperationStatus.Conflict, removed.Status);
+        Assert.Equal("ASQ-CHAT-GROUP-MINIMUM-MEMBERS", removed.ErrorCode);
+        var bobView = await repository.ListForMemberAsync(Actor(bob), false, TestContext.Current.CancellationToken);
+        Assert.Single(bobView.Value!, conversation => conversation.Id == group.Value.Id);
+    }
+
+    [Fact]
+    public async Task Member_can_leave_a_group_and_loses_access_immediately()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        var publisher = new RecordingChatEventPublisher();
+        await using var services = CreateChatServices(database, TimeProvider.System, eventPublisher: publisher);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+
+        var group = await repository.CreateGroupAsync(
+            Actor(alice),
+            new CreateGroupConversationCommand("Leavers", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)]),
+            TestContext.Current.CancellationToken);
+        Assert.True(group.Succeeded);
+        var conversationId = group.Value!.Id;
+
+        var left = await repository.LeaveAsync(Actor(bob), conversationId, TestContext.Current.CancellationToken);
+        Assert.True(left.Succeeded);
+
+        Assert.Equal(
+            bob.Id,
+            Assert.Single(
+                publisher.Events,
+                chatEvent => chatEvent.EventType == "conversation.membershipChanged"
+                    && chatEvent.AlsoIncludeEmployeeId == bob.Id)
+                .AlsoIncludeEmployeeId);
+        var bobView = await repository.ListForMemberAsync(Actor(bob), true, TestContext.Current.CancellationToken);
+        Assert.Empty(bobView.Value!);
+        var bobSend = await repository.SendAsync(
+            Actor(bob), conversationId, new SendChatMessageCommand(Guid.NewGuid(), "still here?", []), TestContext.Current.CancellationToken);
+        Assert.Equal(ChatOperationStatus.NotFound, bobSend.Status);
+        var leaveAgain = await repository.LeaveAsync(Actor(bob), conversationId, TestContext.Current.CancellationToken);
+        Assert.Equal(ChatOperationStatus.NotFound, leaveAgain.Status);
+
+        var aliceView = await repository.ListForMemberAsync(Actor(alice), false, TestContext.Current.CancellationToken);
+        var remaining = Assert.Single(aliceView.Value!, conversation => conversation.Id == conversationId);
+        Assert.DoesNotContain(remaining.Participants, participant => participant.EmployeeId == bob.Id);
+        Assert.Equal(2, remaining.Participants.Count);
+    }
+
+    [Fact]
+    public async Task Leave_is_rejected_for_owner_direct_conversation_and_minimum_size_group()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, _) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+
+        var pair = await repository.CreateGroupAsync(
+            Actor(alice),
+            new CreateGroupConversationCommand("Pair", [new ChatParticipant(bob.Id)]),
+            TestContext.Current.CancellationToken);
+        Assert.True(pair.Succeeded);
+        var direct = await repository.CreateDirectAsync(
+            Actor(alice), new ChatParticipant(bob.Id), TestContext.Current.CancellationToken);
+        Assert.True(direct.Succeeded);
+
+        var ownerLeave = await repository.LeaveAsync(Actor(alice), pair.Value!.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(ChatOperationStatus.Conflict, ownerLeave.Status);
+        Assert.Equal("ASQ-CHAT-OWNER-TRANSFER-REQUIRED", ownerLeave.ErrorCode);
+
+        var minimumLeave = await repository.LeaveAsync(Actor(bob), pair.Value.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(ChatOperationStatus.Conflict, minimumLeave.Status);
+        Assert.Equal("ASQ-CHAT-GROUP-MINIMUM-MEMBERS", minimumLeave.ErrorCode);
+
+        var directLeave = await repository.LeaveAsync(Actor(bob), direct.Value!.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(ChatOperationStatus.Conflict, directLeave.Status);
+        Assert.Equal("ASQ-CHAT-DIRECT-IMMUTABLE", directLeave.ErrorCode);
+
+        var unknown = await repository.LeaveAsync(Actor(bob), Guid.NewGuid(), TestContext.Current.CancellationToken);
+        Assert.Equal(ChatOperationStatus.NotFound, unknown.Status);
+    }
+
+    [Fact]
+    public async Task Member_who_left_can_be_readded_and_only_sees_messages_from_rejoin()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+
+        var group = await repository.CreateGroupAsync(
+            Actor(alice),
+            new CreateGroupConversationCommand("Rejoin", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)]),
+            TestContext.Current.CancellationToken);
+        Assert.True(group.Succeeded);
+        var conversationId = group.Value!.Id;
+
+        Assert.True((await repository.SendAsync(
+            Actor(alice), conversationId, new SendChatMessageCommand(Guid.NewGuid(), "before leave", []),
+            TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await repository.LeaveAsync(
+            Actor(bob), conversationId, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await repository.SendAsync(
+            Actor(alice), conversationId, new SendChatMessageCommand(Guid.NewGuid(), "while away", []),
+            TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await repository.AddMemberAsync(
+            Actor(alice), conversationId, new AddChatMemberCommand(new ChatParticipant(bob.Id)),
+            TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await repository.SendAsync(
+            Actor(alice), conversationId, new SendChatMessageCommand(Guid.NewGuid(), "after rejoin", []),
+            TestContext.Current.CancellationToken)).Succeeded);
+
+        var visible = await repository.ListMessagesAsync(
+            Actor(bob), conversationId, null, 50, TestContext.Current.CancellationToken);
+        Assert.True(visible.Succeeded);
+        Assert.Equal("after rejoin", Assert.Single(visible.Value!).Body);
+
+        var rows = await database.Database.SqlQueryRaw<long>(
+                "SELECT count(*)::bigint AS \"Value\" FROM internal.chat_conversation_members WHERE conversation_id = {0} AND employee_id = {1}",
+                conversationId,
+                bob.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var activeRows = await database.Database.SqlQueryRaw<long>(
+                "SELECT count(*)::bigint AS \"Value\" FROM internal.chat_conversation_members WHERE conversation_id = {0} AND employee_id = {1} AND left_at IS NULL",
+                conversationId,
+                bob.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2L, rows);
+        Assert.Equal(1L, activeRows);
+    }
+
+    [Fact]
+    public async Task Concurrent_leaves_cannot_shrink_a_group_below_the_minimum()
+    {
+        Guid conversationId;
+        Employee alice;
+        Employee bob;
+        Employee ceo;
+        await using (var setup = _testDatabase.CreateDbContext())
+        {
+            (alice, bob, ceo) = await SeedEmployeesAsync(setup);
+            await using var setupServices = CreateChatServices(setup, TimeProvider.System);
+            using var setupScope = setupServices.CreateScope();
+            var setupRepository = setupScope.ServiceProvider.GetRequiredService<IChatRepository>();
+            var group = await setupRepository.CreateGroupAsync(
+                Actor(alice),
+                new CreateGroupConversationCommand("Concurrent leave", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)]),
+                TestContext.Current.CancellationToken);
+            Assert.True(group.Succeeded);
+            conversationId = group.Value!.Id;
+        }
+
+        await using var firstDatabase = _testDatabase.CreateDbContext();
+        await using var secondDatabase = _testDatabase.CreateDbContext();
+        await using var firstServices = CreateChatServices(firstDatabase, TimeProvider.System);
+        await using var secondServices = CreateChatServices(secondDatabase, TimeProvider.System);
+        using var firstScope = firstServices.CreateScope();
+        using var secondScope = secondServices.CreateScope();
+        var results = await Task.WhenAll(
+            firstScope.ServiceProvider.GetRequiredService<IChatRepository>().LeaveAsync(
+                Actor(bob), conversationId, TestContext.Current.CancellationToken),
+            secondScope.ServiceProvider.GetRequiredService<IChatRepository>().LeaveAsync(
+                Actor(ceo), conversationId, TestContext.Current.CancellationToken));
+
+        Assert.Single(results, result => result.Succeeded);
+        Assert.Single(results, result => result.Status == ChatOperationStatus.Conflict);
+        await using var verification = _testDatabase.CreateDbContext();
+        var active = await verification.Set<ChatConversationMemberEntity>().CountAsync(
+            member => member.ConversationId == conversationId && member.LeftAt == null,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(2, active);
     }
 
     private static ServiceProvider CreateChatServices(

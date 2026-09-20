@@ -21,6 +21,7 @@ internal sealed class EfChatRepository(
     private const string UniqueViolation = "23505";
     private const string SerializationFailure = "40001";
     private const string DeadlockDetected = "40P01";
+    private const string GroupMinimumMembers = "ASQ-CHAT-GROUP-MINIMUM-MEMBERS";
 
     public async Task<ChatOperationResult<ChatConversationDto>> FindDirectAsync(
         ChatParticipant first,
@@ -60,7 +61,7 @@ internal sealed class EfChatRepository(
             .AsNoTracking()
             .Where(member => member.EmployeeId == actor.EmployeeId
                 && member.LeftAt == null
-                && (includeArchived || member.Conversation.ArchivedAt == null))
+                && (includeArchived || member.ArchivedAt == null))
             .OrderByDescending(member => member.Conversation.CreatedAt)
             .ThenBy(member => member.Conversation.Id)
             .ToListAsync(cancellationToken);
@@ -124,9 +125,26 @@ internal sealed class EfChatRepository(
         return ChatOperationResult<IReadOnlyList<ChatConversationDto>>.Success(result);
     }
 
-    public async Task<ChatOperationResult<bool>> ArchiveAsync(
+    public Task<ChatOperationResult<bool>> ArchiveAsync(
         ChatActor actor,
         Guid conversationId,
+        CancellationToken cancellationToken) =>
+        SetMemberArchivedAsync(actor, conversationId, archived: true, cancellationToken);
+
+    public Task<ChatOperationResult<bool>> UnarchiveAsync(
+        ChatActor actor,
+        Guid conversationId,
+        CancellationToken cancellationToken) =>
+        SetMemberArchivedAsync(actor, conversationId, archived: false, cancellationToken);
+
+    /// <summary>
+    /// Archive is a personal view flag on the actor's own membership row (D4). It never locks the
+    /// conversation, never touches other members and is idempotent.
+    /// </summary>
+    private async Task<ChatOperationResult<bool>> SetMemberArchivedAsync(
+        ChatActor actor,
+        Guid conversationId,
+        bool archived,
         CancellationToken cancellationToken)
     {
         if (!ValidActor(actor) || conversationId == Guid.Empty)
@@ -134,77 +152,25 @@ internal sealed class EfChatRepository(
             return Validation<bool>("ASQ-CHAT-INVALID-ARCHIVE");
         }
 
-        var conversation = await db.Set<ChatConversationEntity>()
-            .Include(entity => entity.Members)
-            .SingleOrDefaultAsync(entity => entity.Id == conversationId, cancellationToken);
-        var membership = conversation?.Members.SingleOrDefault(member =>
-            member.EmployeeId == actor.EmployeeId && member.LeftAt == null);
-        if (conversation is null || membership is null)
+        var membership = await ActiveMembershipAsync(actor, conversationId, cancellationToken);
+        if (membership is null)
         {
             return NotFound<bool>();
         }
 
-        if (conversation.ArchivedAt is null)
+        if ((membership.ArchivedAt is not null) == archived)
         {
-            conversation.ArchivedAt = timeProvider.GetUtcNow();
-            conversation.RowVersion++;
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                return Conflict<bool>("ASQ-CHAT-STALE-CONVERSATION");
-            }
-            catch (Exception exception) when (IsRetryableTransactionFailure(exception))
-            {
-                return Conflict<bool>("ASQ-CHAT-RETRY");
-            }
+            return ChatOperationResult<bool>.Success(true);
         }
 
-        return ChatOperationResult<bool>.Success(true);
-    }
-
-    public async Task<ChatOperationResult<bool>> UnarchiveAsync(
-        ChatActor actor,
-        Guid conversationId,
-        CancellationToken cancellationToken)
-    {
-        if (!ValidActor(actor) || conversationId == Guid.Empty)
+        membership.ArchivedAt = archived ? timeProvider.GetUtcNow() : null;
+        try
         {
-            return Validation<bool>("ASQ-CHAT-INVALID-ARCHIVE");
+            await db.SaveChangesAsync(cancellationToken);
         }
-
-        var conversation = await db.Set<ChatConversationEntity>()
-            .Include(entity => entity.Members)
-            .SingleOrDefaultAsync(entity => entity.Id == conversationId, cancellationToken);
-        var membership = conversation?.Members.SingleOrDefault(member =>
-            member.EmployeeId == actor.EmployeeId && member.LeftAt == null);
-        if (conversation is null || membership is null)
+        catch (Exception exception) when (IsRetryableTransactionFailure(exception))
         {
-            return NotFound<bool>();
-        }
-
-        if (conversation.ArchivedAt is not null)
-        {
-            conversation.ArchivedAt = null;
-            conversation.RowVersion++;
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                return Conflict<bool>("ASQ-CHAT-STALE-CONVERSATION");
-            }
-            catch (DbUpdateException exception) when (IsUniqueViolation(exception))
-            {
-                return Conflict<bool>("ASQ-CHAT-DIRECT-ALREADY-ACTIVE");
-            }
-            catch (Exception exception) when (IsRetryableTransactionFailure(exception))
-            {
-                return Conflict<bool>("ASQ-CHAT-RETRY");
-            }
+            return Conflict<bool>("ASQ-CHAT-RETRY");
         }
 
         return ChatOperationResult<bool>.Success(true);
@@ -238,6 +204,15 @@ internal sealed class EfChatRepository(
                 .SingleOrDefaultAsync(cancellationToken);
             if (existing is not null)
             {
+                // D4/D5: reopening reuses the conversation and unarchives it for the caller only.
+                var callerMembership = existing.Members.SingleOrDefault(member =>
+                    member.EmployeeId == actor.EmployeeId && member.LeftAt == null);
+                if (callerMembership?.ArchivedAt is not null)
+                {
+                    callerMembership.ArchivedAt = null;
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+
                 await transaction.CommitAsync(cancellationToken);
                 return ChatOperationResult<ChatConversationDto>.Success(
                     await ToConversationDtoAsync(existing, actor.EmployeeId, cancellationToken));
@@ -328,6 +303,11 @@ internal sealed class EfChatRepository(
             var actorParticipant = new ChatParticipant(actor.EmployeeId);
             var participants = ChatConversationRules.DistinctMembers(
                 (command.InitialMembers ?? []).Append(actorParticipant));
+            if (participants.Count < ChatConversationRules.MinimumActiveGroupMembers)
+            {
+                return Validation<ChatConversationDto>(GroupMinimumMembers);
+            }
+
             var snapshots = new Dictionary<Guid, string>
             {
                 [actor.EmployeeId] = actor.DisplayName,
@@ -445,7 +425,7 @@ internal sealed class EfChatRepository(
                 cancellationToken);
             var conversation = await db.Set<ChatConversationEntity>()
                 .Include(entity => entity.Members)
-                .SingleOrDefaultAsync(entity => entity.Id == conversationId && entity.ArchivedAt == null, cancellationToken);
+                .SingleOrDefaultAsync(entity => entity.Id == conversationId, cancellationToken);
             var membership = conversation?.Members.SingleOrDefault(member =>
                 member.EmployeeId == actor.EmployeeId && member.LeftAt == null);
             if (conversation is null || membership is null)
@@ -506,6 +486,14 @@ internal sealed class EfChatRepository(
             db.Add(message);
             db.Add(MessageEvent(conversationId, message.Id, "message.created", message.Sequence, actor.EmployeeId, now));
             conversation.RowVersion++;
+
+            // D5: a new message unarchives the conversation for every active member (sender
+            // included), in the same transaction as the message insert.
+            foreach (var archivedMember in conversation.Members.Where(member =>
+                         member.LeftAt == null && member.ArchivedAt is not null))
+            {
+                archivedMember.ArchivedAt = null;
+            }
 
             // Notify the other participant of a direct message (best-effort: skip if email
             // is missing; notification row committed atomically with the message).
@@ -692,7 +680,7 @@ internal sealed class EfChatRepository(
 
         var conversation = await db.Set<ChatConversationEntity>()
             .Include(entity => entity.Members)
-            .SingleOrDefaultAsync(entity => entity.Id == conversationId && entity.ArchivedAt == null, cancellationToken);
+            .SingleOrDefaultAsync(entity => entity.Id == conversationId, cancellationToken);
         var actorMember = conversation?.Members.SingleOrDefault(member =>
             member.EmployeeId == actor.EmployeeId && member.LeftAt == null);
         if (conversation is null || actorMember is null)
@@ -792,7 +780,7 @@ internal sealed class EfChatRepository(
 
         var conversation = await db.Set<ChatConversationEntity>()
             .Include(entity => entity.Members)
-            .SingleOrDefaultAsync(entity => entity.Id == conversationId && entity.ArchivedAt == null, cancellationToken);
+            .SingleOrDefaultAsync(entity => entity.Id == conversationId, cancellationToken);
         var actorMember = conversation?.Members.SingleOrDefault(current =>
             current.EmployeeId == actor.EmployeeId && current.LeftAt == null);
         var target = conversation?.Members.SingleOrDefault(current =>
@@ -854,7 +842,7 @@ internal sealed class EfChatRepository(
 
         var conversation = await db.Set<ChatConversationEntity>()
             .Include(entity => entity.Members)
-            .SingleOrDefaultAsync(entity => entity.Id == conversationId && entity.ArchivedAt == null, cancellationToken);
+            .SingleOrDefaultAsync(entity => entity.Id == conversationId, cancellationToken);
         var actorMember = conversation?.Members.SingleOrDefault(current =>
             current.EmployeeId == actor.EmployeeId && current.LeftAt == null);
         var target = conversation?.Members.SingleOrDefault(current =>
@@ -873,6 +861,11 @@ internal sealed class EfChatRepository(
         if (target.MembershipRole == ChatMembershipRole.Owner)
         {
             return Conflict<bool>("ASQ-CHAT-OWNER-TRANSFER-REQUIRED");
+        }
+
+        if (WouldDropBelowMinimum(conversation))
+        {
+            return Conflict<bool>(GroupMinimumMembers);
         }
 
         var now = timeProvider.GetUtcNow();
@@ -919,6 +912,64 @@ internal sealed class EfChatRepository(
         return ChatOperationResult<bool>.Success(true);
     }
 
+    public async Task<ChatOperationResult<bool>> LeaveAsync(
+        ChatActor actor,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-LEAVE");
+        }
+
+        var conversation = await db.Set<ChatConversationEntity>()
+            .Include(entity => entity.Members)
+            .SingleOrDefaultAsync(entity => entity.Id == conversationId, cancellationToken);
+        var membership = conversation?.Members.SingleOrDefault(current =>
+            current.EmployeeId == actor.EmployeeId && current.LeftAt == null);
+        if (conversation is null || membership is null)
+        {
+            return NotFound<bool>();
+        }
+
+        if (conversation.ConversationType != ChatConversationType.Group)
+        {
+            return Conflict<bool>("ASQ-CHAT-DIRECT-IMMUTABLE");
+        }
+
+        if (membership.MembershipRole == ChatMembershipRole.Owner)
+        {
+            return Conflict<bool>("ASQ-CHAT-OWNER-TRANSFER-REQUIRED");
+        }
+
+        if (WouldDropBelowMinimum(conversation))
+        {
+            return Conflict<bool>(GroupMinimumMembers);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        membership.LeftAt = now;
+        conversation.RowVersion++;
+        db.Add(MembershipEvent(conversationId, actor.EmployeeId, now));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict<bool>("ASQ-CHAT-STALE-CONVERSATION");
+        }
+        catch (Exception exception) when (IsRetryableTransactionFailure(exception))
+        {
+            return Conflict<bool>("ASQ-CHAT-RETRY");
+        }
+
+        // The leaver is no longer in the audience, so name them explicitly to receive the
+        // membership change once, matching the removed-member behavior.
+        await PublishMembershipChangedAsync(conversationId, actor.EmployeeId, now, actor.EmployeeId);
+        return ChatOperationResult<bool>.Success(true);
+    }
+
     public async Task<ChatOperationResult<bool>> TransferOwnershipAsync(
         ChatActor actor,
         Guid conversationId,
@@ -932,7 +983,7 @@ internal sealed class EfChatRepository(
 
         var conversation = await db.Set<ChatConversationEntity>()
             .Include(entity => entity.Members)
-            .SingleOrDefaultAsync(entity => entity.Id == conversationId && entity.ArchivedAt == null, cancellationToken);
+            .SingleOrDefaultAsync(entity => entity.Id == conversationId, cancellationToken);
         var currentOwner = conversation?.Members.SingleOrDefault(member =>
             member.EmployeeId == actor.EmployeeId
             && member.LeftAt == null
@@ -1161,7 +1212,6 @@ internal sealed class EfChatRepository(
             var updated = await db.Set<ChatConversationMemberEntity>()
                 .Where(candidate => candidate.Id == member.Id
                     && candidate.LeftAt == null
-                    && candidate.Conversation.ArchivedAt == null
                     && candidate.LastReadSequence < command.Sequence)
                 .ExecuteUpdateAsync(
                     setters => setters.SetProperty(
@@ -1198,8 +1248,7 @@ internal sealed class EfChatRepository(
 
     private IQueryable<ChatConversationEntity> DirectQuery(ChatParticipant first, ChatParticipant second) =>
         db.Set<ChatConversationEntity>().Where(entity =>
-            entity.ArchivedAt == null
-            && entity.ConversationType == ChatConversationType.Direct
+            entity.ConversationType == ChatConversationType.Direct
             && entity.DirectFirstEmployeeId == first.EmployeeId
             && entity.DirectSecondEmployeeId == second.EmployeeId);
 
@@ -1211,8 +1260,7 @@ internal sealed class EfChatRepository(
             .SingleOrDefaultAsync(member =>
                 member.ConversationId == conversationId
                 && member.EmployeeId == actor.EmployeeId
-                && member.LeftAt == null
-                && member.Conversation.ArchivedAt == null,
+                && member.LeftAt == null,
                 cancellationToken);
 
     private async Task<IReadOnlyList<ChatConversationMemberEntity>> ActiveParticipantsAsync(
@@ -1284,7 +1332,7 @@ internal sealed class EfChatRepository(
                     member.DisplayNameSnapshot,
                     member.MembershipRole))
                 .ToArray(),
-            entity.ArchivedAt is not null);
+            membership?.ArchivedAt is not null);
 
     private static ChatConversationMemberEntity Member(
         Guid conversationId,
@@ -1422,6 +1470,11 @@ internal sealed class EfChatRepository(
 
         return false;
     }
+
+    /// <summary>True when removing one more active member would leave the group under its minimum.</summary>
+    private static bool WouldDropBelowMinimum(ChatConversationEntity conversation) =>
+        conversation.Members.Count(member => member.LeftAt == null) - 1
+            < ChatConversationRules.MinimumActiveGroupMembers;
 
     private static ChatOperationResult<T> Validation<T>(string code) =>
         ChatOperationResult<T>.Failure(ChatOperationStatus.Validation, code);

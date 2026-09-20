@@ -401,6 +401,8 @@ public interface IChatRepository
 
     Task<ChatOperationResult<bool>> RemoveMemberAsync(ChatActor actor, Guid conversationId, ChatParticipant member, CancellationToken cancellationToken);
 
+    Task<ChatOperationResult<bool>> LeaveAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken);
+
     Task<ChatOperationResult<bool>> TransferOwnershipAsync(ChatActor actor, Guid conversationId, TransferChatOwnershipCommand command, CancellationToken cancellationToken);
 
     Task<ChatOperationResult<ChatMessageDto>> EditAsync(ChatActor actor, Guid conversationId, Guid messageId, EditChatMessageCommand command, CancellationToken cancellationToken);
@@ -476,6 +478,11 @@ public sealed class UnavailableChatRepository : IChatRepository
             "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
 
     public Task<ChatOperationResult<bool>> RemoveMemberAsync(ChatActor actor, Guid conversationId, ChatParticipant member, CancellationToken cancellationToken) =>
+        Task.FromResult(ChatOperationResult<bool>.Failure(
+            ChatOperationStatus.DependencyUnavailable,
+            "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
+
+    public Task<ChatOperationResult<bool>> LeaveAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) =>
         Task.FromResult(ChatOperationResult<bool>.Failure(
             ChatOperationStatus.DependencyUnavailable,
             "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));

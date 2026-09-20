@@ -81,6 +81,9 @@ public static class ChatConversationRules
 {
     public const int MaxTitleLength = 160;
 
+    /// <summary>A group must always have its creator plus at least one other active member.</summary>
+    public const int MinimumActiveGroupMembers = 2;
+
     public static string NormalizeGroupTitle(string title)
     {
         ArgumentNullException.ThrowIfNull(title);
