@@ -10,12 +10,11 @@ import {
 } from "react-icons/fa6";
 import { LuTrendingUpDown } from "react-icons/lu";
 import {
+  MdApi,
   MdComputer,
-  MdGroups,
+  MdLanguage,
   MdMiscellaneousServices,
   MdTask,
-  MdWeb,
-  MdWebAsset,
 } from "react-icons/md";
 import { RiDashboardHorizontalFill } from "react-icons/ri";
 import { SiGooglemeet } from "react-icons/si";
@@ -25,12 +24,11 @@ export const SIDEBAR_NAV = [
   ["WORK", ["tasks", "projects", "meetings"]],
   ["PEOPLE", ["employees"]],
   ["DEPARTMENTS", ["marketing", "it", "events"]],
-  ["MANAGEMENT", ["careers", "services", "vendors", "monitoring"]],
+  ["MANAGEMENT", ["careers", "services", "vendors"]],
   ["FILES", ["files"]],
-  ["WEBSITE", ["content", "website-management"]],
+  ["SERVICES", ["websites", "api-ecosystem"]],
 ] as const;
 
-export type SidebarSection = (typeof SIDEBAR_NAV)[number][0];
 export type SidebarPage = (typeof SIDEBAR_NAV)[number][1][number];
 
 export const PAGE_HREFS: Record<SidebarPage, string> = {
@@ -46,20 +44,9 @@ export const PAGE_HREFS: Record<SidebarPage, string> = {
   careers: "/management/careers",
   services: "/management/services",
   vendors: "/management/vendors",
-  monitoring: "/management/monitoring",
   files: "/files/repository",
-  content: "/website/content",
-  "website-management": "/website/website-management",
-};
-
-export const SECTION_HREFS: Record<Lowercase<SidebarSection>, string> = {
-  overview: "/overview/dashboard",
-  work: "/work/tasks",
-  people: "/people/employees",
-  departments: "/departments/marketing",
-  management: "/management/careers",
-  files: "/files/repository",
-  website: "/website/content",
+  websites: "/services/websites",
+  "api-ecosystem": "/services/api-ecosystem",
 };
 
 export const pageLabels: Record<SidebarPage, string> = {
@@ -75,10 +62,9 @@ export const pageLabels: Record<SidebarPage, string> = {
   careers: "Careers",
   services: "Services",
   vendors: "Vendors",
-  monitoring: "Team Monitoring",
   files: "Files Repository",
-  content: "Website Content",
-  "website-management": "Website Management",
+  websites: "Websites",
+  "api-ecosystem": "API Ecosystem",
 };
 
 export const PAGE_ICONS: Record<SidebarPage, IconType> = {
@@ -94,16 +80,12 @@ export const PAGE_ICONS: Record<SidebarPage, IconType> = {
   careers: FaBriefcase,
   services: MdMiscellaneousServices,
   vendors: FaHandshakeSimple,
-  monitoring: MdGroups,
   files: FaFolderOpen,
-  content: MdWebAsset,
-  "website-management": MdWeb,
+  websites: MdLanguage,
+  "api-ecosystem": MdApi,
 };
 
-export const SIDEBAR_ADMIN_PAGES = [
-  "monitoring",
-  "website-management",
-] as const;
+export const SIDEBAR_ADMIN_PAGES: readonly SidebarPage[] = [];
 
 export function isSidebarAdminPage(page: SidebarPage) {
   return (SIDEBAR_ADMIN_PAGES as readonly SidebarPage[]).includes(page);

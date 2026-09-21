@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Fragment,
   useDeferredValue,
   useEffect,
   useId,
@@ -11,24 +12,25 @@ import {
   useState,
 } from "react";
 import { MdClose, MdSearch, MdSearchOff } from "react-icons/md";
-import {
-  SEARCH_CATALOG,
-  SEARCH_META,
-  SEARCH_SHORTCUT_HINT,
-} from "@/shared/config";
+import { SEARCH_META, SEARCH_SHORTCUT_HINT } from "@/shared/config";
 import { isSearchShortcut } from "@/shared/helpers/keyboard.helpers";
 import { usePlatform } from "@/shared/hooks/usePlatform";
 import { useRecentSearches } from "@/shared/hooks/useRecentSearches";
 import type { SearchItem } from "@/shared/types";
 
-export function SearchBar() {
+interface SearchBarProps {
+  catalog: SearchItem[];
+}
+
+export function SearchBar({ catalog }: SearchBarProps) {
   const router = useRouter();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const platform = usePlatform();
   const shortcut = platform ? SEARCH_SHORTCUT_HINT[platform] : null;
-  const { recentSearches, rememberSearch } = useRecentSearches();
+  const { recentSearches, rememberSearch, forgetSearch, clearSearches } =
+    useRecentSearches(catalog);
 
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
@@ -36,18 +38,32 @@ export function SearchBar() {
   const deferredSearch = useDeferredValue(search);
   const isDefaultSearch = deferredSearch.length === 0;
 
+  // Recent searches that match what is being typed, like a search engine's history.
+  const recentMatches = useMemo(() => {
+    if (isDefaultSearch) return recentSearches;
+    const q = deferredSearch.toLowerCase();
+    return recentSearches.filter((item) => item.name.toLowerCase().includes(q));
+  }, [deferredSearch, isDefaultSearch, recentSearches]);
+
   const results = useMemo(() => {
     if (deferredSearch.length < 2) return [];
     const q = deferredSearch.toLowerCase();
-    return SEARCH_CATALOG.filter((item) =>
-      item.name.toLowerCase().includes(q),
+    return catalog.filter(
+      (item) =>
+        item.name.toLowerCase().includes(q) &&
+        !recentMatches.some((recent) => recent.id === item.id),
     ).slice(0, 6);
-  }, [deferredSearch]);
+  }, [catalog, deferredSearch, recentMatches]);
 
-  const panelItems = isDefaultSearch ? recentSearches : results;
-  const showQueryPanel = deferredSearch.length > 1;
+  const panelItems = useMemo(
+    () => (isDefaultSearch ? recentSearches : [...recentMatches, ...results]),
+    [isDefaultSearch, recentSearches, recentMatches, results],
+  );
+  const recentCount = recentMatches.length;
+  const showQueryPanel = deferredSearch.length > 1 || recentCount > 0;
   const showRecentPanel = isDefaultSearch && recentSearches.length > 0;
-  const showPanel = open && (showRecentPanel || showQueryPanel);
+  const showPanel =
+    open && (showRecentPanel || (!isDefaultSearch && showQueryPanel));
 
   useEffect(() => {
     setActiveIndex(0);
@@ -173,48 +189,82 @@ export function SearchBar() {
           aria-label={isDefaultSearch ? "Recent searches" : "Search results"}
           className="absolute top-[calc(100%+0.5rem)] z-30 w-full overflow-hidden rounded-xl border border-asquare-border bg-asquare-panel shadow-card"
         >
-          {isDefaultSearch ? (
-            <p className="px-3 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-wide text-subtle">
-              Recent searches
-            </p>
-          ) : null}
           {panelItems.length > 0 ? (
             panelItems.map((item, index) => {
               const { Icon, chip } = SEARCH_META[item.type];
               const active = index === activeIndex;
+              const isRecent = index < recentCount;
               return (
-                <Link
-                  key={item.id}
-                  id={`${listId}-${item.id}`}
-                  role="option"
-                  aria-selected={active}
-                  href={item.href}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onClick={() => {
-                    rememberSearch(item);
-                    setOpen(false);
-                    setSearch("");
-                  }}
-                  className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors duration-200 ${
-                    active
-                      ? "bg-asquare-primary-900/45 light:bg-asquare-primary-50"
-                      : "hover:bg-asquare-muted"
-                  }`}
-                >
-                  <span
-                    className={`grid size-8 shrink-0 place-items-center rounded-lg ${chip}`}
+                <Fragment key={item.id}>
+                  {index === 0 && isRecent ? (
+                    <div className="flex items-center justify-between px-3 pb-1 pt-2.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-subtle">
+                        Recent searches
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearSearches();
+                          inputRef.current?.focus();
+                        }}
+                        className="cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-subtle transition-colors duration-200 hover:bg-asquare-input hover:text-asquare-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring"
+                      >
+                        Clear all
+                      </button>
+                    </div>
+                  ) : null}
+                  {index === recentCount && recentCount > 0 ? (
+                    <p className="px-3 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-wide text-subtle">
+                      Results
+                    </p>
+                  ) : null}
+                  <div
+                    role="presentation"
+                    className={`flex items-center pr-2 transition-colors duration-200 ${
+                      active
+                        ? "bg-asquare-primary-900/45 light:bg-asquare-primary-50"
+                        : "hover:bg-asquare-muted"
+                    }`}
                   >
-                    <Icon className="size-4" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm text-primary">
-                    {item.name}
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide ${chip}`}
-                  >
-                    {item.type}
-                  </span>
-                </Link>
+                    <Link
+                      id={`${listId}-${item.id}`}
+                      role="option"
+                      aria-selected={active}
+                      href={item.href}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => {
+                        rememberSearch(item);
+                        setOpen(false);
+                        setSearch("");
+                      }}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2.5"
+                    >
+                      <span
+                        className={`grid size-8 shrink-0 place-items-center rounded-lg ${chip}`}
+                      >
+                        <Icon className="size-4" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm text-primary">
+                        {item.name}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide ${chip}`}
+                      >
+                        {item.type}
+                      </span>
+                    </Link>
+                    {isRecent ? (
+                      <button
+                        type="button"
+                        onClick={() => forgetSearch(item.id)}
+                        className="ml-1 cursor-pointer rounded-md p-0.5 text-subtle transition-colors duration-200 hover:bg-asquare-input hover:text-asquare-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring"
+                        aria-label={`Remove ${item.name} from recent searches`}
+                      >
+                        <MdClose className="size-4" aria-hidden />
+                      </button>
+                    ) : null}
+                  </div>
+                </Fragment>
               );
             })
           ) : (

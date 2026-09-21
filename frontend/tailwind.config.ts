@@ -1,11 +1,32 @@
 import type { Config } from "tailwindcss";
 
+type ColorTree = { [key: string]: string | ColorTree };
+
+/**
+ * Tailwind drops opacity modifiers (e.g. `bg-asquare-muted/40`) on plain
+ * `var()` colours. Wrapping each token lets `/NN` work with any token format.
+ */
+function withAlpha(tree: ColorTree): ColorTree {
+  // Tailwind resolves colour functions at runtime; its typings only model strings.
+  return Object.fromEntries(
+    Object.entries(tree).map(([key, value]) => [
+      key,
+      typeof value === "string"
+        ? ({ opacityValue }: { opacityValue?: string }) =>
+            opacityValue === undefined || opacityValue === "1"
+              ? value
+              : `color-mix(in srgb, ${value} calc(${opacityValue} * 100%), transparent)`
+        : withAlpha(value),
+    ]),
+  ) as unknown as ColorTree;
+}
+
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   darkMode: "class",
   theme: {
     extend: {
-      colors: {
+      colors: withAlpha({
         asquare: {
           bg: "var(--asquare-bg)",
           primary: {
@@ -40,6 +61,7 @@ const config: Config = {
           ring: "var(--asquare-ring)",
           destructive: "var(--asquare-destructive)",
           success: "var(--asquare-success)",
+          warning: "var(--asquare-warning)",
           selection: "var(--asquare-selection)",
         },
         primary: "var(--text-primary)",
@@ -51,7 +73,7 @@ const config: Config = {
           secondary: "var(--text-on-secondary)",
           tertiary: "var(--text-on-tertiary)",
         },
-      },
+      }),
       boxShadow: {
         card: "var(--shadow-card)",
       },

@@ -34,6 +34,7 @@
 
   --asquare-destructive: #ef4444;
   --asquare-success: #22c55e;
+  --asquare-warning: #fbbf24;
   --asquare-selection: var(--asquare-primary);
 
   --text-primary: #f1f5f9;
@@ -69,6 +70,7 @@ html.light {
 
   --asquare-destructive: #dc2626;
   --asquare-success: #16a34a;
+  --asquare-warning: #b45309;
   --asquare-selection: var(--asquare-primary);
 
   --text-primary: #0f172a;
@@ -105,5 +107,20 @@ html.light {
 
   ::selection {
     @apply bg-asquare-selection text-on-primary;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-asquare-ring ring-offset-2 ring-offset-asquare-bg;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
