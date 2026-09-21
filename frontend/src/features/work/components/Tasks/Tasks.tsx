@@ -1,6 +1,6 @@
 import { TASKS_CONTENT } from "./Tasks.content";
 import { TASKS } from "@/features/work/data";
-import { TaskTable } from "../TaskTable";
+import { TaskTable } from "./TaskTable";
 
 export default function Tasks() {
   return (
