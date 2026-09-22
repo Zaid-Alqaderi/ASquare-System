@@ -11,7 +11,7 @@ import { Avatar, Badge, Panel } from '@/shared/components/ui';
 import { roleLabel } from '@/shared/config';
 import { initialChatMessages, meetings, projects, tasks, users, vendors } from '@/shared/data/mock-data';
 import { ChatMessage, Skill, User } from '@/shared/types';
-import { PageFeature } from '@/features/pages';
+import { FeaturePage } from '../FeaturePage';
 import { PageIcon } from '../PageIcon';
 
 const nav = [
@@ -300,7 +300,7 @@ export function Workspace({ page }: { page: string }) {
             )}
           </div>
 
-          {page === 'dashboard' ? <Dashboard /> : <PageFeature page={page} createRequest={createRequest} />}
+          {page === 'dashboard' ? <Dashboard /> : <FeaturePage page={page} createRequest={createRequest} />}
         </div>
       </main>
 
