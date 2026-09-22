@@ -31,6 +31,9 @@
     <ProjectReference Include="..\..\Modules\MeetingDetails\A.Square.InternalSystem.MeetingDetails.Application\A.Square.InternalSystem.MeetingDetails.Application.csproj" />
     <ProjectReference Include="..\..\Modules\MeetingDetails\A.Square.InternalSystem.MeetingDetails.Persistence\A.Square.InternalSystem.MeetingDetails.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Employment\A.Square.InternalSystem.Employment.Application\A.Square.InternalSystem.Employment.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\EmploymentPortal\A.Square.InternalSystem.EmploymentPortal.Application\A.Square.InternalSystem.EmploymentPortal.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\EmploymentPortal\A.Square.InternalSystem.EmploymentPortal.Domain\A.Square.InternalSystem.EmploymentPortal.Domain.csproj" />
+    <ProjectReference Include="..\..\Modules\Organization\A.Square.InternalSystem.Organization.Application\A.Square.InternalSystem.Organization.Application.csproj" />
     <ProjectReference Include="..\..\Modules\VendorDirectory\A.Square.InternalSystem.VendorDirectory.Domain\A.Square.InternalSystem.VendorDirectory.Domain.csproj" />
     <ProjectReference Include="..\..\Modules\VendorDirectory\A.Square.InternalSystem.VendorDirectory.Application\A.Square.InternalSystem.VendorDirectory.Application.csproj" />
     <ProjectReference Include="..\..\Modules\VendorDirectory\A.Square.InternalSystem.VendorDirectory.Infrastructure\A.Square.InternalSystem.VendorDirectory.Infrastructure.csproj" />

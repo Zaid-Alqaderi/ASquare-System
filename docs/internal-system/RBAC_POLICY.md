@@ -101,7 +101,7 @@ Client-supplied role, department, committee or ownership claims are never suffic
 | Tasks | Assignee own tasks (including historical); Head by non-null assignment department snapshot or personal assignment; global administrator and CEO all tasks | CEO/global administrator globally; Head only when every assignment has a non-null snapshot inside Head scope | Assignee controls own assignment lifecycle; creators manage within scope; cancellation original creator or CEO; archive/restore per [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) |
 | Vendors | Events employees, active committee members and CEO | Events Head and CEO | Events Head and CEO |
 | Repository files | All active employees (company-wide; no per-file scopes) | All active employees upload | Original uploader and CEO manage logical file; archive inclusion per [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) |
-| Employment Portal | CEO only | CEO only | CEO only |
+| Employment Portal | Active CEO only | Active CEO only | Active CEO only; generic 403 for active non-CEO with one privacy-safe Shared Audit denial and no employment change set ([D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)) |
 | Chat | Explicit active conversation members | All active employees may create Direct/Group conversations | Membership, sender and owner/administrator rules; no CEO override to content |
 
 # 8. Profiles
@@ -124,7 +124,7 @@ An employee may edit only their own:
 - Professional biography
 - Skills
 
-An employee may not edit their own name, work email, job title, department, roles, employment status, hiring data or promotion history. The CEO may edit any profile and controls authoritative employment changes through the Employment Portal.
+An employee may not edit their own name, work email, job title, department, roles, employment status, hiring data or promotion history. The CEO may edit any profile and controls authoritative employment changes through the Employment Portal. Employment Portal V1 may correct `displayName` and `workEmail` through a dedicated Portal PATCH (`UpdateEmployee`) under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md); Profiles directory authorization remains separate and unchanged.
 
 | **Profiles V1 delivery scope ([D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md), Accepted / owner-ratified):** Photograph and skills remain approved product rules above, **deferred** from Profiles V1 by D-008 (not cancelled). V1 self-service and CEO editing of Profiles-owned fields apply only to professional biography and work phone (**implemented**). This does not change the general CEO authority rule. Later photograph/skills delivery requires additive migrations and the relevant dependencies (including File-storage for photographs). Do **not** implement photograph or skills in Profiles V1. Shared Audit and Profiles physical documentation is **owner-ratified (design)** and **implemented** for V1 bio/phone. |
 |---|

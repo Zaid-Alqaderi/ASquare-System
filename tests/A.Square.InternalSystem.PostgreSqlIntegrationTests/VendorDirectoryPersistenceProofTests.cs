@@ -30,8 +30,8 @@ public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixtu
     {
         await using var database = _testDatabase.CreateDbContext();
         var migrations = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(8, migrations.Count());
-        Assert.Equal(FilesMigrationId, migrations.Last());
+        Assert.Equal(9, migrations.Count());
+        Assert.Equal("20260921153136_ExpandEmploymentPortalOperations", migrations.Last());
 
         Assert.Equal(
             ["vendor_contacts", "vendor_links", "vendor_service_offerings", "vendors"],
@@ -230,7 +230,7 @@ public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixtu
         await upgradeDatabase.MigrateToAsync(null, TestContext.Current.CancellationToken);
         await using var after = upgradeDatabase.CreateDbContext();
         Assert.Equal(
-            8,
+            9,
             (await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Count());
         Assert.True(await after.Employees.AnyAsync(
             item => item.Id == employeeId,

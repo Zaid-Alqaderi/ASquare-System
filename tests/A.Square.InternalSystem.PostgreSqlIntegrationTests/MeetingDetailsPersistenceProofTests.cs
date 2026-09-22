@@ -785,7 +785,7 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         await using (var after = upgradeDatabase.CreateDbContext())
         {
             var appliedAfter = await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(8, appliedAfter.Count());
+            Assert.Equal(9, appliedAfter.Count());
             Assert.Contains(appliedAfter, id => id.Contains("AddMeetingDetails", StringComparison.Ordinal));
             Assert.True(await TableExistsAsync(after, "meeting_details"));
             Assert.True(await TableExistsAsync(after, "meeting_discussion_points"));

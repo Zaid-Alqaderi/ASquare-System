@@ -233,7 +233,7 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
         {
             table.HasCheckConstraint(
                 "ck_employment_change_sets_operation_type",
-                "operation_type IN ('Hire', 'Activate', 'Deactivate', 'Promote', 'Transfer', 'AssignRole', 'RevokeRole', 'CommitteeChange')");
+                "operation_type IN ('Hire', 'Activate', 'Deactivate', 'Reactivate', 'Promote', 'Transfer', 'RevokeDepartment', 'AssignRole', 'RevokeRole', 'CommitteeChange', 'UpdateEmployee', 'CeoHandover')");
             table.HasCheckConstraint(
                 "ck_employment_change_sets_no_authentication_secrets",
                 "internal.is_valid_employment_snapshot(before_snapshot) AND internal.is_valid_employment_snapshot(after_snapshot)");

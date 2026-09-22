@@ -47,11 +47,20 @@ public sealed record UnlinkEmployeeIdentityRequest(
 
 /// <summary>
 /// Authentication integration's owner-issued request contract for employee identity links.
-/// Employment may request these operations during onboarding but receives no table-write capability.
+/// Bootstrap/Authentication may request these operations; Employment Portal V1 does not expose link mutation HTTP endpoints.
 /// </summary>
 public interface IEmployeeIdentityLinkRequestService
 {
     Task<Guid> RequestLinkAsync(LinkEmployeeIdentityRequest request, CancellationToken cancellationToken = default);
 
     Task<bool> RequestUnlinkAsync(UnlinkEmployeeIdentityRequest request, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Authentication-owned read contract. Answers only whether a local employee has an active identity link.
+/// Does not expose provider subjects, external identifiers, or link rows.
+/// </summary>
+public interface IEmployeeIdentityLinkQueryService
+{
+    Task<bool> HasActiveIdentityLinkAsync(Guid employeeId, CancellationToken cancellationToken = default);
 }

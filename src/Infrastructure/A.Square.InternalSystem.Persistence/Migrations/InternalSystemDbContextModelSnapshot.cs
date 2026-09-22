@@ -384,7 +384,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_stored_file_objects_content_type", "length(btrim(content_type, E' \\t\\n\\r')) BETWEEN 1 AND 255 AND position('/' in content_type) > 1");
 
-                            t.HasCheckConstraint("ck_stored_file_objects_scan_pair", "(scan_status = 'Pending' AND scanned_at IS NULL)\r\nOR\r\n(scan_status <> 'Pending' AND scanned_at IS NOT NULL)");
+                            t.HasCheckConstraint("ck_stored_file_objects_scan_pair", "(scan_status = 'Pending' AND scanned_at IS NULL)\nOR\n(scan_status <> 'Pending' AND scanned_at IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_stored_file_objects_scan_status", "scan_status IN ('Pending', 'Clean', 'Infected', 'Failed')");
 
@@ -454,13 +454,13 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
                     b.ToTable("repository_files", "internal", t =>
                         {
-                            t.HasCheckConstraint("ck_repository_files_archive_pair", "(archived_at IS NULL AND archived_by_employee_id IS NULL)\r\nOR\r\n(archived_at IS NOT NULL AND archived_by_employee_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_repository_files_archive_pair", "(archived_at IS NULL AND archived_by_employee_id IS NULL)\nOR\n(archived_at IS NOT NULL AND archived_by_employee_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_repository_files_description", "description IS NULL OR (description = btrim(description, E' \\t\\n\\r') AND char_length(description) BETWEEN 1 AND 4000)");
 
                             t.HasCheckConstraint("ck_repository_files_display_name", "display_name = btrim(display_name, E' \\t\\n\\r') AND char_length(display_name) BETWEEN 1 AND 255");
 
-                            t.HasCheckConstraint("ck_repository_files_timestamp_chronology", "updated_at >= created_at\r\nAND (archived_at IS NULL OR archived_at >= created_at)\r\nAND (archived_at IS NULL OR updated_at >= archived_at)");
+                            t.HasCheckConstraint("ck_repository_files_timestamp_chronology", "updated_at >= created_at\nAND (archived_at IS NULL OR archived_at >= created_at)\nAND (archived_at IS NULL OR updated_at >= archived_at)");
                         });
                 });
 
@@ -1331,7 +1331,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_employment_change_sets_no_authentication_secrets", "internal.is_valid_employment_snapshot(before_snapshot) AND internal.is_valid_employment_snapshot(after_snapshot)");
 
-                            t.HasCheckConstraint("ck_employment_change_sets_operation_type", "operation_type IN ('Hire', 'Activate', 'Deactivate', 'Promote', 'Transfer', 'AssignRole', 'RevokeRole', 'CommitteeChange')");
+                            t.HasCheckConstraint("ck_employment_change_sets_operation_type", "operation_type IN ('Hire', 'Activate', 'Deactivate', 'Reactivate', 'Promote', 'Transfer', 'RevokeDepartment', 'AssignRole', 'RevokeRole', 'CommitteeChange', 'UpdateEmployee', 'CeoHandover')");
                         });
                 });
 

@@ -159,3 +159,32 @@ Additive order (does not change migrations 1–7):
 | Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
 
 Inventory: **8 / 8 / 1 / 1 / 1**. Migrations 1–7 and their designers remain byte-for-byte unchanged.
+
+## Employment Portal V1 — migration 9 (implemented)
+
+Documentation packet status: **Accepted / owner-ratified** via [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md). Employment Portal backend is **implemented**. Migration **9** is generated.
+
+Additive order after Files Repository (does not change migrations 1–8):
+
+1. `20260903050237_InitialInternalFoundation` (implemented; do not modify)
+2. `20260908212048_AddSharedAuditFoundation` (implemented; do not modify)
+3. `20260908212823_AddEmployeeProfiles` (implemented; do not modify)
+4. `20260909194410_AddCalendarEntries` (implemented; do not modify)
+5. `20260910165614_AddMeetingDetails` (implemented; do not modify)
+6. `20260918202831_AddVendorDirectory` (implemented; do not modify)
+7. `20260920005925_AddTaskManagement` (implemented; do not modify)
+8. `20260920151313_AddFilesRepository` (implemented; do not modify)
+9. `20260921153136_ExpandEmploymentPortalOperations` — replace only named CHECK `ck_employment_change_sets_operation_type` so it permits exactly: Hire, Activate, Deactivate, Reactivate, Promote, Transfer, RevokeDepartment, AssignRole, RevokeRole, CommitteeChange, UpdateEmployee, CeoHandover
+
+| Artifact | Count | Actual |
+|---|---|---|
+| Migrations | 9 | Existing eight plus `20260921153136_ExpandEmploymentPortalOperations` |
+| Migration designers | 9 | Matching `.Designer.cs` files |
+| Model snapshots | 1 | `InternalSystemDbContextModelSnapshot` |
+| Production `DbContext` | 1 | `InternalSystemDbContext` |
+| Central migration stream | 1 | `A.Square.InternalSystem.Persistence` |
+
+Inventory: **9 / 9 / 1 / 1 / 1**. Migrations 1–8 and their designers remain byte-for-byte unchanged.
+
+| **Employment Portal migration gate:** Migrations 1–8 remain byte-identical. Migration 9 must not recreate workforce tables, add donor audit tables, or introduce alternate concurrency fields. |
+|---|

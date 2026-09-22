@@ -21,13 +21,13 @@ This document consolidates the functional behavior and authorization decisions a
 
 - Authentication and the Cloudflare Access boundary are implemented by another team member; this document defines the backend identity handoff and authorization behavior that ASP.NET Core must enforce.
 
-- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit, Profiles V1, Calendar, Meeting Details, and Vendor Directory backends are implemented. Vendor Directory physical model and behavior are **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); migration `20260918202831_AddVendorDirectory` is generated. Task Management physical model and behavior are **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository physical model and behavior are **Accepted / owner-ratified** in [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending; inventory **8 / 8 / 1 / 1 / 1**). Recurrence remains deferred. Other later feature physical models still require focused approval before implementation or migration.
+- The shared PostgreSQL foundation has been ratified and implemented. Shared Audit, Profiles V1, Calendar, Meeting Details, and Vendor Directory backends are implemented. Vendor Directory physical model and behavior are **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); migration `20260918202831_AddVendorDirectory` is generated. Task Management physical model and behavior are **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository physical model and behavior are **Accepted / owner-ratified** in [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending; inventory **8 / 8 / 1 / 1 / 1**). Employment Portal physical model and behavior are **Accepted / owner-ratified** in [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260921153136_ExpandEmploymentPortalOperations`; automated validation complete; manual acceptance pending). Recurrence remains deferred. Other later feature physical models still require focused approval before implementation or migration.
 
 ## Current implementation context
 
 - The combined `a2mbyd/ASquare-System` repository contains the Next.js frontend under `frontend/` and the shared ASP.NET Core foundation under the root solution, `src/`, and `tests/` structure.
 
-- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory backends are **implemented**. Vendor Directory is governed by Accepted D-012; approved post-migration inventory is **6 / 6 / 1 / 1 / 1**. Task Management is governed by Accepted D-013 (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository is governed by Accepted D-014 (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). Other business features remain unimplemented unless explicitly updated.
+- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory backends are **implemented**. Vendor Directory is governed by Accepted D-012; approved post-migration inventory is **6 / 6 / 1 / 1 / 1**. Task Management is governed by Accepted D-013 (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository is governed by Accepted D-014 (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). Employment Portal is governed by Accepted D-015 (backend **implemented**; automated validation complete; manual acceptance pending). Other business features remain unimplemented unless explicitly updated.
 
 - An exported snapshot of the public website backend has been inspected and includes `PublicWebsiteDbContext`, its EF Core migration history and the Departments, Services, Careers, Company Content, Portfolio and Submissions modules.
 
@@ -145,7 +145,7 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 | Tasks               | Assignee (incl. historical); Head by snapshot or personal assignment; global Admin/CEO all | CEO/global Admin globally; Head when every assignment snapshot in scope | Assignee accepts/progresses; cancel creator/CEO; archive/restore per D-013 |
 | Vendors             | Events employees + committee + CEO                 | Events Head + CEO                             | Events Head + CEO           |
 | Files               | All active employees (company-wide V1; no per-file scopes) | All upload; uploader/CEO manage | Soft archive per D-014 |
-| Employment Portal   | CEO only                                           | CEO only                                      | CEO only                    |
+| Employment Portal   | Active CEO only                                    | Active CEO only                               | Active CEO only; generic 403 + Shared Audit denial for active non-CEO per D-015 |
 | Chat                | Conversation members only                          | Active employees                              | Sender/member rules         |
 
 # 5. Public content, careers, services and submissions
@@ -368,7 +368,7 @@ Profiles V1 directory responses expose the non-deferred directory fields (and om
 | Skills *(approved requirement; deferred from Profiles V1 by D-008 — Accepted / owner-ratified)* | Job title or employment status  |
 |                           | Hiring or promotion information |
 
-Authoritative employment fields are controlled through the CEO-only Employment Portal. The CEO may edit any profile under the global authority rule. Profiles V1 editing is limited to biography and work phone; CEO and self-edit authority for Profiles-owned fields remain unchanged. Do **not** implement photograph or skills in Profiles V1.
+Authoritative employment fields are controlled through the CEO-only Employment Portal under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md) (backend implemented; automated validation complete; manual acceptance pending). The CEO may edit any profile under the global authority rule. Profiles V1 editing is limited to biography and work phone; CEO and self-edit authority for Profiles-owned fields remain unchanged. Do **not** implement photograph or skills in Profiles V1.
 
 ## 8.3 Lifecycle
 
@@ -518,39 +518,42 @@ Vendor records capture vendor name, category, services provided, contact person,
 
 # 11. Employment Portal
 
-*Approved Requirements Wave 4*
+*Approved Requirements Wave 4; physical/behavior packet **Accepted / owner-ratified** in [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; automated validation complete; manual acceptance pending)*
+
+| **Accepted D-015:** Exact authorization/disclosure, audit boundaries, UUID concurrency and idempotency, create/onboarding, identity-link verify-only boundary, field corrections, lifecycle including reactivation, CEO handover, Organization-owned committee contract, twelve-value `operation_type` catalog, migration `20260921153136_ExpandEmploymentPortalOperations`, and `/api/v1/employment` route family are governed by [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md). Where this section conflicts with D-015, **D-015 wins**. Backend is **implemented**. No frontend in this integration. |
+|---|
 
 ## 11.1 Authority and lifecycle
 
-- Only the CEO may access and use the Employment Portal.
+- Only an active CEO may access and use the Employment Portal. Active non-CEO callers receive a generic **403** with one privacy-safe Shared Audit denial and no employment change set. Anonymous/unresolved/inactive callers receive **401**.
 
-- The CEO may add, activate, deactivate, promote and transfer employees.
+- The CEO may add, activate, deactivate, reactivate, promote, transfer, revoke department, assign/revoke roles, correct display name/work email, assign/revoke Administration Committee membership through the Organization-owned contract, and perform atomic CEO handover.
 
-- Removing an employee means deactivation, not deletion.
-
-- The CEO may assign and revoke roles and department memberships.
+- Removing an employee means deactivation, not deletion. Deactivation ends active job, department, role, and committee memberships while preserving history.
 
 - Historical employee actions and authored records remain preserved.
 
 - Only one active CEO and normally one active Head per department are allowed.
 
+- Statuses remain `PendingOnboarding`, `Active`, and `Deactivated` only. No Suspended or Terminated status exists in V1.
+
 ## 11.2 Onboarding sequence
 
-1.  CEO creates the employee record.
+1.  CEO creates the employee record as `PendingOnboarding` (immutable employee number; display name; work email; hired-at; initial job title; initial roles; department where required; reason).
 
-2.  CEO selects the department, job title and initial roles.
+2.  Hire writes `PendingOnboarding → PendingOnboarding` status history (null previous status is forbidden), one `Hire` change set, and provisions an empty Profiles row in the same transaction.
 
-3.  The Purelymail work email is recorded.
+3.  The Purelymail work email is recorded and normalized for uniqueness.
 
-4.  The authentication owner provisions or connects the external login identity.
+4.  The authentication owner provisions or connects the external login identity outside Employment Portal V1 HTTP. Portal exposes no identity-link mutation endpoints and only verifies active-link existence for activate/reactivate/handover prerequisites.
 
-5.  The employee becomes active after required identity setup is complete.
+5.  The employee becomes active after required identity setup is complete and the CEO activates the record.
 
-6.  All onboarding actions are audited.
+6.  All onboarding mutations are audited through Employment-owned change sets / status history; successful Portal mutations do not duplicate Shared Audit success rows.
 
 The internal backend does not store employee passwords.
 
-## 11.3 Promotions and transfers
+## 11.3 Promotions, transfers, corrections, and handover
 
 - A promotion creates a new employment-history record and preserves the previous title, department and roles.
 
@@ -559,6 +562,12 @@ The internal backend does not store employee passwords.
 - A department transfer ends the old membership and creates a new membership.
 
 - Historical tasks and meetings retain their original department context.
+
+- V1 includes a strict PATCH for `displayName` and `workEmail` only (`UpdateEmployee`). Employee number is permanently immutable after hire.
+
+- Reactivation requires an active identity link and fresh explicit job, department (per role rules), and role assignments; ended rows are never reopened; committee membership is not automatically restored.
+
+- CEO handover is one atomic transaction that ends the outgoing CEO role, assigns the incoming CEO role, applies the outgoing CEO’s explicit post-handover facets, writes one `CeoHandover` change set, and maintains exactly one active CEO at commit.
 
 # 12. Chat System
 

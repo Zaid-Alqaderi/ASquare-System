@@ -1,8 +1,8 @@
 ---
 title: A Square Internal System Implementation Sequence
-version: 1.6
+version: 1.7
 status: active-plan
-last_updated: 2026-09-20
+last_updated: 2026-09-21
 ---
 
 # 1. Goal
@@ -14,7 +14,7 @@ Implement the internal system feature by feature while preserving one shared phy
 - Base branch: `main`
 - The combined repository places the Next.js frontend under `frontend/`.
 - The shared .NET 10 foundation uses the root solution, `src/`, and `tests/` structure.
-- The root `features/` directory contains coordination documentation only. **Current status:** Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory + Task Management + Files Repository backends are **implemented**; [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (backend **implemented**; migration `20260920151313_AddFilesRepository`; inventory **8 / 8 / 1 / 1 / 1**; automated validation complete; manual acceptance pending). Other business features remain `Not started` unless an approved feature update explicitly records otherwise.
+- The root `features/` directory contains coordination documentation only. **Current status:** Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory + Task Management + Files Repository backends are **implemented**; [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (backend **implemented**; migration `20260920151313_AddFilesRepository`; inventory **8 / 8 / 1 / 1 / 1**; automated validation complete; manual acceptance pending). [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (Employment Portal backend **implemented**; migration `20260921153136_ExpandEmploymentPortalOperations`; inventory **9 / 9 / 1 / 1 / 1**; automated validation complete; manual acceptance pending). Other business features remain `Not started` unless an approved feature update explicitly records otherwise.
 - All contributors must synchronize from reviewed `main` before starting a new branch.
 
 # 3. Checkpoints
@@ -213,3 +213,17 @@ Delivered:
 6. Unit, functional, architecture, and PostgreSQL integration tests
 
 **Status:** Backend **implemented**. Automated validation **complete**. Manual acceptance pending.
+
+## Checkpoint 10 — Employment Portal — backend implemented; automated validation complete
+
+[D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified**. Backend **implemented** under `src/Modules/EmploymentPortal`. No frontend. Migration **9** `20260921153136_ExpandEmploymentPortalOperations` replaces only `ck_employment_change_sets_operation_type` with the twelve-value catalog. Migrations 1–8 remain byte-identical. Existing `src/Modules/Employment` remains Bootstrap/D-011 Application contracts only.
+
+Delivered:
+
+1. Four-project EmploymentPortal module (Api/Application/Domain/Infrastructure) without a Persistence project
+2. Central Persistence command/query services reusing Organization.Domain workforce entities
+3. `/api/v1/employment` route family under current Host identity conventions
+4. Organization-owned committee membership contract (`IOrganizationalGroupMembershipCommandService`); Profiles same-transaction provisioning; Authentication verify-only identity-link checks (`IEmployeeIdentityLinkQueryService`)
+5. Additive migration 9 only; authorization/concurrency/idempotency/lifecycle/handover automated tests
+
+**Status:** Backend **implemented**. Automated validation **complete**. Manual acceptance **pending**. Inventory **9 / 9 / 1 / 1 / 1**.

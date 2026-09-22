@@ -10,7 +10,7 @@ authority: checkpoint-3c-approved
 
 This document is the approved logical database baseline for the internal A Square company-management system. It translates the locked functional and RBAC requirements into shared PostgreSQL tables, relationships, ownership boundaries and lifecycle constraints before ASP.NET Core implementation begins.
 
-| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify the 11 dedicated-internal foundation tables; Shared Audit and Profiles V1 physical models are additionally **owner-ratified and implemented** (V1 bio/phone under D-008; photo/skills deferred). Calendar physical tables and V1 behavior clarifications are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented**. Meeting Details backend is **implemented**. [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`). Vendor Directory is **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) and **implemented**. Task Management physical/behavior design is **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository / File Storage physical/behavior design is **Accepted / owner-ratified** in [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
+| **Implementation boundary:** This remains the locked logical model. D-007 and the physical foundation documents ratify the 11 dedicated-internal foundation tables; Shared Audit and Profiles V1 physical models are additionally **owner-ratified and implemented** (V1 bio/phone under D-008; photo/skills deferred). Calendar physical tables and V1 behavior clarifications are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); Calendar backend is **implemented**. Meeting Details backend is **implemented**. [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`). Vendor Directory is **Accepted / owner-ratified** in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) and **implemented**. Task Management physical/behavior design is **Accepted / owner-ratified** in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository / File Storage physical/behavior design is **Accepted / owner-ratified** in [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). Employment Portal physical/behavior design is **Accepted / owner-ratified** in [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260921153136_ExpandEmploymentPortalOperations`). Public table reuse/adapters remain gated by `PUBLIC_SITE_RECONCILIATION.md`; other logical tables still require focused physical ratification before migration. |
 |---|
 
 ## 1.1 Included modules
@@ -136,7 +136,7 @@ Connects a local employee to the stable subject supplied by the authentication o
 
 **Owner:** Authentication integration
 
-Authentication integration is the sole write owner. Only that module may create, update, link or unlink `employee_identity_links` records. The Employment Portal owns `employees` and may request onboarding or identity-link operations through an approved authentication integration contract, but it must not write `employee_identity_links` directly.
+Authentication integration is the sole write owner. Only that module may create, update, link or unlink `employee_identity_links` records. The Employment Portal owns `employees`. Under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md), Employment Portal V1 exposes **no** identity-link mutation or handoff-request HTTP endpoints and may use an approved Authentication application contract only to **verify** that an active identity link exists (activate/reactivate/handover prerequisites). It must not write `employee_identity_links` directly.
 
 | **Column**             | **Meaning and rule**                                  |
 |------------------------|-------------------------------------------------------|
@@ -228,7 +228,7 @@ Explicit organizational membership, kept separate from RBAC role assignments. Th
 | assigned_by_employee_id              | CEO actor.                                               |
 | reason, created_at                   | Optional reason and insertion time.                      |
 
-Normal committee composition is three active Department Heads and two active global administrators. Explicit rows are authoritative; temporary vacancies remain possible so deactivation is never blocked.
+Normal committee composition is three active Department Heads and two active global administrators. Explicit rows are authoritative; temporary vacancies remain possible so deactivation is never blocked. Under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md), Employment Portal may change Administration Committee membership only through an Organization-owned application contract and must not map or own organizational-group entities.
 
 # 5. Employee Profiles
 
@@ -647,6 +647,9 @@ Append-only download audit without file bytes, URLs, storage keys, filenames, or
 
 # 11. CEO-only Employment Portal
 
+| **Accepted D-015:** Exact authorization/disclosure, audit, concurrency/idempotency, lifecycle, reactivation, CEO handover, Organization-owned committee contract, twelve-value `operation_type` catalog, migration `20260921153136_ExpandEmploymentPortalOperations`, and `/api/v1/employment` are governed by [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md). Where this section conflicts with D-015, **D-015 wins**. Backend is **implemented**. Physical workforce tables remain the shared foundation tables; do not recreate them. |
+|---|
+
 ## 11.1 employee_status_history
 
 Append-only onboarding, activation, deactivation and reactivation history.
@@ -656,14 +659,14 @@ Append-only onboarding, activation, deactivation and reactivation history.
 | **Column**                         | **Meaning and rule**              |
 |------------------------------------|-----------------------------------|
 | id, employee_id                    | History UUID and target employee. |
-| previous_status, new_status        | Lifecycle transition.             |
+| previous_status, new_status        | Lifecycle transition. Initial hire uses `PendingOnboarding → PendingOnboarding` because null `previous_status` is forbidden. |
 | reason                             | Required for deactivation.        |
 | changed_by_employee_id, changed_at | Required CEO actor and UTC time.  |
-| operation_id                       | Idempotency identifier.           |
+| operation_id                       | Idempotency identifier for status-changing mutations. |
 
 ## 11.2 employment_change_sets
 
-Atomic audit envelope for related hiring, promotion, transfer, role and committee changes.
+Atomic audit envelope for related hiring, promotion, transfer, role, committee, correction and handover changes.
 
 **Owner:** Employment Portal
 
@@ -671,7 +674,7 @@ Atomic audit envelope for related hiring, promotion, transfer, role and committe
 |---------------------------------|-------------------------------------------------------------------------------------------|
 | id                              | Change-set UUID.                                                                          |
 | target_employee_id              | Employee being changed.                                                                   |
-| operation_type                  | Hire, Activate, Deactivate, Promote, Transfer, AssignRole, RevokeRole or CommitteeChange. |
+| operation_type                  | Exactly: Hire, Activate, Deactivate, Reactivate, Promote, Transfer, RevokeDepartment, AssignRole, RevokeRole, CommitteeChange, UpdateEmployee, CeoHandover (twelve values; planned migration 9 expands the foundation CHECK). |
 | performed_by_employee_id        | Required CEO actor.                                                                       |
 | reason                          | Business reason.                                                                          |
 | before_snapshot, after_snapshot | Server-generated, allowlisted employment values for audit; no caller-supplied JSON or authentication secrets. |
@@ -679,20 +682,20 @@ Atomic audit envelope for related hiring, promotion, transfer, role and committe
 
 ## 11.3 Locked employment behavior
 
-- A new employee begins in PendingOnboarding and cannot access the system until identity linking is complete and the CEO activates the record.
+- A new employee begins in PendingOnboarding and cannot access the system until identity linking is complete and the CEO activates the record. Employment Portal V1 exposes no identity-link mutation endpoints; Authentication owns link writes; Portal only verifies active-link existence for activate/reactivate/handover.
 
-- Promotions, transfers, role changes and committee changes preserve dated history.
+- Promotions, transfers, role changes and committee changes preserve dated history. Reactivation creates new job/department/role rows and never reopens ended rows; committee membership is not auto-restored.
 
-- Normal Profiles endpoints do not expose sensitive employment or role history.
+- Normal Profiles endpoints do not expose sensitive employment or role history. Portal V1 may PATCH `displayName` / `workEmail` only (`UpdateEmployee`); employee number is immutable after hire.
 
-- Role and committee changes are separate authoritative writes that the CEO interface may submit together in one transaction.
+- Role and committee changes are separate authoritative writes that the CEO interface may submit together in one transaction. Committee membership writes go through the Organization-owned application contract; Shared Organization remains sole write owner of `organizational_group_memberships`.
 
 - Normal committee composition is three active Heads and two active global administrators, while temporary vacancies are permitted.
 
-- Deactivation ends active roles, department and committee memberships but preserves every historical reference.
+- Deactivation ends active job, role, department and committee memberships but preserves every historical reference. The active CEO cannot be deactivated; handover must occur first.
 
-| **CEO bootstrap and succession:** The first CEO is established through a reviewed seed or migration. A later handover atomically ends the outgoing assignment, creates the incoming assignment and records one employment change set. |
-|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **CEO bootstrap and succession:** The first CEO is established through a reviewed seed or migration (D-011 bootstrap remains separate from Portal HTTP). A later handover atomically ends the outgoing CEO assignment, creates the incoming assignment, applies the outgoing CEO’s explicit post-handover facets, and records one `CeoHandover` employment change set while maintaining exactly one active CEO at commit. |
+|---|
 
 # 12. Chat System
 

@@ -1,9 +1,11 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Employment.Application;
+using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.FilesRepository.Application;
 using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.MeetingDetails.Application;
+using A.Square.InternalSystem.Organization.Application;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.TaskManagement.Application;
@@ -48,6 +50,7 @@ public static class InternalPersistenceExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<ICurrentEmployeeContextResolver, DatabaseCurrentEmployeeContextResolver>();
         services.AddScoped<IEmployeeIdentityLinkRequestService, DatabaseEmployeeIdentityLinkRequestService>();
+        services.AddScoped<IEmployeeIdentityLinkQueryService, DatabaseEmployeeIdentityLinkQueryService>();
         services.AddScoped<ISharedAuditEventWriter, SharedAuditEventWriter>();
         services.AddScoped<IEmployeeProfileProvisioningService, DatabaseEmployeeProfileProvisioningService>();
         services.AddScoped<IProfileDirectoryService, DatabaseProfileDirectoryService>();
@@ -64,6 +67,9 @@ public static class InternalPersistenceExtensions
         services.AddScoped<IStoredFileObjectService, DatabaseStoredFileObjectService>();
         services.AddScoped<IFilesRepositoryQueryService, DatabaseFilesRepositoryQueryService>();
         services.AddScoped<IFilesRepositoryCommandService, DatabaseFilesRepositoryCommandService>();
+        services.AddScoped<IOrganizationalGroupMembershipCommandService, DatabaseOrganizationalGroupMembershipCommandService>();
+        services.AddScoped<IEmploymentPortalQueryService, DatabaseEmploymentPortalQueryService>();
+        services.AddScoped<IEmploymentPortalCommandService, DatabaseEmploymentPortalCommandService>();
         services.AddScoped<ICompanyWorkforceBootstrapService, DatabaseCompanyWorkforceBootstrapService>();
         services.AddScoped<ICompanyIdentityLinkBootstrapService, DatabaseCompanyIdentityLinkBootstrapService>();
         services.AddScoped<IDevelopmentSampleDataService, DatabaseDevelopmentSampleDataService>();

@@ -46,6 +46,12 @@
   <Folder Name="/src/Modules/Employment/">
     <Project Path="src/Modules/Employment/A.Square.InternalSystem.Employment.Application/A.Square.InternalSystem.Employment.Application.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/EmploymentPortal/">
+    <Project Path="src/Modules/EmploymentPortal/A.Square.InternalSystem.EmploymentPortal.Api/A.Square.InternalSystem.EmploymentPortal.Api.csproj" />
+    <Project Path="src/Modules/EmploymentPortal/A.Square.InternalSystem.EmploymentPortal.Application/A.Square.InternalSystem.EmploymentPortal.Application.csproj" />
+    <Project Path="src/Modules/EmploymentPortal/A.Square.InternalSystem.EmploymentPortal.Domain/A.Square.InternalSystem.EmploymentPortal.Domain.csproj" />
+    <Project Path="src/Modules/EmploymentPortal/A.Square.InternalSystem.EmploymentPortal.Infrastructure/A.Square.InternalSystem.EmploymentPortal.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/VendorDirectory/">
     <Project Path="src/Modules/VendorDirectory/A.Square.InternalSystem.VendorDirectory.Api/A.Square.InternalSystem.VendorDirectory.Api.csproj" />
     <Project Path="src/Modules/VendorDirectory/A.Square.InternalSystem.VendorDirectory.Application/A.Square.InternalSystem.VendorDirectory.Application.csproj" />
@@ -81,6 +87,7 @@
     <Project Path="tests/A.Square.InternalSystem.Calendar.UnitTests/A.Square.InternalSystem.Calendar.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.MeetingDetails.UnitTests/A.Square.InternalSystem.MeetingDetails.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Employment.UnitTests/A.Square.InternalSystem.Employment.UnitTests.csproj" />
+    <Project Path="tests/A.Square.InternalSystem.EmploymentPortal.UnitTests/A.Square.InternalSystem.EmploymentPortal.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.VendorDirectory.UnitTests/A.Square.InternalSystem.VendorDirectory.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.TaskManagement.UnitTests/A.Square.InternalSystem.TaskManagement.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.FilesRepository.UnitTests/A.Square.InternalSystem.FilesRepository.UnitTests.csproj" />

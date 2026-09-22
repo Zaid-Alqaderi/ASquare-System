@@ -15,4 +15,12 @@ It must validate those values using the approved provider mechanism. It must nev
 
 The Host currently registers `UnauthenticatedExternalRequestIdentityAccessor`, which always returns unauthenticated and ignores arbitrary HTTP headers. Tests may replace configuration or services only through test-host dependency injection.
 
-Authentication integration is the sole writer of `employee_identity_links`. Its owner-issued `IEmployeeIdentityLinkRequestService` exposes `RequestLinkAsync(LinkEmployeeIdentityRequest, ...)` and `RequestUnlinkAsync(UnlinkEmployeeIdentityRequest, ...)`, implemented in the central persistence assembly. Employment Portal may submit an onboarding request through that contract but receives no raw table-write capability, cannot reference the central writable persistence project and cannot write the table directly. Architecture checks allow use of this request contract only from Authentication integration, Employment Portal and its central implementation. The contract accepts local employee and validated provider identifiers; it does not provision or validate external identities.
+Authentication integration is the sole writer of `employee_identity_links`. Its owner-issued `IEmployeeIdentityLinkRequestService` exposes `RequestLinkAsync(LinkEmployeeIdentityRequest, ...)` and `RequestUnlinkAsync(UnlinkEmployeeIdentityRequest, ...)`, implemented in the central persistence assembly. Link and unlink writes remain Authentication-owned (and may be used by Authentication integration and by D-011 Bootstrap identity-phase tooling where separately authorized).
+
+Under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md), Employment Portal V1:
+
+- exposes **no** identity-link create, update, delete, or handoff-request HTTP endpoints;
+- must not write `employee_identity_links` directly and must not reference the central writable persistence project from module Infrastructure;
+- may use an approved Authentication application contract only to **verify** that an active identity link exists (activate, reactivate, and CEO-handover prerequisites).
+
+Architecture checks continue to constrain which assemblies may consume Authentication identity-link contracts. `IEmployeeIdentityLinkQueryService` is the verify-only contract consumed by `EmploymentPortal.Application`. Existing `Employment.Application` remains the Bootstrap/D-011 contract area and must not be renamed or merged into EmploymentPortal. The contract accepts local employee and validated provider identifiers; it does not provision or validate external identities.

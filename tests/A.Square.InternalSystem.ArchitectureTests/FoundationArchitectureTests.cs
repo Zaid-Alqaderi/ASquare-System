@@ -138,7 +138,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Equal(8, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
+        Assert.Equal(9, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
 
         var migrationsDirectory = Path.Combine(
@@ -147,9 +147,9 @@ public sealed partial class FoundationArchitectureTests
             "Infrastructure",
             "A.Square.InternalSystem.Persistence",
             "Migrations");
-        Assert.Equal(8, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
+        Assert.Equal(9, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
         Assert.Single(Directory.GetFiles(migrationsDirectory, "*ModelSnapshot.cs"));
-        Assert.Equal(8, Directory.GetFiles(migrationsDirectory, "*.cs")
+        Assert.Equal(9, Directory.GetFiles(migrationsDirectory, "*.cs")
             .Count(path =>
                 !path.EndsWith("Designer.cs", StringComparison.OrdinalIgnoreCase) &&
                 !path.EndsWith("ModelSnapshot.cs", StringComparison.OrdinalIgnoreCase)));
@@ -376,6 +376,30 @@ public sealed partial class FoundationArchitectureTests
     }
 
     [Fact]
+    public void Employment_portal_module_does_not_reference_central_persistence_and_host_references_api()
+    {
+        var graph = LoadProductionGraph();
+        foreach (var projectName in new[]
+                 {
+                     "A.Square.InternalSystem.EmploymentPortal.Api",
+                     "A.Square.InternalSystem.EmploymentPortal.Application",
+                     "A.Square.InternalSystem.EmploymentPortal.Domain",
+                     "A.Square.InternalSystem.EmploymentPortal.Infrastructure",
+                 })
+        {
+            var project = graph.Values.Single(candidate => candidate.Name == projectName);
+            Assert.DoesNotContain(
+                project.References,
+                reference => graph[reference].Name == "A.Square.InternalSystem.Persistence");
+        }
+
+        var host = graph.Values.Single(project => project.Name == "A.Square.InternalSystem.Host");
+        Assert.Contains(
+            host.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.EmploymentPortal.Api");
+    }
+
+    [Fact]
     public void Identity_link_request_contract_has_only_approved_production_consumers()
     {
         var assemblies = LoadProductionAssemblies(LoadProductionGraph());
@@ -392,6 +416,21 @@ public sealed partial class FoundationArchitectureTests
             FindAssembliesReferencingType(
                 [typeof(FoundationArchitectureTests).Assembly],
                 typeof(IEmployeeIdentityLinkRequestService)));
+    }
+
+    [Fact]
+    public void Identity_link_query_contract_has_only_approved_production_consumers()
+    {
+        var assemblies = LoadProductionAssemblies(LoadProductionGraph());
+        var consumers = FindAssembliesReferencingType(
+            assemblies,
+            typeof(IEmployeeIdentityLinkQueryService));
+        Assert.DoesNotContain(consumers, assembly => !IsApprovedIdentityQueryConsumer(assembly.GetName().Name!));
+
+        Assert.True(IsApprovedIdentityQueryConsumer("A.Square.InternalSystem.Persistence"));
+        Assert.True(IsApprovedIdentityQueryConsumer("A.Square.InternalSystem.EmploymentPortal.Application"));
+        Assert.False(IsApprovedIdentityQueryConsumer("A.Square.InternalSystem.Employment.Application"));
+        Assert.False(IsApprovedIdentityQueryConsumer("A.Square.InternalSystem.Organization.Application"));
     }
 
     [Fact]
@@ -461,6 +500,10 @@ public sealed partial class FoundationArchitectureTests
         assemblyName.Equals("A.Square.InternalSystem.Persistence", StringComparison.Ordinal) ||
         assemblyName.StartsWith("A.Square.InternalSystem.Authentication.", StringComparison.Ordinal) ||
         assemblyName.StartsWith("A.Square.InternalSystem.Employment.", StringComparison.Ordinal);
+
+    private static bool IsApprovedIdentityQueryConsumer(string assemblyName) =>
+        assemblyName.Equals("A.Square.InternalSystem.Persistence", StringComparison.Ordinal) ||
+        assemblyName.StartsWith("A.Square.InternalSystem.EmploymentPortal.", StringComparison.Ordinal);
 
     private static Dictionary<string, ProjectNode> LoadProductionGraph()
     {

@@ -1,22 +1,22 @@
 ---
 title: A Square Internal System Module and Table Ownership
-version: 1.7
-status: shared-foundation-ratified; shared-audit-profiles-v1-calendar-meeting-details-vendor-directory-task-management-and-files-repository-implemented
-last_updated: 2026-09-20
+version: 1.8
+status: shared-foundation-ratified; shared-audit-profiles-v1-calendar-meeting-details-vendor-directory-task-management-and-files-repository-implemented; employment-portal-d015-documentation-ready
+last_updated: 2026-09-21
 ---
 
 # 1. Rule
 
 Every physical table and migration has one write owner. A dependent module may read through an application contract or reference an owner-issued key, but must not update another module's table directly.
 
-The 11 shared-foundation table owners are ratified and implemented. Shared Audit (`shared_audit_events`) and Profiles V1 (`employee_profiles`) physical models are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation). Calendar physical tables are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`). Vendor Directory tables and behavior are **Accepted / owner-ratified** under [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260918202831_AddVendorDirectory`). Task Management tables and behavior are **Accepted / owner-ratified** under [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository / File Storage physical and behavior design is **Accepted / owner-ratified** under [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). Inventory **8 / 8 / 1 / 1 / 1**. Recurrence remains deferred.
+The 11 shared-foundation table owners are ratified and implemented. Shared Audit (`shared_audit_events`) and Profiles V1 (`employee_profiles`) physical models are **owner-ratified (design)** and **implemented** (migrations generated and applied in disposable PostgreSQL validation). Calendar physical tables are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) and Calendar backend is **implemented** (migration `20260909194410_AddCalendarEntries`). Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`). Vendor Directory tables and behavior are **Accepted / owner-ratified** under [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); backend is **implemented** (migration `20260918202831_AddVendorDirectory`). Task Management tables and behavior are **Accepted / owner-ratified** under [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository / File Storage physical and behavior design is **Accepted / owner-ratified** under [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). Employment Portal V1 behavior and ownership contracts are **Accepted / owner-ratified** under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**; migration `20260921153136_ExpandEmploymentPortalOperations`; automated validation complete; manual acceptance pending). Inventory **9 / 9 / 1 / 1 / 1**. Recurrence remains deferred.
 
 # 2. Ownership matrix
 
 | Owner | Logical / physical tables | Main dependants |
 |---|---|---|
-| Shared Organization | `departments`, `organizational_groups`, `organizational_group_memberships` | Every internal module |
-| Employment Portal | `employees`, `employee_status_history`, `employee_job_assignments`, `employee_department_memberships`, `employee_role_assignments`, `employment_change_sets` | Profiles, Calendar, Tasks, Chat, actor attribution |
+| Shared Organization | `departments`, `organizational_groups`, `organizational_group_memberships` | Every internal module; Employment Portal committee changes only via Organization-owned contract ([D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)) |
+| Employment Portal | `employees`, `employee_status_history`, `employee_job_assignments`, `employee_department_memberships`, `employee_role_assignments`, `employment_change_sets` (logical production write owner; physical entities remain Organization Domain; module root `src/Modules/EmploymentPortal`; existing `src/Modules/Employment` remains Bootstrap/D-011 contracts only; backend **implemented** under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)) | Profiles, Calendar, Tasks, Chat, actor attribution |
 | Authentication integration | `employee_identity_links` | Request identity resolution |
 | Authorization foundation | `roles` and policy-query contracts | Every protected module |
 | **Shared Audit/Integration** | **`shared_audit_events`** (owner-ratified and **implemented**; migration `20260908212048_AddSharedAuditFoundation`) | Profiles V1 and later sensitive modules via **contract-only** writes |
@@ -34,10 +34,12 @@ The 11 shared-foundation table owners are ratified and implemented. Shared Audit
 
 - All internal business foreign keys use local `employee_id` for actor and employee references.
 - Provider subjects remain isolated in `employee_identity_links`.
-- Authentication integration is the sole write owner of `employee_identity_links`. Employment Portal may initiate an onboarding or linking request through an approved application contract, but it must not write that table directly.
+- Authentication integration is the sole write owner of `employee_identity_links`. Under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md), Employment Portal V1 exposes no identity-link mutation or handoff-request HTTP endpoints and may use an approved Authentication application contract only to **verify** active identity-link existence. It must not write that table directly.
 - Profiles do not own name, email, title, department, roles or employment status.
 - **Profiles is the sole writer of `employee_profiles`.** Employment Portal must never write `employee_profiles` directly. Future employee creation provisions a profile through a **Profiles-owned** application contract in the **same database transaction**.
-- **Shared Audit/Integration is the sole writer of `shared_audit_events`.** Consumers append only through the Shared Audit application contract. Profiles must not write `employment_change_sets`, `employee_status_history`, or any other Employment-owned table for profile auditing.
+- **Shared Audit/Integration is the sole writer of `shared_audit_events`.** Consumers append only through the Shared Audit application contract. Profiles must not write `employment_change_sets`, `employee_status_history`, or any other Employment-owned table for profile auditing. Successful Employment Portal mutations write employment change sets (and status history when status changes) without duplicate Shared Audit success rows; active non-CEO Portal denials write exactly one privacy-safe Shared Audit denial and no employment change set ([D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)).
+- **Shared Organization remains sole writer of `organizational_group_memberships`.** Employment Portal may change Administration Committee membership only through an Organization-owned application contract and must not map or own organizational-group entities ([D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)).
+- **Bootstrap.Cli / D-011** remain separate non-HTTP Development/non-production workforce workflows under `src/Modules/Employment` Application contracts. They are not replaced by Employment Portal HTTP ([D-011](decisions/D-011-COMPANY-BOOTSTRAP-AND-DEV-DATABASE.md), [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)).
 - Profiles Domain stores profile `EmployeeId` as a scalar and must not reference Organization Domain. Cross-module employee foreign keys for Profiles (and Shared Audit actor FK when required) are configured in **central Persistence** after contributors register entities. No `Profiles.Persistence` → `Organization.Domain` dependency is introduced.
 - Calendar does not own employee or department records.
 - Calendar owns both Department and CompanyWide Project entries within `calendar_entries`; this requirement introduces no `projects` table, multi-department association, separate Project module or write owner, and no project-management status, budgets, members, files, tasks or progress tracking.
@@ -69,11 +71,13 @@ Before a later migration, ratify its physical fields, named constraints/indexes,
 7. `20260920005925_AddTaskManagement` (implemented)
 8. `20260920151313_AddFilesRepository` (implemented)
 
-Inventory: **8** migrations, **8** designers, **1** model snapshot, **1** production `DbContext`, **1** central migration stream: **8 / 8 / 1 / 1 / 1**. Do not rewrite or regenerate migrations 1–7.
+Inventory: **8** migrations, **8** designers, **1** model snapshot, **1** production `DbContext`, **1** central migration stream: **8 / 8 / 1 / 1 / 1**. Do not rewrite or regenerate migrations 1–8.
 
 Vendor Directory backend is **implemented** under Accepted D-012. Task Management backend is **implemented** under Accepted D-013.
 
 Files Repository / File Storage physical/behavior packet is **Accepted / owner-ratified** under [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md). Backend is **implemented** (migration `20260920151313_AddFilesRepository`). Automated validation complete. Manual acceptance pending. Do not modify migrations 1–7.
+
+Employment Portal physical/behavior packet is **Accepted / owner-ratified** under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md). Backend **implemented**. Migration **9** `20260921153136_ExpandEmploymentPortalOperations` replaces only `ck_employment_change_sets_operation_type`. Do not modify migrations 1–8.
 
 # 5. Dependency order
 
@@ -88,7 +92,8 @@ Files Repository / File Storage physical/behavior packet is **Accepted / owner-r
 9. Vendor Directory — backend **implemented**; physical/behavior packet **Accepted** ([D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md)); migration `20260918202831_AddVendorDirectory`
 10. Task Management — physical/behavior packet **Accepted** ([D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md)); backend and `20260920005925_AddTaskManagement` **implemented**; optional Meeting Details action-item link remains deferred
 11. Files Repository — physical/behavior packet **Accepted** ([D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md)); backend and `20260920151313_AddFilesRepository` **implemented**; automated validation complete; manual acceptance pending
-12. Remaining modules according to their dependencies
+12. Employment Portal — physical/behavior packet **Accepted** ([D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)); backend **implemented**; migration `20260921153136_ExpandEmploymentPortalOperations`; module root `src/Modules/EmploymentPortal`; Bootstrap/D-011 remains under `src/Modules/Employment`
+13. Remaining modules according to their dependencies
 
 # 6. Change control
 

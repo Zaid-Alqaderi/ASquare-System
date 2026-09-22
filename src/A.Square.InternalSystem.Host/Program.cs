@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Api;
+using A.Square.InternalSystem.EmploymentPortal.Api;
 using A.Square.InternalSystem.FilesRepository.Api;
 using A.Square.InternalSystem.FileStorage.Infrastructure;
 using A.Square.InternalSystem.Host;
@@ -25,6 +26,7 @@ builder.Services.AddVendorDirectoryModule();
 builder.Services.AddTaskManagementModule();
 builder.Services.AddFileStorageInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddFilesRepositoryModule();
+builder.Services.AddEmploymentPortalModule();
 
 var app = builder.Build();
 
@@ -43,6 +45,7 @@ app.MapMeetingDetailsEndpoints();
 app.MapVendorDirectoryEndpoints();
 app.MapTaskManagementEndpoints();
 app.MapFilesRepositoryEndpoints();
+app.MapEmploymentPortalEndpoints();
 
 app.Run();
 

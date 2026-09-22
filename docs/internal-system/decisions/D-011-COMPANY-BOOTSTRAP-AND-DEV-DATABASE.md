@@ -3,7 +3,7 @@
 - Status: **Accepted / owner-ratified**
 - Date: 2026-09-14
 - Owners: Employment (bootstrap contracts), Shared Foundation (migrations/DbContext), Development operations
-- Related: [D-007](D-007-INTERNAL-DATABASE-AND-MIGRATION-BOUNDARY.md), [AUTHENTICATION_HANDOFF_CONTRACT.md](../AUTHENTICATION_HANDOFF_CONTRACT.md), [MIGRATION_STRATEGY.md](../MIGRATION_STRATEGY.md), [MODULE_OWNERSHIP.md](../MODULE_OWNERSHIP.md)
+- Related: [D-007](D-007-INTERNAL-DATABASE-AND-MIGRATION-BOUNDARY.md), [D-015](D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md), [AUTHENTICATION_HANDOFF_CONTRACT.md](../AUTHENTICATION_HANDOFF_CONTRACT.md), [MIGRATION_STRATEGY.md](../MIGRATION_STRATEGY.md), [MODULE_OWNERSHIP.md](../MODULE_OWNERSHIP.md)
 
 ## Status and authority
 
@@ -19,7 +19,7 @@ Company Bootstrap V1, Development migrate/backup/restore/reset, and Development 
 
 ## D-011-B — Employment contracts without Portal delivery
 
-Authoritative workforce creation uses new Employment-owned Application contracts with Persistence implementations. This does not implement or claim Employment Portal feature completion; the Employment Portal feature README remains Not started for Portal UI/API.
+Authoritative workforce creation uses Employment-owned Application contracts with Persistence implementations under `src/Modules/Employment`. This does not implement or claim Employment Portal feature completion. Employment Portal HTTP/API is governed separately by [D-015](D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md) (**Accepted / owner-ratified**; backend **implemented**; automated validation complete; manual acceptance pending). Do **not** rename or merge the Bootstrap Employment project into `EmploymentPortal`. Bootstrap.Cli remains the non-HTTP surface for D-011 workflows.
 
 ## D-011-C — First-employee bootstrap exception
 

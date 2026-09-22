@@ -201,6 +201,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260918202831_AddVendorDirectory",
                 "20260920005925_AddTaskManagement",
                 "20260920151313_AddFilesRepository",
+                "20260921153136_ExpandEmploymentPortalOperations",
             ],
             migrationHistory);
 
