@@ -1,5 +1,5 @@
 import { FiUsers } from "react-icons/fi";
-import { EMPLOYEES_CONTENT } from "../Employees.content";
+import { EMPLOYEES_CONTENT } from "@/features/people/content";
 import type { User } from "@/features/people/types";
 import { EmployeeRow } from "./EmployeeRow";
 

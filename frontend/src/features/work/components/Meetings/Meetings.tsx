@@ -1,5 +1,5 @@
 import { PageTitle, Panel } from "@/shared/components/ui";
-import { MEETINGS_CONTENT } from "./Meetings.content";
+import { MEETINGS_CONTENT } from "@/features/work/content";
 import { MEETINGS } from "@/features/work/data";
 import { MeetingsFilters } from "./MeetingsFilters";
 import { MeetingsList } from "./MeetingsList";

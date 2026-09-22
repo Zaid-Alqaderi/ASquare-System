@@ -1,7 +1,7 @@
 import { Stat } from "@/shared/components/ui";
 import type { Department } from "@/shared/types";
-import { DEPARTMENT_CONTENT } from "../Department.content";
-import type { DepartmentStats } from "../Department.types";
+import { DEPARTMENT_CONTENT } from "@/features/departments/content";
+import type { DepartmentStats } from "@/features/departments/types";
 
 interface DepartmentHeaderProps {
   department: Department;

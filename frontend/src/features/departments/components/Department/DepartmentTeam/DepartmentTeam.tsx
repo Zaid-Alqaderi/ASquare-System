@@ -1,7 +1,7 @@
 import { USERS, getUsersByDepartment } from "@/features/people";
 import { PageTitle, Panel } from "@/shared/components/ui";
 import type { DepartmentId } from "@/shared/types";
-import { DEPARTMENT_CONTENT } from "../Department.content";
+import { DEPARTMENT_CONTENT } from "@/features/departments/content";
 
 interface DepartmentTeamProps {
   departmentId: DepartmentId;

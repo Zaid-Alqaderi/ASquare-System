@@ -1,6 +1,6 @@
 import { departments } from "@/shared/config/departments.config";
 import type { DepartmentId } from "@/shared/types";
-import { DEPARTMENT_STATS } from "./Department.data";
+import { DEPARTMENT_STATS } from "@/features/departments/data";
 import { DepartmentHeader } from "./DepartmentHeader";
 import { DepartmentTasks } from "./DepartmentTasks";
 import { DepartmentTeam } from "./DepartmentTeam";

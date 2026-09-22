@@ -3,7 +3,7 @@ import {
   getDepartmentColor,
   getDepartmentName,
 } from "@/shared/helpers/department.helpers";
-import { EMPLOYEES_CONTENT } from "../../Employees.content";
+import { EMPLOYEES_CONTENT } from "@/features/people/content";
 import type { User } from "@/features/people/types";
 
 interface EmployeeRowProps {

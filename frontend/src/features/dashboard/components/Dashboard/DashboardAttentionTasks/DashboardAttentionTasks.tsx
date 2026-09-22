@@ -1,7 +1,7 @@
 import { TASKS } from "@/features/work";
 import { Panel, PanelLink } from "@/shared/components/ui";
-import { DASHBOARD_TASK_LIMIT } from "./DashboardAttentionTasks.config";
-import { DASHBOARD_CONTENT } from "../Dashboard.content";
+import { DASHBOARD_TASK_LIMIT } from "@/features/dashboard/config";
+import { DASHBOARD_CONTENT } from "@/features/dashboard/content";
 import { DashboardTaskRow } from "./DashboardTaskRow";
 
 export default function DashboardAttentionTasks() {

@@ -1,4 +1,4 @@
-import { PROJECTS_CONTENT } from "../../../Projects.content";
+import { PROJECTS_CONTENT } from "@/features/work/content";
 
 interface ProjectProgressProps {
   value: number;

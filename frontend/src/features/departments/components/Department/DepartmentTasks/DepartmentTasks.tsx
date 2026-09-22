@@ -1,6 +1,6 @@
 import { TASKS, TaskTable, getTasksByDepartment } from "@/features/work";
 import type { DepartmentId } from "@/shared/types";
-import { DEPARTMENT_CONTENT } from "../Department.content";
+import { DEPARTMENT_CONTENT } from "@/features/departments/content";
 
 interface DepartmentTasksProps {
   departmentId: DepartmentId;

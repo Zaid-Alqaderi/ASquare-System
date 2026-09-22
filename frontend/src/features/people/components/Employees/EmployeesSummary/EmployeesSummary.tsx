@@ -1,6 +1,6 @@
 import { Stat } from "@/shared/components/ui";
 import type { User } from "@/features/people/types";
-import { EMPLOYEES_CONTENT } from "../Employees.content";
+import { EMPLOYEES_CONTENT } from "@/features/people/content";
 
 interface EmployeesSummaryProps {
   users: User[];

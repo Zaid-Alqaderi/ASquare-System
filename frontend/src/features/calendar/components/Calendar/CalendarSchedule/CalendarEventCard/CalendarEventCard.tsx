@@ -4,7 +4,7 @@ import {
   getDepartmentColor,
   getDepartmentName,
 } from "@/shared/helpers/department.helpers";
-import type { CalendarEvent } from "../../Calendar.types";
+import type { CalendarEvent } from "@/features/calendar/types";
 import { CalendarEventInfo } from "./CalendarEventInfo";
 
 interface CalendarEventCardProps {

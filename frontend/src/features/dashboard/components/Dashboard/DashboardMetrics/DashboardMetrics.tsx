@@ -1,6 +1,6 @@
 import { Metric } from "@/shared/components/ui";
-import { METRIC_ICONS } from "./DashboardMetrics.config";
-import { DASHBOARD_METRICS } from "./DashboardMetrics.data";
+import { METRIC_ICONS } from "@/features/dashboard/config";
+import { DASHBOARD_METRICS } from "@/features/dashboard/data";
 
 export default function DashboardMetrics() {
   return (

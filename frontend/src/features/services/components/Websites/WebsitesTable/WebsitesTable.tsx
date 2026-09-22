@@ -1,4 +1,4 @@
-import { WEBSITES_CONTENT } from "../Websites.content";
+import { WEBSITES_CONTENT } from "@/features/services/content";
 import type { Website } from "@/features/services/types";
 import { WebsiteRow } from "./WebsiteRow";
 

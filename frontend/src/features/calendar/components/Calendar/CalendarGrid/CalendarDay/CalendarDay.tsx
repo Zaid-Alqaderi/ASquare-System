@@ -1,9 +1,9 @@
 import { getDepartmentColor } from "@/shared/helpers/department.helpers";
-import { MAX_EVENTS_PER_DAY_CELL } from "./CalendarDay.config";
-import { MONTH_LABEL } from "../../CalendarSchedule/CalendarSchedule.config";
-import type { CalendarEvent } from "../../Calendar.types";
-import { getEventsForDay } from "../../Calendar.utils";
-import { isValidDay } from "./CalendarDay.utils";
+import { MAX_EVENTS_PER_DAY_CELL } from "@/features/calendar/config";
+import { MONTH_LABEL } from "@/features/calendar/config";
+import type { CalendarEvent } from "@/features/calendar/types";
+import { getEventsForDay } from "@/features/calendar/utils";
+import { isValidDay } from "@/features/calendar/utils";
 
 interface CalendarDayProps {
   day: number;

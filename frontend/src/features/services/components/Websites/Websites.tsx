@@ -1,5 +1,5 @@
 import { PageTitle, Panel } from "@/shared/components/ui";
-import { WEBSITES_CONTENT } from "./Websites.content";
+import { WEBSITES_CONTENT } from "@/features/services/content";
 import { WEBSITES } from "@/features/services/data";
 import { WebsitesTable } from "./WebsitesTable";
 

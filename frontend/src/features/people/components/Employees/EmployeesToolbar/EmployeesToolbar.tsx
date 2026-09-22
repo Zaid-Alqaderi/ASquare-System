@@ -1,7 +1,7 @@
 import { FiSearch } from "react-icons/fi";
 import { departments } from "@/shared/config/departments.config";
-import { EMPLOYEES_CONTENT } from "../Employees.content";
-import type { EmployeeDepartmentFilter } from "../Employees.hooks";
+import { EMPLOYEES_CONTENT } from "@/features/people/content";
+import type { EmployeeDepartmentFilter } from "@/features/people/hooks";
 
 interface EmployeesToolbarProps {
   query: string;

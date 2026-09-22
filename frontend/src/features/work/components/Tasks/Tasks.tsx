@@ -1,4 +1,4 @@
-import { TASKS_CONTENT } from "./Tasks.content";
+import { TASKS_CONTENT } from "@/features/work/content";
 import { TASKS } from "@/features/work/data";
 import { TaskTable } from "./TaskTable";
 

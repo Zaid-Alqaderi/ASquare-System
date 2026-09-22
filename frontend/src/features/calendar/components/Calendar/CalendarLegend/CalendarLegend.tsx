@@ -1,5 +1,5 @@
 import { departments } from "@/shared/config/departments.config";
-import { CALENDAR_CONTENT } from "../Calendar.content";
+import { CALENDAR_CONTENT } from "@/features/calendar/content";
 
 export default function CalendarLegend() {
   return (

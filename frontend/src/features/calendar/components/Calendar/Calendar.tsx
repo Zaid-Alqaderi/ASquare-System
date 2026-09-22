@@ -1,8 +1,8 @@
 "use client";
 
 import { PageTitle, Panel } from "@/shared/components/ui";
-import { CALENDAR_CONTENT } from "./Calendar.content";
-import { useCalendarView } from "./Calendar.hooks";
+import { CALENDAR_CONTENT } from "@/features/calendar/content";
+import { useCalendarView } from "@/features/calendar/hooks";
 import { CalendarGrid } from "./CalendarGrid";
 import { CalendarHero } from "./CalendarHero";
 import { CalendarLegend } from "./CalendarLegend";

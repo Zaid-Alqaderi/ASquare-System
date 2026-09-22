@@ -1,8 +1,8 @@
 import { FiCalendar } from "react-icons/fi";
 import { Panel } from "@/shared/components/ui";
-import { CALENDAR_CONTENT } from "../Calendar.content";
-import { MONTH_LABEL } from "./CalendarSchedule.config";
-import type { CalendarEvent } from "../Calendar.types";
+import { CALENDAR_CONTENT } from "@/features/calendar/content";
+import { MONTH_LABEL } from "@/features/calendar/config";
+import type { CalendarEvent } from "@/features/calendar/types";
 import { CalendarEventCard } from "./CalendarEventCard";
 
 interface CalendarScheduleProps {

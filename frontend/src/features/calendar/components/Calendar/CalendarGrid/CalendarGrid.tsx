@@ -1,6 +1,6 @@
-import { WEEK_DAYS } from "./CalendarGrid.config";
-import type { CalendarEvent } from "../Calendar.types";
-import { buildCalendarCells } from "./CalendarGrid.utils";
+import { WEEK_DAYS } from "@/features/calendar/config";
+import type { CalendarEvent } from "@/features/calendar/types";
+import { buildCalendarCells } from "@/features/calendar/utils";
 import { CalendarDay } from "./CalendarDay";
 
 interface CalendarGridProps {

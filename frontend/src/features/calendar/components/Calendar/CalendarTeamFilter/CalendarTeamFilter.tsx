@@ -1,7 +1,7 @@
 import { getDepartmentColor, getDepartmentName } from "@/shared/helpers/department.helpers";
-import { TEAM_FILTERS } from "./CalendarTeamFilter.config";
-import { CALENDAR_CONTENT } from "../Calendar.content";
-import type { CalendarTeamFilter as TeamFilter } from "../Calendar.types";
+import { TEAM_FILTERS } from "@/features/calendar/config";
+import { CALENDAR_CONTENT } from "@/features/calendar/content";
+import type { CalendarTeamFilter as TeamFilter } from "@/features/calendar/types";
 
 interface CalendarTeamFilterProps {
   active: TeamFilter;

@@ -1,7 +1,7 @@
 import { Badge } from "@/shared/components/ui";
 import { statusTone } from "@/shared/helpers/status-tone.helpers";
-import { API_ECOSYSTEM_CONTENT } from "../ApiEcosystem.content";
-import type { ApiService } from "../ApiEcosystem.types";
+import { API_ECOSYSTEM_CONTENT } from "@/features/services/content";
+import type { ApiService } from "@/features/services/types";
 
 interface ApiCardProps {
   api: ApiService;

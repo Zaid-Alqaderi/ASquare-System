@@ -2,8 +2,8 @@ import Link from "next/link";
 import { FiArrowUpRight } from "react-icons/fi";
 import { PAGE_HREFS } from "@/shared/config/sidebar.config";
 import type { Department } from "@/shared/types";
-import { DASHBOARD_CONTENT } from "../../Dashboard.content";
-import type { DepartmentOverview } from "../DashboardDepartments.types";
+import { DASHBOARD_CONTENT } from "@/features/dashboard/content";
+import type { DepartmentOverview } from "@/features/dashboard/types";
 
 interface DashboardDepartmentCardProps {
   department: Department;

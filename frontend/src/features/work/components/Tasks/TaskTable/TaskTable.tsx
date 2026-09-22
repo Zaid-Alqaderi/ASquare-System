@@ -1,5 +1,5 @@
 import { PageTitle, Panel } from "@/shared/components/ui";
-import { TASK_TABLE_CONTENT } from "./TaskTable.content";
+import { TASK_TABLE_CONTENT } from "@/features/work/content";
 import type { Task } from "@/features/work/types";
 import { TaskRow } from "./TaskRow";
 

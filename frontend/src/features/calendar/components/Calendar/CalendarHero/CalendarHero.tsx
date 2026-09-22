@@ -1,5 +1,5 @@
 import { FiCalendar, FiPlus } from "react-icons/fi";
-import { CALENDAR_CONTENT } from "../Calendar.content";
+import { CALENDAR_CONTENT } from "@/features/calendar/content";
 import { CalendarSummary } from "./CalendarSummary";
 
 interface CalendarHeroProps {

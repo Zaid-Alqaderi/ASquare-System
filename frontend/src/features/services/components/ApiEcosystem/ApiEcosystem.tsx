@@ -1,6 +1,6 @@
 import { PageTitle, Panel } from "@/shared/components/ui";
-import { API_ECOSYSTEM_CONTENT } from "./ApiEcosystem.content";
-import { API_SERVICES } from "./ApiEcosystem.data";
+import { API_ECOSYSTEM_CONTENT } from "@/features/services/content";
+import { API_SERVICES } from "@/features/services/data";
 import { ApiCard } from "./ApiCard";
 
 export default function ApiEcosystem() {

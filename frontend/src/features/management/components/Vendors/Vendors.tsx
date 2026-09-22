@@ -1,5 +1,5 @@
 import { PageTitle, Panel } from "@/shared/components/ui";
-import { VENDORS_CONTENT } from "./Vendors.content";
+import { VENDORS_CONTENT } from "@/features/management/content";
 import { VENDORS } from "@/features/management/data";
 import { VendorsGrid } from "./VendorsGrid";
 

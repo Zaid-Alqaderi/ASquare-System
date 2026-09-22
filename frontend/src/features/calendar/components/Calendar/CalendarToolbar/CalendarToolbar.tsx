@@ -1,5 +1,5 @@
 import { FiChevronLeft, FiChevronRight, FiFilter } from "react-icons/fi";
-import { CALENDAR_CONTENT } from "../Calendar.content";
+import { CALENDAR_CONTENT } from "@/features/calendar/content";
 import { CalendarIconButton } from "./CalendarIconButton";
 
 export default function CalendarToolbar() {

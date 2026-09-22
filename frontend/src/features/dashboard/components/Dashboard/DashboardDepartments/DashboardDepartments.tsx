@@ -1,6 +1,6 @@
 import { departments } from "@/shared/config/departments.config";
-import { DASHBOARD_CONTENT } from "../Dashboard.content";
-import { DEPARTMENT_OVERVIEW } from "./DashboardDepartments.data";
+import { DASHBOARD_CONTENT } from "@/features/dashboard/content";
+import { DEPARTMENT_OVERVIEW } from "@/features/dashboard/data";
 import { DashboardDepartmentCard } from "./DashboardDepartmentCard";
 
 export default function DashboardDepartments() {

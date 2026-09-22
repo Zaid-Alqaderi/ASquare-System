@@ -1,8 +1,8 @@
 "use client";
 
 import { Panel, PageTitle } from "@/shared/components/ui";
-import { EMPLOYEES_CONTENT } from "./Employees.content";
-import { useEmployeesFilter } from "./Employees.hooks";
+import { EMPLOYEES_CONTENT } from "@/features/people/content";
+import { useEmployeesFilter } from "@/features/people/hooks";
 import { USERS } from "@/features/people/data";
 import { EmployeesSummary } from "./EmployeesSummary";
 import { EmployeesTable } from "./EmployeesTable";

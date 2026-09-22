@@ -1,8 +1,8 @@
 import { FiClock, FiUsers } from "react-icons/fi";
 import type { Meeting } from "@/features/work";
 import { getDepartmentColor } from "@/shared/helpers/department.helpers";
-import { DASHBOARD_CONTENT } from "../../Dashboard.content";
-import { getMeetingDayLabel } from "./DashboardMeetingRow.utils";
+import { DASHBOARD_CONTENT } from "@/features/dashboard/content";
+import { getMeetingDayLabel } from "@/features/dashboard/utils";
 
 interface DashboardMeetingRowProps {
   meeting: Meeting;

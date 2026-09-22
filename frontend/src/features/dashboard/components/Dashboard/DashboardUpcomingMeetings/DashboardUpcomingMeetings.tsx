@@ -1,7 +1,7 @@
 import { MEETINGS } from "@/features/work";
 import { Panel, PanelLink } from "@/shared/components/ui";
-import { DASHBOARD_MEETING_LIMIT } from "./DashboardUpcomingMeetings.config";
-import { DASHBOARD_CONTENT } from "../Dashboard.content";
+import { DASHBOARD_MEETING_LIMIT } from "@/features/dashboard/config";
+import { DASHBOARD_CONTENT } from "@/features/dashboard/content";
 import { DashboardMeetingRow } from "./DashboardMeetingRow";
 
 export default function DashboardUpcomingMeetings() {

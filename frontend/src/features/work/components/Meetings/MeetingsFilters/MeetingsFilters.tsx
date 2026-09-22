@@ -1,4 +1,4 @@
-import { MEETING_FILTERS } from "./MeetingsFilters.config";
+import { MEETING_FILTERS } from "@/features/work/config";
 
 export default function MeetingsFilters() {
   return (
