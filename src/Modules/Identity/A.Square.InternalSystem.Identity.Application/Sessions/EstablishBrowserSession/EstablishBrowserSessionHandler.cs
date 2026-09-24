@@ -15,7 +15,8 @@ public interface IEstablishBrowserSession
 }
 
 public sealed class EstablishBrowserSessionHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
+    IEmployeeCredentialStore credentials,
     IEmployeeSessionStore sessions,
     ISessionTokenProvider sessionTokens,
     IHumanAccessTokenValidator accessTokens,
@@ -59,20 +60,21 @@ public sealed class EstablishBrowserSessionHandler(
         }
 
         var employee = await employees.GetByIdAsync(session.EmployeeId, cancellationToken);
-        if (employee is null)
+        var credential = await credentials.GetActiveByEmployeeIdAsync(session.EmployeeId, cancellationToken);
+        if (employee is null || credential is null)
         {
             return IdentityResult<EstablishBrowserSessionResult>.Failure(
                 IdentityErrorCodes.Unauthorized,
                 "The access token is invalid.");
         }
 
-        var blocked = AccountGate.Evaluate(employee, now);
+        var blocked = AccountGate.Evaluate(employee, credential, now);
         if (blocked is not null)
         {
             return IdentityResult<EstablishBrowserSessionResult>.Failure(blocked.Code, blocked.Message);
         }
 
-        if (session.BoundAuthenticationVersion != employee.AuthenticationVersion)
+        if (session.BoundAuthenticationVersion != credential.AuthenticationVersion)
         {
             return IdentityResult<EstablishBrowserSessionResult>.Failure(
                 IdentityErrorCodes.Revoked,
@@ -80,6 +82,6 @@ public sealed class EstablishBrowserSessionHandler(
         }
 
         return IdentityResult<EstablishBrowserSessionResult>.Success(
-            new EstablishBrowserSessionResult(employee.Id, session.Id));
+            new EstablishBrowserSessionResult(employee.EmployeeId, session.Id));
     }
 }

@@ -1,8 +1,8 @@
 namespace A.Square.InternalSystem.Chat.Application;
 
 /// <summary>
-/// Chat authorization constants used by ASP.NET policies. Identity permissions seed
-/// the same string via <c>IAuthorizationStore</c> (no Entra Authorization BB).
+/// Chat authorization constants used by ASP.NET policies. The <c>Chat.Use</c> policy is satisfied by any
+/// Active employee (D-028, D-030); there is no Chat permission or role.
 /// </summary>
 public static class ChatAuthorization
 {
@@ -11,7 +11,7 @@ public static class ChatAuthorization
 
 /// <summary>
 /// Minimal staff-directory role label retained for Chat persistence mapping.
-/// Not the Identity permission model and not the ghaith Authorization BB enum.
+/// Not an authorization model: authorization is Organization role codes (D-028).
 /// </summary>
 public enum ChatStaffBusinessRole
 {

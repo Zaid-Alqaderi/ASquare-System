@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.PasswordReset;
+using A.Square.InternalSystem.Organization.Domain;
 
 namespace A.Square.InternalSystem.Identity.Application.Passwords.RequestPasswordReset;
 
@@ -13,9 +14,9 @@ public interface IRequestPasswordReset
 }
 
 public sealed class RequestPasswordResetHandler(
-    IEmployeeQueries employeeQueries,
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
     IPasswordResetTokenStore resets,
+    IIdentityUnitOfWork unitOfWork,
     ISecureTokenGenerator tokens,
     IPasswordResetUrlBuilder resetUrls,
     IPasswordResetEmailSender resetEmail,
@@ -30,34 +31,32 @@ public sealed class RequestPasswordResetHandler(
             return IdentityResult.Success();
         }
 
-        var employee = await employeeQueries.GetByNormalizedEmailAsync(
+        var employee = await employees.GetByNormalizedEmailAsync(
             IdentityEmail.Normalize(command.Email),
             cancellationToken);
-        if (employee is null || employee.Status is Domain.Employees.EmployeeStatus.Pending
-                or Domain.Employees.EmployeeStatus.Disabled
-                or Domain.Employees.EmployeeStatus.Offboarded)
+        if (employee is null || employee.Status != EmploymentStatus.Active)
         {
             return IdentityResult.Success();
         }
 
         var now = timeProvider.GetUtcNow();
-        await resets.InvalidateOutstandingAsync(employee.Id, now, cancellationToken);
+        await resets.InvalidateOutstandingAsync(employee.EmployeeId, now, cancellationToken);
         var token = tokens.Generate();
         var reset = new PasswordResetToken
         {
             Id = Guid.NewGuid(),
-            EmployeeId = employee.Id,
+            EmployeeId = employee.EmployeeId,
             TokenHash = tokens.Hash(token),
             CreatedAt = now,
             ExpiresAt = now.Add(IdentityDurations.PasswordReset),
         };
         await resets.AddAsync(reset, cancellationToken);
-        await employees.SaveChangesAsync(cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         try
         {
             await resetEmail.SendAsync(
-                employee.Email,
+                employee.WorkEmail,
                 resetUrls.Build(token),
                 IdentityDurations.PasswordReset,
                 cancellationToken);
@@ -69,7 +68,7 @@ public sealed class RequestPasswordResetHandler(
         catch (Exception)
         {
             reset.ConsumedAt = now;
-            await employees.SaveChangesAsync(cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
             // Still succeed to avoid account enumeration via email delivery failures.
         }
 

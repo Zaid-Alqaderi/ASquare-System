@@ -1,7 +1,7 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Credentials;
-using A.Square.InternalSystem.Identity.Domain.Employees;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
+using A.Square.InternalSystem.Organization.Domain;
 
 namespace A.Square.InternalSystem.Identity.Application.Activation.CompleteActivation;
 
@@ -17,10 +17,11 @@ public interface ICompleteActivation
 }
 
 public sealed class CompleteActivationHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
     IEmployeeActivationStore activations,
     IEmployeeCredentialStore credentials,
     IMfaEnrollmentTokenStore enrollmentTokens,
+    IIdentityUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     ISecureTokenGenerator tokens,
     ISignedProofValidator proofValidator,
@@ -59,7 +60,7 @@ public sealed class CompleteActivationHandler(
                 }
 
                 var employee = await employees.GetByIdAsync(activation.EmployeeId, ct);
-                if (employee is null || employee.Status != EmployeeStatus.Pending)
+                if (employee is null || employee.Status != EmploymentStatus.PendingOnboarding)
                 {
                     return (false, ActivationErrors.Invalid<CompleteActivationResult>());
                 }
@@ -70,15 +71,16 @@ public sealed class CompleteActivationHandler(
                     return (false, ActivationErrors.Invalid<CompleteActivationResult>());
                 }
 
-                var existing = await credentials.GetActiveByEmployeeIdAsync(employee.Id, ct);
+                var existing = await credentials.GetActiveByEmployeeIdAsync(employee.EmployeeId, ct);
                 var passwordHash = passwordHasher.Hash(command.Password);
                 if (existing is null)
                 {
                     await credentials.AddAsync(new EmployeeCredential
                     {
                         Id = Guid.NewGuid(),
-                        EmployeeId = employee.Id,
+                        EmployeeId = employee.EmployeeId,
                         PasswordHash = passwordHash,
+                        AuthenticationVersion = 1,
                         CreatedAt = now,
                         UpdatedAt = now,
                     }, ct);
@@ -89,18 +91,17 @@ public sealed class CompleteActivationHandler(
                     existing.UpdatedAt = now;
                 }
 
-                employee.UpdatedAt = now;
-                await enrollmentTokens.InvalidateOutstandingAsync(employee.Id, now, ct);
+                await enrollmentTokens.InvalidateOutstandingAsync(employee.EmployeeId, now, ct);
                 var rawEnrollmentToken = tokens.Generate();
                 await enrollmentTokens.AddAsync(new MfaEnrollmentToken
                 {
                     Id = Guid.NewGuid(),
-                    EmployeeId = employee.Id,
+                    EmployeeId = employee.EmployeeId,
                     TokenHash = tokens.Hash(rawEnrollmentToken),
                     CreatedAt = now,
                     ExpiresAt = now.Add(IdentityDurations.MfaEnrollment),
                 }, ct);
-                await employees.SaveChangesAsync(ct);
+                await unitOfWork.SaveChangesAsync(ct);
                 return (true, IdentityResult<CompleteActivationResult>.Success(
                     new CompleteActivationResult(rawEnrollmentToken)));
             }, cancellationToken);

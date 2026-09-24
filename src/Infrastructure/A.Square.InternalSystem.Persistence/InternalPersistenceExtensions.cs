@@ -3,6 +3,7 @@ using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Employment.Application;
 using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.FilesRepository.Application;
+using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.Organization.Application;
@@ -53,6 +54,8 @@ public static class InternalPersistenceExtensions
         services.AddScoped<ICurrentEmployeeContextResolver, DatabaseCurrentEmployeeContextResolver>();
         services.AddScoped<IEmployeeIdentityLinkRequestService, DatabaseEmployeeIdentityLinkRequestService>();
         services.AddScoped<IEmployeeIdentityLinkQueryService, DatabaseEmployeeIdentityLinkQueryService>();
+        services.AddScoped<IEmployeeCredentialQueryService, DatabaseEmployeeCredentialQueryService>();
+        services.AddScoped<IIdentityAuditWriter, DatabaseIdentityAuditWriter>();
         services.AddScoped<INotificationOutboxWriter, EfNotificationOutboxWriter>();
         services.AddScoped<ISharedAuditEventWriter, SharedAuditEventWriter>();
         services.AddScoped<IEmployeeProfileProvisioningService, DatabaseEmployeeProfileProvisioningService>();

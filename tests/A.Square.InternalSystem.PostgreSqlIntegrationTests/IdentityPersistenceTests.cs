@@ -1,13 +1,15 @@
 using System.Security.Cryptography;
+using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredentials;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Application.Workers.AuthenticateWorker;
 using A.Square.InternalSystem.Identity.Application.Workers.RotateWorkerSecret;
 using A.Square.InternalSystem.Identity.Domain.Credentials;
-using A.Square.InternalSystem.Identity.Domain.Employees;
 using A.Square.InternalSystem.Identity.Domain.Workers;
 using A.Square.InternalSystem.Identity.Infrastructure;
+using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.Organization.Infrastructure;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
@@ -46,12 +48,12 @@ public sealed class IdentityPersistenceTests(PostgreSqlFixture fixture) : IAsync
             database.Set<Employee>().Add(new Employee
             {
                 Id = employeeId,
-                Email = email,
-                NormalizedEmail = IdentityEmail.Normalize(email),
-                FirstName = "Verify",
-                LastName = "User",
-                Status = EmployeeStatus.Active,
-                AuthenticationVersion = 1,
+                EmployeeNumber = employeeId.ToString("N")[..16],
+                DisplayName = "Verify User",
+                WorkEmail = email,
+                EmploymentStatus = EmploymentStatus.Active,
+                HiredAt = now,
+                ActivatedAt = now,
                 CreatedAt = now,
                 UpdatedAt = now,
             });
@@ -60,6 +62,7 @@ public sealed class IdentityPersistenceTests(PostgreSqlFixture fixture) : IAsync
                 Id = Guid.NewGuid(),
                 EmployeeId = employeeId,
                 PasswordHash = hasher.Hash(password),
+                AuthenticationVersion = 1,
                 CreatedAt = now,
                 UpdatedAt = now,
             });
@@ -101,8 +104,14 @@ public sealed class IdentityPersistenceTests(PostgreSqlFixture fixture) : IAsync
             Assert.Equal(
                 1,
                 await database.Set<Employee>().CountAsync(
-                    employee => employee.NormalizedEmail == IdentityEmail.Normalize(IdentityEmployeeSeeder.A2mbyEmail),
+                    employee => employee.NormalizedWorkEmail == IdentityEmail.Normalize(IdentityEmployeeSeeder.A2mbyEmail),
                     cancellationToken));
+            Assert.Equal(1, await database.EmployeeIdentityLinks.CountAsync(
+                link => link.EmployeeId == IdentityEmployeeSeeder.A2mbyEmployeeId && link.UnlinkedAt == null,
+                cancellationToken));
+            Assert.Equal(1, await database.EmployeeRoleAssignments.CountAsync(
+                assignment => assignment.EmployeeId == IdentityEmployeeSeeder.A2mbyEmployeeId && assignment.EndedAt == null,
+                cancellationToken));
             var verify = scope.ServiceProvider.GetRequiredService<IVerifyCredentials>();
             var result = await verify.ExecuteAsync(
                 new VerifyCredentialsCommand(IdentityEmployeeSeeder.A2mbyEmail, IdentityEmployeeSeeder.A2mbyPassword),
@@ -317,6 +326,9 @@ public sealed class IdentityPersistenceTests(PostgreSqlFixture fixture) : IAsync
             }));
         services.AddScoped<IInternalSystemDbSession>(serviceProvider =>
             serviceProvider.GetRequiredService<InternalSystemDbContext>());
+        services.AddOrganizationInfrastructure();
+        services.AddScoped<ISharedAuditEventWriter, SharedAuditEventWriter>();
+        services.AddScoped<IIdentityAuditWriter, DatabaseIdentityAuditWriter>();
         services.AddIdentityInfrastructure();
         return services;
     }

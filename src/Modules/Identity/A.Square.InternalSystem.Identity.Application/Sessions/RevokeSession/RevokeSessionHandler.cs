@@ -11,7 +11,7 @@ public interface IRevokeSession
 
 public sealed class RevokeSessionHandler(
     IEmployeeSessionStore sessions,
-    IEmployeeStore employees,
+    IIdentityUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IRevokeSession
 {
     public async Task<IdentityResult> ExecuteAsync(RevokeSessionCommand command, CancellationToken cancellationToken)
@@ -25,7 +25,7 @@ public sealed class RevokeSessionHandler(
         if (session.RevokedAt is null)
         {
             session.RevokedAt = timeProvider.GetUtcNow();
-            await employees.SaveChangesAsync(cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
         return IdentityResult.Success();

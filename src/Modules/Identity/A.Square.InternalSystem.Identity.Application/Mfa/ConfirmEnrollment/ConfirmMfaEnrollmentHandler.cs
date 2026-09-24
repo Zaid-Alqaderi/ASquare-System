@@ -15,7 +15,9 @@ public interface IConfirmMfaEnrollment
 }
 
 public sealed class ConfirmMfaEnrollmentHandler(
-    IEmployeeStore employees,
+    IEmployeeCredentialStore credentials,
+    IIdentityUnitOfWork unitOfWork,
+    IIdentityAuditWriter audit,
     IMfaStore mfa,
     ITotpProvider totp,
     IMfaSecretProtector protector,
@@ -51,32 +53,32 @@ public sealed class ConfirmMfaEnrollmentHandler(
         if (!totp.Verify(secret, command.Code, now))
         {
             challenge.FailedAttemptCount++;
-            await employees.SaveChangesAsync(cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
             return IdentityResult<ConfirmMfaEnrollmentResult>.Failure(
                 IdentityErrorCodes.MfaFailed,
                 "The MFA code is incorrect.");
         }
 
-        var employee = await employees.GetByIdAsync(enrollment.EmployeeId, cancellationToken);
-        if (employee is null)
+        var credential = await credentials.GetActiveByEmployeeIdAsync(enrollment.EmployeeId, cancellationToken);
+        if (credential is null)
         {
             return IdentityResult<ConfirmMfaEnrollmentResult>.Failure(IdentityErrorCodes.NotFound, "Employee was not found.");
         }
 
-        var existing = await mfa.GetVerifiedMethodAsync(employee.Id, cancellationToken);
+        var existing = await mfa.GetVerifiedMethodAsync(credential.EmployeeId, cancellationToken);
         if (existing is not null)
         {
             existing.DisabledAt = now;
             existing.IsVerified = false;
         }
 
-        await mfa.InvalidateUnusedRecoveryCodesAsync(employee.Id, now, cancellationToken);
+        await mfa.InvalidateUnusedRecoveryCodesAsync(credential.EmployeeId, now, cancellationToken);
         var recoveryCodes = Enumerable.Range(0, 8).Select(_ => tokens.Generate()[..10].ToUpperInvariant()).ToArray();
         await mfa.AddRecoveryCodesAsync(
             recoveryCodes.Select(code => new RecoveryCode
             {
                 Id = Guid.NewGuid(),
-                EmployeeId = employee.Id,
+                EmployeeId = credential.EmployeeId,
                 CodeHash = tokens.Hash(code),
                 CreatedAt = now,
             }).ToArray(),
@@ -85,7 +87,7 @@ public sealed class ConfirmMfaEnrollmentHandler(
         await mfa.AddMethodAsync(new MfaMethod
         {
             Id = Guid.NewGuid(),
-            EmployeeId = employee.Id,
+            EmployeeId = credential.EmployeeId,
             MethodType = enrollment.MethodType,
             ProtectedSecret = enrollment.ProtectedSecret,
             IsVerified = true,
@@ -95,10 +97,17 @@ public sealed class ConfirmMfaEnrollmentHandler(
 
         enrollment.ConfirmedAt = now;
         challenge.CompletedAt = now;
-        employee.MfaEnabled = true;
-        employee.AuthenticationVersion++;
-        employee.UpdatedAt = now;
-        await employees.SaveChangesAsync(cancellationToken);
+        credential.MfaEnabled = true;
+        credential.AuthenticationVersion++;
+        credential.UpdatedAt = now;
+        await audit.RecordAsync(
+            new IdentityAuditEvent(
+                credential.EmployeeId,
+                IdentityAuditCodes.MfaEnrolled,
+                Denied: false,
+                AuthenticationVersion: credential.AuthenticationVersion),
+            cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return IdentityResult<ConfirmMfaEnrollmentResult>.Success(new ConfirmMfaEnrollmentResult(recoveryCodes));
     }
 }

@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Domain.Abstractions\A.Square.InternalSystem.Domain.Abstractions.csproj" />
     <ProjectReference Include="..\A.Square.InternalSystem.Identity.Domain\A.Square.InternalSystem.Identity.Domain.csproj" />
+    <ProjectReference Include="..\..\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
   </ItemGroup>
 </Project>

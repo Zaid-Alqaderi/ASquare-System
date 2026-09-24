@@ -1,14 +1,21 @@
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Credentials;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Application.Provisioning;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 
+/// <summary>
+/// Development-only employee with a password. The employee, role and identity link are created through
+/// Organization's <see cref="IEmployeeProvisioningService"/> (D-028: Identity never writes Organization tables);
+/// Identity adds only the credential.
+/// </summary>
 public sealed class IdentityEmployeeSeeder(
     IInternalSystemDbSession dbContext,
+    IEmployeeProvisioningService organization,
     IPasswordHasher passwordHasher,
     TimeProvider timeProvider)
 {
@@ -16,30 +23,41 @@ public sealed class IdentityEmployeeSeeder(
     public const string A2mbyEmail = "a2mby@a-square.org";
     public const string A2mbyPassword = "12345678";
 
+    private static readonly Guid A2mbyRoleAssignmentId = Guid.Parse("46000000-0000-0000-0000-000000000001");
+    private static readonly Guid A2mbyIdentityLinkId = Guid.Parse("45000000-0000-0000-0000-000000000001");
+
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
-        var normalizedEmail = IdentityEmail.Normalize(A2mbyEmail);
-        if (await dbContext.Set<Employee>().AnyAsync(
-                employee => employee.NormalizedEmail == normalizedEmail,
+        await organization.EnsureActiveEmployeeAsync(
+            new EnsureActiveEmployeeRequest(
+                A2mbyEmployeeId,
+                "DEV-A2MBY",
+                "A2mby Square",
+                A2mbyEmail,
+                RoleCodes.Employee,
+                A2mbyRoleAssignmentId,
+                "Development seed"),
+            cancellationToken);
+        await organization.EnsureIdentityLinkAsync(
+            new EnsureIdentityLinkRequest(
+                A2mbyEmployeeId,
+                A2mbyIdentityLinkId,
+                HumanAccess.TemporaryProvider,
+                A2mbyEmployeeId.ToString()),
+            cancellationToken);
+
+        if (await dbContext.Set<EmployeeCredential>().AnyAsync(
+                credential => credential.EmployeeId == A2mbyEmployeeId,
                 cancellationToken))
         {
             return;
         }
 
-        var now = timeProvider.GetUtcNow();
-        var employee = IdentityEmployeeFactory.CreateActive(
-            A2mbyEmail,
-            "A2mby",
-            "Square",
-            now,
-            A2mbyEmployeeId);
-        var credential = IdentityEmployeeFactory.CreateCredential(
-            employee.Id,
-            passwordHasher.Hash(A2mbyPassword),
-            now);
-
-        dbContext.Set<Employee>().Add(employee);
-        dbContext.Set<EmployeeCredential>().Add(credential);
+        dbContext.Set<EmployeeCredential>().Add(
+            IdentityEmployeeFactory.CreateCredential(
+                A2mbyEmployeeId,
+                passwordHasher.Hash(A2mbyPassword),
+                timeProvider.GetUtcNow()));
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 }

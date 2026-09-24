@@ -1,5 +1,5 @@
 using A.Square.InternalSystem.Identity.Domain.Activation;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
 using A.Square.InternalSystem.Identity.Domain.PasswordReset;
 using Microsoft.EntityFrameworkCore;

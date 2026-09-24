@@ -1,13 +1,15 @@
 using System.Security.Cryptography;
+using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Passwords.RequestPasswordReset;
 using A.Square.InternalSystem.Identity.Application.Passwords.ResetPassword;
 using A.Square.InternalSystem.Identity.Application.Passwords.ValidatePasswordReset;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Credentials;
-using A.Square.InternalSystem.Identity.Domain.Employees;
 using A.Square.InternalSystem.Identity.Domain.PasswordReset;
 using A.Square.InternalSystem.Identity.Infrastructure;
+using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.Organization.Infrastructure;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -176,6 +178,9 @@ public sealed class IdentityPasswordResetTests(PostgreSqlFixture fixture) : IAsy
             }));
         services.AddScoped<IInternalSystemDbSession>(serviceProvider =>
             serviceProvider.GetRequiredService<InternalSystemDbContext>());
+        services.AddOrganizationInfrastructure();
+        services.AddScoped<ISharedAuditEventWriter, SharedAuditEventWriter>();
+        services.AddScoped<IIdentityAuditWriter, DatabaseIdentityAuditWriter>();
         services.AddIdentityInfrastructure();
         services.AddSingleton<IPasswordResetEmailSender>(email);
         if (timeProvider is not null)
@@ -200,12 +205,12 @@ public sealed class IdentityPasswordResetTests(PostgreSqlFixture fixture) : IAsy
         database.Set<Employee>().Add(new Employee
         {
             Id = employeeId,
-            Email = email,
-            NormalizedEmail = IdentityEmail.Normalize(email),
-            FirstName = "Active",
-            LastName = "User",
-            Status = EmployeeStatus.Active,
-            AuthenticationVersion = 1,
+            EmployeeNumber = employeeId.ToString("N")[..16],
+            DisplayName = "Active User",
+            WorkEmail = email,
+            EmploymentStatus = EmploymentStatus.Active,
+            HiredAt = now,
+            ActivatedAt = now,
             CreatedAt = now,
             UpdatedAt = now,
         });
@@ -214,6 +219,7 @@ public sealed class IdentityPasswordResetTests(PostgreSqlFixture fixture) : IAsy
             Id = Guid.NewGuid(),
             EmployeeId = employeeId,
             PasswordHash = hasher.Hash(password),
+            AuthenticationVersion = 1,
             CreatedAt = now,
             UpdatedAt = now,
         });

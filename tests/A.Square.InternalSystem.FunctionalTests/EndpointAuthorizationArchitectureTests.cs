@@ -37,13 +37,6 @@ public sealed class EndpointAuthorizationArchitectureTests(InternalSystemWebAppl
         "* /health/live",
         "* /health/ready",
         "POST /api/v1/activation/{employeeId:guid}",
-        "GET /api/v1/employees",
-        "POST /api/v1/employees",
-        "GET /api/v1/employees/{employeeId:guid}",
-        "PUT /api/v1/employees/{employeeId:guid}",
-        "POST /api/v1/employees/{employeeId:guid}/suspend",
-        "POST /api/v1/employees/{employeeId:guid}/reactivate",
-        "POST /api/v1/employees/{employeeId:guid}/offboard",
     ];
 
     [Fact]

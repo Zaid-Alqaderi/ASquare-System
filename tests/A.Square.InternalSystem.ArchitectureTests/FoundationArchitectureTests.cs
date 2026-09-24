@@ -243,7 +243,8 @@ public sealed partial class FoundationArchitectureTests
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(108, productionModel.Model.GetEntityTypes().Count());
+        // 108 tables before D-028 dropped five Identity tables (employees, roles, employee roles, permissions, role permissions).
+        Assert.Equal(103, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
@@ -479,7 +480,7 @@ public sealed partial class FoundationArchitectureTests
             typeof(Employee).GetProperties(),
             property => property.Name.Equals("JobTitle", StringComparison.OrdinalIgnoreCase));
         Assert.Empty(FindTypeDeclarations(
-            ProductionSources().Where(source => !IsIdentityModuleSource(source.Key))
+            ProductionSources().Where(source => !IsIdentityCredentialHashingSource(source.Key))
                 .ToDictionary(source => source.Key, source => source.Value, StringComparer.OrdinalIgnoreCase),
             SecretFieldDeclaration()));
 
@@ -539,13 +540,52 @@ public sealed partial class FoundationArchitectureTests
         name.StartsWith("Npgsql", StringComparison.Ordinal) ||
         name.Equals("Microsoft.NET.Sdk.Web", StringComparison.Ordinal);
 
-    private static bool IsIdentityModuleAssembly(string? assemblyName) =>
-        assemblyName is not null &&
-        assemblyName.StartsWith("A.Square.InternalSystem.Identity.", StringComparison.Ordinal);
+    /// <summary>
+    /// D-028: the no-secrets rule used to exempt the whole Identity module. It now exempts only the namespaces that
+    /// hash, hold or carry credentials: the hashing and token code, the credential and token/secret-hash records, and the
+    /// wire contracts that accept a password, an MFA code or a session token. Everything else in Identity (workers and
+    /// machine-client authentication, MFA enrollment, audit, directory and unit-of-work code, EF configuration,
+    /// activation validation...) must satisfy the same no-secret-member rule as every other module.
+    /// </summary>
+    private static readonly string[] IdentityCredentialNamespaces =
+    [
+        // hashing, token generation and proofs
+        "A.Square.InternalSystem.Identity.Infrastructure.Security",
+        // credential record (password hash) and other hash-holding records
+        "A.Square.InternalSystem.Identity.Domain.Credentials",
+        // flows and ports that accept passwords, MFA codes and session tokens
+        "A.Square.InternalSystem.Identity.Application.Passwords",
+        "A.Square.InternalSystem.Identity.Application.Authentication",
+        "A.Square.InternalSystem.Identity.Application.Sessions",
+        "A.Square.InternalSystem.Identity.Application.Activation.CompleteActivation",
+        "A.Square.InternalSystem.Identity.Application.Mfa.Challenge",
+        "A.Square.InternalSystem.Identity.Application.Mfa.DisableMfa",
+        "A.Square.InternalSystem.Identity.Application.Ports",
+        // HTTP contracts and the browser-session cookie handler
+        "A.Square.InternalSystem.Identity.Api.Controllers",
+        "A.Square.InternalSystem.Identity.Api.Requests",
+        // development seeding fixtures and session-token stores
+        "A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding",
+        "A.Square.InternalSystem.Identity.Infrastructure.Persistence.Stores",
+    ];
+
+    /// <summary>Namespaces matched exactly (not by prefix): the assembly-root types that name cookies and tokens.</summary>
+    private static readonly string[] IdentityCredentialRootNamespaces =
+    [
+        "A.Square.InternalSystem.Identity.Application",
+        "A.Square.InternalSystem.Identity.Infrastructure",
+    ];
+
+    private static bool IsIdentityCredentialNamespace(string? typeNamespace) =>
+        typeNamespace is not null &&
+        (IdentityCredentialRootNamespaces.Contains(typeNamespace, StringComparer.Ordinal) ||
+         IdentityCredentialNamespaces.Any(prefix =>
+             typeNamespace.Equals(prefix, StringComparison.Ordinal) ||
+             typeNamespace.StartsWith(prefix + ".", StringComparison.Ordinal)));
 
     private static bool AllowsIdentitySecretMembers(Type type)
     {
-        if (IsIdentityModuleAssembly(type.Assembly.GetName().Name))
+        if (IsIdentityCredentialNamespace(type.Namespace))
         {
             return true;
         }
@@ -561,10 +601,27 @@ public sealed partial class FoundationArchitectureTests
                type.Name.StartsWith("<>", StringComparison.Ordinal);
     }
 
-    private static bool IsIdentityModuleSource(string path) =>
-        path.Contains(
-            $"{Path.DirectorySeparatorChar}Modules{Path.DirectorySeparatorChar}Identity{Path.DirectorySeparatorChar}",
-            StringComparison.Ordinal);
+    /// <summary>Identity source directories/files with token- or secret-hash declarations (the same credential namespaces).</summary>
+    private static readonly string[] IdentityCredentialSourcePaths =
+    [
+        "A.Square.InternalSystem.Identity.Infrastructure/Security/",
+        "A.Square.InternalSystem.Identity.Domain/Credentials/",
+        "A.Square.InternalSystem.Identity.Domain/Activation/",
+        "A.Square.InternalSystem.Identity.Domain/MachineClients/",
+        "A.Square.InternalSystem.Identity.Domain/Mfa/",
+        "A.Square.InternalSystem.Identity.Domain/PasswordReset/",
+        "A.Square.InternalSystem.Identity.Domain/Workers/",
+        "A.Square.InternalSystem.Identity.Application/Passwords/",
+        "A.Square.InternalSystem.Identity.Application/Employees/SessionSupport.cs",
+        "A.Square.InternalSystem.Identity.Api/Controllers/BrowserSessionController.cs",
+    ];
+
+    private static bool IsIdentityCredentialHashingSource(string path)
+    {
+        var normalized = path.Replace('\\', '/');
+        return IdentityCredentialSourcePaths.Any(relative =>
+            normalized.Contains($"/Modules/Identity/{relative}", StringComparison.Ordinal));
+    }
 
     private static bool IsApprovedIdentityRequestConsumer(string assemblyName) =>
         assemblyName.Equals("A.Square.InternalSystem.Persistence", StringComparison.Ordinal) ||

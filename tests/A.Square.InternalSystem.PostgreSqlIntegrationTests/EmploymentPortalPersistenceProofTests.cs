@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Identity.Domain.Credentials;
 using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.EmploymentPortal.Domain;
 using A.Square.InternalSystem.Organization.Application;
@@ -137,7 +138,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             rowVersion = created.Employee.RowVersion;
         }
 
-        await AddIdentityLinkAsync(hireeId);
+        await AddIdentityCredentialAsync(hireeId);
 
         await using (var activateDb = _testDatabase.CreateDbContext())
         {
@@ -151,7 +152,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 TestContext.Current.CancellationToken);
             var activated = Assert.IsType<EmploymentPortalMutationResult.Success>(activate);
             Assert.Equal("Active", activated.Employee.EmploymentStatus);
-            Assert.True(activated.Employee.HasActiveIdentityLink);
+            Assert.True(activated.Employee.HasActiveIdentityCredential);
         }
     }
 
@@ -174,7 +175,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             staleVersion = created.Employee.RowVersion;
         }
 
-        await AddIdentityLinkAsync(hireeId);
+        await AddIdentityCredentialAsync(hireeId);
 
         Guid currentVersion;
         await using (var activateDb = _testDatabase.CreateDbContext())
@@ -357,7 +358,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             rowVersion = created.Employee.RowVersion;
         }
 
-        await AddIdentityLinkAsync(hireeId);
+        await AddIdentityCredentialAsync(hireeId);
         await using (var activateDb = _testDatabase.CreateDbContext())
         {
             var activated = Assert.IsType<EmploymentPortalMutationResult.Success>(
@@ -439,14 +440,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 AssignedByEmployeeId = outgoingId,
                 CreatedAt = now,
             });
-            setup.EmployeeIdentityLinks.Add(new EmployeeIdentityLink
-            {
-                Id = Guid.NewGuid(),
-                EmployeeId = incomingId,
-                IdentityProvider = "test",
-                SubjectId = Guid.NewGuid().ToString("N"),
-                LinkedAt = now,
-            });
+            setup.Set<EmployeeCredential>().Add(NewCredential(incomingId, now));
             await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
             outgoingVersion = (await setup.Employees.SingleAsync(
                 item => item.Id == outgoingId,
@@ -547,14 +541,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 AssignedByEmployeeId = outgoingId,
                 CreatedAt = operationNow,
             });
-            setup.EmployeeIdentityLinks.Add(new EmployeeIdentityLink
-            {
-                Id = Guid.NewGuid(),
-                EmployeeId = incomingId,
-                IdentityProvider = "test",
-                SubjectId = Guid.NewGuid().ToString("N"),
-                LinkedAt = operationNow,
-            });
+            setup.Set<EmployeeCredential>().Add(NewCredential(incomingId, operationNow));
             await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
             outgoingVersion = (await setup.Employees.SingleAsync(
                 item => item.Id == outgoingId,
@@ -750,14 +737,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 AssignedByEmployeeId = secondOutgoingId,
                 CreatedAt = now,
             });
-            setup.EmployeeIdentityLinks.Add(new EmployeeIdentityLink
-            {
-                Id = Guid.NewGuid(),
-                EmployeeId = secondIncomingId,
-                IdentityProvider = "test",
-                SubjectId = Guid.NewGuid().ToString("N"),
-                LinkedAt = now,
-            });
+            setup.Set<EmployeeCredential>().Add(NewCredential(secondIncomingId, now));
 
             var occupant = NewActiveEmployee(Guid.NewGuid(), "Marketing Occupant Future", now);
             setup.Employees.Add(occupant);
@@ -1071,14 +1051,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 AssignedByEmployeeId = caller.EmployeeId,
                 CreatedAt = now,
             });
-            setup.EmployeeIdentityLinks.Add(new EmployeeIdentityLink
-            {
-                Id = Guid.NewGuid(),
-                EmployeeId = headId,
-                IdentityProvider = "test",
-                SubjectId = Guid.NewGuid().ToString("N"),
-                LinkedAt = now,
-            });
+            setup.Set<EmployeeCredential>().Add(NewCredential(headId, now));
             await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
             rowVersion = (await setup.Employees.SingleAsync(
                 item => item.Id == headId,
@@ -1116,7 +1089,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
         Assert.True(await verify.EmployeeJobAssignments.AnyAsync(
             item => item.EmployeeId == headId && item.EndedAt != null,
             TestContext.Current.CancellationToken));
-        Assert.True(await verify.EmployeeIdentityLinks.AnyAsync(
+        Assert.True(await verify.Set<EmployeeCredential>().AnyAsync(
             item => item.EmployeeId == headId,
             TestContext.Current.CancellationToken));
     }
@@ -1140,7 +1113,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             rowVersion = created.Employee.RowVersion;
         }
 
-        await AddIdentityLinkAsync(hireeId);
+        await AddIdentityCredentialAsync(hireeId);
         await using (var activateDb = _testDatabase.CreateDbContext())
         {
             var activated = Assert.IsType<EmploymentPortalMutationResult.Success>(
@@ -1277,7 +1250,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             rowVersion = created.Employee.RowVersion;
         }
 
-        await AddIdentityLinkAsync(headId);
+        await AddIdentityCredentialAsync(headId);
         await using (var activateDb = _testDatabase.CreateDbContext())
         {
             var activated = Assert.IsType<EmploymentPortalMutationResult.Success>(
@@ -1415,14 +1388,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 AssignedByEmployeeId = outgoingId,
                 CreatedAt = now,
             });
-            setup.EmployeeIdentityLinks.Add(new EmployeeIdentityLink
-            {
-                Id = Guid.NewGuid(),
-                EmployeeId = incomingId,
-                IdentityProvider = "test",
-                SubjectId = Guid.NewGuid().ToString("N"),
-                LinkedAt = now,
-            });
+            setup.Set<EmployeeCredential>().Add(NewCredential(incomingId, now));
 
             var occupant = NewActiveEmployee(Guid.NewGuid(), "Marketing Occupant", now);
             setup.Employees.Add(occupant);
@@ -1521,7 +1487,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             rowVersion = created.Employee.RowVersion;
         }
 
-        await AddIdentityLinkAsync(hireeId);
+        await AddIdentityCredentialAsync(hireeId);
         await using (var activateDb = _testDatabase.CreateDbContext())
         {
             var activated = Assert.IsType<EmploymentPortalMutationResult.Success>(
@@ -1634,7 +1600,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             rowVersion = created.Employee.RowVersion;
         }
 
-        await AddIdentityLinkAsync(hireeId);
+        await AddIdentityCredentialAsync(hireeId);
         await using (var activateDb = _testDatabase.CreateDbContext())
         {
             var activated = Assert.IsType<EmploymentPortalMutationResult.Success>(
@@ -1723,17 +1689,21 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
         return CeoContext(ceoId);
     }
 
-    private async Task AddIdentityLinkAsync(Guid employeeId)
+    private static EmployeeCredential NewCredential(Guid employeeId, DateTimeOffset now) => new()
+    {
+        Id = Guid.NewGuid(),
+        EmployeeId = employeeId,
+        PasswordHash = "test-password-hash",
+        AuthenticationVersion = 1,
+        CreatedAt = now,
+        UpdatedAt = now,
+    };
+
+    /// <summary>D-028: activation and reactivation require an active Identity credential (no longer an identity link).</summary>
+    private async Task AddIdentityCredentialAsync(Guid employeeId)
     {
         await using var linkDb = _testDatabase.CreateDbContext();
-        linkDb.EmployeeIdentityLinks.Add(new EmployeeIdentityLink
-        {
-            Id = Guid.NewGuid(),
-            EmployeeId = employeeId,
-            IdentityProvider = "test",
-            SubjectId = Guid.NewGuid().ToString("N"),
-            LinkedAt = DateTimeOffset.UtcNow,
-        });
+        linkDb.Set<EmployeeCredential>().Add(NewCredential(employeeId, DateTimeOffset.UtcNow));
         await linkDb.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
@@ -1887,7 +1857,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
         new(
             database,
             new SharedAuditEventWriter(database),
-            new DatabaseEmployeeIdentityLinkQueryService(database),
+            new DatabaseEmployeeCredentialQueryService(database),
             committeeMemberships ?? new DatabaseOrganizationalGroupMembershipCommandService(database),
             new DatabaseEmployeeProfileProvisioningService(database),
             TimeProvider.System);

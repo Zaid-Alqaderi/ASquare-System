@@ -1,16 +1,17 @@
 using System.Security.Cryptography;
+using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Activation.CompleteActivation;
 using A.Square.InternalSystem.Identity.Application.Activation.CreateActivation;
 using A.Square.InternalSystem.Identity.Application.Activation.ValidateActivation;
-using A.Square.InternalSystem.Identity.Application.Employees.OffboardEmployee;
 using A.Square.InternalSystem.Identity.Application.Mfa.Enrollment;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Activation;
 using A.Square.InternalSystem.Identity.Domain.Credentials;
-using A.Square.InternalSystem.Identity.Domain.Employees;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
 using A.Square.InternalSystem.Identity.Infrastructure;
+using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.Organization.Infrastructure;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -156,7 +157,7 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
             var employee = await database.Set<Employee>().SingleAsync(
                 candidate => candidate.Id == employeeId,
                 cancellationToken);
-            employee.Status = EmployeeStatus.Active;
+            employee.EmploymentStatus = EmploymentStatus.Active;
             await database.SaveChangesAsync(cancellationToken);
         }
 
@@ -240,7 +241,7 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
         {
             var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
             var employee = await database.Set<Employee>().SingleAsync(candidate => candidate.Id == activeId, cancellationToken);
-            employee.Status = EmployeeStatus.Active;
+            employee.EmploymentStatus = EmploymentStatus.Active;
             await database.SaveChangesAsync(cancellationToken);
             var notPending = await scope.ServiceProvider.GetRequiredService<IValidateActivation>()
                 .ExecuteAsync(new ValidateActivationCommand(activeToken), cancellationToken);
@@ -279,12 +280,12 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
             var tokens = scope.ServiceProvider.GetRequiredService<ISecureTokenGenerator>();
             var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
             var employee = await database.Set<Employee>().SingleAsync(candidate => candidate.Id == employeeId, cancellationToken);
-            Assert.Equal(EmployeeStatus.Pending, employee.Status);
-            Assert.NotEqual(EmployeeStatus.Active, employee.Status);
-            Assert.False(employee.MfaEnabled);
+            Assert.Equal(EmploymentStatus.PendingOnboarding, employee.EmploymentStatus);
             var credential = await database.Set<EmployeeCredential>().SingleAsync(
                 candidate => candidate.EmployeeId == employeeId && candidate.RevokedAt == null,
                 cancellationToken);
+            Assert.False(credential.MfaEnabled);
+            Assert.Equal(1, credential.AuthenticationVersion);
             Assert.True(scope.ServiceProvider.GetRequiredService<IPasswordHasher>().Verify(Password, credential.PasswordHash));
             var activation = await database.Set<EmployeeActivation>().SingleAsync(cancellationToken);
             Assert.NotNull(activation.ConsumedAt);
@@ -351,7 +352,7 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
                 .ExecuteAsync(new ValidateActivationCommand(otherToken), cancellationToken);
             var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
             var employee = await database.Set<Employee>().SingleAsync(candidate => candidate.Id == otherId, cancellationToken);
-            employee.Status = EmployeeStatus.Suspended;
+            employee.EmploymentStatus = EmploymentStatus.Active;
             await database.SaveChangesAsync(cancellationToken);
             var notPending = await scope.ServiceProvider.GetRequiredService<ICompleteActivation>()
                 .ExecuteAsync(new CompleteActivationCommand(validated.Value!.ActivationProof, Password), cancellationToken);
@@ -389,7 +390,7 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
         await using var verify = provider.CreateAsyncScope();
         var database = verify.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
         var employee = await database.Set<Employee>().SingleAsync(candidate => candidate.Id == employeeId, cancellationToken);
-        Assert.Equal(EmployeeStatus.Pending, employee.Status);
+        Assert.Equal(EmploymentStatus.PendingOnboarding, employee.EmploymentStatus);
         Assert.Equal(1, await database.Set<EmployeeCredential>().CountAsync(
             candidate => candidate.EmployeeId == employeeId && candidate.RevokedAt == null,
             cancellationToken));
@@ -425,12 +426,12 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
             var stored = await database.Set<MfaEnrollmentToken>().SingleAsync(cancellationToken);
             Assert.Null(stored.ConsumedAt);
             var employee = await database.Set<Employee>().SingleAsync(candidate => candidate.Id == employeeId, cancellationToken);
-            Assert.Equal(EmployeeStatus.Pending, employee.Status);
+            Assert.Equal(EmploymentStatus.PendingOnboarding, employee.EmploymentStatus);
         }
     }
 
     [Fact]
-    public async Task Complete_enrollment_totp_activates_employee_and_rejects_replay_expired_and_already_enrolled()
+    public async Task Complete_enrollment_totp_enables_mfa_and_rejects_replay_expired_and_already_enrolled()
     {
         var now = DateTimeOffset.Parse("2026-09-11T08:00:00Z");
         var email = new CapturingActivationEmailSender();
@@ -475,8 +476,13 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
         {
             var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
             var employee = await database.Set<Employee>().SingleAsync(candidate => candidate.Id == employeeId, cancellationToken);
-            Assert.Equal(EmployeeStatus.Active, employee.Status);
-            Assert.True(employee.MfaEnabled);
+            // Enrolling MFA finishes the credential; employment status stays with Organization (D-028).
+            Assert.Equal(EmploymentStatus.PendingOnboarding, employee.EmploymentStatus);
+            var credential = await database.Set<EmployeeCredential>().SingleAsync(
+                candidate => candidate.EmployeeId == employeeId && candidate.RevokedAt == null,
+                cancellationToken);
+            Assert.True(credential.MfaEnabled);
+            Assert.Equal(2, credential.AuthenticationVersion);
             var stored = await database.Set<MfaEnrollmentToken>().SingleAsync(cancellationToken);
             Assert.NotNull(stored.ConsumedAt);
 
@@ -524,7 +530,7 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
     }
 
     [Fact]
-    public async Task Setup_enrollment_reuses_outstanding_secret_and_complete_activates_employee()
+    public async Task Setup_enrollment_reuses_outstanding_secret_and_complete_enables_mfa()
     {
         var now = DateTimeOffset.Parse("2026-09-11T08:00:00Z");
         var email = new CapturingActivationEmailSender();
@@ -600,8 +606,10 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
         {
             var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
             var employee = await database.Set<Employee>().SingleAsync(candidate => candidate.Id == employeeId, cancellationToken);
-            Assert.Equal(EmployeeStatus.Active, employee.Status);
-            Assert.True(employee.MfaEnabled);
+            Assert.Equal(EmploymentStatus.PendingOnboarding, employee.EmploymentStatus);
+            Assert.True((await database.Set<EmployeeCredential>().SingleAsync(
+                candidate => candidate.EmployeeId == employeeId && candidate.RevokedAt == null,
+                cancellationToken)).MfaEnabled);
             Assert.Equal(0, await database.Set<MfaChallenge>().CountAsync(
                 challenge =>
                     challenge.EmployeeId == employeeId
@@ -612,7 +620,7 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
     }
 
     [Fact]
-    public async Task Complete_enrollment_does_not_activate_an_offboarded_employee()
+    public async Task Complete_enrollment_is_rejected_for_a_deactivated_employee()
     {
         var now = DateTimeOffset.Parse("2026-09-11T08:00:00Z");
         var email = new CapturingActivationEmailSender();
@@ -641,9 +649,11 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
 
         await using (var scope = provider.CreateAsyncScope())
         {
-            var offboarded = await scope.ServiceProvider.GetRequiredService<IOffboardEmployee>()
-                .ExecuteAsync(new OffboardEmployeeCommand(employeeId), cancellationToken);
-            Assert.True(offboarded.Succeeded);
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            var employee = await database.Set<Employee>().SingleAsync(candidate => candidate.Id == employeeId, cancellationToken);
+            employee.EmploymentStatus = EmploymentStatus.Deactivated;
+            employee.DeactivatedAt = now;
+            await database.SaveChangesAsync(cancellationToken);
         }
 
         await using (var scope = provider.CreateAsyncScope())
@@ -658,8 +668,10 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
         {
             var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
             var employee = await database.Set<Employee>().SingleAsync(candidate => candidate.Id == employeeId, cancellationToken);
-            Assert.Equal(EmployeeStatus.Offboarded, employee.Status);
-            Assert.False(employee.MfaEnabled);
+            Assert.Equal(EmploymentStatus.Deactivated, employee.EmploymentStatus);
+            Assert.False((await database.Set<EmployeeCredential>().SingleAsync(
+                candidate => candidate.EmployeeId == employeeId && candidate.RevokedAt == null,
+                cancellationToken)).MfaEnabled);
         }
     }
 
@@ -725,6 +737,9 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
             }));
         services.AddScoped<IInternalSystemDbSession>(serviceProvider =>
             serviceProvider.GetRequiredService<InternalSystemDbContext>());
+        services.AddOrganizationInfrastructure();
+        services.AddScoped<ISharedAuditEventWriter, SharedAuditEventWriter>();
+        services.AddScoped<IIdentityAuditWriter, DatabaseIdentityAuditWriter>();
         services.AddIdentityInfrastructure();
         services.AddSingleton<IActivationEmailSender>(email);
         if (timeProvider is not null)
@@ -747,12 +762,11 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
         database.Set<Employee>().Add(new Employee
         {
             Id = employeeId,
-            Email = email,
-            NormalizedEmail = IdentityEmail.Normalize(email),
-            FirstName = "Pending",
-            LastName = "User",
-            Status = EmployeeStatus.Pending,
-            AuthenticationVersion = 1,
+            EmployeeNumber = employeeId.ToString("N")[..16],
+            DisplayName = "Pending User",
+            WorkEmail = email,
+            EmploymentStatus = EmploymentStatus.PendingOnboarding,
+            HiredAt = now,
             CreatedAt = now,
             UpdatedAt = now,
         });

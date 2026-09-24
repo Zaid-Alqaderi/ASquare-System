@@ -1,4 +1,4 @@
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;

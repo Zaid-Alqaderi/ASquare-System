@@ -1,5 +1,5 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 
 namespace A.Square.InternalSystem.Identity.Application.Passwords.ValidatePasswordReset;
 
@@ -15,7 +15,7 @@ public interface IValidatePasswordReset
 }
 
 public sealed class ValidatePasswordResetHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
     IPasswordResetTokenStore resets,
     ISecureTokenGenerator tokens,
     ISignedProofIssuer proofs,
@@ -50,15 +50,12 @@ public sealed class ValidatePasswordResetHandler(
         }
 
         var employee = await employees.GetByIdAsync(reset.EmployeeId, cancellationToken);
-        if (employee is null
-            || employee.Status is EmployeeStatus.Pending
-                or EmployeeStatus.Disabled
-                or EmployeeStatus.Offboarded)
+        if (employee is null || employee.Status != EmploymentStatus.Active)
         {
             return PasswordResetErrors.Invalid<ValidatePasswordResetResult>();
         }
 
-        var proof = proofs.IssuePasswordReset(employee.Id, reset.Id, now);
+        var proof = proofs.IssuePasswordReset(employee.EmployeeId, reset.Id, now);
         return IdentityResult<ValidatePasswordResetResult>.Success(
             new ValidatePasswordResetResult(proof));
     }

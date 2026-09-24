@@ -10,29 +10,30 @@ public interface IRevokeAllSessions
 }
 
 public sealed class RevokeAllSessionsHandler(
-    IEmployeeStore employees,
+    IEmployeeCredentialStore credentials,
     IEmployeeSessionStore sessions,
+    IIdentityUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IRevokeAllSessions
 {
     public async Task<IdentityResult> ExecuteAsync(
         RevokeAllSessionsCommand command,
         CancellationToken cancellationToken)
     {
-        var employee = await employees.GetByIdAsync(command.EmployeeId, cancellationToken);
-        if (employee is null)
+        var credential = await credentials.GetActiveByEmployeeIdAsync(command.EmployeeId, cancellationToken);
+        if (credential is null)
         {
             return IdentityResult.Failure(IdentityErrorCodes.NotFound, "Employee was not found.");
         }
 
         var now = timeProvider.GetUtcNow();
-        await RevokeActiveSessions.ExecuteAsync(sessions, employee.Id, now, cancellationToken);
+        await RevokeActiveSessions.ExecuteAsync(sessions, credential.EmployeeId, now, cancellationToken);
         if (command.IncrementAuthenticationVersion)
         {
-            employee.AuthenticationVersion++;
+            credential.AuthenticationVersion++;
         }
 
-        employee.UpdatedAt = now;
-        await employees.SaveChangesAsync(cancellationToken);
+        credential.UpdatedAt = now;
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return IdentityResult.Success();
     }
 }

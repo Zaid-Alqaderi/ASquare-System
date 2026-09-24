@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
 
 namespace A.Square.InternalSystem.Identity.Application.Mfa.BeginEnrollment;
@@ -17,7 +17,9 @@ public interface IBeginMfaEnrollment
 }
 
 public sealed class BeginMfaEnrollmentHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
+    IEmployeeCredentialStore credentials,
+    IIdentityUnitOfWork unitOfWork,
     IMfaStore mfa,
     ITotpProvider totp,
     IMfaSecretProtector protector,
@@ -29,15 +31,17 @@ public sealed class BeginMfaEnrollmentHandler(
         CancellationToken cancellationToken) =>
         transactions.ExecuteAsync(async ct =>
         {
-            var employee = await employees.GetByIdForUpdateAsync(command.EmployeeId, ct);
-            if (employee is null)
+            // Serialize concurrent enrollments for one employee on the credential row.
+            var credential = await credentials.GetActiveByEmployeeIdForUpdateAsync(command.EmployeeId, ct);
+            var employee = await employees.GetByIdAsync(command.EmployeeId, ct);
+            if (employee is null || credential is null)
             {
                 return (false, IdentityResult<BeginMfaEnrollmentResult>.Failure(
                     IdentityErrorCodes.NotFound,
                     "Employee was not found."));
             }
 
-            if (employee.Status is EmployeeStatus.Disabled or EmployeeStatus.Offboarded)
+            if (employee.Status == EmploymentStatus.Deactivated)
             {
                 return (false, IdentityResult<BeginMfaEnrollmentResult>.Failure(
                     IdentityErrorCodes.Disabled,
@@ -45,11 +49,11 @@ public sealed class BeginMfaEnrollmentHandler(
             }
 
             var now = timeProvider.GetUtcNow();
-            var reused = await TryReuseOutstandingAsync(employee.Id, now, ct);
+            var reused = await TryReuseOutstandingAsync(employee.EmployeeId, now, ct);
             if (reused is not null)
             {
                 await mfa.CompleteOtherOutstandingEnrollmentChallengesAsync(
-                    employee.Id,
+                    employee.EmployeeId,
                     reused.ChallengeId,
                     now,
                     ct);
@@ -60,7 +64,7 @@ public sealed class BeginMfaEnrollmentHandler(
             var enrollment = new MfaEnrollment
             {
                 Id = Guid.NewGuid(),
-                EmployeeId = employee.Id,
+                EmployeeId = employee.EmployeeId,
                 MethodType = MfaMethodType.Totp,
                 ProtectedSecret = protector.Protect(secret),
                 CreatedAt = now,
@@ -69,7 +73,7 @@ public sealed class BeginMfaEnrollmentHandler(
             var challenge = new MfaChallenge
             {
                 Id = Guid.NewGuid(),
-                EmployeeId = employee.Id,
+                EmployeeId = employee.EmployeeId,
                 EnrollmentId = enrollment.Id,
                 Purpose = MfaChallengePurpose.Enrollment,
                 CreatedAt = now,
@@ -78,8 +82,8 @@ public sealed class BeginMfaEnrollmentHandler(
 
             await mfa.AddEnrollmentAsync(enrollment, ct);
             await mfa.AddChallengeAsync(challenge, ct);
-            await employees.SaveChangesAsync(ct);
-            await mfa.CompleteOtherOutstandingEnrollmentChallengesAsync(employee.Id, challenge.Id, now, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+            await mfa.CompleteOtherOutstandingEnrollmentChallengesAsync(employee.EmployeeId, challenge.Id, now, ct);
             return (true, IdentityResult<BeginMfaEnrollmentResult>.Success(
                 new BeginMfaEnrollmentResult(enrollment.Id, totp.FormatSecret(secret), challenge.Id)));
         }, cancellationToken);

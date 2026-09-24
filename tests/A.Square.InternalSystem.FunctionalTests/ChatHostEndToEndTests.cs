@@ -6,7 +6,6 @@ using System.Text.Json;
 using A.Square.InternalSystem.Chat.Application;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Authorization;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence;
@@ -18,7 +17,6 @@ using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using IdentityRole = A.Square.InternalSystem.Identity.Domain.Authorization.Role;
 using OrgEmployee = A.Square.InternalSystem.Organization.Domain.Employee;
 
 namespace A.Square.InternalSystem.FunctionalTests;
@@ -448,57 +446,18 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
         var issuer = scope.ServiceProvider.GetRequiredService<IHumanAccessTokenIssuer>();
         var now = DateTimeOffset.UtcNow;
 
-        var permission = await database.Set<Permission>()
-            .SingleOrDefaultAsync(p => p.NormalizedName == ChatAuthorization.Use.ToUpperInvariant(), ct);
-        if (permission is null)
-        {
-            permission = new Permission
-            {
-                Id = Guid.NewGuid(),
-                Name = ChatAuthorization.Use,
-                NormalizedName = ChatAuthorization.Use.ToUpperInvariant(),
-                Description = "Use internal chat",
-                CreatedAt = now,
-                UpdatedAt = now,
-            };
-            database.Set<Permission>().Add(permission);
-        }
-
-        var role = await database.Set<IdentityRole>().SingleOrDefaultAsync(r => r.NormalizedName == "CHATUSER", ct);
-        if (role is null)
-        {
-            role = new IdentityRole
-            {
-                Id = Guid.NewGuid(),
-                Name = "ChatUser",
-                NormalizedName = "CHATUSER",
-                Description = "End-to-end chat access",
-                CreatedAt = now,
-                UpdatedAt = now,
-            };
-            database.Set<IdentityRole>().Add(role);
-            database.Set<RolePermission>().Add(new RolePermission
-            {
-                Id = Guid.NewGuid(),
-                RoleId = role.Id,
-                PermissionId = permission.Id,
-                GrantedAt = now,
-            });
-        }
-
         ChatUser NewUser(string name, bool grantChat)
         {
             var id = Guid.NewGuid();
             var email = $"chat-e2e-{id:N}@example.test";
-            database.Set<A.Square.InternalSystem.Identity.Domain.Employees.Employee>()
-                .Add(IdentityEmployeeFactory.CreateActive(email, name, "E2E", now, id));
+            // Every Active employee may use Chat (D-028); a Deactivated one may not.
             database.Employees.Add(new OrgEmployee
             {
                 Id = id,
                 EmployeeNumber = id.ToString("N"),
                 DisplayName = $"{name} E2E",
                 WorkEmail = email,
-                EmploymentStatus = EmploymentStatus.Active,
+                EmploymentStatus = grantChat ? EmploymentStatus.Active : EmploymentStatus.Deactivated,
                 HiredAt = now,
                 ActivatedAt = now,
                 CreatedAt = now,
@@ -513,17 +472,6 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
                 SubjectId = id.ToString(),
                 LinkedAt = now,
             });
-            if (grantChat)
-            {
-                database.Set<EmployeeRole>().Add(new EmployeeRole
-                {
-                    Id = Guid.NewGuid(),
-                    EmployeeId = id,
-                    RoleId = role.Id,
-                    AssignedAt = now,
-                });
-            }
-
             return new ChatUser(id, issuer.Issue(id, now));
         }
 

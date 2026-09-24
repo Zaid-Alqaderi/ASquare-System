@@ -1,5 +1,5 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 
 namespace A.Square.InternalSystem.Identity.Application.Passwords.ResetPassword;
 
@@ -11,12 +11,14 @@ public interface IResetPassword
 }
 
 public sealed class ResetPasswordHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
     IEmployeeCredentialStore credentials,
     IEmployeeSessionStore sessions,
     IPasswordResetTokenStore resets,
+    IIdentityUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     ISignedProofValidator proofValidator,
+    IIdentityAuditWriter audit,
     IIdentityTransaction transactions,
     TimeProvider timeProvider) : IResetPassword
 {
@@ -50,15 +52,12 @@ public sealed class ResetPasswordHandler(
                 }
 
                 var employee = await employees.GetByIdAsync(reset.EmployeeId, ct);
-                if (employee is null
-                    || employee.Status is EmployeeStatus.Pending
-                        or EmployeeStatus.Disabled
-                        or EmployeeStatus.Offboarded)
+                if (employee is null || employee.Status != EmploymentStatus.Active)
                 {
                     return (false, PasswordResetErrors.Invalid());
                 }
 
-                var credential = await credentials.GetActiveByEmployeeIdAsync(employee.Id, ct);
+                var credential = await credentials.GetActiveByEmployeeIdAsync(employee.EmployeeId, ct);
                 if (credential is null)
                 {
                     return (false, PasswordResetErrors.Invalid());
@@ -70,13 +69,20 @@ public sealed class ResetPasswordHandler(
                     return (false, PasswordResetErrors.Invalid());
                 }
 
+                // A reset proves control of the work mailbox, so it also clears failed-attempt lockout. It does
+                // not lift an administrative suspension.
                 credential.PasswordHash = passwordHasher.Hash(command.NewPassword);
-                credential.UpdatedAt = now;
-                employee.Status = EmployeeStatus.Active;
-                employee.AuthenticationVersion++;
-                IdentityLockoutPolicy.ClearFailures(employee, now);
-                await RevokeActiveSessions.ExecuteAsync(sessions, employee.Id, now, ct);
-                await employees.SaveChangesAsync(ct);
+                credential.AuthenticationVersion++;
+                IdentityLockoutPolicy.ClearFailures(credential, now);
+                await RevokeActiveSessions.ExecuteAsync(sessions, employee.EmployeeId, now, ct);
+                await audit.RecordAsync(
+                    new IdentityAuditEvent(
+                        employee.EmployeeId,
+                        IdentityAuditCodes.PasswordReset,
+                        Denied: false,
+                        AuthenticationVersion: credential.AuthenticationVersion),
+                    ct);
+                await unitOfWork.SaveChangesAsync(ct);
                 return (true, IdentityResult.Success());
             }, cancellationToken);
         }

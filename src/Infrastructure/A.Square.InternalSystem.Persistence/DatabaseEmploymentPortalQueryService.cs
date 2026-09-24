@@ -8,7 +8,7 @@ namespace A.Square.InternalSystem.Persistence;
 
 public sealed class DatabaseEmploymentPortalQueryService(
     InternalSystemDbContext database,
-    IEmployeeIdentityLinkQueryService identityLinks) : IEmploymentPortalQueryService
+    IEmployeeCredentialQueryService identityCredentials) : IEmploymentPortalQueryService
 {
     public async Task<EmploymentPortalListResult?> ListAsync(
         CurrentEmployeeAuthorizationContext caller,
@@ -127,7 +127,7 @@ public sealed class DatabaseEmploymentPortalQueryService(
 
         var detail = await EmploymentPortalMapping.LoadDetailAsync(
             database,
-            identityLinks,
+            identityCredentials,
             employeeId,
             cancellationToken);
         return detail is null

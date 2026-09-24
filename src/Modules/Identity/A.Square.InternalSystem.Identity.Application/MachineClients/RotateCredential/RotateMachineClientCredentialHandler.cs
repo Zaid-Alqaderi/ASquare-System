@@ -15,7 +15,7 @@ public interface IRotateMachineClientCredential
 }
 
 public sealed class RotateMachineClientCredentialHandler(
-    IEmployeeStore employees,
+    IIdentityUnitOfWork unitOfWork,
     IMachineClientStore machineClients,
     IMachineClientSecretHasher hasher,
     ISecureTokenGenerator tokens,
@@ -49,7 +49,7 @@ public sealed class RotateMachineClientCredentialHandler(
         };
         await machineClients.AddCredentialAsync(credential, cancellationToken);
         client.UpdatedAt = now;
-        await employees.SaveChangesAsync(cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return IdentityResult<RotateMachineClientCredentialResult>.Success(
             new RotateMachineClientCredentialResult(credential.Id, secret));
     }

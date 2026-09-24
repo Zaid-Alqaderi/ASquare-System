@@ -15,7 +15,7 @@ namespace A.Square.InternalSystem.Persistence;
 public sealed class DatabaseEmploymentPortalCommandService(
     InternalSystemDbContext database,
     ISharedAuditEventWriter auditWriter,
-    IEmployeeIdentityLinkQueryService identityLinks,
+    IEmployeeCredentialQueryService identityCredentials,
     IOrganizationalGroupMembershipCommandService committeeMemberships,
     IEmployeeProfileProvisioningService profileProvisioning,
     TimeProvider timeProvider) : IEmploymentPortalCommandService
@@ -401,7 +401,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
             EmploymentPortalOperationTypes.Activate,
             EmploymentStatus.PendingOnboarding,
             EmploymentStatus.Active,
-            requireIdentityLink: true,
+            requireIdentityCredential: true,
             beforeTransition: null,
             afterTransition: (employee, now) =>
             {
@@ -599,10 +599,10 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.Invalid("Only Deactivated employees may be reactivated.");
                 }
 
-                if (!await identityLinks.HasActiveIdentityLinkAsync(employeeId, cancellationToken))
+                if (!await identityCredentials.HasActiveCredentialAsync(employeeId, cancellationToken))
                 {
                     return new EmploymentPortalMutationResult.Invalid(
-                        "Reactivation requires an active identity link.");
+                        "Reactivation requires an active Identity credential.");
                 }
 
                 if (document.DepartmentId is Guid departmentId)
@@ -1525,10 +1525,10 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.Denied();
                 }
 
-                if (!await identityLinks.HasActiveIdentityLinkAsync(incoming.Id, cancellationToken))
+                if (!await identityCredentials.HasActiveCredentialAsync(incoming.Id, cancellationToken))
                 {
                     return new EmploymentPortalMutationResult.Invalid(
-                        "Incoming CEO requires an active identity link.");
+                        "Incoming CEO requires an active Identity credential.");
                 }
 
                 var incomingHasDepartment = await database.EmployeeDepartmentMemberships.AsNoTracking()
@@ -1784,7 +1784,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         string operationType,
         EmploymentStatus requiredFrom,
         EmploymentStatus toStatus,
-        bool requireIdentityLink,
+        bool requireIdentityCredential,
         Action<Employee, DateTimeOffset>? beforeTransition,
         Action<Employee, DateTimeOffset>? afterTransition,
         CancellationToken cancellationToken) =>
@@ -1834,11 +1834,11 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         $"Employee must be {requiredFrom} to perform {operationType}.");
                 }
 
-                if (requireIdentityLink
-                    && !await identityLinks.HasActiveIdentityLinkAsync(employeeId, cancellationToken))
+                if (requireIdentityCredential
+                    && !await identityCredentials.HasActiveCredentialAsync(employeeId, cancellationToken))
                 {
                     return new EmploymentPortalMutationResult.Invalid(
-                        $"{operationType} requires an active identity link.");
+                        $"{operationType} requires an active Identity credential.");
                 }
 
                 var before = await EmploymentPortalMapping.BuildSnapshotAsync(database, employeeId, cancellationToken);
@@ -2013,7 +2013,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
         var detail = await EmploymentPortalMapping.LoadDetailAsync(
             database,
-            identityLinks,
+            identityCredentials,
             existing.TargetEmployeeId,
             cancellationToken);
         return detail is null
@@ -2047,7 +2047,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
         var detail = await EmploymentPortalMapping.LoadDetailAsync(
             database,
-            identityLinks,
+            identityCredentials,
             existing.EmployeeId,
             cancellationToken);
         return detail is null
@@ -2134,7 +2134,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
         var detail = await EmploymentPortalMapping.LoadDetailAsync(
             database,
-            identityLinks,
+            identityCredentials,
             employeeId,
             cancellationToken);
         return detail is null
@@ -2226,7 +2226,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
         var detail = await EmploymentPortalMapping.LoadDetailAsync(
             database,
-            identityLinks,
+            identityCredentials,
             employeeId,
             cancellationToken);
         return detail is null

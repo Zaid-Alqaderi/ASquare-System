@@ -12,7 +12,7 @@ public interface IRevokeMachineClientCredential
 }
 
 public sealed class RevokeMachineClientCredentialHandler(
-    IEmployeeStore employees,
+    IIdentityUnitOfWork unitOfWork,
     IMachineClientStore machineClients,
     TimeProvider timeProvider) : IRevokeMachineClientCredential
 {
@@ -29,7 +29,7 @@ public sealed class RevokeMachineClientCredentialHandler(
         if (credential.RevokedAt is null)
         {
             credential.RevokedAt = timeProvider.GetUtcNow();
-            await employees.SaveChangesAsync(cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
         return IdentityResult.Success();

@@ -19,7 +19,10 @@ public interface ICompleteMfaChallenge
 }
 
 public sealed class CompleteMfaChallengeHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
+    IEmployeeCredentialStore credentials,
+    IIdentityUnitOfWork unitOfWork,
+    IIdentityAuditWriter audit,
     IEmployeeSessionStore sessions,
     IMfaStore mfa,
     ITotpProvider totp,
@@ -51,36 +54,31 @@ public sealed class CompleteMfaChallengeHandler(
         }
 
         var employee = await employees.GetByIdAsync(proof.Value.EmployeeId, cancellationToken);
-        if (employee is null)
+        var credential = await credentials.GetActiveByEmployeeIdAsync(proof.Value.EmployeeId, cancellationToken);
+        if (employee is null || credential is null)
         {
             return IdentityResult<CompleteMfaChallengeResult>.Failure(
                 IdentityErrorCodes.Unauthorized,
                 "The MFA pending proof is invalid.");
         }
 
-        var blocked = AccountGate.Evaluate(employee, now);
+        var blocked = AccountGate.Evaluate(employee, credential, now);
         if (blocked is not null)
         {
             return IdentityResult<CompleteMfaChallengeResult>.Failure(blocked.Code, blocked.Message);
         }
 
-        if (IdentityLockoutPolicy.IsTemporarilyLockedOut(employee, now))
-        {
-            return IdentityResult<CompleteMfaChallengeResult>.Failure(
-                IdentityErrorCodes.Locked,
-                "The account is temporarily locked.");
-        }
-
-        var method = await mfa.GetVerifiedMethodAsync(employee.Id, cancellationToken);
-        var unusedCodes = await mfa.ListUnusedRecoveryCodesAsync(employee.Id, cancellationToken);
+        var method = await mfa.GetVerifiedMethodAsync(employee.EmployeeId, cancellationToken);
+        var unusedCodes = await mfa.ListUnusedRecoveryCodesAsync(employee.EmployeeId, cancellationToken);
         var totpValid = method is not null && totp.Verify(protector.Unprotect(method.ProtectedSecret), command.Code, now);
         var matchingRecovery = unusedCodes.FirstOrDefault(code =>
             string.Equals(code.CodeHash, tokens.Hash(command.Code.Trim().ToUpperInvariant()), StringComparison.Ordinal));
 
         if (!totpValid && matchingRecovery is null)
         {
-            IdentityLockoutPolicy.RecordFailedPasswordAttempt(employee, now);
-            await employees.SaveChangesAsync(cancellationToken);
+            await AccountSecurityAudit.RecordFailedAttemptAsync(
+                credential, employee.EmployeeId, now, audit, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
             return IdentityResult<CompleteMfaChallengeResult>.Failure(
                 IdentityErrorCodes.MfaFailed,
                 "The MFA code is incorrect.");
@@ -91,18 +89,20 @@ public sealed class CompleteMfaChallengeHandler(
             matchingRecovery.UsedAt = now;
         }
 
-        IdentityLockoutPolicy.ClearFailures(employee, now);
+        IdentityLockoutPolicy.ClearFailures(credential, now);
         var issued = sessionTokens.Create();
-        var session = SessionFactory.Create(employee.Id, employee.AuthenticationVersion, issued.TokenHash, now);
-        employee.LastLoginAt = now;
-        employee.UpdatedAt = now;
+        var session = SessionFactory.Create(employee.EmployeeId, credential.AuthenticationVersion, issued.TokenHash, now);
+        credential.LastLoginAt = now;
         await sessions.AddAsync(session, cancellationToken);
-        await employees.SaveChangesAsync(cancellationToken);
+        await audit.RecordAsync(
+            new IdentityAuditEvent(employee.EmployeeId, IdentityAuditCodes.SignInSucceeded, Denied: false),
+            cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return IdentityResult<CompleteMfaChallengeResult>.Success(
             new CompleteMfaChallengeResult(
-                employee.Id,
+                employee.EmployeeId,
                 session.Id,
                 issued.Token,
-                accessTokens.Issue(employee.Id, now)));
+                accessTokens.Issue(employee.EmployeeId, now)));
     }
 }

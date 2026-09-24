@@ -15,7 +15,9 @@ public interface IRegenerateRecoveryCodes
 }
 
 public sealed class RegenerateRecoveryCodesHandler(
-    IEmployeeStore employees,
+    IEmployeeCredentialStore credentials,
+    IIdentityUnitOfWork unitOfWork,
+    IIdentityAuditWriter audit,
     IMfaStore mfa,
     ISecureTokenGenerator tokens,
     TimeProvider timeProvider) : IRegenerateRecoveryCodes
@@ -24,15 +26,15 @@ public sealed class RegenerateRecoveryCodesHandler(
         RegenerateRecoveryCodesCommand command,
         CancellationToken cancellationToken)
     {
-        var employee = await employees.GetByIdAsync(command.EmployeeId, cancellationToken);
-        if (employee is null)
+        var credential = await credentials.GetActiveByEmployeeIdAsync(command.EmployeeId, cancellationToken);
+        if (credential is null)
         {
             return IdentityResult<RegenerateRecoveryCodesResult>.Failure(
                 IdentityErrorCodes.NotFound,
                 "Employee was not found.");
         }
 
-        if (!employee.MfaEnabled)
+        if (!credential.MfaEnabled)
         {
             return IdentityResult<RegenerateRecoveryCodesResult>.Failure(
                 IdentityErrorCodes.InvalidRequest,
@@ -40,20 +42,27 @@ public sealed class RegenerateRecoveryCodesHandler(
         }
 
         var now = timeProvider.GetUtcNow();
-        await mfa.InvalidateUnusedRecoveryCodesAsync(employee.Id, now, cancellationToken);
+        await mfa.InvalidateUnusedRecoveryCodesAsync(credential.EmployeeId, now, cancellationToken);
         var recoveryCodes = Enumerable.Range(0, 8).Select(_ => tokens.Generate()[..10].ToUpperInvariant()).ToArray();
         await mfa.AddRecoveryCodesAsync(
             recoveryCodes.Select(code => new RecoveryCode
             {
                 Id = Guid.NewGuid(),
-                EmployeeId = employee.Id,
+                EmployeeId = credential.EmployeeId,
                 CodeHash = tokens.Hash(code),
                 CreatedAt = now,
             }).ToArray(),
             cancellationToken);
-        employee.AuthenticationVersion++;
-        employee.UpdatedAt = now;
-        await employees.SaveChangesAsync(cancellationToken);
+        credential.AuthenticationVersion++;
+        credential.UpdatedAt = now;
+        await audit.RecordAsync(
+            new IdentityAuditEvent(
+                credential.EmployeeId,
+                IdentityAuditCodes.RecoveryCodesRegenerated,
+                Denied: false,
+                AuthenticationVersion: credential.AuthenticationVersion),
+            cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return IdentityResult<RegenerateRecoveryCodesResult>.Success(new RegenerateRecoveryCodesResult(recoveryCodes));
     }
 }

@@ -176,7 +176,7 @@ public sealed record EmploymentPortalDetail(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     Guid RowVersion,
-    bool HasActiveIdentityLink,
+    bool HasActiveIdentityCredential,
     EmploymentPortalJobAssignmentDto? CurrentJob,
     EmploymentPortalDepartmentMembershipDto? CurrentDepartment,
     IReadOnlyList<EmploymentPortalJobAssignmentDto> JobHistory,

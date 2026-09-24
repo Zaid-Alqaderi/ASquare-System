@@ -1,5 +1,5 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 
 namespace A.Square.InternalSystem.Identity.Application.Activation.ValidateActivation;
 
@@ -15,7 +15,7 @@ public interface IValidateActivation
 }
 
 public sealed class ValidateActivationHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
     IEmployeeActivationStore activations,
     ISecureTokenGenerator tokens,
     ISignedProofIssuer proofs,
@@ -50,13 +50,13 @@ public sealed class ValidateActivationHandler(
         }
 
         var employee = await employees.GetByIdAsync(activation.EmployeeId, cancellationToken);
-        if (employee is null || employee.Status != EmployeeStatus.Pending)
+        if (employee is null || employee.Status != EmploymentStatus.PendingOnboarding)
         {
             return ActivationErrors.Invalid<ValidateActivationResult>();
         }
 
-        var proof = proofs.IssueEmployeeActivation(employee.Id, activation.Id, now);
+        var proof = proofs.IssueEmployeeActivation(employee.EmployeeId, activation.Id, now);
         return IdentityResult<ValidateActivationResult>.Success(
-            new ValidateActivationResult(employee.Email, proof));
+            new ValidateActivationResult(employee.WorkEmail, proof));
     }
 }

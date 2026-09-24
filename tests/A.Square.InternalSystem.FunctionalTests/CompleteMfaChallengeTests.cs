@@ -5,7 +5,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Identity.Domain.Credentials;
+using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
 using A.Square.InternalSystem.Identity.Domain.Sessions;
 using A.Square.InternalSystem.Persistence;
@@ -51,6 +52,15 @@ public sealed class CompleteMfaChallengeTests(InternalSystemWebApplicationFactor
         Assert.False(string.IsNullOrWhiteSpace(refreshToken));
         Assert.False(string.IsNullOrWhiteSpace(accessToken));
 
+        // D-028 / D-035: the JWT `sub` is employees.id, the same id Organization owns and every Identity table references.
+        var claims = JsonDocument.Parse(Base64UrlDecode(accessToken!.Split('.')[1]));
+        Assert.Equal(seeded.EmployeeId.ToString(), claims.RootElement.GetProperty("sub").GetString());
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            Assert.True(await scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>().Employees
+                .AnyAsync(employee => employee.Id == seeded.EmployeeId, cancellationToken));
+        }
+
         using var browser = factory.CreateClient();
         var establish = await browser.PostAsJsonAsync(
             "/api/v1/session/establish",
@@ -64,6 +74,15 @@ public sealed class CompleteMfaChallengeTests(InternalSystemWebApplicationFactor
         Assert.Equal(seeded.EmployeeId, meDocument.RootElement.GetProperty("employeeId").GetGuid());
         Assert.Equal("challenge-http@a-square.org", meDocument.RootElement.GetProperty("email").GetString());
         Assert.Equal("Challenge", meDocument.RootElement.GetProperty("firstName").GetString());
+        Assert.Equal("User", meDocument.RootElement.GetProperty("lastName").GetString());
+        Assert.Equal("Active", meDocument.RootElement.GetProperty("status").GetString());
+    }
+
+    private static byte[] Base64UrlDecode(string value)
+    {
+        var padded = value.Replace('-', '+').Replace('_', '/');
+        padded = padded.PadRight(padded.Length + ((4 - padded.Length % 4) % 4), '=');
+        return Convert.FromBase64String(padded);
     }
 
     [Fact]
@@ -168,13 +187,22 @@ public sealed class CompleteMfaChallengeTests(InternalSystemWebApplicationFactor
         database.Set<Employee>().Add(new Employee
         {
             Id = employeeId,
-            Email = email,
-            NormalizedEmail = IdentityEmail.Normalize(email),
-            FirstName = "Challenge",
-            LastName = "User",
-            Status = EmployeeStatus.Active,
-            MfaEnabled = true,
+            EmployeeNumber = employeeId.ToString("N")[..16],
+            DisplayName = "Challenge User",
+            WorkEmail = email,
+            EmploymentStatus = EmploymentStatus.Active,
+            HiredAt = now,
+            ActivatedAt = now,
+            CreatedAt = now,
+            UpdatedAt = now,
+        });
+        database.Set<EmployeeCredential>().Add(new EmployeeCredential
+        {
+            Id = Guid.NewGuid(),
+            EmployeeId = employeeId,
+            PasswordHash = "seeded-password-hash",
             AuthenticationVersion = 1,
+            MfaEnabled = true,
             CreatedAt = now,
             UpdatedAt = now,
         });

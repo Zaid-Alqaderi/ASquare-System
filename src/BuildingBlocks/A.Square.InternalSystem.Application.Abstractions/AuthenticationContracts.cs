@@ -69,3 +69,13 @@ public interface IEmployeeIdentityLinkQueryService
 {
     Task<bool> HasActiveIdentityLinkAsync(Guid employeeId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Identity-owned read contract (D-028). Answers only whether an employee has an active Identity credential, so
+/// Employment Portal can require a usable sign-in before activating someone without depending on Identity's
+/// tables. Exposes no credential state, hashes or secrets.
+/// </summary>
+public interface IEmployeeCredentialQueryService
+{
+    Task<bool> HasActiveCredentialAsync(Guid employeeId, CancellationToken cancellationToken = default);
+}

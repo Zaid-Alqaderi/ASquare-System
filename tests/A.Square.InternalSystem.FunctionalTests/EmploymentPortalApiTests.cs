@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.EmploymentPortal.Domain;
+using A.Square.InternalSystem.Identity.Domain.Credentials;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -192,7 +193,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
     }
 
     [Fact]
-    public async Task Activation_requires_identity_link_then_succeeds_with_replay()
+    public async Task Activation_requires_an_identity_credential_then_succeeds_with_replay()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var ceo = await SeedEmployeeAsync("EP Activate CEO", roleId: FoundationReferenceData.Roles.CeoId);
@@ -206,13 +207,13 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             client,
             HttpMethod.Post,
             $"/api/v1/employment/employees/{employeeId}/activate",
-            new { rowVersion, reason = "Activate without link" },
+            new { rowVersion, reason = "Activate without credential" },
             Guid.NewGuid(),
             Guid.NewGuid(),
             cancellationToken);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, denied.StatusCode);
 
-        await AddIdentityLinkAsync(employeeId);
+        await AddIdentityCredentialAsync(employeeId);
 
         var correlationId = Guid.NewGuid();
         var operationId = Guid.NewGuid();
@@ -220,21 +221,21 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             client,
             HttpMethod.Post,
             $"/api/v1/employment/employees/{employeeId}/activate",
-            new { rowVersion, reason = "Activate with link" },
+            new { rowVersion, reason = "Activate with credential" },
             correlationId,
             operationId,
             cancellationToken);
         Assert.Equal(HttpStatusCode.OK, activate.StatusCode);
         using var activated = JsonDocument.Parse(await activate.Content.ReadAsStringAsync(cancellationToken));
         Assert.Equal("Active", activated.RootElement.GetProperty("employmentStatus").GetString());
-        Assert.True(activated.RootElement.GetProperty("hasActiveIdentityLink").GetBoolean());
+        Assert.True(activated.RootElement.GetProperty("hasActiveIdentityCredential").GetBoolean());
         var activatedVersion = activated.RootElement.GetProperty("rowVersion").GetGuid();
 
         using var replay = await SendAsync(
             client,
             HttpMethod.Post,
             $"/api/v1/employment/employees/{employeeId}/activate",
-            new { rowVersion, reason = "Activate with link" },
+            new { rowVersion, reason = "Activate with credential" },
             correlationId,
             operationId,
             cancellationToken);
@@ -262,7 +263,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
 
         var pending = await HireAsync(client, cancellationToken, departmentId: FoundationReferenceData.Departments.MarketingId);
         var employeeId = pending.GetProperty("id").GetGuid();
-        await AddIdentityLinkAsync(employeeId);
+        await AddIdentityCredentialAsync(employeeId);
         var active = await ActivateAsync(client, employeeId, pending.GetProperty("rowVersion").GetGuid(), cancellationToken);
 
         using var committeeAssign = await SendAsync(
@@ -285,7 +286,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             .GetProperty("id")
             .GetGuid();
         var jobHistoryBefore = withCommittee.RootElement.GetProperty("jobHistory").GetArrayLength();
-        var linkCountBefore = await CountIdentityLinksAsync(employeeId);
+        var credentialCountBefore = await CountIdentityCredentialsAsync(employeeId);
 
         using var deactivate = await SendAsync(
             client,
@@ -312,8 +313,8 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             item => item.GetProperty("id").GetGuid() == membershipId
                     && item.GetProperty("endedAt").ValueKind != JsonValueKind.Null);
         Assert.True(deactivated.RootElement.GetProperty("jobHistory").GetArrayLength() >= jobHistoryBefore);
-        Assert.Equal(linkCountBefore, await CountIdentityLinksAsync(employeeId));
-        Assert.True(deactivated.RootElement.GetProperty("hasActiveIdentityLink").GetBoolean());
+        Assert.Equal(credentialCountBefore, await CountIdentityCredentialsAsync(employeeId));
+        Assert.True(deactivated.RootElement.GetProperty("hasActiveIdentityCredential").GetBoolean());
 
         using var reactivate = await SendAsync(
             client,
@@ -407,7 +408,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             departmentId: FoundationReferenceData.Departments.MarketingId,
             roleCode: "HeadOfDepartment");
         var employeeId = pending.GetProperty("id").GetGuid();
-        await AddIdentityLinkAsync(employeeId);
+        await AddIdentityCredentialAsync(employeeId);
         var active = await ActivateAsync(client, employeeId, pending.GetProperty("rowVersion").GetGuid(), cancellationToken);
 
         using var promote = await SendAsync(
@@ -478,7 +479,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
 
         var pending = await HireAsync(client, cancellationToken, departmentId: FoundationReferenceData.Departments.EventsId);
         var employeeId = pending.GetProperty("id").GetGuid();
-        await AddIdentityLinkAsync(employeeId);
+        await AddIdentityCredentialAsync(employeeId);
         var active = await ActivateAsync(client, employeeId, pending.GetProperty("rowVersion").GetGuid(), cancellationToken);
 
         using var assignHead = await SendAsync(
@@ -888,7 +889,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             roleScopeDepartmentId: FoundationReferenceData.Departments.EventsId);
         await SeedJobAsync(head.EmployeeId, "Events Head");
         await SeedCommitteeMembershipAsync(head.EmployeeId);
-        var linkCountBefore = await CountIdentityLinksAsync(head.EmployeeId);
+        var credentialCountBefore = await CountIdentityCredentialsAsync(head.EmployeeId);
         var rowVersionBefore = await LoadRowVersionAsync(head.EmployeeId);
 
         using var deactivate = await SendAsync(
@@ -918,7 +919,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
         Assert.True(document.RootElement.GetProperty("departmentHistory").GetArrayLength() >= 1);
         Assert.True(document.RootElement.GetProperty("roleHistory").GetArrayLength() >= 1);
         Assert.True(document.RootElement.GetProperty("committeeHistory").GetArrayLength() >= 1);
-        Assert.Equal(linkCountBefore, await CountIdentityLinksAsync(head.EmployeeId));
+        Assert.Equal(credentialCountBefore, await CountIdentityCredentialsAsync(head.EmployeeId));
         Assert.NotEqual(rowVersionBefore, document.RootElement.GetProperty("rowVersion").GetGuid());
 
         await using var scope = factory.Services.CreateAsyncScope();
@@ -1293,6 +1294,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             SubjectId = subjectId,
             LinkedAt = now,
         });
+        database.Set<EmployeeCredential>().Add(NewCredential(employee.Id, now));
 
         if (departmentId is Guid department)
         {
@@ -1425,21 +1427,24 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
-    private async Task AddIdentityLinkAsync(Guid employeeId)
+    /// <summary>D-028: activation, reactivation and CEO handover require an active Identity credential.</summary>
+    private async Task AddIdentityCredentialAsync(Guid employeeId)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
-        database.EmployeeIdentityLinks.Add(new EmployeeIdentityLink
-        {
-            Id = Guid.NewGuid(),
-            EmployeeId = employeeId,
-            IdentityProvider = Provider,
-            TenantId = Tenant,
-            SubjectId = Guid.NewGuid().ToString("N"),
-            LinkedAt = DateTimeOffset.UtcNow,
-        });
+        database.Set<EmployeeCredential>().Add(NewCredential(employeeId, DateTimeOffset.UtcNow));
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
+
+    private static EmployeeCredential NewCredential(Guid employeeId, DateTimeOffset now) => new()
+    {
+        Id = Guid.NewGuid(),
+        EmployeeId = employeeId,
+        PasswordHash = "test-password-hash",
+        AuthenticationVersion = 1,
+        CreatedAt = now,
+        UpdatedAt = now,
+    };
 
     private async Task<Guid> LoadRowVersionAsync(Guid employeeId)
     {
@@ -1451,11 +1456,11 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             .SingleAsync(TestContext.Current.CancellationToken);
     }
 
-    private async Task<int> CountIdentityLinksAsync(Guid employeeId)
+    private async Task<int> CountIdentityCredentialsAsync(Guid employeeId)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
-        return await database.EmployeeIdentityLinks.CountAsync(
+        return await database.Set<EmployeeCredential>().CountAsync(
             item => item.EmployeeId == employeeId,
             TestContext.Current.CancellationToken);
     }

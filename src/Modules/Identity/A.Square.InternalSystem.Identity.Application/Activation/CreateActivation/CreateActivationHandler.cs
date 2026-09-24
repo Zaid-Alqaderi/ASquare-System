@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Activation;
+using A.Square.InternalSystem.Organization.Domain;
 
 namespace A.Square.InternalSystem.Identity.Application.Activation.CreateActivation;
 
@@ -15,8 +16,9 @@ public interface ICreateActivation
 }
 
 public sealed class CreateActivationHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
     IEmployeeActivationStore activations,
+    IIdentityUnitOfWork unitOfWork,
     ISecureTokenGenerator tokens,
     IActivationUrlBuilder activationUrls,
     IActivationEmailSender activationEmail,
@@ -32,7 +34,7 @@ public sealed class CreateActivationHandler(
             return IdentityResult<CreateActivationResult>.Failure(IdentityErrorCodes.NotFound, "Employee was not found.");
         }
 
-        if (employee.Status != Domain.Employees.EmployeeStatus.Pending)
+        if (employee.Status != EmploymentStatus.PendingOnboarding)
         {
             return IdentityResult<CreateActivationResult>.Failure(
                 IdentityErrorCodes.InvalidRequest,
@@ -40,7 +42,7 @@ public sealed class CreateActivationHandler(
         }
 
         var now = timeProvider.GetUtcNow();
-        var lastSentAt = await activations.GetLatestCreatedAtAsync(employee.Id, cancellationToken);
+        var lastSentAt = await activations.GetLatestCreatedAtAsync(employee.EmployeeId, cancellationToken);
         if (lastSentAt is not null && lastSentAt.Value.Add(IdentityDurations.ActivationResend) > now)
         {
             return IdentityResult<CreateActivationResult>.Failure(
@@ -48,23 +50,23 @@ public sealed class CreateActivationHandler(
                 "An activation email was already sent. Try again in 5 minutes.");
         }
 
-        await activations.InvalidateOutstandingAsync(employee.Id, now, cancellationToken);
+        await activations.InvalidateOutstandingAsync(employee.EmployeeId, now, cancellationToken);
         var token = tokens.Generate();
         var activation = new EmployeeActivation
         {
             Id = Guid.NewGuid(),
-            EmployeeId = employee.Id,
+            EmployeeId = employee.EmployeeId,
             TokenHash = tokens.Hash(token),
             CreatedAt = now,
             ExpiresAt = now.Add(IdentityDurations.Activation),
         };
         await activations.AddAsync(activation, cancellationToken);
-        await employees.SaveChangesAsync(cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         try
         {
             await activationEmail.SendAsync(
-                employee.Email,
+                employee.WorkEmail,
                 activationUrls.Build(token),
                 IdentityDurations.Activation,
                 cancellationToken);
@@ -76,7 +78,7 @@ public sealed class CreateActivationHandler(
         catch (Exception)
         {
             activation.ConsumedAt = now;
-            await employees.SaveChangesAsync(cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
             return IdentityResult<CreateActivationResult>.Failure(
                 IdentityErrorCodes.InvalidRequest,
                 "The activation email could not be sent. Try again.");

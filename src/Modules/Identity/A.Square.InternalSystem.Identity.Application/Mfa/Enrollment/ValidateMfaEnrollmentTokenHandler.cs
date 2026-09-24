@@ -1,5 +1,5 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 
 namespace A.Square.InternalSystem.Identity.Application.Mfa.Enrollment;
 
@@ -15,7 +15,7 @@ public interface IValidateMfaEnrollmentToken
 }
 
 public sealed class ValidateMfaEnrollmentTokenHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
     IEmployeeCredentialStore credentials,
     IMfaEnrollmentTokenStore enrollmentTokens,
     IMfaStore mfa,
@@ -52,24 +52,24 @@ public sealed class ValidateMfaEnrollmentTokenHandler(
         }
 
         var employee = await employees.GetByIdAsync(enrollmentToken.EmployeeId, cancellationToken);
-        if (employee is null || employee.Status != EmployeeStatus.Pending)
+        if (employee is null || employee.Status == EmploymentStatus.Deactivated)
         {
             return EnrollmentErrors.Invalid<ValidateMfaEnrollmentTokenResult>();
         }
 
-        var credential = await credentials.GetActiveByEmployeeIdAsync(employee.Id, cancellationToken);
+        var credential = await credentials.GetActiveByEmployeeIdAsync(employee.EmployeeId, cancellationToken);
         if (credential is null)
         {
             return EnrollmentErrors.Invalid<ValidateMfaEnrollmentTokenResult>();
         }
 
-        var enrolled = await mfa.GetVerifiedMethodAsync(employee.Id, cancellationToken);
+        var enrolled = await mfa.GetVerifiedMethodAsync(employee.EmployeeId, cancellationToken);
         if (enrolled is not null)
         {
             return EnrollmentErrors.Invalid<ValidateMfaEnrollmentTokenResult>();
         }
 
-        var proof = proofs.IssueMfaEnrollment(employee.Id, now);
+        var proof = proofs.IssueMfaEnrollment(employee.EmployeeId, now);
         return IdentityResult<ValidateMfaEnrollmentTokenResult>.Success(
             new ValidateMfaEnrollmentTokenResult(proof));
     }

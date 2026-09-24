@@ -21,6 +21,14 @@ internal sealed class EmployeeCredentialStore(IInternalSystemDbSession dbContext
         dbContext.Set<EmployeeCredential>().SingleOrDefaultAsync(
             credential => credential.EmployeeId == employeeId && credential.RevokedAt == null,
             cancellationToken);
+
+    public Task<EmployeeCredential?> GetActiveByEmployeeIdForUpdateAsync(
+        Guid employeeId,
+        CancellationToken cancellationToken) =>
+        dbContext.Set<EmployeeCredential>()
+            .FromSql($"SELECT * FROM internal.identity_employee_credentials WHERE employee_id = {employeeId} AND revoked_at IS NULL FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
 }
 
 internal sealed class EmployeeSessionStore(IInternalSystemDbSession dbContext) : IEmployeeSessionStore

@@ -9,7 +9,7 @@ internal static class EmploymentPortalMapping
 {
     public static async Task<EmploymentPortalDetail?> LoadDetailAsync(
         InternalSystemDbContext database,
-        IEmployeeIdentityLinkQueryService identityLinks,
+        IEmployeeCredentialQueryService identityCredentials,
         Guid employeeId,
         CancellationToken cancellationToken)
     {
@@ -62,7 +62,7 @@ internal static class EmploymentPortalMapping
             .ThenBy(changeSet => changeSet.Id)
             .ToListAsync(cancellationToken);
 
-        var hasLink = await identityLinks.HasActiveIdentityLinkAsync(employeeId, cancellationToken);
+        var hasCredential = await identityCredentials.HasActiveCredentialAsync(employeeId, cancellationToken);
 
         var jobDtos = jobs.Select(MapJob).ToArray();
         var departmentDtos = departments.Select(item => MapDepartment(item.membership, item.department)).ToArray();
@@ -82,7 +82,7 @@ internal static class EmploymentPortalMapping
             employee.CreatedAt,
             employee.UpdatedAt,
             employee.RowVersion,
-            hasLink,
+            hasCredential,
             jobDtos.FirstOrDefault(job => job.EndedAt is null),
             departmentDtos.FirstOrDefault(membership => membership.EndedAt is null),
             jobDtos,

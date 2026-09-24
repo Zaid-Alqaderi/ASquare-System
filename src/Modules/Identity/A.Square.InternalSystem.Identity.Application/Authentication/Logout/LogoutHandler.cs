@@ -11,7 +11,7 @@ public interface ILogout
 
 public sealed class LogoutHandler(
     IEmployeeSessionStore sessions,
-    IEmployeeStore employees,
+    IIdentityUnitOfWork unitOfWork,
     TimeProvider timeProvider) : ILogout
 {
     public async Task<IdentityResult> ExecuteAsync(LogoutCommand command, CancellationToken cancellationToken)
@@ -25,7 +25,7 @@ public sealed class LogoutHandler(
         if (session.RevokedAt is null)
         {
             session.RevokedAt = timeProvider.GetUtcNow();
-            await employees.SaveChangesAsync(cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
         return IdentityResult.Success();

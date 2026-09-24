@@ -1,6 +1,6 @@
 using A.Square.InternalSystem.Identity.Application.Mfa.BeginEnrollment;
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 
 namespace A.Square.InternalSystem.Identity.Application.Mfa.Enrollment;
 
@@ -20,7 +20,7 @@ public interface ISetupMfaEnrollment
 }
 
 public sealed class SetupMfaEnrollmentHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
     IEmployeeCredentialStore credentials,
     IMfaStore mfa,
     ISignedProofValidator proofs,
@@ -39,25 +39,25 @@ public sealed class SetupMfaEnrollmentHandler(
         }
 
         var employee = await employees.GetByIdAsync(proof.Value.EmployeeId, cancellationToken);
-        if (employee is null || employee.Status != EmployeeStatus.Pending)
+        if (employee is null || employee.Status == EmploymentStatus.Deactivated)
         {
             return EnrollmentErrors.Invalid<SetupMfaEnrollmentResult>();
         }
 
-        var credential = await credentials.GetActiveByEmployeeIdAsync(employee.Id, cancellationToken);
+        var credential = await credentials.GetActiveByEmployeeIdAsync(employee.EmployeeId, cancellationToken);
         if (credential is null)
         {
             return EnrollmentErrors.Invalid<SetupMfaEnrollmentResult>();
         }
 
-        var enrolled = await mfa.GetVerifiedMethodAsync(employee.Id, cancellationToken);
+        var enrolled = await mfa.GetVerifiedMethodAsync(employee.EmployeeId, cancellationToken);
         if (enrolled is not null)
         {
             return EnrollmentErrors.Invalid<SetupMfaEnrollmentResult>();
         }
 
         var begun = await beginEnrollment.ExecuteAsync(
-            new BeginMfaEnrollmentCommand(employee.Id),
+            new BeginMfaEnrollmentCommand(employee.EmployeeId),
             cancellationToken);
         if (!begun.Succeeded || begun.Value is null)
         {
@@ -68,6 +68,6 @@ public sealed class SetupMfaEnrollmentHandler(
             begun.Value.EnrollmentId,
             begun.Value.SharedSecret,
             begun.Value.ChallengeId,
-            MfaOtpauth.Build(employee.Email, begun.Value.SharedSecret)));
+            MfaOtpauth.Build(employee.WorkEmail, begun.Value.SharedSecret)));
     }
 }

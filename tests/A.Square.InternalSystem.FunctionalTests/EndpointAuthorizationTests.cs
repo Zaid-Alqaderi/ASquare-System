@@ -138,8 +138,6 @@ public sealed class EndpointAuthorizationTests(InternalSystemWebApplicationFacto
     [InlineData("POST", "/api/v1/sessions/00000000-0000-0000-0000-000000000001")]
     [InlineData("POST", "/api/v1/sessions/refresh")]
     [InlineData("POST", "/api/v1/sessions/employees/00000000-0000-0000-0000-000000000001/revoke-all")]
-    [InlineData("POST", "/api/v1/authorization/employees/00000000-0000-0000-0000-000000000001/roles")]
-    [InlineData("GET", "/api/v1/authorization/employees/00000000-0000-0000-0000-000000000001/permissions")]
     [InlineData("POST", "/api/v1/mfa/00000000-0000-0000-0000-000000000001/disable")]
     [InlineData("POST", "/api/v1/passwords/00000000-0000-0000-0000-000000000001/change")]
     public async Task Identity_administration_routes_are_never_reachable_over_api_v1(string method, string url)
@@ -162,6 +160,33 @@ public sealed class EndpointAuthorizationTests(InternalSystemWebApplicationFacto
                 response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden,
                 $"{method} {url} answered {(int)response.StatusCode}");
         }
+    }
+
+    /// <summary>
+    /// D-028: Identity no longer has an employee, role or permission model. Its dev-only employee API and its
+    /// role/permission endpoints are gone; Organization's Employment Portal is the only employee-management API.
+    /// </summary>
+    [Theory]
+    [InlineData("GET", "/api/v1/employees")]
+    [InlineData("POST", "/api/v1/employees")]
+    [InlineData("GET", "/api/v1/employees/00000000-0000-0000-0000-000000000001")]
+    [InlineData("POST", "/api/v1/employees/00000000-0000-0000-0000-000000000001/suspend")]
+    [InlineData("POST", "/api/v1/authorization/employees/00000000-0000-0000-0000-000000000001/roles")]
+    [InlineData("GET", "/api/v1/authorization/employees/00000000-0000-0000-0000-000000000001/permissions")]
+    public async Task Removed_identity_employee_and_authorization_routes_are_not_mapped(string method, string url)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subjectId = await SeedCeoAsync(cancellationToken);
+        using var authenticated = factory.WithVerifiedIdentity(Provider, Tenant, subjectId).CreateClient();
+
+        using var request = new HttpRequestMessage(new HttpMethod(method), url);
+        if (method == "POST")
+        {
+            request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+        }
+
+        using var response = await authenticated.SendAsync(request, cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Theory]

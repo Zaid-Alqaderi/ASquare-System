@@ -3,6 +3,7 @@ using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.FilesRepository.Application;
+using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.SharedAudit.Domain;
@@ -47,6 +48,10 @@ public sealed class SharedAuditEventWriter(InternalSystemDbContext database) : I
         else if (string.Equals(request.ModuleCode, EmploymentPortalAuditCodes.ModuleCode, StringComparison.Ordinal))
         {
             SharedAuditEmploymentPortalSnapshotValidator.Validate(request);
+        }
+        else if (string.Equals(request.ModuleCode, IdentityAuditCodes.ModuleCode, StringComparison.Ordinal))
+        {
+            SharedAuditIdentitySnapshotValidator.Validate(request);
         }
         else
         {

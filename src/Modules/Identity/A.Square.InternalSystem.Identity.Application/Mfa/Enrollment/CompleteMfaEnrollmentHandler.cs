@@ -1,5 +1,5 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
 
 namespace A.Square.InternalSystem.Identity.Application.Mfa.Enrollment;
@@ -16,8 +16,10 @@ public interface ICompleteMfaEnrollment
 }
 
 public sealed class CompleteMfaEnrollmentHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
     IEmployeeCredentialStore credentials,
+    IIdentityUnitOfWork unitOfWork,
+    IIdentityAuditWriter audit,
     IMfaEnrollmentTokenStore enrollmentTokens,
     IMfaStore mfa,
     ITotpProvider totp,
@@ -50,24 +52,24 @@ public sealed class CompleteMfaEnrollmentHandler(
             return await transactions.ExecuteAsync(async ct =>
             {
                 var employee = await employees.GetByIdAsync(proof.Value.EmployeeId, ct);
-                if (employee is null || employee.Status != EmployeeStatus.Pending)
+                if (employee is null || employee.Status == EmploymentStatus.Deactivated)
                 {
                     return (false, EnrollmentErrors.Invalid<CompleteMfaEnrollmentResult>());
                 }
 
-                var credential = await credentials.GetActiveByEmployeeIdAsync(employee.Id, ct);
+                var credential = await credentials.GetActiveByEmployeeIdAsync(employee.EmployeeId, ct);
                 if (credential is null)
                 {
                     return (false, EnrollmentErrors.Invalid<CompleteMfaEnrollmentResult>());
                 }
 
-                var alreadyEnrolled = await mfa.GetVerifiedMethodAsync(employee.Id, ct);
+                var alreadyEnrolled = await mfa.GetVerifiedMethodAsync(employee.EmployeeId, ct);
                 if (alreadyEnrolled is not null)
                 {
                     return (false, EnrollmentErrors.Invalid<CompleteMfaEnrollmentResult>());
                 }
 
-                var challenge = await mfa.GetActiveEnrollmentChallengeByEmployeeIdAsync(employee.Id, now, ct);
+                var challenge = await mfa.GetActiveEnrollmentChallengeByEmployeeIdAsync(employee.EmployeeId, now, ct);
                 if (challenge is null || challenge.EnrollmentId is null)
                 {
                     return (false, EnrollmentErrors.Invalid<CompleteMfaEnrollmentResult>());
@@ -83,19 +85,19 @@ public sealed class CompleteMfaEnrollmentHandler(
                 if (!totp.Verify(secret, command.Code, now))
                 {
                     challenge.FailedAttemptCount++;
-                    await employees.SaveChangesAsync(ct);
+                    await unitOfWork.SaveChangesAsync(ct);
                     return (true, IdentityResult<CompleteMfaEnrollmentResult>.Failure(
                         IdentityErrorCodes.MfaFailed,
                         "The MFA code is incorrect."));
                 }
 
-                var consumed = await enrollmentTokens.ConsumeOutstandingIfActiveAsync(employee.Id, now, ct);
+                var consumed = await enrollmentTokens.ConsumeOutstandingIfActiveAsync(employee.EmployeeId, now, ct);
                 if (consumed < 1)
                 {
                     return (false, EnrollmentErrors.Invalid<CompleteMfaEnrollmentResult>());
                 }
 
-                await mfa.InvalidateUnusedRecoveryCodesAsync(employee.Id, now, ct);
+                await mfa.InvalidateUnusedRecoveryCodesAsync(employee.EmployeeId, now, ct);
                 var recoveryCodes = Enumerable.Range(0, 8)
                     .Select(_ => tokens.Generate()[..10].ToUpperInvariant())
                     .ToArray();
@@ -103,7 +105,7 @@ public sealed class CompleteMfaEnrollmentHandler(
                     recoveryCodes.Select(code => new RecoveryCode
                     {
                         Id = Guid.NewGuid(),
-                        EmployeeId = employee.Id,
+                        EmployeeId = employee.EmployeeId,
                         CodeHash = tokens.Hash(code),
                         CreatedAt = now,
                     }).ToArray(),
@@ -112,7 +114,7 @@ public sealed class CompleteMfaEnrollmentHandler(
                 await mfa.AddMethodAsync(new MfaMethod
                 {
                     Id = Guid.NewGuid(),
-                    EmployeeId = employee.Id,
+                    EmployeeId = employee.EmployeeId,
                     MethodType = enrollment.MethodType,
                     ProtectedSecret = enrollment.ProtectedSecret,
                     IsVerified = true,
@@ -122,13 +124,20 @@ public sealed class CompleteMfaEnrollmentHandler(
 
                 enrollment.ConfirmedAt = now;
                 challenge.CompletedAt = now;
-                var activated = await employees.TryActivatePendingAsync(employee.Id, now, ct);
-                if (activated != 1)
-                {
-                    return (false, EnrollmentErrors.Invalid<CompleteMfaEnrollmentResult>());
-                }
 
-                await employees.SaveChangesAsync(ct);
+                // Enrolling MFA finishes the credential. It does not activate the employee: employment
+                // status belongs to Organization and changes through Employment Portal (D-028).
+                credential.MfaEnabled = true;
+                credential.AuthenticationVersion++;
+                IdentityLockoutPolicy.ClearFailures(credential, now);
+                await audit.RecordAsync(
+                    new IdentityAuditEvent(
+                        employee.EmployeeId,
+                        IdentityAuditCodes.MfaEnrolled,
+                        Denied: false,
+                        AuthenticationVersion: credential.AuthenticationVersion),
+                    ct);
+                await unitOfWork.SaveChangesAsync(ct);
                 return (true, IdentityResult<CompleteMfaEnrollmentResult>.Success(
                     new CompleteMfaEnrollmentResult(recoveryCodes)));
             }, cancellationToken);

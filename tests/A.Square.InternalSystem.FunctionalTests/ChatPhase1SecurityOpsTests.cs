@@ -22,8 +22,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using IdentityEmployeeRole = A.Square.InternalSystem.Identity.Domain.Authorization.EmployeeRole;
-using IdentityRole = A.Square.InternalSystem.Identity.Domain.Authorization.Role;
 
 namespace A.Square.InternalSystem.FunctionalTests;
 
@@ -455,8 +453,6 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
                 services.AddSingleton<IExternalRequestIdentityAccessor, TestExternalIdentityAccessor>();
                 services.RemoveAll<ICurrentEmployeeContextResolver>();
                 services.AddSingleton<ICurrentEmployeeContextResolver>(directory);
-                services.RemoveAll<IAuthorizationStore>();
-                services.AddSingleton<IAuthorizationStore, AllowChatUseAuthorizationStore>();
                 // Functional host DB is not migrated; avoid ChatActorResolver's Employees query.
                 services.RemoveAll<IChatActorResolver>();
                 services.AddSingleton<IChatActorResolver, TestChatActorResolver>();
@@ -569,26 +565,6 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
 
             return ValueTask.FromResult(new ExternalRequestIdentity(true, "test", tenant, subject));
         }
-    }
-
-    private sealed class AllowChatUseAuthorizationStore : IAuthorizationStore
-    {
-        public Task<IdentityRole?> GetRoleByIdAsync(Guid roleId, CancellationToken cancellationToken) =>
-            Task.FromResult<IdentityRole?>(null);
-
-        public Task<IdentityEmployeeRole?> GetActiveAssignmentAsync(
-            Guid employeeId,
-            Guid roleId,
-            CancellationToken cancellationToken) =>
-            Task.FromResult<IdentityEmployeeRole?>(null);
-
-        public Task AddAssignmentAsync(IdentityEmployeeRole assignment, CancellationToken cancellationToken) =>
-            Task.CompletedTask;
-
-        public Task<IReadOnlyList<string>> ListPermissionNamesAsync(
-            Guid employeeId,
-            CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<string>>([ChatAuthorization.Use]);
     }
 
     private sealed class AcceptingChatRepository : IChatRepository

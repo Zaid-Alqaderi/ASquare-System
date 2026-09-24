@@ -14,8 +14,9 @@ public interface IRefreshSession
 }
 
 public sealed class RefreshSessionHandler(
-    IEmployeeStore employees,
+    IEmployeeCredentialStore credentials,
     IEmployeeSessionStore sessions,
+    IIdentityUnitOfWork unitOfWork,
     ISessionTokenProvider sessionTokens,
     TimeProvider timeProvider) : IRefreshSession
 {
@@ -41,27 +42,27 @@ public sealed class RefreshSessionHandler(
                 "The session is invalid or expired.");
         }
 
-        var employee = await employees.GetByIdAsync(current.EmployeeId, cancellationToken);
-        if (employee is null)
+        var credential = await credentials.GetActiveByEmployeeIdAsync(current.EmployeeId, cancellationToken);
+        if (credential is null)
         {
             return IdentityResult<RefreshSessionResult>.Failure(IdentityErrorCodes.NotFound, "Employee was not found.");
         }
 
-        if (current.BoundAuthenticationVersion != employee.AuthenticationVersion)
+        if (current.BoundAuthenticationVersion != credential.AuthenticationVersion)
         {
             current.RevokedAt = now;
-            await employees.SaveChangesAsync(cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
             return IdentityResult<RefreshSessionResult>.Failure(
                 IdentityErrorCodes.Revoked,
                 "The session is no longer valid.");
         }
 
         var issued = sessionTokens.Create();
-        var replacement = SessionFactory.Create(employee.Id, employee.AuthenticationVersion, issued.TokenHash, now);
+        var replacement = SessionFactory.Create(current.EmployeeId, credential.AuthenticationVersion, issued.TokenHash, now);
         current.RevokedAt = now;
         current.ReplacedBySessionId = replacement.Id;
         await sessions.AddAsync(replacement, cancellationToken);
-        await employees.SaveChangesAsync(cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return IdentityResult<RefreshSessionResult>.Success(new RefreshSessionResult(replacement.Id, issued.Token));
     }
 }

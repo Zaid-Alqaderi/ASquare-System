@@ -1,6 +1,6 @@
 using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application;
-using A.Square.InternalSystem.Identity.Application.Employees.GetEmployee;
+using A.Square.InternalSystem.Identity.Application.Employees.GetCurrentEmployee;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Application.Sessions.EndBrowserSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.EstablishBrowserSession;
@@ -16,7 +16,7 @@ namespace A.Square.InternalSystem.Identity.Api.Controllers;
 public sealed class BrowserSessionController(
     IEstablishBrowserSession establishSession,
     IEndBrowserSession endSession,
-    IGetEmployee getEmployee,
+    IGetCurrentEmployee getCurrentEmployee,
     IHumanAccessTokenValidator accessTokens,
     TimeProvider timeProvider) : ControllerBase
 {
@@ -63,7 +63,7 @@ public sealed class BrowserSessionController(
             return UnauthorizedCurrentEmployee();
         }
 
-        return this.FromCurrentEmployee(await getEmployee.ExecuteAsync(access.Value.EmployeeId, cancellationToken));
+        return this.FromCurrentEmployee(await getCurrentEmployee.ExecuteAsync(access.Value.EmployeeId, cancellationToken));
     }
 
     private void AppendSessionCookies(string accessToken, string refreshToken)

@@ -3,7 +3,7 @@ using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Activation.CompleteActivation;
 using A.Square.InternalSystem.Identity.Application.Activation.ValidateActivation;
 using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredentials;
-using A.Square.InternalSystem.Identity.Application.Employees.GetEmployee;
+using A.Square.InternalSystem.Identity.Application.Employees.GetCurrentEmployee;
 using A.Square.InternalSystem.Identity.Application.Mfa.Challenge;
 using A.Square.InternalSystem.Identity.Application.Mfa.Enrollment;
 using A.Square.InternalSystem.Identity.Application.Passwords.ValidatePasswordReset;
@@ -152,7 +152,7 @@ internal static class IdentityHttp
 
     public static ActionResult FromCurrentEmployee(
         this ControllerBase controller,
-        IdentityResult<EmployeeDetails> result)
+        IdentityResult<CurrentEmployeeDetails> result)
     {
         if (result.Succeeded)
         {
@@ -161,7 +161,7 @@ internal static class IdentityHttp
                 result.Value.Email,
                 result.Value.FirstName,
                 result.Value.LastName,
-                result.Value.Status.ToString()));
+                result.Value.Status));
         }
 
         return controller.ProblemFrom(result.Error!);

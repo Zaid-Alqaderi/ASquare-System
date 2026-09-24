@@ -1,6 +1,6 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Credentials;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 
 namespace A.Square.InternalSystem.Identity.Application.Passwords.SetInitialPassword;
 
@@ -12,8 +12,9 @@ public interface ISetInitialPassword
 }
 
 public sealed class SetInitialPasswordHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
     IEmployeeCredentialStore credentials,
+    IIdentityUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     TimeProvider timeProvider) : ISetInitialPassword
 {
@@ -32,12 +33,12 @@ public sealed class SetInitialPasswordHandler(
             return IdentityResult.Failure(IdentityErrorCodes.NotFound, "Employee was not found.");
         }
 
-        if (employee.Status != EmployeeStatus.Pending)
+        if (employee.Status != EmploymentStatus.PendingOnboarding)
         {
             return IdentityResult.Failure(IdentityErrorCodes.InvalidRequest, "Initial password can only be set while pending.");
         }
 
-        if (await credentials.GetActiveByEmployeeIdAsync(employee.Id, cancellationToken) is not null)
+        if (await credentials.GetActiveByEmployeeIdAsync(employee.EmployeeId, cancellationToken) is not null)
         {
             return IdentityResult.Failure(IdentityErrorCodes.Conflict, "An initial password has already been set.");
         }
@@ -46,13 +47,13 @@ public sealed class SetInitialPasswordHandler(
         await credentials.AddAsync(new EmployeeCredential
         {
             Id = Guid.NewGuid(),
-            EmployeeId = employee.Id,
+            EmployeeId = employee.EmployeeId,
             PasswordHash = passwordHasher.Hash(command.Password),
+            AuthenticationVersion = 1,
             CreatedAt = now,
             UpdatedAt = now,
         }, cancellationToken);
-        employee.UpdatedAt = now;
-        await employees.SaveChangesAsync(cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return IdentityResult.Success();
     }
 }

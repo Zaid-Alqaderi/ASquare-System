@@ -190,7 +190,8 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         Assert.DoesNotContain("ix_vendors_archived_by_employee_id", names);
         Assert.DoesNotContain("ix_tasks_title", names);
         Assert.DoesNotContain("ix_repository_files_id_current_version_id", names);
-        Assert.Equal(759, names.Count);
+        // D-028: five Identity tables dropped (identity_employees, roles, employee_roles, permissions, role_permissions).
+        Assert.Equal(737, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,

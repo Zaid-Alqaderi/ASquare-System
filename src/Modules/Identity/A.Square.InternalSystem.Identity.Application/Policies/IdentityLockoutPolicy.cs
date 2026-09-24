@@ -1,4 +1,4 @@
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Identity.Domain.Credentials;
 
 namespace A.Square.InternalSystem.Identity.Application;
 
@@ -6,23 +6,22 @@ public static class IdentityLockoutPolicy
 {
     public const int FailuresPerStage = 5;
 
-    public static bool IsTemporarilyLockedOut(Employee employee, DateTimeOffset now) =>
-        employee.Status == EmployeeStatus.Active
-        && employee.LockoutUntil.HasValue
-        && employee.LockoutUntil.Value > now;
+    public static bool IsTemporarilyLockedOut(EmployeeCredential credential, DateTimeOffset now) =>
+        !credential.IsLocked && credential.IsTemporarilyLockedOut(now);
 
-    public static void RecordFailedPasswordAttempt(Employee employee, DateTimeOffset now)
+    /// <summary>Counts a failed password or MFA attempt. Returns true when it escalated the lockout level.</summary>
+    public static bool RecordFailedAttempt(EmployeeCredential credential, DateTimeOffset now)
     {
-        employee.FailedLoginCount++;
-        if (employee.FailedLoginCount < FailuresPerStage)
+        credential.FailedLoginCount++;
+        if (credential.FailedLoginCount < FailuresPerStage)
         {
-            employee.UpdatedAt = now;
-            return;
+            credential.UpdatedAt = now;
+            return false;
         }
 
-        employee.FailedLoginCount = 0;
-        employee.LockoutLevel++;
-        employee.LockoutUntil = employee.LockoutLevel switch
+        credential.FailedLoginCount = 0;
+        credential.LockoutLevel++;
+        credential.LockoutUntil = credential.LockoutLevel switch
         {
             1 => now.AddMinutes(10),
             2 => now.AddHours(1),
@@ -30,20 +29,20 @@ public static class IdentityLockoutPolicy
             _ => null,
         };
 
-        if (employee.LockoutLevel >= 4)
+        if (credential.LockoutLevel >= EmployeeCredential.PermanentLockoutLevel)
         {
-            employee.LockoutLevel = 4;
-            employee.Status = EmployeeStatus.Locked;
+            credential.LockoutLevel = EmployeeCredential.PermanentLockoutLevel;
         }
 
-        employee.UpdatedAt = now;
+        credential.UpdatedAt = now;
+        return true;
     }
 
-    public static void ClearFailures(Employee employee, DateTimeOffset now)
+    public static void ClearFailures(EmployeeCredential credential, DateTimeOffset now)
     {
-        employee.FailedLoginCount = 0;
-        employee.LockoutLevel = 0;
-        employee.LockoutUntil = null;
-        employee.UpdatedAt = now;
+        credential.FailedLoginCount = 0;
+        credential.LockoutLevel = 0;
+        credential.LockoutUntil = null;
+        credential.UpdatedAt = now;
     }
 }

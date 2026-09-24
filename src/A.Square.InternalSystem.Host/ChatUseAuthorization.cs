@@ -1,18 +1,17 @@
-using System.Security.Claims;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Chat.Application;
-using A.Square.InternalSystem.Identity.Application.Ports;
 using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Host;
 
 /// <summary>
-/// Succeeds when the authenticated Identity employee has the <c>Chat.Use</c> permission
-/// via <see cref="IAuthorizationStore"/>.
+/// Every <c>Active</c> employee may use Chat (D-028, D-030). The check is employment status only: it resolves the
+/// request identity to an employee through <see cref="ICurrentEmployeeContextResolver"/>, which returns a context
+/// only for an Active employee. No role code and no Identity permission is involved.
 /// </summary>
 internal sealed class ChatUseAuthorizationHandler(
     IExternalRequestIdentityAccessor identityAccessor,
-    IAuthorizationStore authorizationStore) : AuthorizationHandler<ChatUseRequirement>
+    ICurrentEmployeeContextResolver employeeResolver) : AuthorizationHandler<ChatUseRequirement>
 {
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
@@ -23,39 +22,18 @@ internal sealed class ChatUseAuthorizationHandler(
             return;
         }
 
-        var identityEmployeeId = await ResolveIdentityEmployeeIdAsync(context.User);
-        if (identityEmployeeId is null)
+        var identity = await identityAccessor.ReadAsync();
+        if (!identity.IsAuthenticated)
         {
             return;
         }
 
-        var permissions = await authorizationStore.ListPermissionNamesAsync(
-            identityEmployeeId.Value,
-            CancellationToken.None);
-        if (permissions.Contains(ChatAuthorization.Use, StringComparer.Ordinal))
+        var employee = await employeeResolver.ResolveAsync(identity);
+        if (employee is not null
+            && string.Equals(employee.EmploymentStatus, nameof(Organization.Domain.EmploymentStatus.Active), StringComparison.Ordinal))
         {
             context.Succeed(requirement);
         }
-    }
-
-    private async Task<Guid?> ResolveIdentityEmployeeIdAsync(ClaimsPrincipal principal)
-    {
-        var fromClaim = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
-            ?? principal.FindFirst("sub")?.Value;
-        if (Guid.TryParse(fromClaim, out var claimEmployeeId) && claimEmployeeId != Guid.Empty)
-        {
-            return claimEmployeeId;
-        }
-
-        var identity = await identityAccessor.ReadAsync();
-        if (identity.IsAuthenticated
-            && Guid.TryParse(identity.SubjectId, out var subjectEmployeeId)
-            && subjectEmployeeId != Guid.Empty)
-        {
-            return subjectEmployeeId;
-        }
-
-        return null;
     }
 }
 

@@ -1,5 +1,6 @@
+using A.Square.InternalSystem.Identity.Application.Authentication.VerifyCredentials;
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 
 namespace A.Square.InternalSystem.Identity.Application.Sessions.CreateSession;
 
@@ -15,8 +16,10 @@ public interface ICreateSession
 }
 
 public sealed class CreateSessionHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
+    IEmployeeCredentialStore credentials,
     IEmployeeSessionStore sessions,
+    IIdentityUnitOfWork unitOfWork,
     ISessionTokenProvider sessionTokens,
     TimeProvider timeProvider) : ICreateSession
 {
@@ -30,18 +33,21 @@ public sealed class CreateSessionHandler(
             return IdentityResult<CreateSessionResult>.Failure(IdentityErrorCodes.NotFound, "Employee was not found.");
         }
 
-        if (employee.Status != EmployeeStatus.Active)
+        var credential = await credentials.GetActiveByEmployeeIdAsync(employee.EmployeeId, cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        if (employee.Status != EmploymentStatus.Active
+            || credential is null
+            || AccountGate.Evaluate(employee, credential, now) is not null)
         {
             return IdentityResult<CreateSessionResult>.Failure(
                 IdentityErrorCodes.InvalidRequest,
                 "A session can only be created for an active employee.");
         }
 
-        var now = timeProvider.GetUtcNow();
         var issued = sessionTokens.Create();
-        var session = SessionFactory.Create(employee.Id, employee.AuthenticationVersion, issued.TokenHash, now);
+        var session = SessionFactory.Create(employee.EmployeeId, credential.AuthenticationVersion, issued.TokenHash, now);
         await sessions.AddAsync(session, cancellationToken);
-        await employees.SaveChangesAsync(cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return IdentityResult<CreateSessionResult>.Success(new CreateSessionResult(session.Id, issued.Token));
     }
 }

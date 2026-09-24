@@ -1,13 +1,16 @@
 using System.Security.Cryptography;
+using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Mfa.Challenge;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Application.Sessions.EndBrowserSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.EstablishBrowserSession;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Identity.Domain.Credentials;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
 using A.Square.InternalSystem.Identity.Domain.Sessions;
 using A.Square.InternalSystem.Identity.Infrastructure;
+using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.Organization.Infrastructure;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -60,10 +63,20 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
             var employee = await database.Set<Employee>().SingleAsync(
                 candidate => candidate.Id == seeded.EmployeeId,
                 cancellationToken);
-            Assert.Equal(EmployeeStatus.Active, employee.Status);
-            Assert.True(employee.MfaEnabled);
-            Assert.Equal(1, employee.AuthenticationVersion);
-            Assert.Equal(now, employee.LastLoginAt);
+            Assert.Equal(EmploymentStatus.Active, employee.EmploymentStatus);
+            var credential = await database.Set<EmployeeCredential>().SingleAsync(
+                candidate => candidate.EmployeeId == seeded.EmployeeId,
+                cancellationToken);
+            Assert.True(credential.MfaEnabled);
+            Assert.Equal(1, credential.AuthenticationVersion);
+            Assert.Equal(now, credential.LastLoginAt);
+            Assert.Equal(
+                1,
+                await database.SharedAuditEvents.CountAsync(
+                    audit => audit.ActorEmployeeId == seeded.EmployeeId
+                        && audit.ModuleCode == IdentityAuditCodes.ModuleCode
+                        && audit.ActionCode == IdentityAuditCodes.SignInSucceeded,
+                    cancellationToken));
             var session = await database.Set<EmployeeSession>().SingleAsync(cancellationToken);
             Assert.Equal(completed.SessionId, session.Id);
             Assert.Equal(seeded.EmployeeId, session.EmployeeId);
@@ -168,8 +181,10 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
             var employee = await database.Set<Employee>().SingleAsync(
                 candidate => candidate.Id == seeded.EmployeeId,
                 cancellationToken);
-            Assert.Equal(EmployeeStatus.Active, employee.Status);
-            Assert.Null(employee.LastLoginAt);
+            Assert.Equal(EmploymentStatus.Active, employee.EmploymentStatus);
+            Assert.Null((await database.Set<EmployeeCredential>().SingleAsync(
+                candidate => candidate.EmployeeId == seeded.EmployeeId,
+                cancellationToken)).LastLoginAt);
             Assert.Equal(0, await database.Set<EmployeeSession>().CountAsync(cancellationToken));
         }
     }
@@ -272,13 +287,22 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
         database.Set<Employee>().Add(new Employee
         {
             Id = employeeId,
-            Email = email,
-            NormalizedEmail = IdentityEmail.Normalize(email),
-            FirstName = "Challenge",
-            LastName = "User",
-            Status = EmployeeStatus.Active,
-            MfaEnabled = true,
+            EmployeeNumber = employeeId.ToString("N")[..16],
+            DisplayName = "Challenge User",
+            WorkEmail = email,
+            EmploymentStatus = EmploymentStatus.Active,
+            HiredAt = now,
+            ActivatedAt = now,
+            CreatedAt = now,
+            UpdatedAt = now,
+        });
+        database.Set<EmployeeCredential>().Add(new EmployeeCredential
+        {
+            Id = Guid.NewGuid(),
+            EmployeeId = employeeId,
+            PasswordHash = "seeded-password-hash",
             AuthenticationVersion = 1,
+            MfaEnabled = true,
             CreatedAt = now,
             UpdatedAt = now,
         });
@@ -329,6 +353,9 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
             }));
         services.AddScoped<IInternalSystemDbSession>(serviceProvider =>
             serviceProvider.GetRequiredService<InternalSystemDbContext>());
+        services.AddOrganizationInfrastructure();
+        services.AddScoped<ISharedAuditEventWriter, SharedAuditEventWriter>();
+        services.AddScoped<IIdentityAuditWriter, DatabaseIdentityAuditWriter>();
         services.AddIdentityInfrastructure();
         services.AddSingleton(timeProvider);
         return services;

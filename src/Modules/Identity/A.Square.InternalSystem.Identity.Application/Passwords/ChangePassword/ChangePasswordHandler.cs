@@ -1,5 +1,5 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Identity.Domain.Employees;
+using A.Square.InternalSystem.Organization.Domain;
 
 namespace A.Square.InternalSystem.Identity.Application.Passwords.ChangePassword;
 
@@ -11,10 +11,12 @@ public interface IChangePassword
 }
 
 public sealed class ChangePasswordHandler(
-    IEmployeeStore employees,
+    IEmployeeDirectory employees,
     IEmployeeCredentialStore credentials,
     IEmployeeSessionStore sessions,
+    IIdentityUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
+    IIdentityAuditWriter audit,
     TimeProvider timeProvider) : IChangePassword
 {
     public async Task<IdentityResult> ExecuteAsync(
@@ -32,12 +34,12 @@ public sealed class ChangePasswordHandler(
             return IdentityResult.Failure(IdentityErrorCodes.NotFound, "Employee was not found.");
         }
 
-        if (employee.Status != EmployeeStatus.Active)
+        if (employee.Status != EmploymentStatus.Active)
         {
             return IdentityResult.Failure(IdentityErrorCodes.InvalidRequest, "Only an active employee can change a password.");
         }
 
-        var credential = await credentials.GetActiveByEmployeeIdAsync(employee.Id, cancellationToken);
+        var credential = await credentials.GetActiveByEmployeeIdAsync(employee.EmployeeId, cancellationToken);
         if (credential is null || !passwordHasher.Verify(command.CurrentPassword, credential.PasswordHash))
         {
             return IdentityResult.Failure(IdentityErrorCodes.InvalidCredentials, "The current password is incorrect.");
@@ -45,11 +47,17 @@ public sealed class ChangePasswordHandler(
 
         var now = timeProvider.GetUtcNow();
         credential.PasswordHash = passwordHasher.Hash(command.NewPassword);
+        credential.AuthenticationVersion++;
         credential.UpdatedAt = now;
-        employee.AuthenticationVersion++;
-        employee.UpdatedAt = now;
-        await RevokeActiveSessions.ExecuteAsync(sessions, employee.Id, now, cancellationToken);
-        await employees.SaveChangesAsync(cancellationToken);
+        await RevokeActiveSessions.ExecuteAsync(sessions, employee.EmployeeId, now, cancellationToken);
+        await audit.RecordAsync(
+            new IdentityAuditEvent(
+                employee.EmployeeId,
+                IdentityAuditCodes.PasswordChanged,
+                Denied: false,
+                AuthenticationVersion: credential.AuthenticationVersion),
+            cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return IdentityResult.Success();
     }
 }
