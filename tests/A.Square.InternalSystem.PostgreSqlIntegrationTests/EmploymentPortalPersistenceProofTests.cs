@@ -16,8 +16,8 @@ namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 [Collection(PostgreSqlCollection.Name)]
 public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixture) : IAsyncLifetime
 {
-    private const string EightMigrationId = "20260920151313_AddFilesRepository";
-    private const string NineMigrationId = "20260921153136_ExpandEmploymentPortalOperations";
+    private const string EightMigrationId = PostgreSqlFixture.InitialInternalFoundationMigrationId;
+    private const string NineMigrationId = "20260924232612_OrganizationEmploymentOperations";
 
     private PostgreSqlTestDatabase _testDatabase = null!;
 
@@ -32,7 +32,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
     {
         await using var database = _testDatabase.CreateDbContext();
         var migrations = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        Assert.Contains(migrations, id => id.Contains("ExpandEmploymentPortalOperations", StringComparison.Ordinal));
+        Assert.Contains(migrations, id => id.Contains("OrganizationEmploymentOperations", StringComparison.Ordinal));
         MigrationHistoryAssert.AppliedThrough(database, migrations);
 
         await using var connection = database.Database.GetDbConnection();
@@ -93,7 +93,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 EightMigrationId);
             Assert.DoesNotContain(
                 await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken),
-                id => id.Contains("ExpandEmploymentPortalOperations", StringComparison.Ordinal));
+                id => id.Contains("OrganizationEmploymentOperations", StringComparison.Ordinal));
         }
 
         await upgradeDatabase.MigrateToAsync(null, TestContext.Current.CancellationToken);
@@ -101,7 +101,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
         var applied = await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
         MigrationHistoryAssert.AppliedThrough(after, applied);
         Assert.Contains(applied, id => id.Contains(NineMigrationId, StringComparison.Ordinal)
-            || id.Contains("ExpandEmploymentPortalOperations", StringComparison.Ordinal));
+            || id.Contains("OrganizationEmploymentOperations", StringComparison.Ordinal));
 
         await using var connection = after.Database.GetDbConnection();
         await connection.OpenAsync(TestContext.Current.CancellationToken);

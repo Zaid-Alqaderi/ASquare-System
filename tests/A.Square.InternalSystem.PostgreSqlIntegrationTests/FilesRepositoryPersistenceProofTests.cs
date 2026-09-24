@@ -14,8 +14,8 @@ namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 [Collection(PostgreSqlCollection.Name)]
 public sealed class FilesRepositoryPersistenceProofTests(PostgreSqlFixture fixture) : IAsyncLifetime
 {
-    private const string FilesMigrationId = "20260920151313_AddFilesRepository";
-    private const string SevenMigrationId = "20260920005925_AddTaskManagement";
+    private const string FilesMigrationId = "20260924232840_AddFilesRepository";
+    private const string SevenMigrationId = "20260924232834_AddFileStorage";
     private PostgreSqlTestDatabase _testDatabase = null!;
 
     public async ValueTask InitializeAsync() =>
@@ -120,12 +120,9 @@ public sealed class FilesRepositoryPersistenceProofTests(PostgreSqlFixture fixtu
                 await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken),
                 SevenMigrationId);
             Assert.False(await TableExistsAsync(before, "repository_files"));
-            // Chat storage foundation (earlier in the chain) already created a narrower stored_file_objects;
-            // AddFilesRepository rebuilds it, so before the upgrade it exists with the pre-rebuild size check.
+            // FileStorage owns stored_file_objects and runs before FilesRepository.
             Assert.True(await TableExistsAsync(before, "stored_file_objects"));
-            var storedFileConstraintsBefore = await ReadStoredFileObjectConstraintsAsync(before);
-            Assert.Contains("ck_stored_file_objects_size", storedFileConstraintsBefore);
-            Assert.DoesNotContain("ck_stored_file_objects_size_bytes", storedFileConstraintsBefore);
+            Assert.Contains("ck_stored_file_objects_size_bytes", await ReadStoredFileObjectConstraintsAsync(before));
         }
 
         await upgradeDatabase.MigrateToAsync(null, TestContext.Current.CancellationToken);
@@ -143,39 +140,28 @@ public sealed class FilesRepositoryPersistenceProofTests(PostgreSqlFixture fixtu
     }
 
     [Fact]
-    public async Task Historical_migrations_one_through_seven_remain_byte_identical_to_head()
+    public async Task Initial_migration_remains_byte_identical_to_origin_main()
     {
-        var root = FindRepositoryRoot();
+        // D-033: InitialInternalFoundation is the only migration on main and is never edited. These are the SHA-256
+        // hashes of the files as they exist on origin/main.
         var migrationsDir = Path.Combine(
-            root,
+            FindRepositoryRoot(),
             "src",
             "Infrastructure",
             "A.Square.InternalSystem.Persistence",
             "Migrations");
-        string[] historical =
-        [
-            "20260903050237_InitialInternalFoundation.cs",
-            "20260903050237_InitialInternalFoundation.Designer.cs",
-            "20260908212048_AddSharedAuditFoundation.cs",
-            "20260908212048_AddSharedAuditFoundation.Designer.cs",
-            "20260908212823_AddEmployeeProfiles.cs",
-            "20260908212823_AddEmployeeProfiles.Designer.cs",
-            "20260909194410_AddCalendarEntries.cs",
-            "20260909194410_AddCalendarEntries.Designer.cs",
-            "20260910165614_AddMeetingDetails.cs",
-            "20260910165614_AddMeetingDetails.Designer.cs",
-            "20260918202831_AddVendorDirectory.cs",
-            "20260918202831_AddVendorDirectory.Designer.cs",
-            "20260920005925_AddTaskManagement.cs",
-            "20260920005925_AddTaskManagement.Designer.cs",
-        ];
-
-        foreach (var fileName in historical)
+        var expected = new Dictionary<string, string>
         {
-            var path = Path.Combine(migrationsDir, fileName);
-            var working = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
-            var head = await ReadGitBlobAsync(root, $"666f0d2bcf81b41355eda25dfa4d0eca4808027c:src/Infrastructure/A.Square.InternalSystem.Persistence/Migrations/{fileName}");
-            Assert.Equal(Convert.ToHexString(SHA256.HashData(head)), Convert.ToHexString(SHA256.HashData(working)));
+            ["20260903050237_InitialInternalFoundation.cs"] =
+                "DFC33C471761593F8485913F0C0AD6245566483CF2E1B77D0B2158FD7EEE21EE",
+            ["20260903050237_InitialInternalFoundation.Designer.cs"] =
+                "88327BF56BF62AEA39C29B7F9CC4D127984361B158248491BAB484EDA5CF2ECF",
+        };
+
+        foreach (var (fileName, hash) in expected)
+        {
+            var working = await File.ReadAllBytesAsync(Path.Combine(migrationsDir, fileName), TestContext.Current.CancellationToken);
+            Assert.Equal(hash, Convert.ToHexString(SHA256.HashData(working)));
         }
     }
 
@@ -495,25 +481,5 @@ public sealed class FilesRepositoryPersistenceProofTests(PostgreSqlFixture fixtu
         }
 
         throw new InvalidOperationException("Repository root not found.");
-    }
-
-    private static async Task<byte[]> ReadGitBlobAsync(string root, string spec)
-    {
-        var start = new System.Diagnostics.ProcessStartInfo
-        {
-            FileName = "git",
-            Arguments = $"show {spec}",
-            WorkingDirectory = root,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        using var process = System.Diagnostics.Process.Start(start)
-            ?? throw new InvalidOperationException("Failed to start git.");
-        await using var memory = new MemoryStream();
-        await process.StandardOutput.BaseStream.CopyToAsync(memory, TestContext.Current.CancellationToken);
-        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(0, process.ExitCode);
-        return memory.ToArray();
     }
 }

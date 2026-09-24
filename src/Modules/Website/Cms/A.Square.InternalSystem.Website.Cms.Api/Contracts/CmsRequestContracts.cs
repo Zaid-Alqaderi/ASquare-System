@@ -4,6 +4,6 @@ public sealed record CmsFieldUpdateRequest(
     string Field,
     string? Value,
     Guid DraftRevisionId,
-    long ExpectedRowVersion);
+    Guid ExpectedRowVersion);
 
-public sealed record CmsPublishRequest(Guid DraftRevisionId, long ExpectedRowVersion);
+public sealed record CmsPublishRequest(Guid DraftRevisionId, Guid ExpectedRowVersion);

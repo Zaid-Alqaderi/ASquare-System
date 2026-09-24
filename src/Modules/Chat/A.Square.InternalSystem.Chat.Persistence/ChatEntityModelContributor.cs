@@ -60,7 +60,7 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         builder.Property(entity => entity.DirectSecondEmployeeId).HasColumnName("direct_second_employee_id");
         builder.Property(entity => entity.ArchivedAt).HasColumnName("archived_at");
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").IsRequired();
-        builder.Property(entity => entity.RowVersion).HasColumnName("row_version").HasDefaultValue(0L).IsConcurrencyToken().IsRequired();
+        builder.Property(entity => entity.RowVersion).HasColumnName("row_version").IsConcurrencyToken().IsRequired();
 
         builder.HasIndex(entity => new { entity.DirectFirstEmployeeId, entity.DirectSecondEmployeeId })
             .HasDatabaseName("ux_chat_conversations_direct_pair")
@@ -159,7 +159,7 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(entity => entity.EditedAt).HasColumnName("edited_at");
         builder.Property(entity => entity.DeletedAt).HasColumnName("deleted_at");
-        builder.Property(entity => entity.RowVersion).HasColumnName("row_version").HasDefaultValue(0L).IsConcurrencyToken().IsRequired();
+        builder.Property(entity => entity.RowVersion).HasColumnName("row_version").IsConcurrencyToken().IsRequired();
         builder.HasIndex(entity => new { entity.ConversationId, entity.Sequence }).HasDatabaseName("ux_chat_messages_conversation_sequence").IsUnique();
         builder.HasIndex(entity => new { entity.ConversationId, entity.SenderEmployeeId, entity.ClientMessageId }).HasDatabaseName("ux_chat_messages_client_id").IsUnique();
         builder.HasOne<Employee>().WithMany().HasForeignKey(entity => entity.SenderEmployeeId)
@@ -217,7 +217,7 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(entity => entity.DeletedAt).HasColumnName("deleted_at");
         builder.Property(entity => entity.StorageRemovedAt).HasColumnName("storage_removed_at");
-        builder.Property(entity => entity.RowVersion).HasColumnName("row_version").HasDefaultValue(0L).IsConcurrencyToken().IsRequired();
+        builder.Property(entity => entity.RowVersion).HasColumnName("row_version").IsConcurrencyToken().IsRequired();
         builder.HasIndex(entity => new { entity.ConversationId, entity.MessageId }).HasDatabaseName("ix_chat_attachments_conversation_message");
         builder.HasIndex(entity => new { entity.ConversationId, entity.UploadedByEmployeeId, entity.MessageId })
             .HasDatabaseName("ix_chat_attachments_staged_owner");

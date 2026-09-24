@@ -8,21 +8,21 @@ public sealed record UpdateContactSectionFieldCommand(
     string Field,
     string? Value,
     Guid DraftRevisionId,
-    long ExpectedRowVersion);
+    Guid ExpectedRowVersion);
 
-public sealed record PublishContactCommand(Guid DraftRevisionId, long ExpectedRowVersion);
+public sealed record PublishContactCommand(Guid DraftRevisionId, Guid ExpectedRowVersion);
 
 public sealed record UpdateContactChannelFieldCommand(
     Guid ChannelId,
     string Field,
     string? Value,
     Guid DraftRevisionId,
-    long ExpectedRowVersion);
+    Guid ExpectedRowVersion);
 
 public sealed record PublishContactChannelCommand(
     Guid ChannelId,
     Guid DraftRevisionId,
-    long ExpectedRowVersion);
+    Guid ExpectedRowVersion);
 
 public interface IGetOrCreateContactDraft
 {

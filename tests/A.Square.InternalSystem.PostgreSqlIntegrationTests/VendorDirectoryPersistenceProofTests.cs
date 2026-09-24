@@ -14,10 +14,10 @@ namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 [Collection(PostgreSqlCollection.Name)]
 public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixture) : IAsyncLifetime
 {
-    private const string VendorMigrationId = "20260918202831_AddVendorDirectory";
-    private const string TaskMigrationId = "20260920005925_AddTaskManagement";
-    private const string FilesMigrationId = "20260920151313_AddFilesRepository";
-    private const string FiveMigrationId = "20260910165614_AddMeetingDetails";
+    private const string VendorMigrationId = "20260924232829_AddVendorDirectory";
+    private const string TaskMigrationId = "20260924232823_AddTaskManagement";
+    private const string FilesMigrationId = "20260924232840_AddFilesRepository";
+    private const string FiveMigrationId = "20260924232818_AddMeetingDetails";
     private PostgreSqlTestDatabase _testDatabase = null!;
 
     public async ValueTask InitializeAsync() =>

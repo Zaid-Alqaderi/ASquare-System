@@ -40,7 +40,6 @@ public sealed class ServiceCatalogConfiguration : IEntityTypeConfiguration<Servi
 
         builder.Property(catalog => catalog.RowVersion)
             .HasColumnName("row_version")
-            .HasDefaultValue(0L)
             .IsConcurrencyToken()
             .IsRequired();
 

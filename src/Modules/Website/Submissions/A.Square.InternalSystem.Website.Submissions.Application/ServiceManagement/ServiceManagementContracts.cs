@@ -41,7 +41,7 @@ public sealed record InternalServiceDetailDto(
     bool IsPublished,
     int DisplayOrder,
     bool IsArchived,
-    long RowVersion,
+    Guid RowVersion,
     InternalServiceRevisionDto? ActiveDraft,
     InternalServiceRevisionDto? Published,
     DateTimeOffset CreatedAt,
@@ -55,7 +55,7 @@ public sealed record InternalServiceListItemDto(
     bool IsPublished,
     int DisplayOrder,
     bool IsArchived,
-    long RowVersion,
+    Guid RowVersion,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
@@ -66,15 +66,15 @@ public sealed record CreateServiceRootCommand(
     string Description,
     int DisplayOrder);
 
-public sealed record SaveServiceDraftCommand(long ExpectedVersion, string Title, string Description);
+public sealed record SaveServiceDraftCommand(Guid ExpectedVersion, string Title, string Description);
 
-public sealed record PublishServiceCommand(long ExpectedVersion, Guid RevisionId);
+public sealed record PublishServiceCommand(Guid ExpectedVersion, Guid RevisionId);
 
-public sealed record UnpublishServiceCommand(long ExpectedVersion);
+public sealed record UnpublishServiceCommand(Guid ExpectedVersion);
 
-public sealed record ArchiveServiceCommand(long ExpectedVersion);
+public sealed record ArchiveServiceCommand(Guid ExpectedVersion);
 
-public sealed record RestoreServiceCommand(long ExpectedVersion, Guid RevisionId);
+public sealed record RestoreServiceCommand(Guid ExpectedVersion, Guid RevisionId);
 
 public sealed record InternalServiceCatalogEntryDto(Guid ServiceId, int DisplayOrder);
 
@@ -88,16 +88,16 @@ public sealed record InternalServiceCatalogRevisionDto(
 public sealed record InternalServiceCatalogDto(
     Guid Id,
     Guid DepartmentId,
-    long RowVersion,
+    Guid RowVersion,
     bool IsArchived,
     InternalServiceCatalogRevisionDto? ActiveDraft,
     InternalServiceCatalogRevisionDto? Published,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
-public sealed record SaveServiceCatalogDraftCommand(long ExpectedVersion, IReadOnlyList<Guid> ServiceIds);
+public sealed record SaveServiceCatalogDraftCommand(Guid ExpectedVersion, IReadOnlyList<Guid> ServiceIds);
 
-public sealed record PublishServiceCatalogCommand(long ExpectedVersion, Guid RevisionId);
+public sealed record PublishServiceCatalogCommand(Guid ExpectedVersion, Guid RevisionId);
 
 /// <summary>
 /// Write path for the Services-owned tables. Callers are responsible for authorizing the actor

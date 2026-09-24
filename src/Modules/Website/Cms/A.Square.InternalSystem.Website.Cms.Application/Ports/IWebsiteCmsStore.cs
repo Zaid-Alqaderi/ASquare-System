@@ -10,7 +10,7 @@ public interface IWebsiteCmsStore
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsCompanyDraftDto>> UpdateCompanyValueFieldAsync(
@@ -18,12 +18,12 @@ public interface IWebsiteCmsStore
         string field,
         string value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsDraftEnvelope>> PublishCompanyAsync(
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsHomeDraftDto>> GetOrCreateHomeDraftAsync(CancellationToken cancellationToken);
@@ -32,7 +32,7 @@ public interface IWebsiteCmsStore
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsHomeDraftDto>> UpdateHomeBlockFieldAsync(
@@ -40,12 +40,12 @@ public interface IWebsiteCmsStore
         string field,
         string value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsDraftEnvelope>> PublishHomeAsync(
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsContactDraftDto>> GetOrCreateContactDraftAsync(CancellationToken cancellationToken);
@@ -55,12 +55,12 @@ public interface IWebsiteCmsStore
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsDraftEnvelope>> PublishContactAsync(
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsContactChannelDraftDto>> GetOrCreateContactChannelDraftAsync(
@@ -72,13 +72,13 @@ public interface IWebsiteCmsStore
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsDraftEnvelope>> PublishContactChannelAsync(
         Guid channelId,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsDepartmentDraftDto>> GetOrCreateDepartmentDraftAsync(
@@ -90,7 +90,7 @@ public interface IWebsiteCmsStore
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsDepartmentDraftDto>> UpdateDepartmentFeatureFieldAsync(
@@ -99,12 +99,12 @@ public interface IWebsiteCmsStore
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
     Task<CmsResult<CmsDraftEnvelope>> PublishDepartmentAsync(
         string publicRouteKey,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken);
 }

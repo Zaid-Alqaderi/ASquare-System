@@ -54,7 +54,6 @@ internal sealed class FileSystemChatAttachmentReconciler(
             if (attachment.DeletedAt is null)
             {
                 attachment.DeletedAt = now;
-                attachment.RowVersion++;
             }
         }
 

@@ -66,7 +66,6 @@ internal sealed class ServiceManagementCommandHandler(IInternalSystemDbSession d
             IsPublished = false,
             DisplayOrder = command.DisplayOrder,
             IsArchived = false,
-            RowVersion = 1,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -166,7 +165,7 @@ internal sealed class ServiceManagementCommandHandler(IInternalSystemDbSession d
         dbContext.Set<ServiceRevision>().Add(revision);
         service.ActiveDraftRevisionId = revision.Id;
         service.ActiveDraftRevision = revision;
-        service.RowVersion += 1;
+        dbContext.TouchRowVersion(service);
         service.UpdatedAt = now;
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -230,7 +229,7 @@ internal sealed class ServiceManagementCommandHandler(IInternalSystemDbSession d
         service.IsPublished = true;
         service.Title = revision.Title;
         service.Description = revision.Description;
-        service.RowVersion += 1;
+        dbContext.TouchRowVersion(service);
         service.UpdatedAt = now;
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -265,7 +264,7 @@ internal sealed class ServiceManagementCommandHandler(IInternalSystemDbSession d
         }
 
         service.IsPublished = false;
-        service.RowVersion += 1;
+        dbContext.TouchRowVersion(service);
         service.UpdatedAt = DateTimeOffset.UtcNow;
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -301,7 +300,7 @@ internal sealed class ServiceManagementCommandHandler(IInternalSystemDbSession d
 
         service.IsArchived = true;
         service.IsPublished = false;
-        service.RowVersion += 1;
+        dbContext.TouchRowVersion(service);
         service.UpdatedAt = DateTimeOffset.UtcNow;
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -364,7 +363,7 @@ internal sealed class ServiceManagementCommandHandler(IInternalSystemDbSession d
         service.ActiveDraftRevisionId = revision.Id;
         service.ActiveDraftRevision = revision;
         service.IsArchived = false;
-        service.RowVersion += 1;
+        dbContext.TouchRowVersion(service);
         service.UpdatedAt = now;
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -419,7 +418,7 @@ internal sealed class ServiceManagementCommandHandler(IInternalSystemDbSession d
         var creating = catalog is null;
         if (creating)
         {
-            if (command.ExpectedVersion != 0)
+            if (command.ExpectedVersion != Guid.Empty)
             {
                 return ServiceOperationResult<InternalServiceCatalogDto>.Failure(
                     ServiceOperationError.Conflict,
@@ -431,7 +430,6 @@ internal sealed class ServiceManagementCommandHandler(IInternalSystemDbSession d
                 Id = Guid.NewGuid(),
                 DepartmentId = departmentId,
                 IsArchived = false,
-                RowVersion = 0,
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow,
             };
@@ -488,7 +486,7 @@ internal sealed class ServiceManagementCommandHandler(IInternalSystemDbSession d
 
             catalog.ActiveDraftRevisionId = revision.Id;
             catalog.ActiveDraftRevision = revision;
-            catalog.RowVersion += 1;
+            dbContext.TouchRowVersion(catalog);
             catalog.UpdatedAt = now;
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -562,7 +560,7 @@ internal sealed class ServiceManagementCommandHandler(IInternalSystemDbSession d
         catalog.PublishedRevisionId = revision.Id;
         catalog.PublishedRevision = revision;
         catalog.PublishedEventId = publication.Id;
-        catalog.RowVersion += 1;
+        dbContext.TouchRowVersion(catalog);
         catalog.UpdatedAt = now;
 
         await dbContext.SaveChangesAsync(cancellationToken);

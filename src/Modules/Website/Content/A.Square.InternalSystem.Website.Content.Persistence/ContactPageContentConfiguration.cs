@@ -40,7 +40,6 @@ public sealed class ContactPageContentConfiguration : IEntityTypeConfiguration<C
 
         builder.Property(content => content.RowVersion)
             .HasColumnName("row_version")
-            .HasDefaultValue(0L)
             .IsConcurrencyToken()
             .IsRequired();
 

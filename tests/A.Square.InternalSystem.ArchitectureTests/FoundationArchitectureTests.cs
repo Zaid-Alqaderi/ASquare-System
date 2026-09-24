@@ -145,7 +145,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Equal(27, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
+        Assert.Equal(PublishedMigrationIds.Length, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
 
         var migrationsDirectory = Path.Combine(
@@ -154,9 +154,9 @@ public sealed partial class FoundationArchitectureTests
             "Infrastructure",
             "A.Square.InternalSystem.Persistence",
             "Migrations");
-        Assert.Equal(27, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
+        Assert.Equal(PublishedMigrationIds.Length, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
         Assert.Single(Directory.GetFiles(migrationsDirectory, "*ModelSnapshot.cs"));
-        Assert.Equal(27, Directory.GetFiles(migrationsDirectory, "*.cs")
+        Assert.Equal(PublishedMigrationIds.Length, Directory.GetFiles(migrationsDirectory, "*.cs")
             .Count(path =>
                 !path.EndsWith("Designer.cs", StringComparison.OrdinalIgnoreCase) &&
                 !path.EndsWith("ModelSnapshot.cs", StringComparison.OrdinalIgnoreCase)));

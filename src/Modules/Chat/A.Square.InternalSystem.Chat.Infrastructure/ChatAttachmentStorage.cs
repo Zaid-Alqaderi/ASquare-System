@@ -146,7 +146,6 @@ internal sealed class FileSystemChatAttachmentStorage(
                 SizeBytes = storedSize,
                 ScanState = "PendingScan",
                 CreatedAt = now,
-                RowVersion = 0,
             };
             await storedFiles.RegisterAsync(
                 new RegisterStoredFileObjectRequest(
@@ -347,7 +346,6 @@ internal sealed class FileSystemChatAttachmentStorage(
         }
 
         entity.ScanState = targetState;
-        entity.RowVersion++;
         var scannedAt = timeProvider.GetUtcNow();
         await storedFiles.SetScanResultAsync(entity.StoredFileObjectId, storageScanStatus, scannedAt, cancellationToken);
         if (disposition is ChatAttachmentScanDisposition.SecurityRejected or ChatAttachmentScanDisposition.ScanFailed)

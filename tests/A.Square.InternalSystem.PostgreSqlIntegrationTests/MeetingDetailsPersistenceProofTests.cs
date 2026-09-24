@@ -781,12 +781,12 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         Assert.True(await database.MeetingDetails.AnyAsync(row => row.Id == details.Id, TestContext.Current.CancellationToken));
 
         await using var upgradeDatabase = await fixture.CreateTestDatabaseAsync(
-            "20260909194410_AddCalendarEntries",
+            "20260924232813_AddCalendar",
             TestContext.Current.CancellationToken);
         await using (var before = upgradeDatabase.CreateDbContext())
         {
             var appliedBefore = await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-            MigrationHistoryAssert.AppliedThrough(before, appliedBefore, "20260909194410_AddCalendarEntries");
+            MigrationHistoryAssert.AppliedThrough(before, appliedBefore, "20260924232813_AddCalendar");
             Assert.False(await TableExistsAsync(before, "meeting_details"));
         }
 

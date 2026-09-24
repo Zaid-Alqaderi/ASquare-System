@@ -24,7 +24,7 @@ public sealed class CalendarPersistenceTests(PostgreSqlFixture fixture) : IAsync
     {
         await using var database = _testDatabase.CreateDbContext();
         var applied = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        Assert.Contains(applied, id => id.Contains("AddCalendarEntries", StringComparison.Ordinal));
+        Assert.Contains(applied, id => id.Contains("AddCalendar", StringComparison.Ordinal));
 
         var names = await ReadConstraintNamesAsync(database);
         Assert.Contains("ck_calendar_entries_entry_type", names);

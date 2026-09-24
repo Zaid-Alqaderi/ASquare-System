@@ -1,6 +1,8 @@
+using A.Square.InternalSystem.Domain.Abstractions;
+
 namespace A.Square.InternalSystem.Services.Domain;
 
-public sealed class ServiceCatalog
+public sealed class ServiceCatalog : IOptimisticallyConcurrent
 {
     public Guid Id { get; set; }
 
@@ -18,7 +20,7 @@ public sealed class ServiceCatalog
 
     public bool IsArchived { get; set; }
 
-    public long RowVersion { get; set; }
+    public Guid RowVersion { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

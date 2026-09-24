@@ -578,7 +578,7 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
         public Task<ChatOperationResult<ChatConversationDto>> CreateGroupAsync(ChatActor actor, CreateGroupConversationCommand command, CancellationToken cancellationToken) => Unavailable<ChatConversationDto>();
         public Task<ChatOperationResult<ChatMessageDto>> SendAsync(ChatActor actor, Guid conversationId, SendChatMessageCommand command, CancellationToken cancellationToken) =>
             Task.FromResult(ChatOperationResult<ChatMessageDto>.Success(
-                new ChatMessageDto(Guid.NewGuid(), conversationId, 1, new ChatParticipant(actor.EmployeeId), actor.DisplayName, command.Body, DateTimeOffset.UtcNow, null, null, 1, [])));
+                new ChatMessageDto(Guid.NewGuid(), conversationId, 1, new ChatParticipant(actor.EmployeeId), actor.DisplayName, command.Body, DateTimeOffset.UtcNow, null, null, Guid.NewGuid(), [])));
         public Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListMessagesAsync(ChatActor actor, Guid conversationId, long? beforeSequence, int limit, CancellationToken cancellationToken) => Unavailable<IReadOnlyList<ChatMessageDto>>();
         public Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListMessagesAsync(ChatActor actor, Guid conversationId, long? beforeSequence, long? afterSequence, int limit, CancellationToken cancellationToken) => Unavailable<IReadOnlyList<ChatMessageDto>>();
         public Task<ChatOperationResult<ChatEventPageDto>> ListEventsAsync(ChatActor actor, Guid conversationId, long afterPosition, int limit, CancellationToken cancellationToken) => Unavailable<ChatEventPageDto>();
@@ -588,7 +588,7 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
         public Task<ChatOperationResult<bool>> LeaveAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<bool>> TransferOwnershipAsync(ChatActor actor, Guid conversationId, TransferChatOwnershipCommand command, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<ChatMessageDto>> EditAsync(ChatActor actor, Guid conversationId, Guid messageId, EditChatMessageCommand command, CancellationToken cancellationToken) => Unavailable<ChatMessageDto>();
-        public Task<ChatOperationResult<bool>> DeleteAsync(ChatActor actor, Guid conversationId, Guid messageId, long expectedVersion, CancellationToken cancellationToken) => UnavailableBool();
+        public Task<ChatOperationResult<bool>> DeleteAsync(ChatActor actor, Guid conversationId, Guid messageId, Guid expectedVersion, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<bool>> MarkReadAsync(ChatActor actor, Guid conversationId, MarkChatReadCommand command, CancellationToken cancellationToken) => UnavailableBool();
 
         private static Task<ChatOperationResult<T>> Unavailable<T>() =>

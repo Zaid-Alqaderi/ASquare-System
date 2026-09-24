@@ -534,97 +534,17 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     }
 
     [Fact]
-    public async Task Member_archive_migration_backfills_active_members_and_keeps_legacy_column()
-    {
-        await using var legacy = await fixture.CreateTestDatabaseAsync(
-            TestContext.Current.CancellationToken, migrate: false);
-        await using var database = legacy.CreateDbContext();
-        await MigrateToAsync(database, PreArchiveMigration);
-        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
-        var archivedAt = DateTimeOffset.Parse("2026-09-01T10:00:00Z");
-        var archivedDirect = Guid.NewGuid();
-        var openGroup = Guid.NewGuid();
-        var archivedGroup = Guid.NewGuid();
-        await InsertLegacyConversationAsync(database, archivedDirect, "Direct", null, alice.Id, alice.Id, bob.Id, archivedAt);
-        await InsertLegacyConversationAsync(database, openGroup, "Group", "Open", alice.Id, null, null, null);
-        await InsertLegacyConversationAsync(database, archivedGroup, "Group", "Archived", alice.Id, null, null, archivedAt);
-        await InsertLegacyMemberAsync(database, archivedDirect, alice.Id, "Member", leftAt: null);
-        await InsertLegacyMemberAsync(database, archivedDirect, bob.Id, "Member", leftAt: null);
-        await InsertLegacyMemberAsync(database, openGroup, alice.Id, "Owner", leftAt: null);
-        await InsertLegacyMemberAsync(database, openGroup, bob.Id, "Member", leftAt: null);
-        await InsertLegacyMemberAsync(database, archivedGroup, alice.Id, "Owner", leftAt: null);
-        await InsertLegacyMemberAsync(database, archivedGroup, bob.Id, "Member", leftAt: DateTimeOffset.UtcNow);
-        await InsertLegacyMemberAsync(database, archivedGroup, ceo.Id, "Member", leftAt: null);
-
-        await database.Database.MigrateAsync(TestContext.Current.CancellationToken);
-
-        var archivedMembers = await database.Database.SqlQueryRaw<string>(
-                "SELECT conversation_id::text || ':' || employee_id::text AS \"Value\" FROM internal.chat_conversation_members WHERE archived_at IS NOT NULL")
-            .ToListAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(
-            new[]
-            {
-                $"{archivedDirect}:{alice.Id}",
-                $"{archivedDirect}:{bob.Id}",
-                $"{archivedGroup}:{alice.Id}",
-                $"{archivedGroup}:{ceo.Id}",
-            }.Order(),
-            archivedMembers.Order());
-        var legacyColumnKept = await database.Database.SqlQueryRaw<long>(
-                "SELECT count(*)::bigint AS \"Value\" FROM internal.chat_conversations WHERE archived_at IS NOT NULL")
-            .SingleAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(2L, legacyColumnKept);
-    }
-
-    [Fact]
-    public async Task Member_archive_migration_aborts_with_a_clear_message_on_duplicate_direct_pairs()
-    {
-        await using var legacy = await fixture.CreateTestDatabaseAsync(
-            TestContext.Current.CancellationToken, migrate: false);
-        await using var database = legacy.CreateDbContext();
-        await MigrateToAsync(database, PreArchiveMigration);
-        var (alice, bob, _) = await SeedEmployeesAsync(database);
-        // Legal under the old index: one archived and one active direct conversation for a pair.
-        await InsertLegacyConversationAsync(
-            database, Guid.NewGuid(), "Direct", null, alice.Id, alice.Id, bob.Id, DateTimeOffset.Parse("2026-09-01T10:00:00Z"));
-        await InsertLegacyConversationAsync(
-            database, Guid.NewGuid(), "Direct", null, alice.Id, alice.Id, bob.Id, null);
-
-        var failure = await Assert.ThrowsAnyAsync<Exception>(
-            () => database.Database.MigrateAsync(TestContext.Current.CancellationToken));
-
-        Assert.Contains("AddChatMemberArchive aborted", failure.ToString(), StringComparison.Ordinal);
-        var applied = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        Assert.DoesNotContain(applied, id => id.EndsWith("_AddChatMemberArchive", StringComparison.Ordinal));
-
-        // The failed migration rolled back completely (DDL is transactional): the old shape is intact.
-        Assert.Equal("1", await IndexCountAsync(database, "ux_chat_conversations_active_direct_pair"));
-        Assert.Equal("0", await IndexCountAsync(database, "ux_chat_conversations_direct_pair"));
-        Assert.Equal("0", await ArchivedColumnCountAsync(database));
-
-        // After the data is fixed, re-running the migration succeeds.
-        await database.Database.ExecuteSqlRawAsync(
-            "DELETE FROM internal.chat_conversations WHERE archived_at IS NOT NULL",
-            TestContext.Current.CancellationToken);
-        await database.Database.MigrateAsync(TestContext.Current.CancellationToken);
-        Assert.Equal("1", await ArchivedColumnCountAsync(database));
-        Assert.Equal("1", await IndexCountAsync(database, "ux_chat_conversations_direct_pair"));
-    }
-
-    [Fact]
-    public async Task Member_archive_and_storage_removed_migrations_roll_back_and_reapply_cleanly()
+    public async Task Chat_migration_rolls_back_and_reapplies_cleanly()
     {
         await using var databaseHandle = await fixture.CreateTestDatabaseAsync(TestContext.Current.CancellationToken);
         await using var database = databaseHandle.CreateDbContext();
         Assert.Equal("1", await ArchivedColumnCountAsync(database));
+        Assert.Equal("1", await IndexCountAsync(database, "ux_chat_conversations_direct_pair"));
 
-        await MigrateToAsync(database, PreArchiveMigration);
+        await MigrateToAsync(database, PreChatMigration);
 
-        Assert.Equal("0", await ArchivedColumnCountAsync(database));
-        Assert.Equal("1", await IndexCountAsync(database, "ux_chat_conversations_active_direct_pair"));
-        Assert.Equal("0", await IndexCountAsync(database, "ux_chat_conversations_direct_pair"));
         Assert.Equal("0", await ScalarAsync(database,
-            "SELECT count(*)::text AS \"Value\" FROM information_schema.columns WHERE table_schema = 'internal' AND table_name = 'chat_attachments' AND column_name = 'storage_removed_at'"));
+            "SELECT count(*)::text AS \"Value\" FROM information_schema.tables WHERE table_schema = 'internal' AND table_name LIKE 'chat\\_%'"));
 
         await database.Database.MigrateAsync(TestContext.Current.CancellationToken);
 
@@ -639,49 +559,12 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         ScalarAsync(database,
             "SELECT count(*)::text AS \"Value\" FROM information_schema.columns WHERE table_schema = 'internal' AND table_name = 'chat_conversation_members' AND column_name = 'archived_at'");
 
-    private const string PreArchiveMigration = "20260919120000_ExpandNotificationOutboxAggregateTypes";
+    private const string PreChatMigration = "20260924232903_AddWebsiteSubmissions";
 
     private static Task MigrateToAsync(InternalSystemDbContext database, string targetMigration) =>
         Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions
             .GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(database.Database)
             .MigrateAsync(targetMigration, TestContext.Current.CancellationToken);
-
-    private static Task InsertLegacyConversationAsync(
-        InternalSystemDbContext database,
-        Guid id,
-        string type,
-        string? title,
-        Guid createdBy,
-        Guid? first,
-        Guid? second,
-        DateTimeOffset? archivedAt) =>
-        database.Database.ExecuteSqlRawAsync(
-            """
-            INSERT INTO internal.chat_conversations
-                (id, conversation_type, title, created_by_employee_id, direct_first_employee_id,
-                 direct_second_employee_id, archived_at, created_at, row_version)
-            VALUES ({0}, {1}, {2}::varchar, {3},
-                    LEAST({4}::uuid, {5}::uuid), GREATEST({4}::uuid, {5}::uuid),
-                    {6}::timestamptz, now(), 0)
-            """,
-            [id, type, title!, createdBy, first!, second!, archivedAt!],
-            TestContext.Current.CancellationToken);
-
-    private static Task InsertLegacyMemberAsync(
-        InternalSystemDbContext database,
-        Guid conversationId,
-        Guid employeeId,
-        string role,
-        DateTimeOffset? leftAt) =>
-        database.Database.ExecuteSqlRawAsync(
-            """
-            INSERT INTO internal.chat_conversation_members
-                (id, conversation_id, employee_id, display_name_snapshot, member_role,
-                 added_by_employee_id, joined_at, left_at, visible_from_sequence, last_read_sequence, created_at)
-            VALUES ({0}, {1}, {2}, 'legacy', {3}, {2}, now() - interval '1 day', {4}::timestamptz, 0, 0, now())
-            """,
-            [Guid.NewGuid(), conversationId, employeeId, role, leftAt!],
-            TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task Attachments_require_clean_storage_objects_and_remain_private_to_active_members()

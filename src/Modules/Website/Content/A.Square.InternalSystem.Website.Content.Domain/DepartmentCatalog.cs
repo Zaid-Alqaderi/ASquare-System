@@ -1,6 +1,8 @@
+using A.Square.InternalSystem.Domain.Abstractions;
+
 namespace A.Square.InternalSystem.Website.Content.Domain;
 
-public sealed class DepartmentCatalog
+public sealed class DepartmentCatalog : IOptimisticallyConcurrent
 {
     public Guid Id { get; set; }
 
@@ -18,7 +20,7 @@ public sealed class DepartmentCatalog
 
     public bool IsArchived { get; set; }
 
-    public long RowVersion { get; set; }
+    public Guid RowVersion { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

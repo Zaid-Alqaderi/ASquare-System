@@ -1,9 +1,10 @@
 using A.Square.InternalSystem.Chat.Domain;
+using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.FileStorage.Domain;
 
 namespace A.Square.InternalSystem.Chat.Persistence;
 
-internal sealed class ChatConversationEntity
+internal sealed class ChatConversationEntity : IOptimisticallyConcurrent
 {
     public Guid Id { get; set; }
 
@@ -22,7 +23,7 @@ internal sealed class ChatConversationEntity
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    public long RowVersion { get; set; }
+    public Guid RowVersion { get; set; }
 
     public ICollection<ChatConversationMemberEntity> Members { get; set; } = [];
 
@@ -66,7 +67,7 @@ internal sealed class ChatConversationMemberEntity
 
 }
 
-internal sealed class ChatMessageEntity
+internal sealed class ChatMessageEntity : IOptimisticallyConcurrent
 {
     public Guid Id { get; set; }
 
@@ -88,7 +89,7 @@ internal sealed class ChatMessageEntity
 
     public DateTimeOffset? DeletedAt { get; set; }
 
-    public long RowVersion { get; set; }
+    public Guid RowVersion { get; set; }
 
     public ChatConversationEntity Conversation { get; set; } = null!;
 
@@ -118,7 +119,7 @@ internal sealed class ChatMessageEventEntity
     public ChatMessageEntity? Message { get; set; }
 }
 
-internal sealed class ChatAttachmentEntity
+internal sealed class ChatAttachmentEntity : IOptimisticallyConcurrent
 {
     public Guid Id { get; set; }
 
@@ -147,7 +148,7 @@ internal sealed class ChatAttachmentEntity
     /// <summary>Set once the stored bytes are confirmed removed; keeps finished rows out of the cleanup window.</summary>
     public DateTimeOffset? StorageRemovedAt { get; set; }
 
-    public long RowVersion { get; set; }
+    public Guid RowVersion { get; set; }
 
     public ChatMessageEntity? Message { get; set; }
 

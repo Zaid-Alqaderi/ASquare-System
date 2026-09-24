@@ -44,7 +44,6 @@ public sealed class LegalDocumentConfiguration : IEntityTypeConfiguration<LegalD
 
         builder.Property(document => document.RowVersion)
             .HasColumnName("row_version")
-            .HasDefaultValue(0L)
             .IsConcurrencyToken()
             .IsRequired();
 

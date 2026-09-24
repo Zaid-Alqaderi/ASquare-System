@@ -72,7 +72,6 @@ public sealed class ContactChannelConfiguration : IEntityTypeConfiguration<Conta
 
         builder.Property(channel => channel.RowVersion)
             .HasColumnName("row_version")
-            .HasDefaultValue(0L)
             .IsConcurrencyToken()
             .IsRequired();
 

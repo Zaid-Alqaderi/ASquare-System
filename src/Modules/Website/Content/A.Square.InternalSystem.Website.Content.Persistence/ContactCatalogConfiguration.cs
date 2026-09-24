@@ -39,7 +39,6 @@ public sealed class ContactCatalogConfiguration : IEntityTypeConfiguration<Conta
 
         builder.Property(catalog => catalog.RowVersion)
             .HasColumnName("row_version")
-            .HasDefaultValue(0L)
             .IsConcurrencyToken()
             .IsRequired();
 

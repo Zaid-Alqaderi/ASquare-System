@@ -8,7 +8,7 @@ public sealed record UpdateDepartmentFieldCommand(
     string Field,
     string? Value,
     Guid DraftRevisionId,
-    long ExpectedRowVersion);
+    Guid ExpectedRowVersion);
 
 public sealed record UpdateDepartmentFeatureFieldCommand(
     string PublicRouteKey,
@@ -16,12 +16,12 @@ public sealed record UpdateDepartmentFeatureFieldCommand(
     string Field,
     string? Value,
     Guid DraftRevisionId,
-    long ExpectedRowVersion);
+    Guid ExpectedRowVersion);
 
 public sealed record PublishDepartmentCommand(
     string PublicRouteKey,
     Guid DraftRevisionId,
-    long ExpectedRowVersion);
+    Guid ExpectedRowVersion);
 
 public interface IGetOrCreateDepartmentDraft
 {

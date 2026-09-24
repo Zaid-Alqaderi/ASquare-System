@@ -249,7 +249,7 @@ public sealed class ChatController(
     public async Task<IActionResult> DeleteMessage(
         Guid conversationId,
         Guid messageId,
-        [FromQuery] long expectedVersion,
+        [FromQuery] Guid expectedVersion,
         CancellationToken cancellationToken)
     {
         var actor = await ActorAsync(cancellationToken);

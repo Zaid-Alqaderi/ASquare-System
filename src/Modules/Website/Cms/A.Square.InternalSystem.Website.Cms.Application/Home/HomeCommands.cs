@@ -7,16 +7,16 @@ public sealed record UpdateHomeFieldCommand(
     string Field,
     string? Value,
     Guid DraftRevisionId,
-    long ExpectedRowVersion);
+    Guid ExpectedRowVersion);
 
 public sealed record UpdateHomeBlockFieldCommand(
     string BlockKind,
     string Field,
     string Value,
     Guid DraftRevisionId,
-    long ExpectedRowVersion);
+    Guid ExpectedRowVersion);
 
-public sealed record PublishHomeCommand(Guid DraftRevisionId, long ExpectedRowVersion);
+public sealed record PublishHomeCommand(Guid DraftRevisionId, Guid ExpectedRowVersion);
 
 public interface IGetOrCreateHomeDraft
 {

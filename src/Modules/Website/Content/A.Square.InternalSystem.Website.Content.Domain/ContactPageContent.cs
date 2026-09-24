@@ -1,9 +1,11 @@
+using A.Square.InternalSystem.Domain.Abstractions;
+
 namespace A.Square.InternalSystem.Website.Content.Domain;
 
 /// <summary>
 /// Singleton root for the public website /contact page editorial content.
 /// </summary>
-public sealed class ContactPageContent
+public sealed class ContactPageContent : IOptimisticallyConcurrent
 {
     public Guid Id { get; set; }
 
@@ -21,7 +23,7 @@ public sealed class ContactPageContent
 
     public bool IsArchived { get; set; }
 
-    public long RowVersion { get; set; }
+    public Guid RowVersion { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

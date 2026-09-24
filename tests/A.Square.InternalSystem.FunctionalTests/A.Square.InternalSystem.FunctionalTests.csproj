@@ -21,7 +21,6 @@
     <Compile Include="..\A.Square.InternalSystem.PostgreSqlIntegrationTests\FakeClamdServer.cs" Link="FakeClamdServer.cs" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\Shared\ModelSchemaSync.cs" Link="ModelSchemaSync.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\A.Square.InternalSystem.Host\A.Square.InternalSystem.Host.csproj" />

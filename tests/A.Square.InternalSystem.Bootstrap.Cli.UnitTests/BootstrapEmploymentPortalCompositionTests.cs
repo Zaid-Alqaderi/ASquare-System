@@ -11,7 +11,7 @@ namespace A.Square.InternalSystem.Bootstrap.Cli.UnitTests;
 public sealed class BootstrapEmploymentPortalCompositionTests
 {
     [Fact]
-    public void Bootstrap_composition_resolves_employment_portal_and_expand_migration()
+    public void Bootstrap_composition_resolves_employment_portal_and_organization_migration()
     {
         using var host = BuildBootstrapHost();
         using var scope = host.Services.CreateScope();
@@ -24,7 +24,7 @@ public sealed class BootstrapEmploymentPortalCompositionTests
         var database = services.GetRequiredService<InternalSystemDbContext>();
         Assert.Contains(
             database.Database.GetMigrations(),
-            migrationId => migrationId.Contains("ExpandEmploymentPortalOperations", StringComparison.Ordinal));
+            migrationId => migrationId.Contains("OrganizationEmploymentOperations", StringComparison.Ordinal));
     }
 
     [Fact]

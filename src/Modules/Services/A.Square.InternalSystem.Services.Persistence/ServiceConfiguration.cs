@@ -62,7 +62,6 @@ public sealed class ServiceConfiguration : IEntityTypeConfiguration<Service>
 
         builder.Property(service => service.RowVersion)
             .HasColumnName("row_version")
-            .HasDefaultValue(0L)
             .IsConcurrencyToken()
             .IsRequired();
 

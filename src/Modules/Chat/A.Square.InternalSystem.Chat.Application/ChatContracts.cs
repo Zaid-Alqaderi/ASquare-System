@@ -251,7 +251,7 @@ public sealed record SendChatMessageCommand(
     string? Body,
     IReadOnlyList<Guid> AttachmentIds);
 
-public sealed record EditChatMessageCommand(string Body, long ExpectedVersion);
+public sealed record EditChatMessageCommand(string Body, Guid ExpectedVersion);
 
 public sealed record MarkChatReadCommand(long Sequence);
 
@@ -299,7 +299,7 @@ public sealed record ChatMessageDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? EditedAt,
     DateTimeOffset? DeletedAt,
-    long RowVersion,
+    Guid RowVersion,
     IReadOnlyList<Guid> AttachmentIds);
 
 public sealed record ChatRealtimeEvent(
@@ -407,7 +407,7 @@ public interface IChatRepository
 
     Task<ChatOperationResult<ChatMessageDto>> EditAsync(ChatActor actor, Guid conversationId, Guid messageId, EditChatMessageCommand command, CancellationToken cancellationToken);
 
-    Task<ChatOperationResult<bool>> DeleteAsync(ChatActor actor, Guid conversationId, Guid messageId, long expectedVersion, CancellationToken cancellationToken);
+    Task<ChatOperationResult<bool>> DeleteAsync(ChatActor actor, Guid conversationId, Guid messageId, Guid expectedVersion, CancellationToken cancellationToken);
 
     Task<ChatOperationResult<bool>> MarkReadAsync(ChatActor actor, Guid conversationId, MarkChatReadCommand command, CancellationToken cancellationToken);
 }
@@ -497,7 +497,7 @@ public sealed class UnavailableChatRepository : IChatRepository
             ChatOperationStatus.DependencyUnavailable,
             "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
 
-    public Task<ChatOperationResult<bool>> DeleteAsync(ChatActor actor, Guid conversationId, Guid messageId, long expectedVersion, CancellationToken cancellationToken) =>
+    public Task<ChatOperationResult<bool>> DeleteAsync(ChatActor actor, Guid conversationId, Guid messageId, Guid expectedVersion, CancellationToken cancellationToken) =>
         Task.FromResult(ChatOperationResult<bool>.Failure(
             ChatOperationStatus.DependencyUnavailable,
             "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));

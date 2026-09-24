@@ -83,7 +83,6 @@ public sealed class DepartmentPageContentConfiguration : IEntityTypeConfiguratio
 
         builder.Property(department => department.RowVersion)
             .HasColumnName("row_version")
-            .HasDefaultValue(0L)
             .IsConcurrencyToken()
             .IsRequired();
 

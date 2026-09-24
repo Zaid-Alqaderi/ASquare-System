@@ -32,7 +32,7 @@ public sealed class WebsiteCmsStore(
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -116,7 +116,7 @@ public sealed class WebsiteCmsStore(
 
         root.ActiveDraftRevisionId = draft.Id;
         root.UpdatedAt = now;
-        root.RowVersion += 1;
+        dbContext.TouchRowVersion(root);
         await WriteAuditAsync(
             "UpdateCompanyField",
             CmsSubjectKinds.CompanyProfile,
@@ -133,7 +133,7 @@ public sealed class WebsiteCmsStore(
         string field,
         string value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -209,7 +209,7 @@ public sealed class WebsiteCmsStore(
 
         root.ActiveDraftRevisionId = draft.Id;
         root.UpdatedAt = now;
-        root.RowVersion += 1;
+        dbContext.TouchRowVersion(root);
         await WriteAuditAsync(
             "UpdateCompanyValueField",
             CmsSubjectKinds.CompanyProfile,
@@ -223,7 +223,7 @@ public sealed class WebsiteCmsStore(
 
     public async Task<CmsResult<CmsDraftEnvelope>> PublishCompanyAsync(
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -266,7 +266,7 @@ public sealed class WebsiteCmsStore(
         root.PublishedEventId = publication.Id;
         root.ActiveDraftRevisionId = null;
         root.UpdatedAt = now;
-        root.RowVersion += 1;
+        dbContext.TouchRowVersion(root);
 
         await WriteAuditAsync(
             "PublishCompany",
@@ -287,7 +287,7 @@ public sealed class WebsiteCmsStore(
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -335,7 +335,7 @@ public sealed class WebsiteCmsStore(
 
         root.ActiveDraftRevisionId = draft.Id;
         root.UpdatedAt = now;
-        root.RowVersion += 1;
+        dbContext.TouchRowVersion(root);
         await WriteAuditAsync(
             "UpdateHomeField",
             CmsSubjectKinds.HomePageContent,
@@ -352,7 +352,7 @@ public sealed class WebsiteCmsStore(
         string field,
         string value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -426,7 +426,7 @@ public sealed class WebsiteCmsStore(
 
         root.ActiveDraftRevisionId = draft.Id;
         root.UpdatedAt = now;
-        root.RowVersion += 1;
+        dbContext.TouchRowVersion(root);
         await WriteAuditAsync(
             "UpdateHomeBlockField",
             CmsSubjectKinds.HomePageContent,
@@ -440,7 +440,7 @@ public sealed class WebsiteCmsStore(
 
     public async Task<CmsResult<CmsDraftEnvelope>> PublishHomeAsync(
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -472,7 +472,7 @@ public sealed class WebsiteCmsStore(
         root.PublishedEventId = publication.Id;
         root.ActiveDraftRevisionId = null;
         root.UpdatedAt = now;
-        root.RowVersion += 1;
+        dbContext.TouchRowVersion(root);
         await WriteAuditAsync(
             "PublishHome",
             CmsSubjectKinds.HomePageContent,
@@ -493,7 +493,7 @@ public sealed class WebsiteCmsStore(
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -592,7 +592,7 @@ public sealed class WebsiteCmsStore(
 
         root.ActiveDraftRevisionId = draft.Id;
         root.UpdatedAt = now;
-        root.RowVersion += 1;
+        dbContext.TouchRowVersion(root);
         await WriteAuditAsync(
             "UpdateContactSectionField",
             CmsSubjectKinds.ContactPageContent,
@@ -606,7 +606,7 @@ public sealed class WebsiteCmsStore(
 
     public async Task<CmsResult<CmsDraftEnvelope>> PublishContactAsync(
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -638,7 +638,7 @@ public sealed class WebsiteCmsStore(
         root.PublishedEventId = publication.Id;
         root.ActiveDraftRevisionId = null;
         root.UpdatedAt = now;
-        root.RowVersion += 1;
+        dbContext.TouchRowVersion(root);
         await WriteAuditAsync(
             "PublishContact",
             CmsSubjectKinds.ContactPageContent,
@@ -704,7 +704,7 @@ public sealed class WebsiteCmsStore(
         dbContext.Set<ContactChannelRevision>().Add(draft);
         channel.ActiveDraftRevisionId = draft.Id;
         channel.UpdatedAt = now;
-        channel.RowVersion += 1;
+        dbContext.TouchRowVersion(channel);
         await WriteAuditAsync(
             "GetOrCreateContactChannelDraft",
             CmsSubjectKinds.ContactChannel,
@@ -721,7 +721,7 @@ public sealed class WebsiteCmsStore(
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -787,7 +787,7 @@ public sealed class WebsiteCmsStore(
         dbContext.Set<ContactChannelRevision>().Add(draft);
         channel.ActiveDraftRevisionId = draft.Id;
         channel.UpdatedAt = now;
-        channel.RowVersion += 1;
+        dbContext.TouchRowVersion(channel);
         await WriteAuditAsync(
             "UpdateContactChannelField",
             CmsSubjectKinds.ContactChannel,
@@ -802,7 +802,7 @@ public sealed class WebsiteCmsStore(
     public async Task<CmsResult<CmsDraftEnvelope>> PublishContactChannelAsync(
         Guid channelId,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -843,7 +843,7 @@ public sealed class WebsiteCmsStore(
         channel.PublishedEventId = publication.Id;
         channel.ActiveDraftRevisionId = null;
         channel.UpdatedAt = now;
-        channel.RowVersion += 1;
+        dbContext.TouchRowVersion(channel);
         await WriteAuditAsync(
             "PublishContactChannel",
             CmsSubjectKinds.ContactChannel,
@@ -916,7 +916,7 @@ public sealed class WebsiteCmsStore(
 
         department.ActiveDraftRevisionId = draft.Id;
         department.UpdatedAt = now;
-        department.RowVersion += 1;
+        dbContext.TouchRowVersion(department);
         await WriteAuditAsync(
             "GetOrCreateDepartmentDraft",
             CmsSubjectKinds.DepartmentPageContent,
@@ -933,7 +933,7 @@ public sealed class WebsiteCmsStore(
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -1039,7 +1039,7 @@ public sealed class WebsiteCmsStore(
 
         department.ActiveDraftRevisionId = draft.Id;
         department.UpdatedAt = now;
-        department.RowVersion += 1;
+        dbContext.TouchRowVersion(department);
         await WriteAuditAsync(
             "UpdateDepartmentField",
             CmsSubjectKinds.DepartmentPageContent,
@@ -1057,7 +1057,7 @@ public sealed class WebsiteCmsStore(
         string field,
         string? value,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -1138,7 +1138,7 @@ public sealed class WebsiteCmsStore(
 
         department.ActiveDraftRevisionId = draft.Id;
         department.UpdatedAt = now;
-        department.RowVersion += 1;
+        dbContext.TouchRowVersion(department);
         await WriteAuditAsync(
             "UpdateDepartmentFeatureField",
             CmsSubjectKinds.DepartmentPageContent,
@@ -1153,7 +1153,7 @@ public sealed class WebsiteCmsStore(
     public async Task<CmsResult<CmsDraftEnvelope>> PublishDepartmentAsync(
         string publicRouteKey,
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var actor = await actorAccessor.GetActorAsync(cancellationToken);
@@ -1195,7 +1195,7 @@ public sealed class WebsiteCmsStore(
         department.PublishedEventId = publication.Id;
         department.ActiveDraftRevisionId = null;
         department.UpdatedAt = now;
-        department.RowVersion += 1;
+        dbContext.TouchRowVersion(department);
         await WriteAuditAsync(
             "PublishDepartment",
             CmsSubjectKinds.DepartmentPageContent,
@@ -1265,7 +1265,7 @@ public sealed class WebsiteCmsStore(
 
         root.ActiveDraftRevisionId = draft.Id;
         root.UpdatedAt = now;
-        root.RowVersion += 1;
+        dbContext.TouchRowVersion(root);
         await WriteAuditAsync(
             "GetOrCreateCompanyDraft",
             CmsSubjectKinds.CompanyProfile,
@@ -1332,7 +1332,7 @@ public sealed class WebsiteCmsStore(
 
         root.ActiveDraftRevisionId = draft.Id;
         root.UpdatedAt = now;
-        root.RowVersion += 1;
+        dbContext.TouchRowVersion(root);
         await WriteAuditAsync(
             "GetOrCreateHomeDraft",
             CmsSubjectKinds.HomePageContent,
@@ -1412,7 +1412,7 @@ public sealed class WebsiteCmsStore(
 
         root.ActiveDraftRevisionId = draft.Id;
         root.UpdatedAt = now;
-        root.RowVersion += 1;
+        dbContext.TouchRowVersion(root);
         await WriteAuditAsync(
             "GetOrCreateContactDraft",
             CmsSubjectKinds.ContactPageContent,
@@ -1426,7 +1426,7 @@ public sealed class WebsiteCmsStore(
 
     private async Task<CmsResult<CompanyProfile>> LoadCompanyRootAsync(
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var root = await dbContext.Set<CompanyProfile>()
@@ -1446,7 +1446,7 @@ public sealed class WebsiteCmsStore(
 
     private async Task<CmsResult<HomePageContent>> LoadHomeRootAsync(
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var root = await dbContext.Set<HomePageContent>()
@@ -1466,7 +1466,7 @@ public sealed class WebsiteCmsStore(
 
     private async Task<CmsResult<ContactPageContent>> LoadContactRootAsync(
         Guid draftRevisionId,
-        long expectedRowVersion,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken)
     {
         var root = await dbContext.Set<ContactPageContent>()
@@ -1735,7 +1735,7 @@ public sealed class WebsiteCmsStore(
     private static CmsResult<T> NotFoundFailure<T>(string detail) =>
         CmsResult<T>.Failure(CmsErrorCodes.NotFound, detail);
 
-    private static CmsResult<T> ConflictFailure<T>(Guid rootId, Guid? draftRevisionId, long rowVersion) =>
+    private static CmsResult<T> ConflictFailure<T>(Guid rootId, Guid? draftRevisionId, Guid rowVersion) =>
         CmsResult<T>.Failure(
             CmsErrorCodes.Conflict,
             "The draft is stale. Reload the active draft and retry.",

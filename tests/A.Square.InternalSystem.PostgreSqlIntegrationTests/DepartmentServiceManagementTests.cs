@@ -94,7 +94,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
             TestContext.Current.CancellationToken);
         Assert.Equal(ServiceOperationError.None, created.Error);
         Assert.NotNull(created.Value);
-        Assert.Equal(1, created.Value.RowVersion);
+        Assert.NotEqual(Guid.Empty, created.Value.RowVersion);
         Assert.False(created.Value.IsPublished);
         Assert.NotNull(created.Value.ActiveDraft);
         Assert.Null(created.Value.Published);
@@ -105,7 +105,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
             actor,
             TestContext.Current.CancellationToken);
         Assert.Equal(ServiceOperationError.None, draft.Error);
-        Assert.Equal(2, draft.Value!.RowVersion);
+        Assert.NotEqual(created.Value.RowVersion, draft.Value!.RowVersion);
         Assert.Equal("Managed Consulting v2", draft.Value.ActiveDraft!.Title);
         Assert.Equal("Managed Consulting", draft.Value.Title);
 
@@ -194,7 +194,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
 
         var versionConflict = await commands.SaveDraftAsync(
             first.Value!.Id,
-            new SaveServiceDraftCommand(first.Value.RowVersion + 5, "Changed", "Changed description text."),
+            new SaveServiceDraftCommand(Guid.NewGuid(), "Changed", "Changed description text."),
             actor,
             TestContext.Current.CancellationToken);
         Assert.Equal(ServiceOperationError.Conflict, versionConflict.Error);
@@ -234,7 +234,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
 
         var badVersion = await commands.SaveCatalogDraftAsync(
             departmentId,
-            new SaveServiceCatalogDraftCommand(3, [alpha.Value!.Id, beta.Value!.Id]),
+            new SaveServiceCatalogDraftCommand(Guid.NewGuid(), [alpha.Value!.Id, beta.Value!.Id]),
             actor,
             TestContext.Current.CancellationToken);
         Assert.Equal(ServiceOperationError.Conflict, badVersion.Error);
@@ -242,7 +242,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
 
         var duplicateIds = await commands.SaveCatalogDraftAsync(
             departmentId,
-            new SaveServiceCatalogDraftCommand(0, [alpha.Value.Id, alpha.Value.Id]),
+            new SaveServiceCatalogDraftCommand(Guid.Empty, [alpha.Value.Id, alpha.Value.Id]),
             actor,
             TestContext.Current.CancellationToken);
         Assert.Equal(ServiceOperationError.Validation, duplicateIds.Error);
@@ -257,7 +257,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
 
         var unknownOrArchived = await commands.SaveCatalogDraftAsync(
             departmentId,
-            new SaveServiceCatalogDraftCommand(0, [alpha.Value.Id, archived.Value!.Id]),
+            new SaveServiceCatalogDraftCommand(Guid.Empty, [alpha.Value.Id, archived.Value!.Id]),
             actor,
             TestContext.Current.CancellationToken);
         Assert.Equal(ServiceOperationError.Validation, unknownOrArchived.Error);
@@ -265,11 +265,11 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
 
         var saved = await commands.SaveCatalogDraftAsync(
             departmentId,
-            new SaveServiceCatalogDraftCommand(0, [alpha.Value.Id]),
+            new SaveServiceCatalogDraftCommand(Guid.Empty, [alpha.Value.Id]),
             actor,
             TestContext.Current.CancellationToken);
         Assert.Equal(ServiceOperationError.None, saved.Error);
-        Assert.Equal(1, saved.Value!.RowVersion);
+        Assert.NotEqual(Guid.Empty, saved.Value!.RowVersion);
         Assert.NotNull(saved.Value.ActiveDraft);
         Assert.Equal([new InternalServiceCatalogEntryDto(alpha.Value.Id, 0)], saved.Value.ActiveDraft!.Entries);
 

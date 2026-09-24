@@ -172,6 +172,12 @@ public sealed class InternalSystemDbContext(
                 property.SetColumnName(ToSnakeCase(property.Name));
             }
 
+            var tableName = entity.GetTableName();
+            if (tableName is not null)
+            {
+                NameKeysAndForeignKeys(entity, tableName);
+            }
+
             foreach (var index in entity.GetIndexes())
             {
                 var databaseName = index.GetDatabaseName();
@@ -182,6 +188,55 @@ public sealed class InternalSystemDbContext(
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// D-033: every primary key, alternate key and foreign key carries a deterministic snake_case name instead of
+    /// EF's default PK_/AK_/FK_ names. Explicit HasName / HasConstraintName mappings are left alone.
+    /// </summary>
+    private static void NameKeysAndForeignKeys(Microsoft.EntityFrameworkCore.Metadata.IMutableEntityType entity, string tableName)
+    {
+        foreach (var key in entity.GetDeclaredKeys())
+        {
+            var name = key.GetName();
+            var prefix = key.IsPrimaryKey() ? "PK_" : "AK_";
+            if (name is null || !name.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var columns = key.IsPrimaryKey()
+                ? string.Empty
+                : "_" + string.Join('_', key.Properties.Select(property => property.GetColumnName()));
+            key.SetName(ConstraintName($"{prefix.ToLowerInvariant()}{tableName}{columns}"));
+        }
+
+        foreach (var foreignKey in entity.GetDeclaredForeignKeys())
+        {
+            var name = foreignKey.GetConstraintName();
+            if (name is null || !name.StartsWith("FK_", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var principalTable = foreignKey.PrincipalEntityType.GetTableName();
+            var columns = string.Join('_', foreignKey.Properties.Select(property => property.GetColumnName()));
+            foreignKey.SetConstraintName(ConstraintName($"fk_{tableName}_{principalTable}_{columns}"));
+        }
+    }
+
+    // PostgreSQL truncates identifiers at 63 bytes; keep a stable hash so truncated names stay unique.
+    private static string ConstraintName(string name)
+    {
+        const int maxLength = 63;
+        if (name.Length <= maxLength)
+        {
+            return name;
+        }
+
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name)))[..8]
+            .ToLowerInvariant();
+        return $"{name[..(maxLength - 9)]}_{hash}";
     }
 
     private static string ToSnakeCase(string value)

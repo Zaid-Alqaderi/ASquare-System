@@ -229,7 +229,6 @@ internal sealed class EfChatRepository(
                 DirectFirstEmployeeId = pair.First.EmployeeId,
                 DirectSecondEmployeeId = pair.Second.EmployeeId,
                 CreatedAt = now,
-                RowVersion = 0,
             };
             conversation.Members.Add(Member(
                 conversation.Id,
@@ -338,7 +337,6 @@ internal sealed class EfChatRepository(
                 Title = title,
                 CreatedByEmployeeId = actor.EmployeeId,
                 CreatedAt = now,
-                RowVersion = 0,
             };
             foreach (var participant in participants)
             {
@@ -460,7 +458,6 @@ internal sealed class EfChatRepository(
                 ClientMessageId = command.ClientMessageId,
                 Body = body,
                 CreatedAt = now,
-                RowVersion = 0,
             };
             if (attachmentIds.Length > 0)
             {
@@ -481,13 +478,12 @@ internal sealed class EfChatRepository(
                 foreach (var attachment in staged)
                 {
                     attachment.MessageId = message.Id;
-                    attachment.RowVersion++;
                 }
             }
 
             db.Add(message);
             db.Add(MessageEvent(conversationId, message.Id, "message.created", message.Sequence, actor.EmployeeId, now));
-            conversation.RowVersion++;
+            db.TouchRowVersion(conversation);
 
             // D5: a new message unarchives the conversation for every active member (sender
             // included), in the same transaction as the message insert.
@@ -717,7 +713,7 @@ internal sealed class EfChatRepository(
             visibleFrom);
         db.Add(addedMember);
 
-        conversation.RowVersion++;
+        db.TouchRowVersion(conversation);
         var membershipEvent = MembershipEvent(conversationId, actor.EmployeeId, now);
         db.Add(membershipEvent);
 
@@ -811,7 +807,7 @@ internal sealed class EfChatRepository(
         }
 
         target.MembershipRole = command.Role;
-        conversation.RowVersion++;
+        db.TouchRowVersion(conversation);
         var now = timeProvider.GetUtcNow();
         db.Add(MembershipEvent(conversationId, actor.EmployeeId, now));
         try
@@ -872,7 +868,7 @@ internal sealed class EfChatRepository(
 
         var now = timeProvider.GetUtcNow();
         target.LeftAt = now;
-        conversation.RowVersion++;
+        db.TouchRowVersion(conversation);
         var removeMembershipEvent = MembershipEvent(conversationId, actor.EmployeeId, now);
         db.Add(removeMembershipEvent);
 
@@ -951,7 +947,7 @@ internal sealed class EfChatRepository(
 
         var now = timeProvider.GetUtcNow();
         membership.LeftAt = now;
-        conversation.RowVersion++;
+        db.TouchRowVersion(conversation);
         db.Add(MembershipEvent(conversationId, actor.EmployeeId, now));
         try
         {
@@ -1005,7 +1001,7 @@ internal sealed class EfChatRepository(
         var now = timeProvider.GetUtcNow();
         currentOwner.MembershipRole = ChatMembershipRole.Administrator;
         newOwner.MembershipRole = ChatMembershipRole.Owner;
-        conversation.RowVersion++;
+        db.TouchRowVersion(conversation);
         db.Add(MembershipEvent(conversationId, actor.EmployeeId, now));
         try
         {
@@ -1031,7 +1027,7 @@ internal sealed class EfChatRepository(
         EditChatMessageCommand command,
         CancellationToken cancellationToken)
     {
-        if (!ValidActor(actor) || command.ExpectedVersion < 0)
+        if (!ValidActor(actor) || command.ExpectedVersion == Guid.Empty)
         {
             return Validation<ChatMessageDto>("ASQ-CHAT-INVALID-EDIT");
         }
@@ -1079,7 +1075,6 @@ internal sealed class EfChatRepository(
         }
 
         message.EditedAt = now;
-        message.RowVersion++;
         db.Add(MessageEvent(conversationId, message.Id, "message.updated", message.Sequence, actor.EmployeeId, now));
         try
         {
@@ -1111,10 +1106,10 @@ internal sealed class EfChatRepository(
         ChatActor actor,
         Guid conversationId,
         Guid messageId,
-        long expectedVersion,
+        Guid expectedVersion,
         CancellationToken cancellationToken)
     {
-        if (!ValidActor(actor) || expectedVersion < 0)
+        if (!ValidActor(actor) || expectedVersion == Guid.Empty)
         {
             return Validation<bool>("ASQ-CHAT-INVALID-DELETE");
         }
@@ -1153,7 +1148,6 @@ internal sealed class EfChatRepository(
 
         message.DeletedAt = now;
         message.Body = null;
-        message.RowVersion++;
         db.Add(MessageEvent(conversationId, message.Id, "message.deleted", message.Sequence, actor.EmployeeId, now));
         try
         {

@@ -32,7 +32,7 @@ public sealed partial class ChatHostEndToEndTests
     private sealed record Cell(
         Guid GroupId,
         Guid MessageId,
-        long MessageVersion,
+        Guid MessageVersion,
         long MessageSequence,
         Guid AttachedAttachmentId,
         Guid StagedAttachmentId,
@@ -89,7 +89,7 @@ public sealed partial class ChatHostEndToEndTests
                     var direct = await CallAsync(http, users.Member, HttpMethod.Post, "direct-conversations",
                         new { otherParticipant = new { employeeId = users.Owner.Id } }, ct);
                     Assert.True(direct.Status is HttpStatusCode.Created or HttpStatusCode.OK, "direct setup failed");
-                    var cell = new Cell(direct.Body.GetProperty("id").GetGuid(), Guid.Empty, 0, 0, Guid.Empty, Guid.Empty, users.Owner.Id);
+                    var cell = new Cell(direct.Body.GetProperty("id").GetGuid(), Guid.Empty, Guid.Empty, 0, Guid.Empty, Guid.Empty, users.Owner.Id);
                     results.Add((op, caller, "direct", ExpectedDirect(op, caller), await RunAsync(http, users, op, caller, cell, ct)));
                 }
             }
@@ -276,7 +276,7 @@ public sealed partial class ChatHostEndToEndTests
         return new Cell(
             groupId,
             seed.Body.GetProperty("id").GetGuid(),
-            seed.Body.GetProperty("rowVersion").GetInt64(),
+            seed.Body.GetProperty("rowVersion").GetGuid(),
             seed.Body.GetProperty("sequence").GetInt64(),
             attachedId,
             stagedId,

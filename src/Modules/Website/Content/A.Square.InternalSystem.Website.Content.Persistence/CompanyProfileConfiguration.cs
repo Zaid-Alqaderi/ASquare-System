@@ -70,7 +70,6 @@ public sealed class CompanyProfileConfiguration : IEntityTypeConfiguration<Compa
 
         builder.Property(profile => profile.RowVersion)
             .HasColumnName("row_version")
-            .HasDefaultValue(0L)
             .IsConcurrencyToken()
             .IsRequired();
 

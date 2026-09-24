@@ -56,7 +56,7 @@ public sealed class CalendarProductionPathPersistenceTests(PostgreSqlFixture fix
     public async Task Upgrade_from_AddEmployeeProfiles_creates_calendar_tables_and_preserves_employees()
     {
         await using var upgradeDatabase = await fixture.CreateTestDatabaseAsync(
-            "20260908212823_AddEmployeeProfiles",
+            "20260924232808_AddProfiles",
             TestContext.Current.CancellationToken);
         var employeeId = Guid.Empty;
         await using (var before = upgradeDatabase.CreateDbContext())
@@ -68,7 +68,7 @@ public sealed class CalendarProductionPathPersistenceTests(PostgreSqlFixture fix
             Assert.False(await TableExistsAsync(before, "calendar_entries"));
         }
 
-        await upgradeDatabase.MigrateToAsync("20260909194410_AddCalendarEntries", TestContext.Current.CancellationToken);
+        await upgradeDatabase.MigrateToAsync("20260924232813_AddCalendar", TestContext.Current.CancellationToken);
 
         await using var after = upgradeDatabase.CreateDbContext();
         Assert.True(await after.Employees.AnyAsync(item => item.Id == employeeId, TestContext.Current.CancellationToken));
@@ -80,8 +80,8 @@ public sealed class CalendarProductionPathPersistenceTests(PostgreSqlFixture fix
             RatifiedCalendarIndexNames.OrderBy(name => name, StringComparer.Ordinal),
             names.OrderBy(name => name, StringComparer.Ordinal));
         var applied = await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        MigrationHistoryAssert.AppliedThrough(after, applied, "20260909194410_AddCalendarEntries");
-        Assert.Contains(applied, id => id.Contains("AddCalendarEntries", StringComparison.Ordinal));
+        MigrationHistoryAssert.AppliedThrough(after, applied, "20260924232813_AddCalendar");
+        Assert.Contains(applied, id => id.Contains("AddCalendar", StringComparison.Ordinal));
     }
 
     [Fact]

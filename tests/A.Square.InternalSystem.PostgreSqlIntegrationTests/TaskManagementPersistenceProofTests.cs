@@ -12,9 +12,9 @@ namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 [Collection(PostgreSqlCollection.Name)]
 public sealed class TaskManagementPersistenceProofTests(PostgreSqlFixture fixture) : IAsyncLifetime
 {
-    private const string TaskMigrationId = "20260920005925_AddTaskManagement";
-    private const string FilesMigrationId = "20260920151313_AddFilesRepository";
-    private const string SixMigrationId = "20260918202831_AddVendorDirectory";
+    private const string TaskMigrationId = "20260924232823_AddTaskManagement";
+    private const string FilesMigrationId = "20260924232840_AddFilesRepository";
+    private const string SixMigrationId = "20260924232818_AddMeetingDetails";
     private PostgreSqlTestDatabase _testDatabase = null!;
 
     public async ValueTask InitializeAsync() =>

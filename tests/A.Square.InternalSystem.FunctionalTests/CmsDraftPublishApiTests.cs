@@ -62,7 +62,7 @@ public sealed class CmsDraftPublishApiTests(InternalSystemWebApplicationFactory 
                 field = "HeroHeadline",
                 value = "Stale write",
                 draftRevisionId = firstDraft.DraftRevisionId,
-                expectedRowVersion = firstDraft.RowVersion - 1,
+                expectedRowVersion = Guid.NewGuid(),
             },
             cancellationToken);
         Assert.Equal(HttpStatusCode.Conflict, staleResponse.StatusCode);
@@ -84,7 +84,7 @@ public sealed class CmsDraftPublishApiTests(InternalSystemWebApplicationFactory 
             cancellationToken);
         Assert.NotNull(updatedDraft);
         Assert.Equal(updatedHeadline, updatedDraft.HeroHeadline);
-        Assert.True(updatedDraft.RowVersion > firstDraft.RowVersion);
+        Assert.NotEqual(firstDraft.RowVersion, updatedDraft.RowVersion);
 
         var mission = Assert.Single(updatedDraft.Blocks, block => block.BlockKind == "Mission");
         using var blockResponse = await client.PatchAsJsonAsync(
@@ -219,7 +219,7 @@ public sealed class CmsDraftPublishApiTests(InternalSystemWebApplicationFactory 
     private sealed record CmsHomeDraftResponse(
         Guid RootId,
         Guid DraftRevisionId,
-        long RowVersion,
+        Guid RowVersion,
         string? HeroHeadline,
         string? HeroBody,
         IReadOnlyList<CmsHomeBlockResponse> Blocks);

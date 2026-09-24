@@ -7,16 +7,16 @@ public sealed record UpdateCompanyFieldCommand(
     string Field,
     string? Value,
     Guid DraftRevisionId,
-    long ExpectedRowVersion);
+    Guid ExpectedRowVersion);
 
 public sealed record UpdateCompanyValueFieldCommand(
     Guid ValueId,
     string Field,
     string Value,
     Guid DraftRevisionId,
-    long ExpectedRowVersion);
+    Guid ExpectedRowVersion);
 
-public sealed record PublishCompanyCommand(Guid DraftRevisionId, long ExpectedRowVersion);
+public sealed record PublishCompanyCommand(Guid DraftRevisionId, Guid ExpectedRowVersion);
 
 public interface IGetOrCreateCompanyDraft
 {

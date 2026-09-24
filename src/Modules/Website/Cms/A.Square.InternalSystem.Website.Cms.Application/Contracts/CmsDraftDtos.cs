@@ -1,13 +1,13 @@
 namespace A.Square.InternalSystem.Website.Cms.Application.Contracts;
 
-public sealed record CmsDraftEnvelope(Guid RootId, Guid DraftRevisionId, long RowVersion);
+public sealed record CmsDraftEnvelope(Guid RootId, Guid DraftRevisionId, Guid RowVersion);
 
 public sealed record CmsCompanyValueDraftDto(Guid Id, string Title, string Description, int DisplayOrder);
 
 public sealed record CmsCompanyDraftDto(
     Guid RootId,
     Guid DraftRevisionId,
-    long RowVersion,
+    Guid RowVersion,
     string Name,
     string Tagline,
     string Definition,
@@ -25,7 +25,7 @@ public sealed record CmsHomeBlockDraftDto(
 public sealed record CmsHomeDraftDto(
     Guid RootId,
     Guid DraftRevisionId,
-    long RowVersion,
+    Guid RowVersion,
     string? HeroHeadline,
     string? HeroBody,
     IReadOnlyList<CmsHomeBlockDraftDto> Blocks);
@@ -44,13 +44,13 @@ public sealed record CmsContactSectionDraftDto(
 public sealed record CmsContactDraftDto(
     Guid RootId,
     Guid DraftRevisionId,
-    long RowVersion,
+    Guid RowVersion,
     IReadOnlyList<CmsContactSectionDraftDto> Sections);
 
 public sealed record CmsContactChannelDraftDto(
     Guid RootId,
     Guid DraftRevisionId,
-    long RowVersion,
+    Guid RowVersion,
     string ChannelType,
     string Label,
     string Value,
@@ -67,7 +67,7 @@ public sealed record CmsDepartmentFeatureDraftDto(
 public sealed record CmsDepartmentDraftDto(
     Guid RootId,
     Guid DraftRevisionId,
-    long RowVersion,
+    Guid RowVersion,
     string PublicRouteKey,
     string Name,
     string Summary,
@@ -79,4 +79,4 @@ public sealed record CmsDepartmentDraftDto(
     string? LeadershipParagraph,
     IReadOnlyList<CmsDepartmentFeatureDraftDto> Features);
 
-public sealed record CmsConcurrencyConflictDto(Guid RootId, Guid? DraftRevisionId, long RowVersion);
+public sealed record CmsConcurrencyConflictDto(Guid RootId, Guid? DraftRevisionId, Guid RowVersion);
