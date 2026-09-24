@@ -31,11 +31,3 @@ public static class EmploymentPortalOperationTypes
         CeoHandover,
     ];
 }
-
-public static class EmploymentPortalRoleCodes
-{
-    public const string Employee = "Employee";
-    public const string HeadOfDepartment = "HeadOfDepartment";
-    public const string Administration = "Administration";
-    public const string ChiefExecutiveOfficer = "CEO";
-}

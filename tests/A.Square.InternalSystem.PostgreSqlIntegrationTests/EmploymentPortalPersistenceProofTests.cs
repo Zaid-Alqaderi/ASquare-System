@@ -7,6 +7,7 @@ using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 
@@ -465,7 +466,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 incomingVersion,
                 "Advisor",
                 FoundationReferenceData.Departments.MarketingId,
-                [new EmploymentPortalRoleAssignmentInput(EmploymentPortalRoleCodes.Employee, null)],
+                [new EmploymentPortalRoleAssignmentInput(RoleCodes.Employee, null)],
                 "Atomic handover"),
             Guid.NewGuid(),
             TestContext.Current.CancellationToken);
@@ -570,7 +571,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             incomingVersion,
             "Former CEO Advisor",
             FoundationReferenceData.Departments.ItSolutionsId,
-            [new EmploymentPortalRoleAssignmentInput(EmploymentPortalRoleCodes.Employee, null)],
+            [new EmploymentPortalRoleAssignmentInput(RoleCodes.Employee, null)],
             "Future-effective CEO handover");
 
         await using (var handoverDb = _testDatabase.CreateDbContext())
@@ -622,7 +623,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 join role in verify.Roles.AsNoTracking() on assignment.RoleId equals role.Id
                 where assignment.EmployeeId == outgoingId && assignment.EndedAt == null
                 select role.Code).SingleAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(EmploymentPortalRoleCodes.Employee, outgoingEmployeeRole);
+            Assert.Equal(RoleCodes.Employee, outgoingEmployeeRole);
 
             var activeCeoIds = await verify.EmployeeRoleAssignments.AsNoTracking()
                 .Where(item => item.RoleId == FoundationReferenceData.Roles.CeoId && item.EndedAt == null)
@@ -801,7 +802,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                         FoundationReferenceData.Departments.MarketingId,
                         [
                             new EmploymentPortalRoleAssignmentInput(
-                                EmploymentPortalRoleCodes.HeadOfDepartment,
+                                RoleCodes.HeadOfDepartment,
                                 FoundationReferenceData.Departments.MarketingId),
                         ],
                         "Occupied head future-effective"),
@@ -1202,7 +1203,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                     rowVersion,
                     "Reactivated Head",
                     FoundationReferenceData.Departments.MarketingId,
-                    [new EmploymentPortalRoleAssignmentInput(EmploymentPortalRoleCodes.HeadOfDepartment, FoundationReferenceData.Departments.MarketingId)],
+                    [new EmploymentPortalRoleAssignmentInput(RoleCodes.HeadOfDepartment, FoundationReferenceData.Departments.MarketingId)],
                     "Occupied head"),
                 Guid.NewGuid(),
                 Guid.NewGuid(),
@@ -1227,7 +1228,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                     rowVersion,
                     "Reactivated Head",
                     FoundationReferenceData.Departments.MarketingId,
-                    [new EmploymentPortalRoleAssignmentInput(EmploymentPortalRoleCodes.HeadOfDepartment, FoundationReferenceData.Departments.MarketingId)],
+                    [new EmploymentPortalRoleAssignmentInput(RoleCodes.HeadOfDepartment, FoundationReferenceData.Departments.MarketingId)],
                     "Fresh head"),
                 Guid.NewGuid(),
                 Guid.NewGuid(),
@@ -1239,7 +1240,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             reactivated.Employee.CurrentDepartment!.DepartmentId);
         Assert.Contains(
             reactivated.Employee.RoleHistory,
-            item => item.RoleCode == EmploymentPortalRoleCodes.HeadOfDepartment && item.EndedAt is null);
+            item => item.RoleCode == RoleCodes.HeadOfDepartment && item.EndedAt is null);
         Assert.True(reactivated.Employee.JobHistory.Count > historyJobsBefore);
     }
 
@@ -1265,7 +1266,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                         FoundationReferenceData.Departments.MarketingId,
                         [
                             new EmploymentPortalRoleAssignmentInput(
-                                EmploymentPortalRoleCodes.HeadOfDepartment,
+                                RoleCodes.HeadOfDepartment,
                                 FoundationReferenceData.Departments.MarketingId),
                         ],
                         "Hire head"),
@@ -1465,7 +1466,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 FoundationReferenceData.Departments.MarketingId,
                 [
                     new EmploymentPortalRoleAssignmentInput(
-                        EmploymentPortalRoleCodes.HeadOfDepartment,
+                        RoleCodes.HeadOfDepartment,
                         FoundationReferenceData.Departments.MarketingId),
                 ],
                 "Should roll back"),
@@ -1600,7 +1601,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 DateTimeOffset.UtcNow,
                 "Analyst",
                 FoundationReferenceData.Departments.MarketingId,
-                [new EmploymentPortalRoleAssignmentInput(EmploymentPortalRoleCodes.Employee, null)],
+                [new EmploymentPortalRoleAssignmentInput(RoleCodes.Employee, null)],
                 "Duplicate email"),
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -1744,7 +1745,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             DateTimeOffset.UtcNow,
             "Analyst",
             FoundationReferenceData.Departments.MarketingId,
-            [new EmploymentPortalRoleAssignmentInput(EmploymentPortalRoleCodes.Employee, null)],
+            [new EmploymentPortalRoleAssignmentInput(RoleCodes.Employee, null)],
             "Proof hire");
 
     private static Employee NewActiveEmployee(Guid id, string displayName, DateTimeOffset now) =>
@@ -1767,7 +1768,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             ceoId,
             "Active",
             null,
-            [new ActiveRoleGrant(EmploymentPortalRoleCodes.ChiefExecutiveOfficer, null)],
+            [new ActiveRoleGrant(RoleCodes.CEO, null)],
             ImmutableArray<ActiveOrganizationalGroup>.Empty);
 
     [Fact]

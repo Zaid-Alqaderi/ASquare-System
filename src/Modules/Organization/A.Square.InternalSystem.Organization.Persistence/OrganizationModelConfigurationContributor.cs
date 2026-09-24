@@ -2,6 +2,7 @@ using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.Organization.Persistence;
 
@@ -125,10 +126,10 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
         entity.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
         entity.HasIndex(x => x.NormalizedCode).IsUnique().HasDatabaseName("ux_roles_code");
         entity.HasData(
-            SeedRole(FoundationReferenceData.Roles.EmployeeId, "Employee", "Employee"),
-            SeedRole(FoundationReferenceData.Roles.HeadOfDepartmentId, "HeadOfDepartment", "Head of Department"),
-            SeedRole(FoundationReferenceData.Roles.AdministrationId, "Administration", "Administration"),
-            SeedRole(FoundationReferenceData.Roles.CeoId, "CEO", "CEO"));
+            SeedRole(FoundationReferenceData.Roles.EmployeeId, RoleCodes.Employee, "Employee"),
+            SeedRole(FoundationReferenceData.Roles.HeadOfDepartmentId, RoleCodes.HeadOfDepartment, "Head of Department"),
+            SeedRole(FoundationReferenceData.Roles.AdministrationId, RoleCodes.Administration, "Administration"),
+            SeedRole(FoundationReferenceData.Roles.CeoId, RoleCodes.CEO, "CEO"));
     }
 
     private static void ConfigureRoleAssignments(EntityTypeBuilder<EmployeeRoleAssignment> entity)

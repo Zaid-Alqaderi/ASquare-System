@@ -1,22 +1,20 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Domain;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.Calendar.Application;
 
 public static class CalendarAuthorization
 {
-    public const string CeoRoleCode = "CEO";
-    public const string HeadOfDepartmentRoleCode = "HeadOfDepartment";
-    public const string AdministrationRoleCode = "Administration";
     public const string AdministrationCommitteeGroupCode = "ADMINISTRATION_COMMITTEE";
 
     public static bool IsCeo(CurrentEmployeeAuthorizationContext caller) =>
         caller.Roles.Any(role =>
-            string.Equals(role.RoleCode, CeoRoleCode, StringComparison.Ordinal));
+            string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal));
 
     public static bool HasActiveAdministrationRole(CurrentEmployeeAuthorizationContext caller) =>
         caller.Roles.Any(role =>
-            string.Equals(role.RoleCode, AdministrationRoleCode, StringComparison.Ordinal));
+            string.Equals(role.RoleCode, RoleCodes.Administration, StringComparison.Ordinal));
 
     public static bool IsActiveAdministrationCommitteeMember(CurrentEmployeeAuthorizationContext caller) =>
         caller.OrganizationalGroups.Any(group =>
@@ -26,7 +24,7 @@ public static class CalendarAuthorization
         CurrentEmployeeAuthorizationContext caller,
         Guid departmentId) =>
         caller.Roles.Any(role =>
-            string.Equals(role.RoleCode, HeadOfDepartmentRoleCode, StringComparison.Ordinal) &&
+            string.Equals(role.RoleCode, RoleCodes.HeadOfDepartment, StringComparison.Ordinal) &&
             role.ScopeDepartmentId == departmentId);
 
     public static bool IsEventsHead(CurrentEmployeeAuthorizationContext caller) =>

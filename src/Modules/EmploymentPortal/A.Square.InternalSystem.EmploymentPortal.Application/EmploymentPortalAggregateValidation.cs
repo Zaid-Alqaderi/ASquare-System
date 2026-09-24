@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.EmploymentPortal.Domain;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.EmploymentPortal.Application;
 
@@ -48,7 +49,7 @@ public static class EmploymentPortalAggregateValidation
                 return false;
             }
 
-            if (!allowCeoRole && roleCode == EmploymentPortalRoleCodes.ChiefExecutiveOfficer)
+            if (!allowCeoRole && roleCode == RoleCodes.CEO)
             {
                 error = "The CEO role may only be assigned through CEO handover.";
                 return false;
@@ -63,7 +64,7 @@ public static class EmploymentPortalAggregateValidation
             Guid? scope = role.ScopeDepartmentId;
             switch (roleCode)
             {
-                case EmploymentPortalRoleCodes.HeadOfDepartment:
+                case RoleCodes.HeadOfDepartment:
                     requiresDepartment = true;
                     if (departmentId is null)
                     {
@@ -82,7 +83,7 @@ public static class EmploymentPortalAggregateValidation
                     }
 
                     break;
-                case EmploymentPortalRoleCodes.Employee:
+                case RoleCodes.Employee:
                     requiresDepartment = true;
                     if (scope is not null)
                     {
@@ -91,8 +92,8 @@ public static class EmploymentPortalAggregateValidation
                     }
 
                     break;
-                case EmploymentPortalRoleCodes.Administration:
-                case EmploymentPortalRoleCodes.ChiefExecutiveOfficer:
+                case RoleCodes.Administration:
+                case RoleCodes.CEO:
                     forbidsDepartment = true;
                     if (scope is not null)
                     {

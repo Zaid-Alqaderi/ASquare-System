@@ -1,12 +1,10 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.Organization.Application.ServiceManagement;
 
 public static class ServiceManagementAccess
 {
-    public const string CeoRoleCode = "CEO";
-    public const string HeadOfDepartmentRoleCode = "HeadOfDepartment";
-
     public static bool CanManageDepartment(CurrentEmployeeAuthorizationContext employee, Guid departmentId)
     {
         if (!string.Equals(employee.EmploymentStatus, "Active", StringComparison.Ordinal))
@@ -15,13 +13,13 @@ public static class ServiceManagementAccess
         }
 
         if (employee.Roles.Any(role =>
-                string.Equals(role.RoleCode, CeoRoleCode, StringComparison.Ordinal)))
+                string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal)))
         {
             return true;
         }
 
         return employee.Roles.Any(role =>
-            string.Equals(role.RoleCode, HeadOfDepartmentRoleCode, StringComparison.Ordinal) &&
+            string.Equals(role.RoleCode, RoleCodes.HeadOfDepartment, StringComparison.Ordinal) &&
             (role.ScopeDepartmentId ?? employee.ActiveDepartmentId) == departmentId);
     }
 }

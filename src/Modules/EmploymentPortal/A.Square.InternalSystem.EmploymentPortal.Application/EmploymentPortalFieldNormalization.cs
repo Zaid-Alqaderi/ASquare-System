@@ -1,6 +1,7 @@
 using System.Net.Mail;
 using System.Text;
 using A.Square.InternalSystem.EmploymentPortal.Domain;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.EmploymentPortal.Application;
 
@@ -120,10 +121,10 @@ public static class EmploymentPortalFieldNormalization
 
         normalized = CanonicalizeRoleCode(trimmed);
         if (normalized is not (
-            EmploymentPortalRoleCodes.Employee
-            or EmploymentPortalRoleCodes.HeadOfDepartment
-            or EmploymentPortalRoleCodes.Administration
-            or EmploymentPortalRoleCodes.ChiefExecutiveOfficer))
+            RoleCodes.Employee
+            or RoleCodes.HeadOfDepartment
+            or RoleCodes.Administration
+            or RoleCodes.CEO))
         {
             error = "The role code is invalid.";
             normalized = string.Empty;
@@ -136,14 +137,14 @@ public static class EmploymentPortalFieldNormalization
     public static string CanonicalizeRoleCode(string roleCode) =>
         roleCode switch
         {
-            var code when string.Equals(code, EmploymentPortalRoleCodes.Employee, StringComparison.OrdinalIgnoreCase)
-                => EmploymentPortalRoleCodes.Employee,
-            var code when string.Equals(code, EmploymentPortalRoleCodes.HeadOfDepartment, StringComparison.OrdinalIgnoreCase)
-                => EmploymentPortalRoleCodes.HeadOfDepartment,
-            var code when string.Equals(code, EmploymentPortalRoleCodes.Administration, StringComparison.OrdinalIgnoreCase)
-                => EmploymentPortalRoleCodes.Administration,
-            var code when string.Equals(code, EmploymentPortalRoleCodes.ChiefExecutiveOfficer, StringComparison.OrdinalIgnoreCase)
-                => EmploymentPortalRoleCodes.ChiefExecutiveOfficer,
+            var code when string.Equals(code, RoleCodes.Employee, StringComparison.OrdinalIgnoreCase)
+                => RoleCodes.Employee,
+            var code when string.Equals(code, RoleCodes.HeadOfDepartment, StringComparison.OrdinalIgnoreCase)
+                => RoleCodes.HeadOfDepartment,
+            var code when string.Equals(code, RoleCodes.Administration, StringComparison.OrdinalIgnoreCase)
+                => RoleCodes.Administration,
+            var code when string.Equals(code, RoleCodes.CEO, StringComparison.OrdinalIgnoreCase)
+                => RoleCodes.CEO,
             _ => roleCode,
         };
 }

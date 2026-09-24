@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.EmploymentPortal.Domain;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.EmploymentPortal.Application;
 
@@ -298,7 +299,7 @@ public static class EmploymentPortalCorrelationFingerprint
     private static bool MatchesCeoHandoverIncoming(string[] segments, SnapshotView after)
     {
         // incomingId is verified via change-set target; require CEO on after.role_codes.
-        if (!after.RoleCodes.Contains(EmploymentPortalRoleCodes.ChiefExecutiveOfficer, StringComparer.Ordinal))
+        if (!after.RoleCodes.Contains(RoleCodes.CEO, StringComparer.Ordinal))
         {
             return false;
         }

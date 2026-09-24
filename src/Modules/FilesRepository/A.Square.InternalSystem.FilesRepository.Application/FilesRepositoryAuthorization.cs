@@ -1,17 +1,16 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.FilesRepository.Domain;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.FilesRepository.Application;
 
 public static class FilesRepositoryAuthorization
 {
-    public const string CeoRoleCode = "CEO";
-
     public static bool IsActiveEmployee(CurrentEmployeeAuthorizationContext caller) =>
         string.Equals(caller.EmploymentStatus, "Active", StringComparison.Ordinal);
 
     public static bool IsCeo(CurrentEmployeeAuthorizationContext caller) =>
-        caller.Roles.Any(role => string.Equals(role.RoleCode, CeoRoleCode, StringComparison.Ordinal));
+        caller.Roles.Any(role => string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal));
 
     public static bool CanViewCompanyWide(CurrentEmployeeAuthorizationContext caller) =>
         IsActiveEmployee(caller);

@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.EmploymentPortal.Domain;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.EmploymentPortal.Application;
 
@@ -17,7 +18,7 @@ public static class EmploymentPortalAuthorization
         string.Equals(caller.EmploymentStatus, "Active", StringComparison.Ordinal)
         && caller.Roles.Any(role =>
             role.ScopeDepartmentId is null
-            && string.Equals(role.RoleCode, EmploymentPortalRoleCodes.ChiefExecutiveOfficer, StringComparison.Ordinal));
+            && string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal));
 }
 
 public interface IEmploymentPortalQueryService

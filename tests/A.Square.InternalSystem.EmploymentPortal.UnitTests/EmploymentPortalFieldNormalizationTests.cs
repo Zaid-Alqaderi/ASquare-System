@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.EmploymentPortal.Domain;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.EmploymentPortal.UnitTests;
 
@@ -29,10 +30,10 @@ public sealed class EmploymentPortalFieldNormalizationTests
     }
 
     [Theory]
-    [InlineData("employee", EmploymentPortalRoleCodes.Employee)]
-    [InlineData("HeadOfDepartment", EmploymentPortalRoleCodes.HeadOfDepartment)]
-    [InlineData("ADMINISTRATION", EmploymentPortalRoleCodes.Administration)]
-    [InlineData("ceo", EmploymentPortalRoleCodes.ChiefExecutiveOfficer)]
+    [InlineData("employee", RoleCodes.Employee)]
+    [InlineData("HeadOfDepartment", RoleCodes.HeadOfDepartment)]
+    [InlineData("ADMINISTRATION", RoleCodes.Administration)]
+    [InlineData("ceo", RoleCodes.CEO)]
     public void Role_codes_are_canonicalized(string input, string expected)
     {
         Assert.True(EmploymentPortalFieldNormalization.TryNormalizeRoleCode(input, out var normalized, out _));

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.Employment.Application;
 
@@ -357,13 +358,13 @@ public static class CompanyManifestParser
             issues.Add(new($"{path}.roleCode", "roleCode is required."));
         }
 
-        if (string.Equals(role.RoleCode, "HeadOfDepartment", StringComparison.Ordinal) &&
+        if (string.Equals(role.RoleCode, RoleCodes.HeadOfDepartment, StringComparison.Ordinal) &&
             string.IsNullOrWhiteSpace(role.ScopeDepartmentCode))
         {
             issues.Add(new($"{path}.scopeDepartmentCode", "HeadOfDepartment requires scopeDepartmentCode."));
         }
 
-        if (!string.Equals(role.RoleCode, "HeadOfDepartment", StringComparison.Ordinal) &&
+        if (!string.Equals(role.RoleCode, RoleCodes.HeadOfDepartment, StringComparison.Ordinal) &&
             !string.IsNullOrWhiteSpace(role.ScopeDepartmentCode))
         {
             issues.Add(new($"{path}.scopeDepartmentCode", "Only HeadOfDepartment may set scopeDepartmentCode."));

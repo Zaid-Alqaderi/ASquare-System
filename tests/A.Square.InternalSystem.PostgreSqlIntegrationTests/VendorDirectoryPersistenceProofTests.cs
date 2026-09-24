@@ -7,6 +7,7 @@ using A.Square.InternalSystem.VendorDirectory.Application;
 using A.Square.InternalSystem.VendorDirectory.Domain;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 
@@ -511,7 +512,7 @@ public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixtu
             employeeId,
             "Active",
             null,
-            [new ActiveRoleGrant(VendorDirectoryAuthorization.CeoRoleCode, null)],
+            [new ActiveRoleGrant(RoleCodes.CEO, null)],
             ImmutableArray<ActiveOrganizationalGroup>.Empty);
 
     private static async Task<Employee> SeedEmployeeAsync(

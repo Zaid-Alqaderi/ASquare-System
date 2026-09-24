@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 
@@ -472,7 +473,7 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
         capture.Commands.Clear();
         var parent = await access.LockVisibleParentForMutationAsync(
             entry.Id,
-            ActiveContext(ceo.Id, new ActiveRoleGrant(MeetingDetailsAuthorization.CeoRoleCode, null)),
+            ActiveContext(ceo.Id, new ActiveRoleGrant(RoleCodes.CEO, null)),
             TestContext.Current.CancellationToken);
         Assert.NotNull(parent);
 
@@ -498,7 +499,7 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             access.LockVisibleParentForMutationAsync(
                 entry.Id,
-                ActiveContext(ceo.Id, new ActiveRoleGrant(MeetingDetailsAuthorization.CeoRoleCode, null)),
+                ActiveContext(ceo.Id, new ActiveRoleGrant(RoleCodes.CEO, null)),
                 TestContext.Current.CancellationToken));
         Assert.Contains("ambient database transaction", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -773,7 +774,7 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
         new(
             database,
             new FixedEmployeeResolver(
-                ActiveContext(ceoId, new ActiveRoleGrant(MeetingDetailsAuthorization.CeoRoleCode, null))),
+                ActiveContext(ceoId, new ActiveRoleGrant(RoleCodes.CEO, null))),
             new FixedIdentityAccessor(ceoId.ToString("N")),
             new DatabaseCalendarMeetingDetailsParentAccess(database),
             new SharedAuditEventWriter(database),

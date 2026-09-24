@@ -8,6 +8,7 @@ using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.SharedAudit.Domain;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.Persistence;
 
@@ -64,7 +65,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.ValidationFailed(error);
                 }
 
-                if (roles.Any(role => role.RoleCode == EmploymentPortalRoleCodes.ChiefExecutiveOfficer))
+                if (roles.Any(role => role.RoleCode == RoleCodes.CEO))
                 {
                     return new EmploymentPortalMutationResult.ValidationFailed(
                         "The CEO role may only be assigned through CEO handover.");
@@ -128,14 +129,14 @@ public sealed class DatabaseEmploymentPortalCommandService(
                 }
 
                 var administrationGate = await EnsureAdministrationCapacityAsync(
-                    roles.Count(role => role.RoleCode == EmploymentPortalRoleCodes.Administration),
+                    roles.Count(role => role.RoleCode == RoleCodes.Administration),
                     cancellationToken);
                 if (administrationGate is not null)
                 {
                     return administrationGate;
                 }
 
-                var headRole = roles.FirstOrDefault(role => role.RoleCode == EmploymentPortalRoleCodes.HeadOfDepartment);
+                var headRole = roles.FirstOrDefault(role => role.RoleCode == RoleCodes.HeadOfDepartment);
                 if (headRole is not null
                     && headRole.ScopeDepartmentId is Guid headScope
                     && await HasActiveHeadForDepartmentAsync(headScope, excludingEmployeeId: null, cancellationToken))
@@ -621,14 +622,14 @@ public sealed class DatabaseEmploymentPortalCommandService(
                 }
 
                 var administrationGate = await EnsureAdministrationCapacityAsync(
-                    roles.Count(role => role.RoleCode == EmploymentPortalRoleCodes.Administration),
+                    roles.Count(role => role.RoleCode == RoleCodes.Administration),
                     cancellationToken);
                 if (administrationGate is not null)
                 {
                     return administrationGate;
                 }
 
-                var headRole = roles.FirstOrDefault(role => role.RoleCode == EmploymentPortalRoleCodes.HeadOfDepartment);
+                var headRole = roles.FirstOrDefault(role => role.RoleCode == RoleCodes.HeadOfDepartment);
                 if (headRole is not null
                     && headRole.ScopeDepartmentId is Guid headScope
                     && await HasActiveHeadForDepartmentAsync(headScope, excludingEmployeeId: null, cancellationToken))
@@ -922,7 +923,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     if (hadHead)
                     {
                         var headRoleId = await database.Roles.AsNoTracking()
-                            .Where(role => role.Code == EmploymentPortalRoleCodes.HeadOfDepartment)
+                            .Where(role => role.Code == RoleCodes.HeadOfDepartment)
                             .Select(role => role.Id)
                             .SingleOrDefaultAsync(cancellationToken);
                         if (headRoleId == Guid.Empty)
@@ -1067,7 +1068,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.ValidationFailed(error);
                 }
 
-                if (roleCode == EmploymentPortalRoleCodes.ChiefExecutiveOfficer)
+                if (roleCode == RoleCodes.CEO)
                 {
                     return new EmploymentPortalMutationResult.ValidationFailed(
                         "The CEO role may only be assigned through CEO handover.");
@@ -1108,7 +1109,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         out error))
                 {
                     // Administration/CEO forbid department; Employee/Head require it — validate against current membership.
-                    if (roleCode is EmploymentPortalRoleCodes.Administration)
+                    if (roleCode is RoleCodes.Administration)
                     {
                         if (departmentId is not null || document.ScopeDepartmentId is not null)
                         {
@@ -1116,7 +1117,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                                 "Administration must not have an active department or scope.");
                         }
                     }
-                    else if (roleCode is EmploymentPortalRoleCodes.Employee or EmploymentPortalRoleCodes.HeadOfDepartment)
+                    else if (roleCode is RoleCodes.Employee or RoleCodes.HeadOfDepartment)
                     {
                         if (departmentId is null)
                         {
@@ -1124,7 +1125,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                                 "Employee and HeadOfDepartment require an active department.");
                         }
 
-                        if (roleCode == EmploymentPortalRoleCodes.HeadOfDepartment
+                        if (roleCode == RoleCodes.HeadOfDepartment
                             && document.ScopeDepartmentId is Guid scope
                             && scope != departmentId)
                         {
@@ -1158,7 +1159,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.Invalid("The role is already active for this employee.");
                 }
 
-                if (roleCode == EmploymentPortalRoleCodes.Administration)
+                if (roleCode == RoleCodes.Administration)
                 {
                     var administrationGate = await EnsureAdministrationCapacityAsync(1, cancellationToken);
                     if (administrationGate is not null)
@@ -1168,8 +1169,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
                 }
 
                 var scopeDepartmentId = normalized[0].ScopeDepartmentId
-                    ?? (roleCode == EmploymentPortalRoleCodes.HeadOfDepartment ? departmentId : null);
-                if (roleCode == EmploymentPortalRoleCodes.HeadOfDepartment
+                    ?? (roleCode == RoleCodes.HeadOfDepartment ? departmentId : null);
+                if (roleCode == RoleCodes.HeadOfDepartment
                     && scopeDepartmentId is Guid headScope
                     && await HasActiveHeadForDepartmentAsync(headScope, excludingEmployeeId: null, cancellationToken))
                 {
@@ -1224,7 +1225,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.ValidationFailed(error);
                 }
 
-                if (normalizedRole == EmploymentPortalRoleCodes.ChiefExecutiveOfficer)
+                if (normalizedRole == RoleCodes.CEO)
                 {
                     return new EmploymentPortalMutationResult.Invalid(
                         "The CEO role may only be revoked through CEO handover.");
@@ -1467,7 +1468,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.ValidationFailed(error);
                 }
 
-                if (outgoingRoles.Any(role => role.RoleCode == EmploymentPortalRoleCodes.ChiefExecutiveOfficer))
+                if (outgoingRoles.Any(role => role.RoleCode == RoleCodes.CEO))
                 {
                     return new EmploymentPortalMutationResult.ValidationFailed(
                         "Outgoing post-handover roles must not contain CEO.");
@@ -1545,7 +1546,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
                     where assignment.EmployeeId == incoming.Id
                           && assignment.EndedAt == null
-                          && role.Code == EmploymentPortalRoleCodes.HeadOfDepartment
+                          && role.Code == RoleCodes.HeadOfDepartment
                     select assignment.Id).AnyAsync(cancellationToken);
                 if (incomingHasHead)
                 {
@@ -1569,13 +1570,13 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.ValidationFailed(error);
                 }
 
-                if (!roleCatalog.TryGetValue(EmploymentPortalRoleCodes.ChiefExecutiveOfficer, out var ceoRoleId))
+                if (!roleCatalog.TryGetValue(RoleCodes.CEO, out var ceoRoleId))
                 {
                     return new EmploymentPortalMutationResult.ValidationFailed("CEO role catalog entry is missing.");
                 }
 
                 var outgoingGetsAdministration = outgoingRoles.Count(
-                    role => role.RoleCode == EmploymentPortalRoleCodes.Administration);
+                    role => role.RoleCode == RoleCodes.Administration);
                 if (outgoingGetsAdministration > 0)
                 {
                     var currentAdminHolders = await CountActiveAdministrationHoldersAsync(cancellationToken);
@@ -1584,7 +1585,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
                         where assignment.EmployeeId == incoming.Id
                               && assignment.EndedAt == null
-                              && role.Code == EmploymentPortalRoleCodes.Administration
+                              && role.Code == RoleCodes.Administration
                         select assignment.Id).AnyAsync(cancellationToken);
                     var projected = currentAdminHolders
                         - (incomingHasAdministration ? 1 : 0)
@@ -1597,7 +1598,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                 }
 
                 var outgoingHead = outgoingRoles.FirstOrDefault(
-                    role => role.RoleCode == EmploymentPortalRoleCodes.HeadOfDepartment);
+                    role => role.RoleCode == RoleCodes.HeadOfDepartment);
                 if (outgoingHead is not null
                     && outgoingHead.ScopeDepartmentId is Guid outgoingHeadScope
                     && await HasActiveHeadForDepartmentAsync(
@@ -2364,7 +2365,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
             from assignment in database.EmployeeRoleAssignments.AsNoTracking()
             join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
             where assignment.EndedAt == null
-                  && role.Code == EmploymentPortalRoleCodes.Administration
+                  && role.Code == RoleCodes.Administration
             select assignment.Id).CountAsync(cancellationToken);
 
     private async Task<bool> HasActiveHeadForDepartmentAsync(
@@ -2375,7 +2376,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
             from assignment in database.EmployeeRoleAssignments.AsNoTracking()
             join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
             where assignment.EndedAt == null
-                  && role.Code == EmploymentPortalRoleCodes.HeadOfDepartment
+                  && role.Code == RoleCodes.HeadOfDepartment
                   && assignment.ScopeDepartmentId == departmentId
                   && (excludingEmployeeId == null || assignment.EmployeeId != excludingEmployeeId)
             select assignment.Id).AnyAsync(cancellationToken);
@@ -2438,7 +2439,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
                     where assignment.EmployeeId == employeeId
                           && assignment.EndedAt == null
-                          && role.Code == EmploymentPortalRoleCodes.HeadOfDepartment
+                          && role.Code == RoleCodes.HeadOfDepartment
                     select assignment.StartedAt).ToListAsync(cancellationToken));
         }
 
@@ -2526,7 +2527,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
             join role in database.Roles on assignment.RoleId equals role.Id
             where assignment.EmployeeId == employeeId
                   && assignment.EndedAt == null
-                  && role.Code == EmploymentPortalRoleCodes.HeadOfDepartment
+                  && role.Code == RoleCodes.HeadOfDepartment
             select assignment).ToListAsync(cancellationToken);
         foreach (var assignment in headAssignments)
         {
@@ -2597,7 +2598,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
             where assignment.EmployeeId == employeeId
                   && assignment.EndedAt == null
                   && assignment.ScopeDepartmentId == null
-                  && role.Code == EmploymentPortalRoleCodes.ChiefExecutiveOfficer
+                  && role.Code == RoleCodes.CEO
             select assignment.Id).AnyAsync(cancellationToken);
     }
 
@@ -2607,8 +2608,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
             join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
             where assignment.EmployeeId == employeeId
                   && assignment.EndedAt == null
-                  && (role.Code == EmploymentPortalRoleCodes.Administration
-                      || role.Code == EmploymentPortalRoleCodes.ChiefExecutiveOfficer)
+                  && (role.Code == RoleCodes.Administration
+                      || role.Code == RoleCodes.CEO)
             select assignment.Id).AnyAsync(cancellationToken);
 
     private async Task<bool> RequiresDepartmentAsync(Guid employeeId, CancellationToken cancellationToken) =>
@@ -2617,8 +2618,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
             join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
             where assignment.EmployeeId == employeeId
                   && assignment.EndedAt == null
-                  && (role.Code == EmploymentPortalRoleCodes.Employee
-                      || role.Code == EmploymentPortalRoleCodes.HeadOfDepartment)
+                  && (role.Code == RoleCodes.Employee
+                      || role.Code == RoleCodes.HeadOfDepartment)
             select assignment.Id).AnyAsync(cancellationToken);
 
     private async Task<Dictionary<string, Guid>> LoadRoleCatalogAsync(CancellationToken cancellationToken) =>

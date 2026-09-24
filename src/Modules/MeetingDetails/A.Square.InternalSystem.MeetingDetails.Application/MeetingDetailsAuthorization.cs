@@ -1,12 +1,11 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Application;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.MeetingDetails.Application;
 
 public static class MeetingDetailsAuthorization
 {
-    public const string CeoRoleCode = CalendarAuthorization.CeoRoleCode;
-    public const string HeadOfDepartmentRoleCode = CalendarAuthorization.HeadOfDepartmentRoleCode;
     public const string AdministrationCommitteeGroupCode = CalendarAuthorization.AdministrationCommitteeGroupCode;
 
     public const string DepartmentMeeting = "DepartmentMeeting";

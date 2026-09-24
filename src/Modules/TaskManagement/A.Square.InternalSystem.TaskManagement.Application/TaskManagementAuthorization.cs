@@ -1,23 +1,21 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.TaskManagement.Application;
 
 public static class TaskManagementAuthorization
 {
-    public const string CeoRoleCode = "CEO";
-    public const string AdministrationRoleCode = "Administration";
-    public const string HeadOfDepartmentRoleCode = "HeadOfDepartment";
     public const string AdministrationCommitteeGroupCode = "ADMINISTRATION_COMMITTEE";
 
     public static bool IsActive(CurrentEmployeeAuthorizationContext caller) =>
         string.Equals(caller.EmploymentStatus, "Active", StringComparison.Ordinal);
 
     public static bool IsCeo(CurrentEmployeeAuthorizationContext caller) =>
-        caller.Roles.Any(role => string.Equals(role.RoleCode, CeoRoleCode, StringComparison.Ordinal));
+        caller.Roles.Any(role => string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal));
 
     public static bool IsGlobalAdministration(CurrentEmployeeAuthorizationContext caller) =>
         caller.Roles.Any(role =>
-            string.Equals(role.RoleCode, AdministrationRoleCode, StringComparison.Ordinal) &&
+            string.Equals(role.RoleCode, RoleCodes.Administration, StringComparison.Ordinal) &&
             role.ScopeDepartmentId is null);
 
     public static bool IsAdministrationCommitteeMember(CurrentEmployeeAuthorizationContext caller) =>
@@ -28,7 +26,7 @@ public static class TaskManagementAuthorization
     {
         var ids = caller.Roles
             .Where(role =>
-                string.Equals(role.RoleCode, HeadOfDepartmentRoleCode, StringComparison.Ordinal) &&
+                string.Equals(role.RoleCode, RoleCodes.HeadOfDepartment, StringComparison.Ordinal) &&
                 role.ScopeDepartmentId is Guid departmentId &&
                 departmentId != Guid.Empty)
             .Select(role => role.ScopeDepartmentId!.Value)

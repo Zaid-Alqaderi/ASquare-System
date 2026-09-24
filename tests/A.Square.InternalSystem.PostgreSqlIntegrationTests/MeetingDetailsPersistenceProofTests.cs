@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 
@@ -145,7 +146,7 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
 
         var identity = new FixedIdentityAccessor(ceo.Id.ToString("N"));
         var resolver = new FixedEmployeeResolver(
-            ActiveContext(ceo.Id, new ActiveRoleGrant(MeetingDetailsAuthorization.CeoRoleCode, null)));
+            ActiveContext(ceo.Id, new ActiveRoleGrant(RoleCodes.CEO, null)));
         var parentAccess = new DatabaseCalendarMeetingDetailsParentAccess(database);
         var audit = new SharedAuditEventWriter(database);
         var commands = new DatabaseMeetingDetailsCommandService(
@@ -817,7 +818,7 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
             await using var mutate = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor());
             var identity = new FixedIdentityAccessor(ceo.Id.ToString("N"));
             var resolver = new FixedEmployeeResolver(
-                ActiveContext(ceo.Id, new ActiveRoleGrant(MeetingDetailsAuthorization.CeoRoleCode, null)));
+                ActiveContext(ceo.Id, new ActiveRoleGrant(RoleCodes.CEO, null)));
             var commands = new DatabaseMeetingDetailsCommandService(
                 mutate,
                 resolver,
@@ -997,7 +998,7 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         new(
             database,
             new FixedEmployeeResolver(
-                ActiveContext(ceoId, new ActiveRoleGrant(MeetingDetailsAuthorization.CeoRoleCode, null))),
+                ActiveContext(ceoId, new ActiveRoleGrant(RoleCodes.CEO, null))),
             new FixedIdentityAccessor(ceoId.ToString("N")),
             new DatabaseCalendarMeetingDetailsParentAccess(database),
             new SharedAuditEventWriter(database),

@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.Profiles.Application;
 
@@ -37,7 +38,7 @@ public static class ProfileAuthorization
 {
     public static bool IsCeo(CurrentEmployeeAuthorizationContext caller) =>
         caller.Roles.Any(role =>
-            string.Equals(role.RoleCode, "CEO", StringComparison.Ordinal));
+            string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal));
 
     public static bool CanEditProfile(
         CurrentEmployeeAuthorizationContext caller,
