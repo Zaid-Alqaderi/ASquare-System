@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\Modules\Identity\A.Square.InternalSystem.Identity.Application\A.Square.InternalSystem.Identity.Application.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\A.Square.InternalSystem.Identity.Persistence\A.Square.InternalSystem.Identity.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
+    <ProjectReference Include="..\..\Modules\Organization\A.Square.InternalSystem.Organization.Infrastructure\A.Square.InternalSystem.Organization.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Organization\A.Square.InternalSystem.Organization.Persistence\A.Square.InternalSystem.Organization.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\SharedAudit\A.Square.InternalSystem.SharedAudit.Domain\A.Square.InternalSystem.SharedAudit.Domain.csproj" />
     <ProjectReference Include="..\..\Modules\SharedAudit\A.Square.InternalSystem.SharedAudit.Persistence\A.Square.InternalSystem.SharedAudit.Persistence.csproj" />

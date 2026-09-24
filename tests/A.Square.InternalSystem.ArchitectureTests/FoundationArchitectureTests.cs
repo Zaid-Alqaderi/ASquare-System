@@ -171,7 +171,11 @@ public sealed partial class FoundationArchitectureTests
             .Select(assembly => assembly.GetName().Name!)
             .Order(StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(["A.Square.InternalSystem.Persistence"], consumers);
+        // Persistence hosts most modules' audit writes (D-016). Organization.Infrastructure hosts the employment
+        // command service that D-034 makes Organization's, so it appends its audit events itself.
+        Assert.Equal(
+            ["A.Square.InternalSystem.Organization.Infrastructure", "A.Square.InternalSystem.Persistence"],
+            consumers);
 
         var profilesSources = Directory.GetFiles(
                 Path.Combine(FindRepositoryRoot(), "src", "Modules", "Profiles"),

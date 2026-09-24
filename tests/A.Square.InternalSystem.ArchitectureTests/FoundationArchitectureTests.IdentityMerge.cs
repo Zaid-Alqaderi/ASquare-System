@@ -76,4 +76,36 @@ public sealed partial class FoundationArchitectureTests
 
         Assert.True(offenders.Length == 0, "Identity and Host must go through Organization application services: " + string.Join(", ", offenders));
     }
+
+    /// <summary>
+    /// D-034: Employment Portal writes none of Organization's tables. Its projects have no persistence or EF reference and
+    /// no reference to Organization's domain, persistence or infrastructure; Organization's infrastructure owns the writer.
+    /// </summary>
+    [Fact]
+    public void Employment_portal_has_no_persistence_access_and_organization_owns_its_writer()
+    {
+        var graph = LoadProductionGraph();
+        var portalProjects = graph.Values
+            .Where(project => project.Name.StartsWith("A.Square.InternalSystem.EmploymentPortal.", StringComparison.Ordinal))
+            .ToArray();
+        Assert.NotEmpty(portalProjects);
+        Assert.All(
+            portalProjects,
+            project =>
+            {
+                Assert.DoesNotContain(project.Packages, package => package.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal));
+                Assert.DoesNotContain(
+                    project.References,
+                    reference => graph[reference].Name is "A.Square.InternalSystem.Persistence.Abstractions"
+                        or "A.Square.InternalSystem.Persistence"
+                        or "A.Square.InternalSystem.Organization.Domain"
+                        or "A.Square.InternalSystem.Organization.Persistence"
+                        or "A.Square.InternalSystem.Organization.Infrastructure");
+            });
+
+        var organizationInfrastructure = typeof(A.Square.InternalSystem.Organization.Infrastructure.EmploymentPortal.OrganizationEmploymentCommandService);
+        Assert.Contains(
+            typeof(A.Square.InternalSystem.EmploymentPortal.Application.IEmploymentPortalCommandService),
+            organizationInfrastructure.GetInterfaces());
+    }
 }

@@ -6,14 +6,23 @@ using A.Square.InternalSystem.Organization.Application;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.SharedAudit.Domain;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
-namespace A.Square.InternalSystem.Persistence;
+namespace A.Square.InternalSystem.Organization.Infrastructure.EmploymentPortal;
 
-public sealed class DatabaseEmploymentPortalCommandService(
-    InternalSystemDbContext database,
+/// <summary>
+/// D-034: the single writer of Organization's employment tables (<c>employees</c>, <c>employee_role_assignments</c>,
+/// <c>employee_department_memberships</c>, <c>employee_status_history</c>, <c>employment_change_sets</c>,
+/// <c>employee_job_assignments</c>). Employment Portal (<c>EmploymentPortal.Api</c> and <c>.Application</c>) writes no
+/// tables itself: it defines the use-case port, <see cref="IEmploymentPortalCommandService"/>, and this Organization-owned
+/// service implements it. Moved here unsplit from central Persistence; splitting it into per-operation Organization
+/// application services is a later step.
+/// </summary>
+public sealed class OrganizationEmploymentCommandService(
+    IInternalSystemDbSession database,
     ISharedAuditEventWriter auditWriter,
     IEmployeeCredentialQueryService identityCredentials,
     IOrganizationalGroupMembershipCommandService committeeMemberships,
@@ -99,14 +108,14 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return operationReplay;
                 }
 
-                if (await database.Employees.AsNoTracking()
+                if (await database.Set<Employee>().AsNoTracking()
                         .AnyAsync(employee => employee.EmployeeNumber == employeeNumber, cancellationToken))
                 {
                     return new EmploymentPortalMutationResult.Conflict("Employee number is already in use.");
                 }
 
                 var emailKey = EmploymentPortalFieldNormalization.NormalizeWorkEmailKey(workEmail);
-                if (await database.Employees.AsNoTracking()
+                if (await database.Set<Employee>().AsNoTracking()
                         .AnyAsync(employee => employee.NormalizedWorkEmail == emailKey, cancellationToken))
                 {
                     return new EmploymentPortalMutationResult.Conflict("Work email is already in use.");
@@ -114,7 +123,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                 if (document.DepartmentId is Guid departmentId)
                 {
-                    var departmentOk = await database.Departments.AsNoTracking()
+                    var departmentOk = await database.Set<Department>().AsNoTracking()
                         .AnyAsync(department => department.Id == departmentId && department.IsActive, cancellationToken);
                     if (!departmentOk)
                     {
@@ -168,9 +177,9 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         UpdatedAt = now,
                         RowVersion = Guid.NewGuid(),
                     };
-                    database.Employees.Add(employee);
+                    database.Set<Employee>().Add(employee);
 
-                    database.EmployeeJobAssignments.Add(new EmployeeJobAssignment
+                    database.Set<EmployeeJobAssignment>().Add(new EmployeeJobAssignment
                     {
                         Id = Guid.NewGuid(),
                         EmployeeId = employeeId,
@@ -184,7 +193,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                     if (document.DepartmentId is Guid hireDepartmentId)
                     {
-                        database.EmployeeDepartmentMemberships.Add(new EmployeeDepartmentMembership
+                        database.Set<EmployeeDepartmentMembership>().Add(new EmployeeDepartmentMembership
                         {
                             Id = Guid.NewGuid(),
                             EmployeeId = employeeId,
@@ -205,7 +214,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                     foreach (var (roleId, scope) in rolePairs)
                     {
-                        database.EmployeeRoleAssignments.Add(new EmployeeRoleAssignment
+                        database.Set<EmployeeRoleAssignment>().Add(new EmployeeRoleAssignment
                         {
                             Id = Guid.NewGuid(),
                             EmployeeId = employeeId,
@@ -219,7 +228,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         });
                     }
 
-                    database.EmployeeStatusHistory.Add(new EmployeeStatusHistory(
+                    database.Set<EmployeeStatusHistory>().Add(new EmployeeStatusHistory(
                         Guid.NewGuid(),
                         employeeId,
                         EmploymentStatus.PendingOnboarding,
@@ -235,7 +244,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         document.DepartmentId,
                         roles.Select(role => role.RoleCode).ToArray(),
                         Array.Empty<Guid>());
-                    database.EmploymentChangeSets.Add(new EmploymentChangeSet(
+                    database.Set<EmploymentChangeSet>().Add(new EmploymentChangeSet(
                         Guid.NewGuid(),
                         employeeId,
                         EmploymentPortalOperationTypes.Hire,
@@ -348,7 +357,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                 if (workEmail is not null)
                 {
                     var emailKey = EmploymentPortalFieldNormalization.NormalizeWorkEmailKey(workEmail);
-                    var emailTaken = await database.Employees.AsNoTracking()
+                    var emailTaken = await database.Set<Employee>().AsNoTracking()
                         .AnyAsync(
                             candidate => candidate.Id != employeeId && candidate.NormalizedWorkEmail == emailKey,
                             cancellationToken);
@@ -495,7 +504,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         endCommittee: true,
                         cancellationToken);
 
-                    database.EmployeeStatusHistory.Add(new EmployeeStatusHistory(
+                    database.Set<EmployeeStatusHistory>().Add(new EmployeeStatusHistory(
                         Guid.NewGuid(),
                         employeeId,
                         previous,
@@ -607,7 +616,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                 if (document.DepartmentId is Guid departmentId)
                 {
-                    var departmentOk = await database.Departments.AsNoTracking()
+                    var departmentOk = await database.Set<Department>().AsNoTracking()
                         .AnyAsync(department => department.Id == departmentId && department.IsActive, cancellationToken);
                     if (!departmentOk)
                     {
@@ -650,7 +659,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     employee.DeactivatedAt = null;
                     employee.UpdatedAt = now;
 
-                    database.EmployeeJobAssignments.Add(new EmployeeJobAssignment
+                    database.Set<EmployeeJobAssignment>().Add(new EmployeeJobAssignment
                     {
                         Id = Guid.NewGuid(),
                         EmployeeId = employeeId,
@@ -664,7 +673,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                     if (document.DepartmentId is Guid reactivateDepartmentId)
                     {
-                        database.EmployeeDepartmentMemberships.Add(new EmployeeDepartmentMembership
+                        database.Set<EmployeeDepartmentMembership>().Add(new EmployeeDepartmentMembership
                         {
                             Id = Guid.NewGuid(),
                             EmployeeId = employeeId,
@@ -685,7 +694,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                     foreach (var (roleId, scope) in rolePairs)
                     {
-                        database.EmployeeRoleAssignments.Add(new EmployeeRoleAssignment
+                        database.Set<EmployeeRoleAssignment>().Add(new EmployeeRoleAssignment
                         {
                             Id = Guid.NewGuid(),
                             EmployeeId = employeeId,
@@ -699,7 +708,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         });
                     }
 
-                    database.EmployeeStatusHistory.Add(new EmployeeStatusHistory(
+                    database.Set<EmployeeStatusHistory>().Add(new EmployeeStatusHistory(
                         Guid.NewGuid(),
                         employeeId,
                         EmploymentStatus.Deactivated,
@@ -798,7 +807,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     EffectiveFacetKinds.Jobs,
                     cancellationToken);
                 await EndActiveJobsAsync(employeeId, effectiveAt, cancellationToken);
-                database.EmployeeJobAssignments.Add(new EmployeeJobAssignment
+                database.Set<EmployeeJobAssignment>().Add(new EmployeeJobAssignment
                 {
                     Id = Guid.NewGuid(),
                     EmployeeId = employeeId,
@@ -864,7 +873,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.Invalid("Only Active employees may be transferred.");
                 }
 
-                var departmentOk = await database.Departments.AsNoTracking()
+                var departmentOk = await database.Set<Department>().AsNoTracking()
                     .AnyAsync(department => department.Id == document.DepartmentId && department.IsActive, cancellationToken);
                 if (!departmentOk)
                 {
@@ -908,7 +917,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     }
 
                     await EndActiveDepartmentsAsync(employeeId, effectiveAt, cancellationToken);
-                    database.EmployeeDepartmentMemberships.Add(new EmployeeDepartmentMembership
+                    database.Set<EmployeeDepartmentMembership>().Add(new EmployeeDepartmentMembership
                     {
                         Id = Guid.NewGuid(),
                         EmployeeId = employeeId,
@@ -922,7 +931,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                     if (hadHead)
                     {
-                        var headRoleId = await database.Roles.AsNoTracking()
+                        var headRoleId = await database.Set<Role>().AsNoTracking()
                             .Where(role => role.Code == RoleCodes.HeadOfDepartment)
                             .Select(role => role.Id)
                             .SingleOrDefaultAsync(cancellationToken);
@@ -936,7 +945,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         // Persist destination department before re-assigning Head scope.
                         await database.SaveChangesAsync(cancellationToken);
 
-                        database.EmployeeRoleAssignments.Add(new EmployeeRoleAssignment
+                        database.Set<EmployeeRoleAssignment>().Add(new EmployeeRoleAssignment
                         {
                             Id = Guid.NewGuid(),
                             EmployeeId = employeeId,
@@ -1017,7 +1026,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.Conflict("The employee was modified by another request.");
                 }
 
-                var activeDepartment = await database.EmployeeDepartmentMemberships
+                var activeDepartment = await database.Set<EmployeeDepartmentMembership>()
                     .SingleOrDefaultAsync(
                         membership => membership.EmployeeId == employeeId && membership.EndedAt == null,
                         cancellationToken);
@@ -1095,7 +1104,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.Conflict("The employee was modified by another request.");
                 }
 
-                var departmentId = await database.EmployeeDepartmentMemberships.AsNoTracking()
+                var departmentId = await database.Set<EmployeeDepartmentMembership>().AsNoTracking()
                     .Where(membership => membership.EmployeeId == employeeId && membership.EndedAt == null)
                     .Select(membership => (Guid?)membership.DepartmentId)
                     .SingleOrDefaultAsync(cancellationToken);
@@ -1147,7 +1156,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.ValidationFailed("The role code is invalid.");
                 }
 
-                var alreadyActive = await database.EmployeeRoleAssignments.AsNoTracking()
+                var alreadyActive = await database.Set<EmployeeRoleAssignment>().AsNoTracking()
                     .AnyAsync(
                         assignment =>
                             assignment.EmployeeId == employeeId
@@ -1180,7 +1189,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                 var before = await EmploymentPortalMapping.BuildSnapshotAsync(database, employeeId, cancellationToken);
                 var now = timeProvider.GetUtcNow();
-                database.EmployeeRoleAssignments.Add(new EmployeeRoleAssignment
+                database.Set<EmployeeRoleAssignment>().Add(new EmployeeRoleAssignment
                 {
                     Id = Guid.NewGuid(),
                     EmployeeId = employeeId,
@@ -1256,7 +1265,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     return new EmploymentPortalMutationResult.ValidationFailed("The role code is invalid.");
                 }
 
-                var assignment = await database.EmployeeRoleAssignments
+                var assignment = await database.Set<EmployeeRoleAssignment>()
                     .SingleOrDefaultAsync(
                         candidate =>
                             candidate.EmployeeId == employeeId
@@ -1399,7 +1408,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                 var before = await EmploymentPortalMapping.BuildSnapshotAsync(database, employeeId, cancellationToken);
                 var now = timeProvider.GetUtcNow();
-                var membershipStartedAt = await database.OrganizationalGroupMemberships.AsNoTracking()
+                var membershipStartedAt = await database.Set<OrganizationalGroupMembership>().AsNoTracking()
                     .Where(membership =>
                         membership.Id == membershipId
                         && membership.EmployeeId == employeeId
@@ -1498,9 +1507,9 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         "Incoming CEO must differ from the outgoing CEO.");
                 }
 
-                var outgoing = await database.Employees
+                var outgoing = await database.Set<Employee>()
                     .SingleOrDefaultAsync(employee => employee.Id == caller.EmployeeId, cancellationToken);
-                var incoming = await database.Employees
+                var incoming = await database.Set<Employee>()
                     .SingleOrDefaultAsync(employee => employee.Id == document.IncomingEmployeeId, cancellationToken);
                 if (outgoing is null || incoming is null)
                 {
@@ -1531,7 +1540,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         "Incoming CEO requires an active Identity credential.");
                 }
 
-                var incomingHasDepartment = await database.EmployeeDepartmentMemberships.AsNoTracking()
+                var incomingHasDepartment = await database.Set<EmployeeDepartmentMembership>().AsNoTracking()
                     .AnyAsync(
                         membership => membership.EmployeeId == incoming.Id && membership.EndedAt == null,
                         cancellationToken);
@@ -1542,8 +1551,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
                 }
 
                 var incomingHasHead = await (
-                    from assignment in database.EmployeeRoleAssignments.AsNoTracking()
-                    join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+                    from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
+                    join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
                     where assignment.EmployeeId == incoming.Id
                           && assignment.EndedAt == null
                           && role.Code == RoleCodes.HeadOfDepartment
@@ -1556,7 +1565,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                 if (document.OutgoingDepartmentId is Guid departmentId)
                 {
-                    var departmentOk = await database.Departments.AsNoTracking()
+                    var departmentOk = await database.Set<Department>().AsNoTracking()
                         .AnyAsync(department => department.Id == departmentId && department.IsActive, cancellationToken);
                     if (!departmentOk)
                     {
@@ -1581,8 +1590,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
                 {
                     var currentAdminHolders = await CountActiveAdministrationHoldersAsync(cancellationToken);
                     var incomingHasAdministration = await (
-                        from assignment in database.EmployeeRoleAssignments.AsNoTracking()
-                        join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+                        from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
+                        join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
                         where assignment.EmployeeId == incoming.Id
                               && assignment.EndedAt == null
                               && role.Code == RoleCodes.Administration
@@ -1632,7 +1641,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                 await using var handoverTransaction = await database.Database.BeginTransactionAsync(cancellationToken);
                 try
                 {
-                    var outgoingCeoRole = await database.EmployeeRoleAssignments
+                    var outgoingCeoRole = await database.Set<EmployeeRoleAssignment>()
                         .SingleOrDefaultAsync(
                             assignment =>
                                 assignment.EmployeeId == outgoing.Id
@@ -1652,7 +1661,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     await EndActiveNonCeoRolesAsync(outgoing.Id, ceoRoleId, effectiveAt, cancellationToken);
                     await EndActiveDepartmentsAsync(outgoing.Id, effectiveAt, cancellationToken);
 
-                    database.EmployeeJobAssignments.Add(new EmployeeJobAssignment
+                    database.Set<EmployeeJobAssignment>().Add(new EmployeeJobAssignment
                     {
                         Id = Guid.NewGuid(),
                         EmployeeId = outgoing.Id,
@@ -1666,7 +1675,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                     if (document.OutgoingDepartmentId is Guid outgoingDepartmentId)
                     {
-                        database.EmployeeDepartmentMemberships.Add(new EmployeeDepartmentMembership
+                        database.Set<EmployeeDepartmentMembership>().Add(new EmployeeDepartmentMembership
                         {
                             Id = Guid.NewGuid(),
                             EmployeeId = outgoing.Id,
@@ -1686,7 +1695,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
                     foreach (var (roleId, scope) in outgoingRolePairs)
                     {
-                        database.EmployeeRoleAssignments.Add(new EmployeeRoleAssignment
+                        database.Set<EmployeeRoleAssignment>().Add(new EmployeeRoleAssignment
                         {
                             Id = Guid.NewGuid(),
                             EmployeeId = outgoing.Id,
@@ -1703,7 +1712,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                     // Keep incoming current job title; only end non-CEO roles and assign CEO.
                     await EndActiveNonCeoRolesAsync(incoming.Id, ceoRoleId, effectiveAt, cancellationToken);
 
-                    database.EmployeeRoleAssignments.Add(new EmployeeRoleAssignment
+                    database.Set<EmployeeRoleAssignment>().Add(new EmployeeRoleAssignment
                     {
                         Id = Guid.NewGuid(),
                         EmployeeId = incoming.Id,
@@ -1849,7 +1858,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                 afterTransition?.Invoke(employee, now);
                 employee.UpdatedAt = now;
 
-                database.EmployeeStatusHistory.Add(new EmployeeStatusHistory(
+                database.Set<EmployeeStatusHistory>().Add(new EmployeeStatusHistory(
                     Guid.NewGuid(),
                     employeeId,
                     previous,
@@ -1897,7 +1906,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
             employeeId,
             async () =>
             {
-                var employee = await database.Employees
+                var employee = await database.Set<Employee>()
                     .SingleOrDefaultAsync(candidate => candidate.Id == employeeId, cancellationToken);
                 if (employee is null)
                 {
@@ -1917,7 +1926,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         string? fingerprint,
         CancellationToken cancellationToken)
     {
-        var existing = await database.EmploymentChangeSets.AsNoTracking()
+        var existing = await database.Set<EmploymentChangeSet>().AsNoTracking()
             .SingleOrDefaultAsync(changeSet => changeSet.CorrelationId == correlationId, cancellationToken);
         if (existing is null)
         {
@@ -1962,7 +1971,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         fingerprint,
                         out var membershipId))
                 {
-                    identical = await database.OrganizationalGroupMemberships.AsNoTracking()
+                    identical = await database.Set<OrganizationalGroupMembership>().AsNoTracking()
                         .AnyAsync(
                             membership => membership.Id == membershipId && membership.EndedAt != null,
                             cancellationToken);
@@ -1974,17 +1983,17 @@ public sealed class DatabaseEmploymentPortalCommandService(
                         fingerprint))
                 {
                     var outgoingId = existing.PerformedByEmployeeId;
-                    var liveJobTitle = await database.EmployeeJobAssignments.AsNoTracking()
+                    var liveJobTitle = await database.Set<EmployeeJobAssignment>().AsNoTracking()
                         .Where(job => job.EmployeeId == outgoingId && job.EndedAt == null)
                         .Select(job => job.JobTitle)
                         .SingleOrDefaultAsync(cancellationToken);
-                    var liveDepartmentId = await database.EmployeeDepartmentMemberships.AsNoTracking()
+                    var liveDepartmentId = await database.Set<EmployeeDepartmentMembership>().AsNoTracking()
                         .Where(membership => membership.EmployeeId == outgoingId && membership.EndedAt == null)
                         .Select(membership => (Guid?)membership.DepartmentId)
                         .SingleOrDefaultAsync(cancellationToken);
                     var liveRoleCodes = await (
-                        from assignment in database.EmployeeRoleAssignments.AsNoTracking()
-                        join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+                        from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
+                        join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
                         where assignment.EmployeeId == outgoingId && assignment.EndedAt == null
                         orderby role.Code
                         select role.Code).ToListAsync(cancellationToken);
@@ -2028,7 +2037,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         EmploymentStatus expectedNew,
         CancellationToken cancellationToken)
     {
-        var existing = await database.EmployeeStatusHistory.AsNoTracking()
+        var existing = await database.Set<EmployeeStatusHistory>().AsNoTracking()
             .SingleOrDefaultAsync(history => history.OperationId == operationId, cancellationToken);
         if (existing is null)
         {
@@ -2068,7 +2077,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         string? fingerprint = null)
     {
         var after = await BuildTrackedAfterSnapshotAsync(employeeId, cancellationToken);
-        database.EmploymentChangeSets.Add(new EmploymentChangeSet(
+        database.Set<EmploymentChangeSet>().Add(new EmploymentChangeSet(
             Guid.NewGuid(),
             employeeId,
             operationType,
@@ -2111,7 +2120,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
                 employeeId,
                 expectedPrevious: null,
                 expectedNew: Enum.Parse<EmploymentStatus>(
-                    (await database.Employees.AsNoTracking()
+                    (await database.Set<Employee>().AsNoTracking()
                         .Where(employee => employee.Id == employeeId)
                         .Select(employee => employee.EmploymentStatus)
                         .SingleAsync(cancellationToken)).ToString()),
@@ -2243,7 +2252,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         var employee = database.ChangeTracker.Entries<Employee>()
             .Select(entry => entry.Entity)
             .FirstOrDefault(candidate => candidate.Id == employeeId)
-            ?? await database.Employees.SingleAsync(candidate => candidate.Id == employeeId, cancellationToken);
+            ?? await database.Set<Employee>().SingleAsync(candidate => candidate.Id == employeeId, cancellationToken);
 
         var trackedJobs = database.ChangeTracker.Entries<EmployeeJobAssignment>()
             .Select(entry => entry.Entity)
@@ -2259,7 +2268,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         }
         else
         {
-            jobTitle = await database.EmployeeJobAssignments.AsNoTracking()
+            jobTitle = await database.Set<EmployeeJobAssignment>().AsNoTracking()
                 .Where(job => job.EmployeeId == employeeId && job.EndedAt == null)
                 .Select(job => job.JobTitle)
                 .SingleOrDefaultAsync(cancellationToken);
@@ -2279,7 +2288,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         }
         else
         {
-            departmentId = await database.EmployeeDepartmentMemberships.AsNoTracking()
+            departmentId = await database.Set<EmployeeDepartmentMembership>().AsNoTracking()
                 .Where(membership => membership.EmployeeId == employeeId && membership.EndedAt == null)
                 .Select(membership => (Guid?)membership.DepartmentId)
                 .SingleOrDefaultAsync(cancellationToken);
@@ -2290,7 +2299,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
             .Where(assignment => assignment.EmployeeId == employeeId && assignment.EndedAt == null)
             .Select(assignment => assignment.RoleId)
             .ToHashSet();
-        var persistedRoleIds = await database.EmployeeRoleAssignments.AsNoTracking()
+        var persistedRoleIds = await database.Set<EmployeeRoleAssignment>().AsNoTracking()
             .Where(assignment => assignment.EmployeeId == employeeId && assignment.EndedAt == null)
             .Select(assignment => assignment.RoleId)
             .ToListAsync(cancellationToken);
@@ -2306,7 +2315,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
             roleIds.Remove(ended.RoleId);
         }
 
-        var roleCodes = await database.Roles.AsNoTracking()
+        var roleCodes = await database.Set<Role>().AsNoTracking()
             .Where(role => roleIds.Contains(role.Id))
             .OrderBy(role => role.Code)
             .Select(role => role.Code)
@@ -2317,7 +2326,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
             .Where(membership => membership.EmployeeId == employeeId && membership.EndedAt == null)
             .Select(membership => membership.OrganizationalGroupId)
             .ToHashSet();
-        var persistedGroups = await database.OrganizationalGroupMemberships.AsNoTracking()
+        var persistedGroups = await database.Set<OrganizationalGroupMembership>().AsNoTracking()
             .Where(membership => membership.EmployeeId == employeeId && membership.EndedAt == null)
             .Select(membership => membership.OrganizationalGroupId)
             .ToListAsync(cancellationToken);
@@ -2362,8 +2371,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
     private async Task<int> CountActiveAdministrationHoldersAsync(CancellationToken cancellationToken) =>
         await (
-            from assignment in database.EmployeeRoleAssignments.AsNoTracking()
-            join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+            from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
+            join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
             where assignment.EndedAt == null
                   && role.Code == RoleCodes.Administration
             select assignment.Id).CountAsync(cancellationToken);
@@ -2373,8 +2382,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
         Guid? excludingEmployeeId,
         CancellationToken cancellationToken) =>
         await (
-            from assignment in database.EmployeeRoleAssignments.AsNoTracking()
-            join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+            from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
+            join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
             where assignment.EndedAt == null
                   && role.Code == RoleCodes.HeadOfDepartment
                   && assignment.ScopeDepartmentId == departmentId
@@ -2404,7 +2413,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         if (kinds.HasFlag(EffectiveFacetKinds.Jobs))
         {
             startedAts.AddRange(
-                await database.EmployeeJobAssignments.AsNoTracking()
+                await database.Set<EmployeeJobAssignment>().AsNoTracking()
                     .Where(job => job.EmployeeId == employeeId && job.EndedAt == null)
                     .Select(job => job.StartedAt)
                     .ToListAsync(cancellationToken));
@@ -2413,7 +2422,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         if (kinds.HasFlag(EffectiveFacetKinds.Departments))
         {
             startedAts.AddRange(
-                await database.EmployeeDepartmentMemberships.AsNoTracking()
+                await database.Set<EmployeeDepartmentMembership>().AsNoTracking()
                     .Where(membership => membership.EmployeeId == employeeId && membership.EndedAt == null)
                     .Select(membership => membership.StartedAt)
                     .ToListAsync(cancellationToken));
@@ -2421,7 +2430,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
         if (kinds.HasFlag(EffectiveFacetKinds.Roles))
         {
-            var roleQuery = database.EmployeeRoleAssignments.AsNoTracking()
+            var roleQuery = database.Set<EmployeeRoleAssignment>().AsNoTracking()
                 .Where(assignment => assignment.EmployeeId == employeeId && assignment.EndedAt == null);
             if (excludeRoleId is Guid excluded)
             {
@@ -2435,8 +2444,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
         {
             startedAts.AddRange(
                 await (
-                    from assignment in database.EmployeeRoleAssignments.AsNoTracking()
-                    join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+                    from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
+                    join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
                     where assignment.EmployeeId == employeeId
                           && assignment.EndedAt == null
                           && role.Code == RoleCodes.HeadOfDepartment
@@ -2446,7 +2455,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         if (kinds.HasFlag(EffectiveFacetKinds.Committee))
         {
             startedAts.AddRange(
-                await database.OrganizationalGroupMemberships.AsNoTracking()
+                await database.Set<OrganizationalGroupMembership>().AsNoTracking()
                     .Where(membership =>
                         membership.EmployeeId == employeeId
                         && membership.EndedAt == null
@@ -2471,7 +2480,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
         // enforce_head_department_membership: persist role ends before department ends.
         // EF otherwise batches department updates ahead of role updates in one SaveChanges.
-        var roles = await database.EmployeeRoleAssignments
+        var roles = await database.Set<EmployeeRoleAssignment>()
             .Where(assignment => assignment.EmployeeId == employeeId && assignment.EndedAt == null)
             .ToListAsync(cancellationToken);
         foreach (var role in roles)
@@ -2492,7 +2501,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
             return;
         }
 
-        var memberships = await database.OrganizationalGroupMemberships.AsNoTracking()
+        var memberships = await database.Set<OrganizationalGroupMembership>().AsNoTracking()
             .Where(membership =>
                 membership.EmployeeId == employeeId
                 && membership.EndedAt == null
@@ -2523,8 +2532,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
         CancellationToken cancellationToken)
     {
         var headAssignments = await (
-            from assignment in database.EmployeeRoleAssignments
-            join role in database.Roles on assignment.RoleId equals role.Id
+            from assignment in database.Set<EmployeeRoleAssignment>()
+            join role in database.Set<Role>() on assignment.RoleId equals role.Id
             where assignment.EmployeeId == employeeId
                   && assignment.EndedAt == null
                   && role.Code == RoleCodes.HeadOfDepartment
@@ -2542,7 +2551,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         DateTimeOffset effectiveAt,
         CancellationToken cancellationToken)
     {
-        var jobs = await database.EmployeeJobAssignments
+        var jobs = await database.Set<EmployeeJobAssignment>()
             .Where(job => job.EmployeeId == employeeId && job.EndedAt == null)
             .ToListAsync(cancellationToken);
         foreach (var job in jobs)
@@ -2556,7 +2565,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         DateTimeOffset effectiveAt,
         CancellationToken cancellationToken)
     {
-        var memberships = await database.EmployeeDepartmentMemberships
+        var memberships = await database.Set<EmployeeDepartmentMembership>()
             .Where(membership => membership.EmployeeId == employeeId && membership.EndedAt == null)
             .ToListAsync(cancellationToken);
         foreach (var membership in memberships)
@@ -2571,7 +2580,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
         DateTimeOffset effectiveAt,
         CancellationToken cancellationToken)
     {
-        var roles = await database.EmployeeRoleAssignments
+        var roles = await database.Set<EmployeeRoleAssignment>()
             .Where(assignment =>
                 assignment.EmployeeId == employeeId
                 && assignment.EndedAt == null
@@ -2585,7 +2594,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
     private async Task<bool> IsActiveCeoEmployeeAsync(Guid employeeId, CancellationToken cancellationToken)
     {
-        var employee = await database.Employees.AsNoTracking()
+        var employee = await database.Set<Employee>().AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == employeeId, cancellationToken);
         if (employee is null || employee.EmploymentStatus != EmploymentStatus.Active)
         {
@@ -2593,8 +2602,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
         }
 
         return await (
-            from assignment in database.EmployeeRoleAssignments.AsNoTracking()
-            join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+            from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
+            join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
             where assignment.EmployeeId == employeeId
                   && assignment.EndedAt == null
                   && assignment.ScopeDepartmentId == null
@@ -2604,8 +2613,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
     private async Task<bool> HasAdministrationOrCeoRoleAsync(Guid employeeId, CancellationToken cancellationToken) =>
         await (
-            from assignment in database.EmployeeRoleAssignments.AsNoTracking()
-            join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+            from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
+            join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
             where assignment.EmployeeId == employeeId
                   && assignment.EndedAt == null
                   && (role.Code == RoleCodes.Administration
@@ -2614,8 +2623,8 @@ public sealed class DatabaseEmploymentPortalCommandService(
 
     private async Task<bool> RequiresDepartmentAsync(Guid employeeId, CancellationToken cancellationToken) =>
         await (
-            from assignment in database.EmployeeRoleAssignments.AsNoTracking()
-            join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+            from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
+            join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
             where assignment.EmployeeId == employeeId
                   && assignment.EndedAt == null
                   && (role.Code == RoleCodes.Employee
@@ -2623,7 +2632,7 @@ public sealed class DatabaseEmploymentPortalCommandService(
             select assignment.Id).AnyAsync(cancellationToken);
 
     private async Task<Dictionary<string, Guid>> LoadRoleCatalogAsync(CancellationToken cancellationToken) =>
-        await database.Roles.AsNoTracking()
+        await database.Set<Role>().AsNoTracking()
             .ToDictionaryAsync(role => role.Code, role => role.Id, StringComparer.Ordinal, cancellationToken);
 
     private static bool TryResolveRoleIds(

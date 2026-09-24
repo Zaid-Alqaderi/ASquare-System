@@ -3,6 +3,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Npgsql" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
@@ -10,6 +11,10 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Domain.Abstractions\A.Square.InternalSystem.Domain.Abstractions.csproj" />
     <ProjectReference Include="..\A.Square.InternalSystem.Organization.Application\A.Square.InternalSystem.Organization.Application.csproj" />
     <ProjectReference Include="..\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
+    <ProjectReference Include="..\..\EmploymentPortal\A.Square.InternalSystem.EmploymentPortal.Application\A.Square.InternalSystem.EmploymentPortal.Application.csproj" />
+    <ProjectReference Include="..\..\EmploymentPortal\A.Square.InternalSystem.EmploymentPortal.Domain\A.Square.InternalSystem.EmploymentPortal.Domain.csproj" />
+    <ProjectReference Include="..\..\Profiles\A.Square.InternalSystem.Profiles.Application\A.Square.InternalSystem.Profiles.Application.csproj" />
+    <ProjectReference Include="..\..\SharedAudit\A.Square.InternalSystem.SharedAudit.Domain\A.Square.InternalSystem.SharedAudit.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="A.Square.InternalSystem.PostgreSqlIntegrationTests" />

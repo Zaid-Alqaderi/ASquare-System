@@ -1,62 +1,63 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
-namespace A.Square.InternalSystem.Persistence;
+namespace A.Square.InternalSystem.Organization.Infrastructure.EmploymentPortal;
 
-internal static class EmploymentPortalMapping
+public static class EmploymentPortalMapping
 {
     public static async Task<EmploymentPortalDetail?> LoadDetailAsync(
-        InternalSystemDbContext database,
+        IInternalSystemDbSession database,
         IEmployeeCredentialQueryService identityCredentials,
         Guid employeeId,
         CancellationToken cancellationToken)
     {
-        var employee = await database.Employees.AsNoTracking()
+        var employee = await database.Set<Employee>().AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == employeeId, cancellationToken);
         if (employee is null)
         {
             return null;
         }
 
-        var jobs = await database.EmployeeJobAssignments.AsNoTracking()
+        var jobs = await database.Set<EmployeeJobAssignment>().AsNoTracking()
             .Where(job => job.EmployeeId == employeeId)
             .OrderByDescending(job => job.StartedAt)
             .ThenBy(job => job.Id)
             .ToListAsync(cancellationToken);
 
         var departments = await (
-            from membership in database.EmployeeDepartmentMemberships.AsNoTracking()
-            join department in database.Departments.AsNoTracking() on membership.DepartmentId equals department.Id into deptJoin
+            from membership in database.Set<EmployeeDepartmentMembership>().AsNoTracking()
+            join department in database.Set<Department>().AsNoTracking() on membership.DepartmentId equals department.Id into deptJoin
             from department in deptJoin.DefaultIfEmpty()
             where membership.EmployeeId == employeeId
             orderby membership.StartedAt descending, membership.Id
             select new { membership, department }).ToListAsync(cancellationToken);
 
         var roles = await (
-            from assignment in database.EmployeeRoleAssignments.AsNoTracking()
-            join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+            from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
+            join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
             where assignment.EmployeeId == employeeId
             orderby assignment.StartedAt descending, assignment.Id
             select new { assignment, role }).ToListAsync(cancellationToken);
 
         var committees = await (
-            from membership in database.OrganizationalGroupMemberships.AsNoTracking()
-            join groupEntity in database.OrganizationalGroups.AsNoTracking()
+            from membership in database.Set<OrganizationalGroupMembership>().AsNoTracking()
+            join groupEntity in database.Set<OrganizationalGroup>().AsNoTracking()
                 on membership.OrganizationalGroupId equals groupEntity.Id into groupJoin
             from groupEntity in groupJoin.DefaultIfEmpty()
             where membership.EmployeeId == employeeId
             orderby membership.StartedAt descending, membership.Id
             select new { membership, groupEntity }).ToListAsync(cancellationToken);
 
-        var statusHistory = await database.EmployeeStatusHistory.AsNoTracking()
+        var statusHistory = await database.Set<EmployeeStatusHistory>().AsNoTracking()
             .Where(history => history.EmployeeId == employeeId)
             .OrderByDescending(history => history.ChangedAt)
             .ThenBy(history => history.Id)
             .ToListAsync(cancellationToken);
 
-        var changeSets = await database.EmploymentChangeSets.AsNoTracking()
+        var changeSets = await database.Set<EmploymentChangeSet>().AsNoTracking()
             .Where(changeSet => changeSet.TargetEmployeeId == employeeId)
             .OrderByDescending(changeSet => changeSet.PerformedAt)
             .ThenBy(changeSet => changeSet.Id)
@@ -166,31 +167,31 @@ internal static class EmploymentPortalMapping
             changeSet.PerformedAt);
 
     public static async Task<EmploymentAuditSnapshot> BuildSnapshotAsync(
-        InternalSystemDbContext database,
+        IInternalSystemDbSession database,
         Guid employeeId,
         CancellationToken cancellationToken)
     {
-        var employee = await database.Employees.AsNoTracking()
+        var employee = await database.Set<Employee>().AsNoTracking()
             .SingleAsync(candidate => candidate.Id == employeeId, cancellationToken);
 
-        var jobTitle = await database.EmployeeJobAssignments.AsNoTracking()
+        var jobTitle = await database.Set<EmployeeJobAssignment>().AsNoTracking()
             .Where(job => job.EmployeeId == employeeId && job.EndedAt == null)
             .Select(job => job.JobTitle)
             .SingleOrDefaultAsync(cancellationToken);
 
-        var departmentId = await database.EmployeeDepartmentMemberships.AsNoTracking()
+        var departmentId = await database.Set<EmployeeDepartmentMembership>().AsNoTracking()
             .Where(membership => membership.EmployeeId == employeeId && membership.EndedAt == null)
             .Select(membership => (Guid?)membership.DepartmentId)
             .SingleOrDefaultAsync(cancellationToken);
 
         var roleCodes = await (
-            from assignment in database.EmployeeRoleAssignments.AsNoTracking()
-            join role in database.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+            from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
+            join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
             where assignment.EmployeeId == employeeId && assignment.EndedAt == null
             orderby role.Code
             select role.Code).ToListAsync(cancellationToken);
 
-        var groupIds = await database.OrganizationalGroupMemberships.AsNoTracking()
+        var groupIds = await database.Set<OrganizationalGroupMembership>().AsNoTracking()
             .Where(membership => membership.EmployeeId == employeeId && membership.EndedAt == null)
             .OrderBy(membership => membership.OrganizationalGroupId)
             .Select(membership => membership.OrganizationalGroupId)

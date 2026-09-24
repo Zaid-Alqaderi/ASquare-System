@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Organization.Infrastructure.EmploymentPortal;
 using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.EmploymentPortal.Domain;
 using A.Square.InternalSystem.Organization.Domain;

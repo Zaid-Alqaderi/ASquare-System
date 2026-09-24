@@ -5,6 +5,7 @@ using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.EmploymentPortal.Domain;
 using A.Square.InternalSystem.Organization.Application;
 using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.Organization.Infrastructure.EmploymentPortal;
 using A.Square.InternalSystem.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -1851,7 +1852,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 TestContext.Current.CancellationToken));
     }
 
-    private static DatabaseEmploymentPortalCommandService CreateCommands(
+    private static OrganizationEmploymentCommandService CreateCommands(
         InternalSystemDbContext database,
         IOrganizationalGroupMembershipCommandService? committeeMemberships = null) =>
         new(
