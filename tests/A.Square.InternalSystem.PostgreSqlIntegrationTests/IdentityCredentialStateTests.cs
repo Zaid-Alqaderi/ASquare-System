@@ -255,6 +255,51 @@ public sealed class IdentityCredentialStateTests(PostgreSqlFixture fixture) : IA
         Assert.Contains(key, exception.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Worker", true, false, false)]
+    [InlineData("Worker", false, false, false)]
+    [InlineData("Employee", false, true, false)]
+    [InlineData("Employee", true, true, false)]
+    [InlineData("Robot", false, true, false)]
+    [InlineData("Worker", false, true, true)]
+    [InlineData("MachineClient", false, true, true)]
+    [InlineData("Employee", true, false, true)]
+    public async Task The_audit_actor_constraint_requires_a_consistent_actor_for_its_kind(
+        string kind,
+        bool withEmployee,
+        bool withSubject,
+        bool valid)
+    {
+        await using var provider = CreateServices(new MutableTimeProvider(DateTimeOffset.UtcNow)).BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var employeeId = await SeedAsync(provider, $"actor-{Guid.NewGuid():N}@a-square.org", EmploymentStatus.Active, cancellationToken);
+        await using var scope = provider.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+
+        Guid? actorEmployee = withEmployee ? employeeId : null;
+        Guid? actorSubject = withSubject ? Guid.NewGuid() : null;
+        var eventId = Guid.NewGuid();
+        var correlationId = Guid.NewGuid();
+        Task Insert() => database.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO internal.shared_audit_events
+                (id, occurred_at, correlation_id, actor_kind, actor_employee_id, actor_subject_id,
+                 module_code, action_code, resource_type, outcome)
+            VALUES ({eventId}, now(), {correlationId}, {kind}, {actorEmployee}, {actorSubject},
+                    'Identity', 'WorkerSecretRotated', 'IdentityWorker', 'Succeeded')
+            """,
+            cancellationToken);
+
+        if (valid)
+        {
+            await Insert();
+            return;
+        }
+
+        var failure = await Assert.ThrowsAnyAsync<Exception>(Insert);
+        Assert.Contains("ck_shared_audit_events_actor", failure.ToString(), StringComparison.Ordinal);
+    }
+
     private static Task<IdentityResult<VerifyCredentialsResult>> VerifyAsync(
         ServiceProvider provider,
         string email,

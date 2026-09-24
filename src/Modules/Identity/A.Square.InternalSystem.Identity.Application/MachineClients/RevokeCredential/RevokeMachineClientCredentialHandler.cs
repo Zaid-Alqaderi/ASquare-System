@@ -13,6 +13,7 @@ public interface IRevokeMachineClientCredential
 
 public sealed class RevokeMachineClientCredentialHandler(
     IIdentityUnitOfWork unitOfWork,
+    IIdentityAuditWriter audit,
     IMachineClientStore machineClients,
     TimeProvider timeProvider) : IRevokeMachineClientCredential
 {
@@ -29,6 +30,14 @@ public sealed class RevokeMachineClientCredentialHandler(
         if (credential.RevokedAt is null)
         {
             credential.RevokedAt = timeProvider.GetUtcNow();
+            await audit.RecordAsync(
+                new IdentityAuditEvent(
+                    credential.MachineClientId,
+                    IdentityAuditCodes.MachineClientCredentialRevoked,
+                    Denied: false,
+                    Actor: IdentityAuditActor.MachineClient,
+                    ResourceId: credential.Id),
+                cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 

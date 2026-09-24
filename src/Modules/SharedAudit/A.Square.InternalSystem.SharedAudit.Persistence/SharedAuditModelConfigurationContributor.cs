@@ -20,6 +20,13 @@ public sealed class SharedAuditModelConfigurationContributor : IInternalModelCon
                 "ck_shared_audit_events_outcome",
                 "outcome IN ('Succeeded', 'Denied')");
             table.HasCheckConstraint(
+                "ck_shared_audit_events_actor",
+                """
+                (actor_kind = 'Employee' AND actor_employee_id IS NOT NULL AND actor_subject_id IS NULL)
+                OR
+                (actor_kind IN ('Worker', 'MachineClient') AND actor_employee_id IS NULL AND actor_subject_id IS NOT NULL)
+                """);
+            table.HasCheckConstraint(
                 "ck_shared_audit_events_module_code",
                 "btrim(module_code) <> ''");
             table.HasCheckConstraint(
@@ -55,7 +62,9 @@ public sealed class SharedAuditModelConfigurationContributor : IInternalModelCon
         entity.Property(x => x.Outcome).HasMaxLength(32).IsRequired();
         entity.Property(x => x.BeforeSnapshot).HasColumnType("jsonb");
         entity.Property(x => x.AfterSnapshot).HasColumnType("jsonb");
-        entity.Property(x => x.ActorEmployeeId).IsRequired();
+        entity.Property(x => x.ActorKind).HasMaxLength(32).IsRequired().HasDefaultValue(SharedAuditActorKinds.Employee);
+        entity.Property(x => x.ActorEmployeeId);
+        entity.Property(x => x.ActorSubjectId);
         entity.Property(x => x.CorrelationId).IsRequired();
         entity.Property(x => x.OccurredAt).IsRequired();
 

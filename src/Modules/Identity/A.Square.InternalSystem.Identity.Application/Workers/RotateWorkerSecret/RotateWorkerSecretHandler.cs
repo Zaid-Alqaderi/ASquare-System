@@ -14,6 +14,7 @@ public interface IRotateWorkerSecret
 
 public sealed class RotateWorkerSecretHandler(
     IWorkerStore workers,
+    IIdentityAuditWriter audit,
     IWorkerSecretHasher hasher,
     ISecureTokenGenerator tokens,
     TimeProvider timeProvider) : IRotateWorkerSecret
@@ -36,6 +37,14 @@ public sealed class RotateWorkerSecretHandler(
         worker.PreviousSecretExpiresAt = now.Add(IdentityDurations.WorkerSecretOverlap);
         worker.SecretHash = hasher.Hash(secret);
         worker.UpdatedAt = now;
+        await audit.RecordAsync(
+            new IdentityAuditEvent(
+                worker.Id,
+                IdentityAuditCodes.WorkerSecretRotated,
+                Denied: false,
+                Actor: IdentityAuditActor.Worker,
+                ResourceId: worker.Id),
+            cancellationToken);
         await workers.SaveChangesAsync(cancellationToken);
         return IdentityResult<RotateWorkerSecretResult>.Success(new RotateWorkerSecretResult(secret));
     }

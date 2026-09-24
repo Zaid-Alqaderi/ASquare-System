@@ -13,6 +13,7 @@ using A.Square.InternalSystem.Organization.Infrastructure;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.SharedAudit.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -277,6 +278,21 @@ public sealed class IdentityPersistenceTests(PostgreSqlFixture fixture) : IAsync
             Assert.NotEqual(original, rotated);
             Assert.InRange(rotated.Length, 32, 64);
             Assert.False(long.TryParse(rotated, out _));
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            // D-028: worker-secret operations are audited, attributed to the worker (it has no employee).
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            var worker = await database.Set<Worker>().SingleAsync(candidate => candidate.Name == "rotate-worker", cancellationToken);
+            var audit = await database.SharedAuditEvents.SingleAsync(cancellationToken);
+            Assert.Equal(IdentityAuditCodes.WorkerSecretRotated, audit.ActionCode);
+            Assert.Equal(SharedAuditActorKinds.Worker, audit.ActorKind);
+            Assert.Null(audit.ActorEmployeeId);
+            Assert.Equal(worker.Id, audit.ActorSubjectId);
+            Assert.Equal(worker.Id, audit.ResourceId);
+            Assert.Equal(IdentityAuditCodes.WorkerResourceType, audit.ResourceType);
+            Assert.DoesNotContain(rotated, audit.AfterSnapshot ?? string.Empty, StringComparison.Ordinal);
         }
 
         await using (var scope = provider.CreateAsyncScope())

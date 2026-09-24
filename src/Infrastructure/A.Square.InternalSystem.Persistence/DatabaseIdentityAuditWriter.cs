@@ -37,21 +37,37 @@ public sealed class DatabaseIdentityAuditWriter(
             after = JsonSerializer.SerializeToDocument(snapshot);
         }
 
+        var actorKind = auditEvent.Actor switch
+        {
+            IdentityAuditActor.Worker => SharedAuditActorKind.Worker,
+            IdentityAuditActor.MachineClient => SharedAuditActorKind.MachineClient,
+            _ => SharedAuditActorKind.Employee,
+        };
+        var isEmployee = actorKind == SharedAuditActorKind.Employee;
+        var resourceType = auditEvent.Actor switch
+        {
+            IdentityAuditActor.Worker => IdentityAuditCodes.WorkerResourceType,
+            IdentityAuditActor.MachineClient => IdentityAuditCodes.MachineClientCredentialResourceType,
+            _ => IdentityAuditCodes.ResourceType,
+        };
+
         try
         {
             await sharedAudit.AppendAsync(
                 new SharedAuditEventAppendRequest(
                     Guid.NewGuid(),
-                    auditEvent.EmployeeId,
+                    isEmployee ? auditEvent.ActorId : null,
                     IdentityAuditCodes.ModuleCode,
                     auditEvent.ActionCode,
-                    IdentityAuditCodes.ResourceType,
-                    auditEvent.EmployeeId,
+                    resourceType,
+                    auditEvent.ResourceId ?? auditEvent.ActorId,
                     auditEvent.Denied ? SharedAuditOutcomes.Denied : SharedAuditOutcomes.Succeeded,
                     BeforeSnapshot: null,
                     after,
                     after is null ? null : IdentityAuditCodes.SnapshotSchemaVersion,
-                    timeProvider.GetUtcNow()),
+                    timeProvider.GetUtcNow(),
+                    actorKind,
+                    isEmployee ? null : auditEvent.ActorId),
                 cancellationToken);
         }
         finally

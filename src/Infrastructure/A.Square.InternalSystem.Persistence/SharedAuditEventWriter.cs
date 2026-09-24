@@ -64,7 +64,9 @@ public sealed class SharedAuditEventWriter(InternalSystemDbContext database) : I
             Guid.NewGuid(),
             request.OccurredAt,
             request.CorrelationId,
+            request.ActorKind.ToString(),
             request.ActorEmployeeId,
+            request.ActorSubjectId,
             request.ModuleCode,
             request.ActionCode,
             request.ResourceType,
@@ -80,9 +82,16 @@ public sealed class SharedAuditEventWriter(InternalSystemDbContext database) : I
 
     private static void ValidateGenericInvariants(SharedAuditEventAppendRequest request)
     {
-        if (request.ActorEmployeeId == Guid.Empty)
+        if (request.ActorKind == SharedAuditActorKind.Employee)
         {
-            throw new ArgumentException("An audit actor is required.", nameof(request));
+            if (request.ActorEmployeeId is null || request.ActorEmployeeId == Guid.Empty || request.ActorSubjectId is not null)
+            {
+                throw new ArgumentException("An audit actor is required.", nameof(request));
+            }
+        }
+        else if (request.ActorEmployeeId is not null || request.ActorSubjectId is null || request.ActorSubjectId == Guid.Empty)
+        {
+            throw new ArgumentException("A worker or machine-client actor needs a subject id and no employee.", nameof(request));
         }
 
         if (request.CorrelationId == Guid.Empty)

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.MachineClients.AuthenticateMachineClient;
 using A.Square.InternalSystem.Identity.Application.MachineClients.AuthorizeMachineClientScope;
@@ -7,6 +8,8 @@ using A.Square.InternalSystem.Identity.Application.MachineClients.RotateCredenti
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.MachineClients;
 using A.Square.InternalSystem.Identity.Infrastructure;
+using A.Square.InternalSystem.Organization.Infrastructure;
+using A.Square.InternalSystem.SharedAudit.Domain;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -218,6 +221,19 @@ public sealed class IdentityMachineClientTests(PostgreSqlFixture fixture) : IAsy
 
         await using (var scope = provider.CreateAsyncScope())
         {
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            var client = await database.Set<MachineClient>().SingleAsync(candidate => candidate.ClientId == clientId, cancellationToken);
+            var audit = await database.SharedAuditEvents.SingleAsync(cancellationToken);
+            Assert.Equal(IdentityAuditCodes.MachineClientCredentialRotated, audit.ActionCode);
+            Assert.Equal(SharedAuditActorKinds.MachineClient, audit.ActorKind);
+            Assert.Null(audit.ActorEmployeeId);
+            Assert.Equal(client.Id, audit.ActorSubjectId);
+            Assert.Equal(IdentityAuditCodes.MachineClientCredentialResourceType, audit.ResourceType);
+            Assert.DoesNotContain(rotatedSecret, audit.AfterSnapshot ?? string.Empty, StringComparison.Ordinal);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
             var authenticate = scope.ServiceProvider.GetRequiredService<IAuthenticateMachineClient>();
 
             var withOriginal = await authenticate.ExecuteAsync(
@@ -365,6 +381,9 @@ public sealed class IdentityMachineClientTests(PostgreSqlFixture fixture) : IAsy
             }));
         services.AddScoped<IInternalSystemDbSession>(serviceProvider =>
             serviceProvider.GetRequiredService<InternalSystemDbContext>());
+        services.AddOrganizationInfrastructure();
+        services.AddScoped<ISharedAuditEventWriter, SharedAuditEventWriter>();
+        services.AddScoped<IIdentityAuditWriter, DatabaseIdentityAuditWriter>();
         services.AddIdentityInfrastructure();
         return services;
     }

@@ -16,19 +16,48 @@ internal static class SharedAuditIdentitySnapshotValidator
 
     public static void Validate(SharedAuditEventAppendRequest request)
     {
-        if (!string.Equals(request.ResourceType, IdentityAuditCodes.ResourceType, StringComparison.Ordinal))
-        {
-            throw new ArgumentException("Identity audit events must use the IdentityCredential resource type.", nameof(request));
-        }
-
         if (!IdentityAuditCodes.All.Contains(request.ActionCode))
         {
             throw new ArgumentException($"Unsupported Identity audit action '{request.ActionCode}'.", nameof(request));
         }
 
-        if (request.ResourceId != request.ActorEmployeeId)
+        var serviceAction = IdentityAuditCodes.ServiceActions.Contains(request.ActionCode);
+        if (serviceAction != (request.ActorKind != SharedAuditActorKind.Employee))
         {
-            throw new ArgumentException("An Identity audit event's resource is the employee who is also its actor.", nameof(request));
+            throw new ArgumentException("Worker and machine-client actions must not be attributed to an employee, and vice versa.", nameof(request));
+        }
+
+        if (!serviceAction)
+        {
+            if (!string.Equals(request.ResourceType, IdentityAuditCodes.ResourceType, StringComparison.Ordinal))
+            {
+                throw new ArgumentException("Identity audit events must use the IdentityCredential resource type.", nameof(request));
+            }
+
+            if (request.ResourceId != request.ActorEmployeeId)
+            {
+                throw new ArgumentException("An Identity audit event's resource is the employee who is also its actor.", nameof(request));
+            }
+        }
+        else
+        {
+            var expectedResource = request.ActionCode == IdentityAuditCodes.WorkerSecretRotated
+                ? IdentityAuditCodes.WorkerResourceType
+                : IdentityAuditCodes.MachineClientCredentialResourceType;
+            var expectedKind = request.ActionCode == IdentityAuditCodes.WorkerSecretRotated
+                ? SharedAuditActorKind.Worker
+                : SharedAuditActorKind.MachineClient;
+            if (!string.Equals(request.ResourceType, expectedResource, StringComparison.Ordinal)
+                || request.ActorKind != expectedKind
+                || request.ResourceId is null)
+            {
+                throw new ArgumentException($"{request.ActionCode} must record a {expectedKind} actor on a {expectedResource}.", nameof(request));
+            }
+
+            if (request.ActionCode == IdentityAuditCodes.WorkerSecretRotated && request.ResourceId != request.ActorSubjectId)
+            {
+                throw new ArgumentException("A worker secret rotation's resource is the worker that rotated it.", nameof(request));
+            }
         }
 
         if (request.Outcome == SharedAuditOutcomes.Denied
