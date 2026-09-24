@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.TaskManagement.Application;
 using A.Square.InternalSystem.TaskManagement.Domain;
 
@@ -125,7 +126,7 @@ public sealed class TaskDomainTransitionTests
     [Fact]
     public void Assignee_department_snapshot_is_immutable_after_construction()
     {
-        var departmentId = Guid.Parse("10000000-0000-0000-0000-000000000002");
+        var departmentId = WellKnownDepartmentIds.Marketing;
         var assignment = new TaskAssignment(
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -168,7 +169,7 @@ public sealed class TaskAuthorizationTests
     [Fact]
     public void Head_manage_requires_all_non_null_snapshots_in_scope()
     {
-        var headDept = Guid.Parse("10000000-0000-0000-0000-000000000001");
+        var headDept = WellKnownDepartmentIds.ItSolutions;
         var head = Caller(
             roleCode: "HeadOfDepartment",
             scopeDepartmentId: headDept);

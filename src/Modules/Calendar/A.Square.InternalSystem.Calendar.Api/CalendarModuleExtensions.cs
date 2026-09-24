@@ -18,7 +18,7 @@ public static class CalendarModuleExtensions
 
     public static IEndpointRouteBuilder MapCalendarEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/calendar");
+        var group = app.MapGroup("/api/v1/calendar").RequireAuthorization(InternalAuthorizationPolicies.AuthenticatedInternalUser);
 
         group.MapGet(string.Empty, ListAsync);
         group.MapGet("/{id:guid}", GetByIdAsync);

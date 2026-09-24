@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.MeetingDetails.Api;
 using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.MeetingDetails.Domain;
@@ -9,8 +10,8 @@ namespace A.Square.InternalSystem.MeetingDetails.UnitTests;
 
 public sealed class MeetingDetailsAuthorizationTests
 {
-    private static readonly Guid MarketingId = Guid.Parse("10000000-0000-0000-0000-000000000002");
-    private static readonly Guid ItSolutionsId = Guid.Parse("10000000-0000-0000-0000-000000000001");
+    private static readonly Guid MarketingId = WellKnownDepartmentIds.Marketing;
+    private static readonly Guid ItSolutionsId = WellKnownDepartmentIds.ItSolutions;
     private static readonly Guid CreatorId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid SuccessorId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static readonly Guid CommitteeId = FoundationReferenceDataIds.AdministrationCommitteeId;

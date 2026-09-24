@@ -23,7 +23,7 @@ internal static class HostWebServiceCollectionExtensions
         {
             options.AddDefaultPolicy(policy =>
                 policy.WithOrigins(InternalFrontendOrigins.Resolve(configuration, environment))
-                    .WithMethods("GET", "POST", "PATCH", "OPTIONS")
+                    .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                     .AllowAnyHeader()
                     .AllowCredentials());
         });

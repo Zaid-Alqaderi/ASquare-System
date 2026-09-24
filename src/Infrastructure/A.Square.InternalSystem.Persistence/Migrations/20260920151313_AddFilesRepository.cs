@@ -279,6 +279,17 @@ public partial class AddFilesRepository : Migration
             name: "repository_file_access_audit_events",
             schema: "internal");
 
+        // Break the circular file <-> version FKs before dropping either table.
+        migrationBuilder.DropForeignKey(
+            name: "fk_repository_files_current_version",
+            schema: "internal",
+            table: "repository_files");
+
+        migrationBuilder.DropForeignKey(
+            name: "fk_repository_file_versions_file",
+            schema: "internal",
+            table: "repository_file_versions");
+
         migrationBuilder.DropTable(
             name: "repository_files",
             schema: "internal");
@@ -287,8 +298,59 @@ public partial class AddFilesRepository : Migration
             name: "repository_file_versions",
             schema: "internal");
 
+        // Restore the narrower stored_file_objects created by AddChatAndFileStorageFoundation.
+        migrationBuilder.DropForeignKey(
+            name: "fk_chat_attachments_stored_file_object",
+            schema: "internal",
+            table: "chat_attachments");
+
         migrationBuilder.DropTable(
             name: "stored_file_objects",
             schema: "internal");
+
+        migrationBuilder.CreateTable(
+            name: "stored_file_objects",
+            schema: "internal",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                blob_container = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                blob_key = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: false),
+                content_type = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                size_bytes = table.Column<long>(type: "bigint", nullable: false),
+                sha256_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                scan_status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                scanned_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_stored_file_objects", x => x.id);
+                table.CheckConstraint("ck_stored_file_objects_scan_status", "\"scan_status\" IN ('Pending', 'Clean', 'Infected', 'Failed')");
+                table.CheckConstraint("ck_stored_file_objects_size", "\"size_bytes\" > 0");
+            });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_stored_file_objects_sha256_hash",
+            schema: "internal",
+            table: "stored_file_objects",
+            column: "sha256_hash");
+
+        migrationBuilder.CreateIndex(
+            name: "ux_stored_file_objects_container_key",
+            schema: "internal",
+            table: "stored_file_objects",
+            columns: new[] { "blob_container", "blob_key" },
+            unique: true);
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_chat_attachments_stored_file_object",
+            schema: "internal",
+            table: "chat_attachments",
+            column: "stored_file_object_id",
+            principalSchema: "internal",
+            principalTable: "stored_file_objects",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Restrict);
     }
 }

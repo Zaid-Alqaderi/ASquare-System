@@ -49,12 +49,14 @@
     <Project Path="src/Modules/FileStorage/A.Square.InternalSystem.FileStorage.Application/A.Square.InternalSystem.FileStorage.Application.csproj" />
     <Project Path="src/Modules/FileStorage/A.Square.InternalSystem.FileStorage.Domain/A.Square.InternalSystem.FileStorage.Domain.csproj" />
     <Project Path="src/Modules/FileStorage/A.Square.InternalSystem.FileStorage.Infrastructure/A.Square.InternalSystem.FileStorage.Infrastructure.csproj" />
+    <Project Path="src/Modules/FileStorage/A.Square.InternalSystem.FileStorage.Persistence/A.Square.InternalSystem.FileStorage.Persistence.csproj" />
   </Folder>
   <Folder Name="/src/Modules/FilesRepository/">
     <Project Path="src/Modules/FilesRepository/A.Square.InternalSystem.FilesRepository.Api/A.Square.InternalSystem.FilesRepository.Api.csproj" />
     <Project Path="src/Modules/FilesRepository/A.Square.InternalSystem.FilesRepository.Application/A.Square.InternalSystem.FilesRepository.Application.csproj" />
     <Project Path="src/Modules/FilesRepository/A.Square.InternalSystem.FilesRepository.Domain/A.Square.InternalSystem.FilesRepository.Domain.csproj" />
     <Project Path="src/Modules/FilesRepository/A.Square.InternalSystem.FilesRepository.Infrastructure/A.Square.InternalSystem.FilesRepository.Infrastructure.csproj" />
+    <Project Path="src/Modules/FilesRepository/A.Square.InternalSystem.FilesRepository.Persistence/A.Square.InternalSystem.FilesRepository.Persistence.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Identity/">
     <Project Path="src/Modules/Identity/A.Square.InternalSystem.Identity.Api/A.Square.InternalSystem.Identity.Api.csproj" />
@@ -97,12 +99,14 @@
     <Project Path="src/Modules/TaskManagement/A.Square.InternalSystem.TaskManagement.Application/A.Square.InternalSystem.TaskManagement.Application.csproj" />
     <Project Path="src/Modules/TaskManagement/A.Square.InternalSystem.TaskManagement.Domain/A.Square.InternalSystem.TaskManagement.Domain.csproj" />
     <Project Path="src/Modules/TaskManagement/A.Square.InternalSystem.TaskManagement.Infrastructure/A.Square.InternalSystem.TaskManagement.Infrastructure.csproj" />
+    <Project Path="src/Modules/TaskManagement/A.Square.InternalSystem.TaskManagement.Persistence/A.Square.InternalSystem.TaskManagement.Persistence.csproj" />
   </Folder>
   <Folder Name="/src/Modules/VendorDirectory/">
     <Project Path="src/Modules/VendorDirectory/A.Square.InternalSystem.VendorDirectory.Api/A.Square.InternalSystem.VendorDirectory.Api.csproj" />
     <Project Path="src/Modules/VendorDirectory/A.Square.InternalSystem.VendorDirectory.Application/A.Square.InternalSystem.VendorDirectory.Application.csproj" />
     <Project Path="src/Modules/VendorDirectory/A.Square.InternalSystem.VendorDirectory.Domain/A.Square.InternalSystem.VendorDirectory.Domain.csproj" />
     <Project Path="src/Modules/VendorDirectory/A.Square.InternalSystem.VendorDirectory.Infrastructure/A.Square.InternalSystem.VendorDirectory.Infrastructure.csproj" />
+    <Project Path="src/Modules/VendorDirectory/A.Square.InternalSystem.VendorDirectory.Persistence/A.Square.InternalSystem.VendorDirectory.Persistence.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Website/Cms/">
     <Project Path="src/Modules/Website/Cms/A.Square.InternalSystem.Website.Cms.Api/A.Square.InternalSystem.Website.Cms.Api.csproj" />

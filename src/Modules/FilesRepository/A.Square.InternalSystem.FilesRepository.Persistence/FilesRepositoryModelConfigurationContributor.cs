@@ -3,7 +3,7 @@ using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace A.Square.InternalSystem.FilesRepository.Infrastructure;
+namespace A.Square.InternalSystem.FilesRepository.Persistence;
 
 public sealed class FilesRepositoryModelConfigurationContributor : IInternalModelConfigurationContributor
 {

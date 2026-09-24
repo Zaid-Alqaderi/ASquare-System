@@ -4,12 +4,12 @@ using A.Square.InternalSystem.Identity.Domain.Credentials;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
 using A.Square.InternalSystem.Identity.Domain.PasswordReset;
 using A.Square.InternalSystem.Identity.Domain.Sessions;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure.Persistence.Stores;
 
-internal sealed class EmployeeCredentialStore(InternalSystemDbContext dbContext) : IEmployeeCredentialStore
+internal sealed class EmployeeCredentialStore(IInternalSystemDbSession dbContext) : IEmployeeCredentialStore
 {
     public Task AddAsync(EmployeeCredential credential, CancellationToken cancellationToken)
     {
@@ -23,7 +23,7 @@ internal sealed class EmployeeCredentialStore(InternalSystemDbContext dbContext)
             cancellationToken);
 }
 
-internal sealed class EmployeeSessionStore(InternalSystemDbContext dbContext) : IEmployeeSessionStore
+internal sealed class EmployeeSessionStore(IInternalSystemDbSession dbContext) : IEmployeeSessionStore
 {
     public Task AddAsync(EmployeeSession session, CancellationToken cancellationToken)
     {
@@ -47,7 +47,7 @@ internal sealed class EmployeeSessionStore(InternalSystemDbContext dbContext) : 
             .ToListAsync(cancellationToken);
 }
 
-internal sealed class EmployeeActivationStore(InternalSystemDbContext dbContext) : IEmployeeActivationStore
+internal sealed class EmployeeActivationStore(IInternalSystemDbSession dbContext) : IEmployeeActivationStore
 {
     public Task AddAsync(EmployeeActivation activation, CancellationToken cancellationToken)
     {
@@ -98,7 +98,7 @@ internal sealed class EmployeeActivationStore(InternalSystemDbContext dbContext)
                 cancellationToken);
 }
 
-internal sealed class MfaEnrollmentTokenStore(InternalSystemDbContext dbContext) : IMfaEnrollmentTokenStore
+internal sealed class MfaEnrollmentTokenStore(IInternalSystemDbSession dbContext) : IMfaEnrollmentTokenStore
 {
     public Task AddAsync(MfaEnrollmentToken token, CancellationToken cancellationToken)
     {
@@ -139,7 +139,7 @@ internal sealed class MfaEnrollmentTokenStore(InternalSystemDbContext dbContext)
                 cancellationToken);
 }
 
-internal sealed class PasswordResetTokenStore(InternalSystemDbContext dbContext) : IPasswordResetTokenStore
+internal sealed class PasswordResetTokenStore(IInternalSystemDbSession dbContext) : IPasswordResetTokenStore
 {
     public Task AddAsync(PasswordResetToken token, CancellationToken cancellationToken)
     {
@@ -185,7 +185,7 @@ internal sealed class PasswordResetTokenStore(InternalSystemDbContext dbContext)
                 cancellationToken);
 }
 
-internal sealed class MfaStore(InternalSystemDbContext dbContext) : IMfaStore
+internal sealed class MfaStore(IInternalSystemDbSession dbContext) : IMfaStore
 {
     public Task AddEnrollmentAsync(MfaEnrollment enrollment, CancellationToken cancellationToken)
     {

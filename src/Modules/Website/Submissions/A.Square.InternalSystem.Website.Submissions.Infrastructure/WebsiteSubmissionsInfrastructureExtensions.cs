@@ -1,6 +1,7 @@
 using A.Square.InternalSystem.Website.Submissions.Application.CareerApplications.AcceptCareerApplication;
 using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.AcceptMeetingBooking;
 using A.Square.InternalSystem.Website.Submissions.Application.Ports;
+using A.Square.InternalSystem.Website.Submissions.Application.ServiceManagement;
 using A.Square.InternalSystem.Website.Submissions.Application.ServiceRequests.AcceptServiceRequest;
 using A.Square.InternalSystem.Website.Submissions.Application.Settings.GetSubmissionSettings;
 using A.Square.InternalSystem.Website.Submissions.Domain;
@@ -9,6 +10,8 @@ using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBookings;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Queries;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Scanning;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement.Seeding;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceRequests;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Workers;
 using Microsoft.Extensions.Configuration;
@@ -38,6 +41,9 @@ public static class WebsiteSubmissionsInfrastructureExtensions
         services.AddScoped<IAcceptMeetingBooking, AcceptMeetingBookingHandler>();
         services.AddScoped<IAcceptServiceRequest, AcceptServiceRequestHandler>();
         services.AddScoped<IAcceptCareerApplication, AcceptCareerApplicationHandler>();
+        services.AddScoped<IServiceManagementCommands, ServiceManagementCommandHandler>();
+        services.AddScoped<IServiceManagementQueries, ServiceManagementQueryHandler>();
+        services.AddScoped<ServicesDevelopmentSeeder>();
         services.AddSingleton<IMalwareScanner, UnconfiguredMalwareScanner>();
         services.AddHostedService<NotificationOutboxBackgroundService>();
         services.AddHostedService<AttachmentScanBackgroundService>();

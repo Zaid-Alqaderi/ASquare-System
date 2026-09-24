@@ -3,6 +3,7 @@ using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Calendar.Domain;
+using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.SharedAudit.Domain;
 
 namespace A.Square.InternalSystem.Persistence;
@@ -14,7 +15,7 @@ namespace A.Square.InternalSystem.Persistence;
 internal static class SharedAuditCalendarSnapshotValidator
 {
     private static readonly char[] CanonicalEdgeTrimChars = [' ', '\t', '\n', '\r'];
-    private static readonly Guid EventsDepartmentId = Guid.Parse("10000000-0000-0000-0000-000000000003");
+    private static readonly Guid EventsDepartmentId = WellKnownDepartmentIds.Events;
 
     private static readonly HashSet<string> EntryTypes = new(CalendarEntryTypes.All, StringComparer.Ordinal);
     private static readonly HashSet<string> Statuses = new(CalendarEntryStatuses.All, StringComparer.Ordinal);

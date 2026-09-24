@@ -1,10 +1,12 @@
 using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application.Passwords.ChangePassword;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = IdentityApiPolicies.NotExposed)]
 [Route("api/v1/passwords")]
 public sealed class PasswordsController(IChangePassword changePassword) : ControllerBase
 {

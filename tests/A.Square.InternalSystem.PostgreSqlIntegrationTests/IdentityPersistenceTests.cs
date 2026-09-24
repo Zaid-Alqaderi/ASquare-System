@@ -315,6 +315,8 @@ public sealed class IdentityPersistenceTests(PostgreSqlFixture fixture) : IAsync
                 npgsql.MigrationsAssembly(typeof(InternalSystemDbContext).Assembly.FullName);
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", "internal");
             }));
+        services.AddScoped<IInternalSystemDbSession>(serviceProvider =>
+            serviceProvider.GetRequiredService<InternalSystemDbContext>());
         services.AddIdentityInfrastructure();
         return services;
     }

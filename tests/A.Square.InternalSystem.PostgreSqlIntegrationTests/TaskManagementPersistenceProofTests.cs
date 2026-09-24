@@ -28,8 +28,7 @@ public sealed class TaskManagementPersistenceProofTests(PostgreSqlFixture fixtur
     {
         await using var database = _testDatabase.CreateDbContext();
         var migrations = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(9, migrations.Count());
-        Assert.Equal("20260921153136_ExpandEmploymentPortalOperations", migrations.Last());
+        MigrationHistoryAssert.AppliedThrough(database, migrations);
 
         Assert.Equal(
             ["task_assignment_status_history", "task_assignments", "tasks"],
@@ -74,17 +73,18 @@ public sealed class TaskManagementPersistenceProofTests(PostgreSqlFixture fixtur
             TestContext.Current.CancellationToken);
         await using (var before = upgradeDatabase.CreateDbContext())
         {
-            Assert.Equal(
-                6,
-                (await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Count());
+            MigrationHistoryAssert.AppliedThrough(
+                before,
+                await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken),
+                SixMigrationId);
             Assert.False(await TableExistsAsync(before, "tasks"));
         }
 
         await upgradeDatabase.MigrateToAsync(null, TestContext.Current.CancellationToken);
         await using var after = upgradeDatabase.CreateDbContext();
-        Assert.Equal(
-            9,
-            (await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Count());
+        MigrationHistoryAssert.AppliedThrough(
+            after,
+            await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken));
         Assert.True(await TableExistsAsync(after, "tasks"));
         Assert.True(await TableExistsAsync(after, "task_assignments"));
         Assert.True(await TableExistsAsync(after, "task_assignment_status_history"));

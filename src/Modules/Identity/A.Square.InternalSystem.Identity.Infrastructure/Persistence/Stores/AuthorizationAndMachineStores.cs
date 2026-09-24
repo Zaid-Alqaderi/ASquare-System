@@ -1,12 +1,12 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Authorization;
 using A.Square.InternalSystem.Identity.Domain.MachineClients;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure.Persistence.Stores;
 
-internal sealed class AuthorizationStore(InternalSystemDbContext dbContext) : IAuthorizationStore
+internal sealed class AuthorizationStore(IInternalSystemDbSession dbContext) : IAuthorizationStore
 {
     public Task<Role?> GetRoleByIdAsync(Guid roleId, CancellationToken cancellationToken) =>
         dbContext.Set<Role>().SingleOrDefaultAsync(role => role.Id == roleId, cancellationToken);
@@ -46,7 +46,7 @@ internal sealed class AuthorizationStore(InternalSystemDbContext dbContext) : IA
     }
 }
 
-internal sealed class MachineClientStore(InternalSystemDbContext dbContext) : IMachineClientStore
+internal sealed class MachineClientStore(IInternalSystemDbSession dbContext) : IMachineClientStore
 {
     public Task<MachineClient?> GetByClientIdAsync(string clientId, CancellationToken cancellationToken) =>
         dbContext.Set<MachineClient>().SingleOrDefaultAsync(client => client.ClientId == clientId, cancellationToken);

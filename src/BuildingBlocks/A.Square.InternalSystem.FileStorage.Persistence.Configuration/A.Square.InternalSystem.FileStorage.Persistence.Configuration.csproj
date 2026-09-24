@@ -5,5 +5,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Domain\A.Square.InternalSystem.FileStorage.Domain.csproj" />
   </ItemGroup>
 </Project>

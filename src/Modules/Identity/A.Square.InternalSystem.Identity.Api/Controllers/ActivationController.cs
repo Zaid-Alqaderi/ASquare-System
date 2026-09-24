@@ -1,10 +1,13 @@
 using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application.Activation.CreateActivation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
 
 [ApiController]
+[AllowAnonymous]
+[DevelopmentOnly]
 [Route("api/v1/activation")]
 public sealed class ActivationController(ICreateActivation createActivation) : ControllerBase
 {

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Calendar.Domain;
+using A.Square.InternalSystem.Domain.Abstractions;
 
 namespace A.Square.InternalSystem.Calendar.UnitTests;
 
@@ -139,7 +140,7 @@ public sealed class CalendarAuditSnapshotTests
             title: "Kickoff",
             description: description,
             projectScope: null,
-            departmentId: Guid.Parse("10000000-0000-0000-0000-000000000002"),
+            departmentId: WellKnownDepartmentIds.Marketing,
             clientNameSnapshot: null,
             isAllDay: false,
             startDate: null,

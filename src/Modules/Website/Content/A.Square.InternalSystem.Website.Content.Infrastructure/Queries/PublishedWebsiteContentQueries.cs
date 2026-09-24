@@ -1,4 +1,4 @@
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Services.Domain;
 using A.Square.InternalSystem.Website.Content.Application.Contracts;
 using A.Square.InternalSystem.Website.Content.Application.Ports;
@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Website.Content.Infrastructure.Queries;
 
-internal sealed class PublishedWebsiteContentQueries(InternalSystemDbContext dbContext)
+internal sealed class PublishedWebsiteContentQueries(IInternalSystemDbSession dbContext)
     : IPublishedWebsiteContentQueries
 {
     public async Task<SiteProfileDto?> GetSiteProfileAsync(CancellationToken cancellationToken)

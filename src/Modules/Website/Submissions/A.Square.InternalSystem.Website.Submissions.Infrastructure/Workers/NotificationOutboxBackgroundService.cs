@@ -1,6 +1,6 @@
 using System.Text.Json;
 using A.Square.InternalSystem.Email;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Website.Submissions.Domain;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -49,29 +49,21 @@ internal sealed class NotificationOutboxBackgroundService(
     internal async Task ProcessBatchAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<IInternalSystemDbSession>();
         var email = scope.ServiceProvider.GetRequiredService<IEmailSender>();
         var options = workerOptions.Value;
         var now = timeProvider.GetUtcNow();
 
-        var rows = await db.Set<NotificationOutbox>()
-            .Where(row =>
-                (row.Status == NotificationOutboxStatuses.Pending
-                    || row.Status == NotificationOutboxStatuses.Failed)
-                && row.NextAttemptAt <= now)
-            .OrderBy(row => row.NextAttemptAt)
-            .Take(Math.Max(1, options.BatchSize))
-            .ToListAsync(cancellationToken);
-
-        foreach (var row in rows)
+        var recovered = await RecoverStaleClaimsAsync(db, now, options, cancellationToken);
+        if (recovered > 0)
         {
-            row.Status = NotificationOutboxStatuses.Processing;
+            logger.LogWarning(
+                "Reset {Count} notification outbox row(s) stuck in Processing for over {Minutes} minute(s) back to Pending.",
+                recovered,
+                Math.Max(1, options.ProcessingTimeoutMinutes));
         }
 
-        if (rows.Count > 0)
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
+        var rows = await ClaimBatchAsync(db, now, options, cancellationToken);
 
         foreach (var row in rows)
         {
@@ -89,11 +81,13 @@ internal sealed class NotificationOutboxBackgroundService(
 
                 row.Status = NotificationOutboxStatuses.Sent;
                 row.SentAt = timeProvider.GetUtcNow();
+                row.ClaimedAt = null;
                 row.LastError = null;
             }
             catch (Exception ex)
             {
                 row.AttemptCount += 1;
+                row.ClaimedAt = null;
                 row.LastError = Truncate(ex.Message, 2000);
                 if (row.AttemptCount >= Math.Max(1, options.MaxAttempts))
                 {
@@ -112,12 +106,72 @@ internal sealed class NotificationOutboxBackgroundService(
                     row.Id,
                     row.AttemptCount);
             }
+
+            // Persist each outcome immediately so a crash mid-batch can only re-send the row being processed,
+            // not every row already sent earlier in the batch.
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Resets rows abandoned in Processing (worker crash / shutdown between claim and completion) back to Pending.
+    /// A row with no claim timestamp predates claim tracking and is treated as abandoned.
+    /// </summary>
+    private static async Task<int> RecoverStaleClaimsAsync(
+        IInternalSystemDbSession db,
+        DateTimeOffset now,
+        SubmissionsWorkerOptions options,
+        CancellationToken cancellationToken)
+    {
+        var staleBefore = now.AddMinutes(-Math.Max(1, options.ProcessingTimeoutMinutes));
+        return await db.Set<NotificationOutbox>()
+            .Where(row => row.Status == NotificationOutboxStatuses.Processing
+                && (row.ClaimedAt == null || row.ClaimedAt < staleBefore))
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(row => row.Status, NotificationOutboxStatuses.Pending)
+                    .SetProperty(row => row.ClaimedAt, (DateTimeOffset?)null),
+                cancellationToken);
+    }
+
+    /// <summary>
+    /// Claims a batch atomically: rows are locked with FOR UPDATE SKIP LOCKED inside a transaction, marked
+    /// Processing with a claim timestamp, and committed, so concurrent workers never receive the same row.
+    /// </summary>
+    private static async Task<List<NotificationOutbox>> ClaimBatchAsync(
+        IInternalSystemDbSession db,
+        DateTimeOffset now,
+        SubmissionsWorkerOptions options,
+        CancellationToken cancellationToken)
+    {
+        var batchSize = Math.Max(1, options.BatchSize);
+        var pending = NotificationOutboxStatuses.Pending;
+        var failed = NotificationOutboxStatuses.Failed;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var rows = await db.Set<NotificationOutbox>()
+            .FromSql($"""
+                SELECT * FROM internal.notification_outbox
+                WHERE status IN ({pending}, {failed}) AND next_attempt_at <= {now}
+                ORDER BY next_attempt_at
+                LIMIT {batchSize}
+                FOR UPDATE SKIP LOCKED
+                """)
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in rows)
+        {
+            row.Status = NotificationOutboxStatuses.Processing;
+            row.ClaimedAt = now;
         }
 
         if (rows.Count > 0)
         {
             await db.SaveChangesAsync(cancellationToken);
         }
+
+        await transaction.CommitAsync(cancellationToken);
+        return rows;
     }
 
     private static (string Subject, string Body) BuildMessage(NotificationOutbox row)

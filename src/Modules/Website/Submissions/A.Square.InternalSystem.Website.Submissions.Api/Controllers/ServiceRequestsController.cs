@@ -2,10 +2,12 @@ using A.Square.InternalSystem.Website.Submissions.Application.Contracts;
 using A.Square.InternalSystem.Website.Submissions.Application.ServiceRequests.AcceptServiceRequest;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
 
 [ApiController]
+[AllowAnonymous]
 [Route("api/v1/service-requests")]
 public sealed class ServiceRequestsController(IAcceptServiceRequest acceptServiceRequest) : ControllerBase
 {

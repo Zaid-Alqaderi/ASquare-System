@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using A.Square.InternalSystem.Careers.Domain;
 using A.Square.InternalSystem.FileStorage;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Turnstile;
 using A.Square.InternalSystem.Website.Content.Domain;
 using A.Square.InternalSystem.Website.Submissions.Application.CareerApplications.AcceptCareerApplication;
@@ -16,7 +16,7 @@ using Microsoft.Extensions.Options;
 namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.CareerApplications;
 
 internal sealed class AcceptCareerApplicationHandler(
-    InternalSystemDbContext dbContext,
+    IInternalSystemDbSession dbContext,
     IFileStorage fileStorage,
     ITurnstileVerifier turnstileVerifier,
     IOptions<SubmissionsOptions> submissionsOptions,

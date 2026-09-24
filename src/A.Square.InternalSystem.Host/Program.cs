@@ -46,6 +46,7 @@ builder.Services.AddChatRateLimiting(builder.Configuration);
 builder.Services.AddScoped<IChatActorResolver, ChatActorResolver>();
 builder.Services.AddHumanAccessAuthentication();
 builder.Services.AddChatUseAuthorization();
+builder.Services.AddInternalAuthorization();
 builder.Services.AddInternalFrontendCors(builder.Configuration, builder.Environment);
 builder.Services.AddHostApiControllers();
 builder.Services.AddProfilesModule();

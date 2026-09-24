@@ -17,7 +17,7 @@ public static class VendorDirectoryModuleExtensions
 
     public static IEndpointRouteBuilder MapVendorDirectoryEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/vendors");
+        var group = app.MapGroup("/api/v1/vendors").RequireAuthorization(InternalAuthorizationPolicies.AuthenticatedInternalUser);
         group.MapGet(string.Empty, ListAsync);
         group.MapGet("/{vendorId:guid}", GetByIdAsync);
         group.MapPost(string.Empty, CreateAsync);

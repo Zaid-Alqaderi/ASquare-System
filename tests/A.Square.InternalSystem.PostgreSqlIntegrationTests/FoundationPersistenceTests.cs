@@ -223,6 +223,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260920151313_AddFilesRepository",
                 "20260921153136_ExpandEmploymentPortalOperations",
                 "20260924000000_DropEntraRoleAssignmentAuditEvents",
+                "20260924125214_AddNotificationOutboxClaimedAt",
             ],
             migrationHistory);
 

@@ -1,5 +1,5 @@
 using A.Square.InternalSystem.Careers.Domain;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Careers.Infrastructure.Persistence.Seeding;
@@ -8,7 +8,7 @@ namespace A.Square.InternalSystem.Careers.Infrastructure.Persistence.Seeding;
 /// Development-only seeder that publishes two open career opportunities for application testing.
 /// </summary>
 public sealed class CareersDevelopmentSeeder(
-    InternalSystemDbContext dbContext,
+    IInternalSystemDbSession dbContext,
     TimeProvider timeProvider)
 {
     public async Task SeedAsync(CancellationToken cancellationToken = default)

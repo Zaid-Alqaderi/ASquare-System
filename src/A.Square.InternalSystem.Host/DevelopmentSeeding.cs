@@ -6,6 +6,7 @@ using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence.Seeding;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement.Seeding;
 using Microsoft.EntityFrameworkCore;
 using IdentityEmployee = A.Square.InternalSystem.Identity.Domain.Employees.Employee;
 using IdentityRole = A.Square.InternalSystem.Identity.Domain.Authorization.Role;
@@ -32,6 +33,7 @@ internal static class DevelopmentSeeding
             .SeedAsync(DevelopmentWorkerEnvironment.LoadWorkers(app.Environment.ContentRootPath));
         await services.GetRequiredService<IdentityWebsiteBffMachineClientSeeder>().SeedAsync();
         await services.GetRequiredService<WebsitePublishedContentDevelopmentSeeder>().SeedAsync();
+        await services.GetRequiredService<ServicesDevelopmentSeeder>().SeedAsync();
         await services.GetRequiredService<CareersDevelopmentSeeder>().SeedAsync();
         await SeedChatUseAsync(services.GetRequiredService<InternalSystemDbContext>(), services.GetRequiredService<TimeProvider>());
     }

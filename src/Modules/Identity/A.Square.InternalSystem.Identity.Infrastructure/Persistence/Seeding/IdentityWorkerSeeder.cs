@@ -1,13 +1,13 @@
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Workers;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 
 public sealed class IdentityWorkerSeeder(
-    InternalSystemDbContext dbContext,
+    IInternalSystemDbSession dbContext,
     IWorkerSecretHasher secretHasher,
     TimeProvider timeProvider)
 {

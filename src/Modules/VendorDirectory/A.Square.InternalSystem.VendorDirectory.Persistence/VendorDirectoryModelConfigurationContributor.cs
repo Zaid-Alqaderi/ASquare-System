@@ -3,7 +3,7 @@ using A.Square.InternalSystem.VendorDirectory.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace A.Square.InternalSystem.VendorDirectory.Infrastructure;
+namespace A.Square.InternalSystem.VendorDirectory.Persistence;
 
 public sealed class VendorDirectoryModelConfigurationContributor : IInternalModelConfigurationContributor
 {

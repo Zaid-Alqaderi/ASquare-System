@@ -4,10 +4,12 @@ using A.Square.InternalSystem.Identity.Application.Sessions.RefreshSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.RevokeAllSessions;
 using A.Square.InternalSystem.Identity.Application.Sessions.RevokeSession;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = IdentityApiPolicies.NotExposed)]
 [Route("api/v1/sessions")]
 public sealed class SessionsController(
     ICreateSession createSession,

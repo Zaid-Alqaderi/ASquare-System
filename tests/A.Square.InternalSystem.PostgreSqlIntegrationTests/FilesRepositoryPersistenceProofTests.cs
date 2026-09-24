@@ -29,8 +29,7 @@ public sealed class FilesRepositoryPersistenceProofTests(PostgreSqlFixture fixtu
     {
         await using var database = _testDatabase.CreateDbContext();
         var migrations = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(9, migrations.Count());
-        Assert.Equal("20260921153136_ExpandEmploymentPortalOperations", migrations.Last());
+        MigrationHistoryAssert.AppliedThrough(database, migrations);
 
         Assert.Equal(
             [
@@ -116,22 +115,31 @@ public sealed class FilesRepositoryPersistenceProofTests(PostgreSqlFixture fixtu
             TestContext.Current.CancellationToken);
         await using (var before = upgradeDatabase.CreateDbContext())
         {
-            Assert.Equal(
-                7,
-                (await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Count());
+            MigrationHistoryAssert.AppliedThrough(
+                before,
+                await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken),
+                SevenMigrationId);
             Assert.False(await TableExistsAsync(before, "repository_files"));
-            Assert.False(await TableExistsAsync(before, "stored_file_objects"));
+            // Chat storage foundation (earlier in the chain) already created a narrower stored_file_objects;
+            // AddFilesRepository rebuilds it, so before the upgrade it exists with the pre-rebuild size check.
+            Assert.True(await TableExistsAsync(before, "stored_file_objects"));
+            var storedFileConstraintsBefore = await ReadStoredFileObjectConstraintsAsync(before);
+            Assert.Contains("ck_stored_file_objects_size", storedFileConstraintsBefore);
+            Assert.DoesNotContain("ck_stored_file_objects_size_bytes", storedFileConstraintsBefore);
         }
 
         await upgradeDatabase.MigrateToAsync(null, TestContext.Current.CancellationToken);
         await using var after = upgradeDatabase.CreateDbContext();
-        Assert.Equal(
-            9,
-            (await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Count());
+        MigrationHistoryAssert.AppliedThrough(
+            after,
+            await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken));
         Assert.True(await TableExistsAsync(after, "repository_files"));
         Assert.True(await TableExistsAsync(after, "repository_file_versions"));
         Assert.True(await TableExistsAsync(after, "repository_file_access_audit_events"));
         Assert.True(await TableExistsAsync(after, "stored_file_objects"));
+        var storedFileConstraintsAfter = await ReadStoredFileObjectConstraintsAsync(after);
+        Assert.Contains("ck_stored_file_objects_size_bytes", storedFileConstraintsAfter);
+        Assert.DoesNotContain("ck_stored_file_objects_size", storedFileConstraintsAfter);
     }
 
     [Fact]
@@ -406,6 +414,18 @@ public sealed class FilesRepositoryPersistenceProofTests(PostgreSqlFixture fixtu
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);
         return employee;
     }
+
+    private static Task<IReadOnlyList<string>> ReadStoredFileObjectConstraintsAsync(InternalSystemDbContext database) =>
+        ReadTextColumnAsync(
+            database,
+            """
+            SELECT c.conname
+            FROM pg_constraint c
+            JOIN pg_namespace n ON n.oid = c.connamespace
+            JOIN pg_class r ON r.oid = c.conrelid
+            WHERE n.nspname = 'internal' AND r.relname = 'stored_file_objects'
+            ORDER BY c.conname
+            """);
 
     private static async Task<bool> TableExistsAsync(InternalSystemDbContext database, string tableName)
     {

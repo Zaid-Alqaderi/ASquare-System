@@ -1,12 +1,14 @@
+using A.Square.InternalSystem.Domain.Abstractions;
+
 namespace A.Square.InternalSystem.Organization.Domain;
 
 public static class FoundationReferenceData
 {
     public static class Departments
     {
-        public static readonly Guid ItSolutionsId = Guid.Parse("10000000-0000-0000-0000-000000000001");
-        public static readonly Guid MarketingId = Guid.Parse("10000000-0000-0000-0000-000000000002");
-        public static readonly Guid EventsId = Guid.Parse("10000000-0000-0000-0000-000000000003");
+        public static readonly Guid ItSolutionsId = WellKnownDepartmentIds.ItSolutions;
+        public static readonly Guid MarketingId = WellKnownDepartmentIds.Marketing;
+        public static readonly Guid EventsId = WellKnownDepartmentIds.Events;
     }
 
     public static class Roles

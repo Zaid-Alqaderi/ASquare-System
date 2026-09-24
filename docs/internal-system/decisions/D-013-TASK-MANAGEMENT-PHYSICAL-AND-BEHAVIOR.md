@@ -28,7 +28,7 @@ Task Management has exactly four module projects:
 3. `A.Square.InternalSystem.TaskManagement.Domain`
 4. `A.Square.InternalSystem.TaskManagement.Infrastructure`
 
-There is no fifth Task Management Persistence project. Namespaces use `A.Square.InternalSystem.TaskManagement...` and do not contain `.Modules.`.
+There was originally no fifth Task Management Persistence project. **Amended by [D-016](D-016-PERSISTENCE-PROJECT-LAYOUT.md) (Accepted / owner-ratified):** the module has a mapping-only `A.Square.InternalSystem.TaskManagement.Persistence` project that holds the EF mapping; no other decision in this record changes. Namespaces use `A.Square.InternalSystem.TaskManagement...` and do not contain `.Modules.`.
 
 The Infrastructure project is configuration-only and contributes Task-owned EF mappings through `IInternalModelConfigurationContributor`. Central `A.Square.InternalSystem.Persistence` remains the sole writable persistence and migrations assembly and owns:
 

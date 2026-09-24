@@ -2,10 +2,12 @@ using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application.Activation.CompleteActivation;
 using A.Square.InternalSystem.Identity.Application.Activation.ValidateActivation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = IdentityApiPolicies.Worker)]
 [Route("internal-api/v1/activation")]
 public sealed class InternalActivationController(
     IValidateActivation validateActivation,

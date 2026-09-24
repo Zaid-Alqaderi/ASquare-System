@@ -6,10 +6,12 @@ using A.Square.InternalSystem.Identity.Application.Sessions.EndBrowserSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.EstablishBrowserSession;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
 
 [ApiController]
+[AllowAnonymous]
 [Route("api/v1")]
 public sealed class BrowserSessionController(
     IEstablishBrowserSession establishSession,

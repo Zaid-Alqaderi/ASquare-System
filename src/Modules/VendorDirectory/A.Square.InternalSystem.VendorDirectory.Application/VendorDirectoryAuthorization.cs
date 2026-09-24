@@ -1,10 +1,11 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Domain.Abstractions;
 
 namespace A.Square.InternalSystem.VendorDirectory.Application;
 
 public static class VendorDirectoryKnownIds
 {
-    public static readonly Guid EventsDepartmentId = Guid.Parse("10000000-0000-0000-0000-000000000003");
+    public static readonly Guid EventsDepartmentId = WellKnownDepartmentIds.Events;
 }
 
 public static class VendorDirectoryAuthorization

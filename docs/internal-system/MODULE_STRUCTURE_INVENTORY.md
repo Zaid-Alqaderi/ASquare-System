@@ -17,6 +17,15 @@ src/Modules/
     Submissions/
 ```
 
+## Persistence layout standard (D-016, accepted)
+
+Every table-owning module has a mapping-only `*.Persistence` project (EF mappings through `IInternalModelConfigurationContributor`,
+references only `Persistence.Abstractions` and its own Domain). Module logic reaches the database either through a port implemented in
+central `Infrastructure/Persistence` (Profiles, Calendar, MeetingDetails, VendorDirectory, TaskManagement, FilesRepository,
+EmploymentPortal, SharedAudit) or, inside the module, through `IInternalSystemDbSession` (Identity, Chat, Careers, Organization service
+management, Website.*). Only `Host` and `Bootstrap.Cli` reference the writable central `A.Square.InternalSystem.Persistence` assembly.
+There is still one `InternalSystemDbContext`, one migrations assembly, one snapshot and one serialized history (D-007).
+
 ## Removed top-level packages
 
 WebsiteDepartments, WebsiteContent, WebsiteSubmissions, Portfolio (merged into Website.Content / Services).

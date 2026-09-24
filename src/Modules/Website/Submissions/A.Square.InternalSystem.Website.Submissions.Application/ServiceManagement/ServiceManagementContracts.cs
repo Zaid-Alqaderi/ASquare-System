@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace A.Square.InternalSystem.Organization.Application.ServiceManagement;
+namespace A.Square.InternalSystem.Website.Submissions.Application.ServiceManagement;
 
 public enum ServiceOperationError
 {
@@ -99,35 +99,12 @@ public sealed record SaveServiceCatalogDraftCommand(long ExpectedVersion, IReadO
 
 public sealed record PublishServiceCatalogCommand(long ExpectedVersion, Guid RevisionId);
 
-public interface IServiceManagementService
+/// <summary>
+/// Write path for the Services-owned tables. Callers are responsible for authorizing the actor
+/// (for example Organization's department-scoped CEO / HeadOfDepartment check) before invoking it.
+/// </summary>
+public interface IServiceManagementCommands
 {
-    Task<ServiceOperationResult<InternalServiceCatalogDto>> GetCatalogAsync(
-        Guid departmentId,
-        ServiceActor actor,
-        CancellationToken cancellationToken);
-
-    Task<ServiceOperationResult<InternalServiceCatalogDto>> SaveCatalogDraftAsync(
-        Guid departmentId,
-        SaveServiceCatalogDraftCommand command,
-        ServiceActor actor,
-        CancellationToken cancellationToken);
-
-    Task<ServiceOperationResult<InternalServiceCatalogDto>> PublishCatalogAsync(
-        Guid departmentId,
-        PublishServiceCatalogCommand command,
-        ServiceActor actor,
-        CancellationToken cancellationToken);
-
-    Task<ServiceOperationResult<IReadOnlyList<InternalServiceListItemDto>>> ListByDepartmentAsync(
-        Guid departmentId,
-        ServiceActor actor,
-        CancellationToken cancellationToken);
-
-    Task<ServiceOperationResult<InternalServiceDetailDto>> GetAsync(
-        Guid serviceId,
-        ServiceActor actor,
-        CancellationToken cancellationToken);
-
     Task<ServiceOperationResult<InternalServiceDetailDto>> CreateRootAsync(
         CreateServiceRootCommand command,
         ServiceActor actor,
@@ -160,6 +137,36 @@ public interface IServiceManagementService
     Task<ServiceOperationResult<InternalServiceDetailDto>> RestoreDraftAsync(
         Guid serviceId,
         RestoreServiceCommand command,
+        ServiceActor actor,
+        CancellationToken cancellationToken);
+
+    Task<ServiceOperationResult<InternalServiceCatalogDto>> SaveCatalogDraftAsync(
+        Guid departmentId,
+        SaveServiceCatalogDraftCommand command,
+        ServiceActor actor,
+        CancellationToken cancellationToken);
+
+    Task<ServiceOperationResult<InternalServiceCatalogDto>> PublishCatalogAsync(
+        Guid departmentId,
+        PublishServiceCatalogCommand command,
+        ServiceActor actor,
+        CancellationToken cancellationToken);
+}
+
+public interface IServiceManagementQueries
+{
+    Task<ServiceOperationResult<IReadOnlyList<InternalServiceListItemDto>>> ListByDepartmentAsync(
+        Guid departmentId,
+        ServiceActor actor,
+        CancellationToken cancellationToken);
+
+    Task<ServiceOperationResult<InternalServiceDetailDto>> GetAsync(
+        Guid serviceId,
+        ServiceActor actor,
+        CancellationToken cancellationToken);
+
+    Task<ServiceOperationResult<InternalServiceCatalogDto>> GetCatalogAsync(
+        Guid departmentId,
         ServiceActor actor,
         CancellationToken cancellationToken);
 }

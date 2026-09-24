@@ -48,7 +48,7 @@ public static class FilesRepositoryModuleExtensions
 
     public static IEndpointRouteBuilder MapFilesRepositoryEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/files");
+        var group = app.MapGroup("/api/v1/files").RequireAuthorization(InternalAuthorizationPolicies.AuthenticatedInternalUser);
         group.MapGet(string.Empty, ListAsync);
         group.MapGet("/{repositoryFileId:guid}", GetByIdAsync);
         group.MapGet("/{repositoryFileId:guid}/versions", GetVersionsAsync);

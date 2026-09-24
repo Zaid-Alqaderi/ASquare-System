@@ -49,7 +49,7 @@ Files Repository has exactly four module projects:
 3. `A.Square.InternalSystem.FilesRepository.Domain`
 4. `A.Square.InternalSystem.FilesRepository.Infrastructure`
 
-There is no fifth Files Repository Persistence project. Namespaces use `A.Square.InternalSystem.FilesRepository...` and do not contain `.Modules.`.
+There was originally no fifth Files Repository Persistence project. **Amended by [D-016](D-016-PERSISTENCE-PROJECT-LAYOUT.md) (Accepted / owner-ratified):** the module has a mapping-only `A.Square.InternalSystem.FilesRepository.Persistence` project that holds the EF mapping; no other decision in this record changes. Namespaces use `A.Square.InternalSystem.FilesRepository...` and do not contain `.Modules.`.
 
 File Storage foundation is a **distinct write owner** of `internal.stored_file_objects`. Its concrete module layout is under `src/Modules/FileStorage`. Files Repository must obtain stored-object creation and read streaming through an application contract owned by File Storage (or a thin central Persistence adapter implementing that contract). Files Repository must not write `stored_file_objects` columns directly except through that contract, must not own provider credentials, and must not expose container/key/credential configuration beyond opaque server-generated storage coordinates persisted by File Storage.
 

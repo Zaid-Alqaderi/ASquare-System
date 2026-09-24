@@ -1,5 +1,5 @@
 using A.Square.InternalSystem.Chat.Domain;
-using A.Square.InternalSystem.FileStorage.Persistence.Configuration;
+using A.Square.InternalSystem.FileStorage.Domain;
 
 namespace A.Square.InternalSystem.Chat.Persistence;
 
@@ -153,5 +153,5 @@ internal sealed class ChatAttachmentEntity
 
     public ChatConversationEntity Conversation { get; set; } = null!;
 
-    public StoredFileObjectEntity StoredFileObject { get; set; } = null!;
+    public StoredFileObject StoredFileObject { get; set; } = null!;
 }

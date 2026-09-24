@@ -1,9 +1,9 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure.Persistence;
 
-internal sealed class IdentityTransaction(InternalSystemDbContext dbContext) : IIdentityTransaction
+internal sealed class IdentityTransaction(IInternalSystemDbSession dbContext) : IIdentityTransaction
 {
     public async Task<T> ExecuteAsync<T>(
         Func<CancellationToken, Task<(bool Commit, T Result)>> action,

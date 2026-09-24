@@ -2,13 +2,14 @@ using System.Collections.Immutable;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Calendar.Domain;
+using A.Square.InternalSystem.Domain.Abstractions;
 
 namespace A.Square.InternalSystem.Calendar.UnitTests;
 
 public sealed class CalendarAuthorizationTests
 {
-    private static readonly Guid MarketingId = Guid.Parse("10000000-0000-0000-0000-000000000002");
-    private static readonly Guid ItSolutionsId = Guid.Parse("10000000-0000-0000-0000-000000000001");
+    private static readonly Guid MarketingId = WellKnownDepartmentIds.Marketing;
+    private static readonly Guid ItSolutionsId = WellKnownDepartmentIds.ItSolutions;
     private static readonly Guid EventsId = CalendarKnownIds.EventsDepartmentId;
     private static readonly Guid CreatorId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid OtherId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");

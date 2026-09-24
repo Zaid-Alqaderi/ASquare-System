@@ -8,8 +8,8 @@ using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Persistence;
 using A.Square.InternalSystem.Careers.Persistence;
 using A.Square.InternalSystem.Chat.Persistence;
-using A.Square.InternalSystem.FilesRepository.Infrastructure;
-using A.Square.InternalSystem.FileStorage.Infrastructure;
+using A.Square.InternalSystem.FilesRepository.Persistence;
+using A.Square.InternalSystem.FileStorage.Persistence;
 using A.Square.InternalSystem.Identity.Persistence;
 using A.Square.InternalSystem.MeetingDetails.Persistence;
 using A.Square.InternalSystem.Organization.Domain;
@@ -19,8 +19,8 @@ using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Persistence;
 using A.Square.InternalSystem.Services.Persistence;
 using A.Square.InternalSystem.SharedAudit.Persistence;
-using A.Square.InternalSystem.TaskManagement.Infrastructure;
-using A.Square.InternalSystem.VendorDirectory.Infrastructure;
+using A.Square.InternalSystem.TaskManagement.Persistence;
+using A.Square.InternalSystem.VendorDirectory.Persistence;
 using A.Square.InternalSystem.Website.Cms.Persistence;
 using A.Square.InternalSystem.Website.Content.Persistence;
 using A.Square.InternalSystem.Website.Submissions.Persistence;
@@ -83,13 +83,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             [
                 "A.Square.InternalSystem.Bootstrap.Cli",
-                "A.Square.InternalSystem.Careers.Infrastructure",
                 "A.Square.InternalSystem.Host",
-                "A.Square.InternalSystem.Identity.Infrastructure",
-                "A.Square.InternalSystem.Organization.Infrastructure",
-                "A.Square.InternalSystem.Website.Cms.Infrastructure",
-                "A.Square.InternalSystem.Website.Content.Infrastructure",
-                "A.Square.InternalSystem.Website.Submissions.Infrastructure",
             ],
             consumers.OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
@@ -151,7 +145,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Equal(26, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
+        Assert.Equal(27, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
 
         var migrationsDirectory = Path.Combine(
@@ -160,9 +154,9 @@ public sealed partial class FoundationArchitectureTests
             "Infrastructure",
             "A.Square.InternalSystem.Persistence",
             "Migrations");
-        Assert.Equal(26, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
+        Assert.Equal(27, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
         Assert.Single(Directory.GetFiles(migrationsDirectory, "*ModelSnapshot.cs"));
-        Assert.Equal(26, Directory.GetFiles(migrationsDirectory, "*.cs")
+        Assert.Equal(27, Directory.GetFiles(migrationsDirectory, "*.cs")
             .Count(path =>
                 !path.EndsWith("Designer.cs", StringComparison.OrdinalIgnoreCase) &&
                 !path.EndsWith("ModelSnapshot.cs", StringComparison.OrdinalIgnoreCase)));
@@ -249,7 +243,7 @@ public sealed partial class FoundationArchitectureTests
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(109, productionModel.Model.GetEntityTypes().Count());
+        Assert.Equal(108, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
@@ -336,7 +330,7 @@ public sealed partial class FoundationArchitectureTests
         var filesRepoProjects = graph.Values
             .Where(project => project.Name.StartsWith("A.Square.InternalSystem.FilesRepository.", StringComparison.Ordinal))
             .ToArray();
-        Assert.Equal(4, filesRepoProjects.Length);
+        Assert.Equal(5, filesRepoProjects.Length);
         Assert.All(
             filesRepoProjects,
             project =>
@@ -350,7 +344,7 @@ public sealed partial class FoundationArchitectureTests
         var fileStorageProjects = graph.Values
             .Where(project => project.Name.StartsWith("A.Square.InternalSystem.FileStorage.", StringComparison.Ordinal))
             .ToArray();
-        Assert.Equal(4, fileStorageProjects.Length);
+        Assert.Equal(5, fileStorageProjects.Length);
         Assert.All(
             fileStorageProjects,
             project =>

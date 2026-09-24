@@ -2,12 +2,12 @@ using A.Square.InternalSystem.Identity.Application.Employees.ListEmployees;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Activation;
 using A.Square.InternalSystem.Identity.Domain.Employees;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure.Persistence.Queries;
 
-internal sealed class EmployeeQueries(InternalSystemDbContext dbContext) : IEmployeeQueries
+internal sealed class EmployeeQueries(IInternalSystemDbSession dbContext) : IEmployeeQueries
 {
     public Task<Employee?> GetByNormalizedEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
         dbContext.Set<Employee>().SingleOrDefaultAsync(

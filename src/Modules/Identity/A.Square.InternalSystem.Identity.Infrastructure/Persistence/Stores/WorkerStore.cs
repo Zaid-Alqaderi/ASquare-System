@@ -1,11 +1,11 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.Workers;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure.Persistence.Stores;
 
-internal sealed class WorkerStore(InternalSystemDbContext dbContext) : IWorkerStore
+internal sealed class WorkerStore(IInternalSystemDbSession dbContext) : IWorkerStore
 {
     public Task AddAsync(Worker worker, CancellationToken cancellationToken)
     {

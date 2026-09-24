@@ -7,10 +7,13 @@ using A.Square.InternalSystem.Identity.Application.Employees.ReactivateEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.SuspendEmployee;
 using A.Square.InternalSystem.Identity.Application.Employees.UpdateEmployee;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
 
 [ApiController]
+[AllowAnonymous]
+[DevelopmentOnly]
 [Route("api/v1/employees")]
 public sealed class EmployeesController(
     ICreateEmployee createEmployee,

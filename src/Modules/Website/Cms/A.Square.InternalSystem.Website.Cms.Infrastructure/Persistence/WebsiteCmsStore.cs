@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Website.Cms.Application;
 using A.Square.InternalSystem.Website.Cms.Application.Contracts;
 using A.Square.InternalSystem.Website.Cms.Application.Ports;
@@ -18,7 +18,7 @@ namespace A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence;
 /// draft into a new revision + children, then point the mutable root at the new draft.
 /// </summary>
 public sealed class WebsiteCmsStore(
-    InternalSystemDbContext dbContext,
+    IInternalSystemDbSession dbContext,
     TimeProvider timeProvider,
     ICmsPublicationActorAccessor actorAccessor) : IWebsiteCmsStore
 {

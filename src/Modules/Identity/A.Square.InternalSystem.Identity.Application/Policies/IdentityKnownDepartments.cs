@@ -1,10 +1,12 @@
+using A.Square.InternalSystem.Domain.Abstractions;
+
 namespace A.Square.InternalSystem.Identity.Application;
 
 public static class IdentityKnownDepartments
 {
-    public static readonly Guid ItSolutionsId = Guid.Parse("10000000-0000-0000-0000-000000000001");
-    public static readonly Guid MarketingId = Guid.Parse("10000000-0000-0000-0000-000000000002");
-    public static readonly Guid EventsId = Guid.Parse("10000000-0000-0000-0000-000000000003");
+    public static readonly Guid ItSolutionsId = WellKnownDepartmentIds.ItSolutions;
+    public static readonly Guid MarketingId = WellKnownDepartmentIds.Marketing;
+    public static readonly Guid EventsId = WellKnownDepartmentIds.Events;
 
     public const string InvalidDepartmentMessage = "Department is not a known A Square department.";
 

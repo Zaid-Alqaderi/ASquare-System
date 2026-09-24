@@ -3,10 +3,12 @@ using A.Square.InternalSystem.Identity.Application.MachineClients.AuthenticateMa
 using A.Square.InternalSystem.Identity.Application.MachineClients.RevokeCredential;
 using A.Square.InternalSystem.Identity.Application.MachineClients.RotateCredential;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = IdentityApiPolicies.Worker)]
 [Route("internal-api/v1/machine-clients")]
 public sealed class MachineClientsController(
     IAuthenticateMachineClient authenticate,

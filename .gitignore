@@ -36,6 +36,9 @@ secrets.json
 *.key
 /keys/*.pem
 /keys/*
+# ASP.NET Data Protection key rings (unencrypted master keys) must never be committed
+**/keys/
+!frontend/src/shared/lib/persistence/keys/
 
 # Local file storage runtime data
 /storage/

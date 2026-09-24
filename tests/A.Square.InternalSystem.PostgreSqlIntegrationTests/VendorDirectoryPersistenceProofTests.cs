@@ -30,8 +30,7 @@ public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixtu
     {
         await using var database = _testDatabase.CreateDbContext();
         var migrations = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(9, migrations.Count());
-        Assert.Equal("20260921153136_ExpandEmploymentPortalOperations", migrations.Last());
+        MigrationHistoryAssert.AppliedThrough(database, migrations);
 
         Assert.Equal(
             ["vendor_contacts", "vendor_links", "vendor_service_offerings", "vendors"],
@@ -221,17 +220,18 @@ public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixtu
         {
             var employee = await SeedEmployeeAsync(before, "Pre Vendor Employee");
             employeeId = employee.Id;
-            Assert.Equal(
-                5,
-                (await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Count());
+            MigrationHistoryAssert.AppliedThrough(
+                before,
+                await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken),
+                FiveMigrationId);
             Assert.False(await TableExistsAsync(before, "vendors"));
         }
 
         await upgradeDatabase.MigrateToAsync(null, TestContext.Current.CancellationToken);
         await using var after = upgradeDatabase.CreateDbContext();
-        Assert.Equal(
-            9,
-            (await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Count());
+        MigrationHistoryAssert.AppliedThrough(
+            after,
+            await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken));
         Assert.True(await after.Employees.AnyAsync(
             item => item.Id == employeeId,
             TestContext.Current.CancellationToken));

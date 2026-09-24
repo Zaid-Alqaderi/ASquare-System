@@ -16,7 +16,7 @@ public static class MeetingDetailsModuleExtensions
 
     public static IEndpointRouteBuilder MapMeetingDetailsEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/calendar/{calendarEntryId:guid}/details");
+        var group = app.MapGroup("/api/v1/calendar/{calendarEntryId:guid}/details").RequireAuthorization(InternalAuthorizationPolicies.AuthenticatedInternalUser);
         group.MapGet(string.Empty, GetAsync);
         group.MapPost(string.Empty, CreateAsync);
         group.MapPatch(string.Empty, PatchAsync);

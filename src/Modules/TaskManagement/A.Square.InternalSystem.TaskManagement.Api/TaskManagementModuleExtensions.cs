@@ -18,7 +18,7 @@ public static class TaskManagementModuleExtensions
 
     public static IEndpointRouteBuilder MapTaskManagementEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/tasks");
+        var group = app.MapGroup("/api/v1/tasks").RequireAuthorization(InternalAuthorizationPolicies.AuthenticatedInternalUser);
         group.MapGet(string.Empty, ListAsync);
         group.MapGet("/{taskId:guid}", GetByIdAsync);
         group.MapPost(string.Empty, CreateAsync);

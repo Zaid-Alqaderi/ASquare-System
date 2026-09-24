@@ -1,13 +1,13 @@
 using A.Square.InternalSystem.Careers.Application.Contracts;
 using A.Square.InternalSystem.Careers.Application.Ports;
 using A.Square.InternalSystem.Careers.Domain;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Website.Content.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Careers.Infrastructure.Queries;
 
-internal sealed class PublishedCareerOpportunityQueries(InternalSystemDbContext dbContext)
+internal sealed class PublishedCareerOpportunityQueries(IInternalSystemDbSession dbContext)
     : IPublishedCareerOpportunityQueries
 {
     private const int DefaultPage = 1;

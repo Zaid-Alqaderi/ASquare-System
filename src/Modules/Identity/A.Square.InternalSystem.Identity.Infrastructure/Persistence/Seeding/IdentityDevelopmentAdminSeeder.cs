@@ -4,7 +4,7 @@ using A.Square.InternalSystem.Identity.Domain.Authorization;
 using A.Square.InternalSystem.Identity.Domain.Credentials;
 using A.Square.InternalSystem.Identity.Domain.Employees;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OrgEmployee = A.Square.InternalSystem.Organization.Domain.Employee;
@@ -19,7 +19,7 @@ namespace A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 /// Development-only admin with a fixed password and TOTP secret so local login works end-to-end.
 /// </summary>
 public sealed class IdentityDevelopmentAdminSeeder(
-    InternalSystemDbContext dbContext,
+    IInternalSystemDbSession dbContext,
     IPasswordHasher passwordHasher,
     IMfaSecretProtector protector,
     ITotpProvider totp,
@@ -160,9 +160,9 @@ public sealed class IdentityDevelopmentAdminSeeder(
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        if (!await dbContext.Employees.AnyAsync(employee => employee.Id == AdminEmployeeId, cancellationToken))
+        if (!await dbContext.Set<OrgEmployee>().AnyAsync(employee => employee.Id == AdminEmployeeId, cancellationToken))
         {
-            dbContext.Employees.Add(new OrgEmployee
+            dbContext.Set<OrgEmployee>().Add(new OrgEmployee
             {
                 Id = AdminEmployeeId,
                 EmployeeNumber = "DEV-ADMIN-001",
@@ -176,7 +176,7 @@ public sealed class IdentityDevelopmentAdminSeeder(
             });
         }
 
-        if (!await dbContext.EmployeeIdentityLinks.AnyAsync(
+        if (!await dbContext.Set<OrgIdentityLink>().AnyAsync(
                 link => link.Id == IdentityLinkId
                     || (link.UnlinkedAt == null
                         && link.IdentityProvider == HumanAccess.TemporaryProvider
@@ -184,7 +184,7 @@ public sealed class IdentityDevelopmentAdminSeeder(
                         && link.SubjectId == AdminEmployeeId.ToString()),
                 cancellationToken))
         {
-            dbContext.EmployeeIdentityLinks.Add(new OrgIdentityLink
+            dbContext.Set<OrgIdentityLink>().Add(new OrgIdentityLink
             {
                 Id = IdentityLinkId,
                 EmployeeId = AdminEmployeeId,
@@ -195,14 +195,14 @@ public sealed class IdentityDevelopmentAdminSeeder(
             });
         }
 
-        if (!await dbContext.EmployeeRoleAssignments.AnyAsync(
+        if (!await dbContext.Set<OrgRoleAssignment>().AnyAsync(
                 assignment => assignment.Id == OrgRoleAssignmentId
                     || (assignment.EmployeeId == AdminEmployeeId
                         && assignment.RoleId == OrgFoundation.Roles.AdministrationId
                         && assignment.EndedAt == null),
                 cancellationToken))
         {
-            dbContext.EmployeeRoleAssignments.Add(new OrgRoleAssignment
+            dbContext.Set<OrgRoleAssignment>().Add(new OrgRoleAssignment
             {
                 Id = OrgRoleAssignmentId,
                 EmployeeId = AdminEmployeeId,

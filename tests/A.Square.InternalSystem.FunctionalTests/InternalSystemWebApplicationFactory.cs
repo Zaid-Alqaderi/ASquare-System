@@ -5,6 +5,7 @@ using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence.Seeding;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement.Seeding;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -124,6 +125,8 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
 
             await using var scope = Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<WebsitePublishedContentDevelopmentSeeder>()
+                .SeedAsync(cancellationToken);
+            await scope.ServiceProvider.GetRequiredService<ServicesDevelopmentSeeder>()
                 .SeedAsync(cancellationToken);
             await scope.ServiceProvider.GetRequiredService<CareersDevelopmentSeeder>()
                 .SeedAsync(cancellationToken);

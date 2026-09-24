@@ -772,7 +772,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
 
         const string pendingStatus = "Pending";
         await database.Database.ExecuteSqlInterpolatedAsync(
-            $"UPDATE internal.stored_file_objects SET scan_status = {pendingStatus} WHERE id = {upload.Value.StoredFileObjectId}",
+            $"UPDATE internal.stored_file_objects SET scan_status = {pendingStatus}, scanned_at = NULL WHERE id = {upload.Value.StoredFileObjectId}",
             TestContext.Current.CancellationToken);
         database.ChangeTracker.Clear();
         var staleScanSend = await repository.SendAsync(
@@ -782,8 +782,9 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         Assert.Equal(ChatOperationStatus.DependencyUnavailable, staleScanSend.Status);
 
         const string cleanStatus = "Clean";
+        var rescannedAt = DateTimeOffset.UtcNow;
         await database.Database.ExecuteSqlInterpolatedAsync(
-            $"UPDATE internal.stored_file_objects SET scan_status = {cleanStatus} WHERE id = {upload.Value.StoredFileObjectId}",
+            $"UPDATE internal.stored_file_objects SET scan_status = {cleanStatus}, scanned_at = {rescannedAt} WHERE id = {upload.Value.StoredFileObjectId}",
             TestContext.Current.CancellationToken);
         var sent = await repository.SendAsync(
             Actor(alice), direct.Value.Id,

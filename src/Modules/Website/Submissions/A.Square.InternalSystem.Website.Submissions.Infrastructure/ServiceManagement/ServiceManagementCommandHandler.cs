@@ -1,57 +1,18 @@
 using System.Text.RegularExpressions;
 using A.Square.InternalSystem.Domain.Abstractions;
-using A.Square.InternalSystem.Organization.Application.ServiceManagement;
 using A.Square.InternalSystem.Organization.Domain;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Services.Domain;
+using A.Square.InternalSystem.Website.Submissions.Application.ServiceManagement;
 using Microsoft.EntityFrameworkCore;
 
-namespace A.Square.InternalSystem.Organization.Infrastructure.ServiceManagement;
+namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement;
 
-internal sealed class EfServiceManagementService(InternalSystemDbContext dbContext) : IServiceManagementService
+internal sealed class ServiceManagementCommandHandler(IInternalSystemDbSession dbContext) : IServiceManagementCommands
 {
     private static readonly Regex SlugPattern = new(
         "^[a-z0-9]+(-[a-z0-9]+)*$",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
-
-    public async Task<ServiceOperationResult<IReadOnlyList<InternalServiceListItemDto>>> ListByDepartmentAsync(
-        Guid departmentId,
-        ServiceActor actor,
-        CancellationToken cancellationToken)
-    {
-        _ = actor;
-        var items = await dbContext.Set<Service>()
-            .AsNoTracking()
-            .Where(service => service.DepartmentId == departmentId)
-            .OrderBy(service => service.DisplayOrder)
-            .ThenByDescending(service => service.CreatedAt)
-            .Select(service => new InternalServiceListItemDto(
-                service.Id,
-                service.DepartmentId,
-                service.Slug,
-                service.Title,
-                service.IsPublished,
-                service.DisplayOrder,
-                service.IsArchived,
-                service.RowVersion,
-                service.CreatedAt,
-                service.UpdatedAt))
-            .ToListAsync(cancellationToken);
-
-        return ServiceOperationResult<IReadOnlyList<InternalServiceListItemDto>>.Success(items);
-    }
-
-    public async Task<ServiceOperationResult<InternalServiceDetailDto>> GetAsync(
-        Guid serviceId,
-        ServiceActor actor,
-        CancellationToken cancellationToken)
-    {
-        _ = actor;
-        var service = await LoadServiceAsync(serviceId, tracking: false, cancellationToken);
-        return service is null
-            ? ServiceOperationResult<InternalServiceDetailDto>.Failure(ServiceOperationError.NotFound, "not_found")
-            : ServiceOperationResult<InternalServiceDetailDto>.Success(MapService(service));
-    }
 
     public async Task<ServiceOperationResult<InternalServiceDetailDto>> CreateRootAsync(
         CreateServiceRootCommand command,
@@ -64,7 +25,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
             return validation;
         }
 
-        var departmentExists = await dbContext.Departments
+        var departmentExists = await dbContext.Set<Department>()
             .AsNoTracking()
             .AnyAsync(
                 department => department.Id == command.DepartmentId && department.IsActive,
@@ -143,7 +104,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
                 "slug_conflict");
         }
 
-        return ServiceOperationResult<InternalServiceDetailDto>.Success(MapService(service));
+        return ServiceOperationResult<InternalServiceDetailDto>.Success(ServiceManagementModel.MapService(service));
     }
 
     public async Task<ServiceOperationResult<InternalServiceDetailDto>> SaveDraftAsync(
@@ -168,7 +129,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
                 "invalid_description");
         }
 
-        var service = await LoadServiceAsync(serviceId, tracking: true, cancellationToken);
+        var service = await ServiceManagementModel.LoadServiceAsync(dbContext, serviceId, tracking: true, cancellationToken);
         if (service is null)
         {
             return ServiceOperationResult<InternalServiceDetailDto>.Failure(ServiceOperationError.NotFound, "not_found");
@@ -209,7 +170,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
         service.UpdatedAt = now;
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ServiceOperationResult<InternalServiceDetailDto>.Success(MapService(service));
+        return ServiceOperationResult<InternalServiceDetailDto>.Success(ServiceManagementModel.MapService(service));
     }
 
     public async Task<ServiceOperationResult<InternalServiceDetailDto>> PublishAsync(
@@ -218,7 +179,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
         ServiceActor actor,
         CancellationToken cancellationToken)
     {
-        var service = await LoadServiceAsync(serviceId, tracking: true, cancellationToken);
+        var service = await ServiceManagementModel.LoadServiceAsync(dbContext, serviceId, tracking: true, cancellationToken);
         if (service is null)
         {
             return ServiceOperationResult<InternalServiceDetailDto>.Failure(ServiceOperationError.NotFound, "not_found");
@@ -273,7 +234,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
         service.UpdatedAt = now;
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ServiceOperationResult<InternalServiceDetailDto>.Success(MapService(service));
+        return ServiceOperationResult<InternalServiceDetailDto>.Success(ServiceManagementModel.MapService(service));
     }
 
     public async Task<ServiceOperationResult<InternalServiceDetailDto>> UnpublishAsync(
@@ -283,7 +244,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
         CancellationToken cancellationToken)
     {
         _ = actor;
-        var service = await LoadServiceAsync(serviceId, tracking: true, cancellationToken);
+        var service = await ServiceManagementModel.LoadServiceAsync(dbContext, serviceId, tracking: true, cancellationToken);
         if (service is null)
         {
             return ServiceOperationResult<InternalServiceDetailDto>.Failure(ServiceOperationError.NotFound, "not_found");
@@ -308,7 +269,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
         service.UpdatedAt = DateTimeOffset.UtcNow;
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ServiceOperationResult<InternalServiceDetailDto>.Success(MapService(service));
+        return ServiceOperationResult<InternalServiceDetailDto>.Success(ServiceManagementModel.MapService(service));
     }
 
     public async Task<ServiceOperationResult<InternalServiceDetailDto>> ArchiveAsync(
@@ -318,7 +279,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
         CancellationToken cancellationToken)
     {
         _ = actor;
-        var service = await LoadServiceAsync(serviceId, tracking: true, cancellationToken);
+        var service = await ServiceManagementModel.LoadServiceAsync(dbContext, serviceId, tracking: true, cancellationToken);
         if (service is null)
         {
             return ServiceOperationResult<InternalServiceDetailDto>.Failure(ServiceOperationError.NotFound, "not_found");
@@ -344,7 +305,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
         service.UpdatedAt = DateTimeOffset.UtcNow;
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ServiceOperationResult<InternalServiceDetailDto>.Success(MapService(service));
+        return ServiceOperationResult<InternalServiceDetailDto>.Success(ServiceManagementModel.MapService(service));
     }
 
     public async Task<ServiceOperationResult<InternalServiceDetailDto>> RestoreDraftAsync(
@@ -353,7 +314,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
         ServiceActor actor,
         CancellationToken cancellationToken)
     {
-        var service = await LoadServiceAsync(serviceId, tracking: true, cancellationToken);
+        var service = await ServiceManagementModel.LoadServiceAsync(dbContext, serviceId, tracking: true, cancellationToken);
         if (service is null)
         {
             return ServiceOperationResult<InternalServiceDetailDto>.Failure(ServiceOperationError.NotFound, "not_found");
@@ -407,25 +368,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
         service.UpdatedAt = now;
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        return ServiceOperationResult<InternalServiceDetailDto>.Success(MapService(service));
-    }
-
-    public async Task<ServiceOperationResult<InternalServiceCatalogDto>> GetCatalogAsync(
-        Guid departmentId,
-        ServiceActor actor,
-        CancellationToken cancellationToken)
-    {
-        _ = actor;
-        var catalog = await LoadCatalogAsync(departmentId, tracking: false, cancellationToken);
-        if (catalog is null)
-        {
-            return ServiceOperationResult<InternalServiceCatalogDto>.Failure(
-                ServiceOperationError.NotFound,
-                "not_found");
-        }
-
-        var entries = await LoadCatalogEntriesAsync(catalog, cancellationToken);
-        return ServiceOperationResult<InternalServiceCatalogDto>.Success(MapCatalog(catalog, entries));
+        return ServiceOperationResult<InternalServiceDetailDto>.Success(ServiceManagementModel.MapService(service));
     }
 
     public async Task<ServiceOperationResult<InternalServiceCatalogDto>> SaveCatalogDraftAsync(
@@ -441,7 +384,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
                 "invalid_service_ids");
         }
 
-        var departmentExists = await dbContext.Departments
+        var departmentExists = await dbContext.Set<Department>()
             .AsNoTracking()
             .AnyAsync(
                 department => department.Id == departmentId && department.IsActive,
@@ -472,7 +415,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
             }
         }
 
-        var catalog = await LoadCatalogAsync(departmentId, tracking: true, cancellationToken);
+        var catalog = await ServiceManagementModel.LoadCatalogAsync(dbContext, departmentId, tracking: true, cancellationToken);
         var creating = catalog is null;
         if (creating)
         {
@@ -558,8 +501,9 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
                 "version_conflict");
         }
 
-        var allEntries = await LoadCatalogEntriesAsync(catalog, cancellationToken);
-        return ServiceOperationResult<InternalServiceCatalogDto>.Success(MapCatalog(catalog, allEntries));
+        var allEntries = await ServiceManagementModel.LoadCatalogEntriesAsync(dbContext, catalog, cancellationToken);
+        return ServiceOperationResult<InternalServiceCatalogDto>.Success(
+            ServiceManagementModel.MapCatalog(catalog, allEntries));
     }
 
     public async Task<ServiceOperationResult<InternalServiceCatalogDto>> PublishCatalogAsync(
@@ -568,7 +512,7 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
         ServiceActor actor,
         CancellationToken cancellationToken)
     {
-        var catalog = await LoadCatalogAsync(departmentId, tracking: true, cancellationToken);
+        var catalog = await ServiceManagementModel.LoadCatalogAsync(dbContext, departmentId, tracking: true, cancellationToken);
         if (catalog is null)
         {
             return ServiceOperationResult<InternalServiceCatalogDto>.Failure(
@@ -622,66 +566,9 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
         catalog.UpdatedAt = now;
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        var entries = await LoadCatalogEntriesAsync(catalog, cancellationToken);
-        return ServiceOperationResult<InternalServiceCatalogDto>.Success(MapCatalog(catalog, entries));
-    }
-
-    private async Task<Service?> LoadServiceAsync(
-        Guid serviceId,
-        bool tracking,
-        CancellationToken cancellationToken)
-    {
-        var query = tracking
-            ? dbContext.Set<Service>().AsQueryable()
-            : dbContext.Set<Service>().AsNoTracking();
-
-        return await query
-            .Include(service => service.ActiveDraftRevision)
-            .Include(service => service.PublishedRevision)
-            .FirstOrDefaultAsync(service => service.Id == serviceId, cancellationToken);
-    }
-
-    private async Task<ServiceCatalog?> LoadCatalogAsync(
-        Guid departmentId,
-        bool tracking,
-        CancellationToken cancellationToken)
-    {
-        var query = tracking
-            ? dbContext.Set<ServiceCatalog>().AsQueryable()
-            : dbContext.Set<ServiceCatalog>().AsNoTracking();
-
-        return await query
-            .Include(catalog => catalog.ActiveDraftRevision)
-            .Include(catalog => catalog.PublishedRevision)
-            .FirstOrDefaultAsync(catalog => catalog.DepartmentId == departmentId, cancellationToken);
-    }
-
-    private async Task<IReadOnlyList<ServiceCatalogEntry>> LoadCatalogEntriesAsync(
-        ServiceCatalog catalog,
-        CancellationToken cancellationToken)
-    {
-        var revisionIds = new List<Guid>();
-        if (catalog.ActiveDraftRevisionId is Guid draftId)
-        {
-            revisionIds.Add(draftId);
-        }
-
-        if (catalog.PublishedRevisionId is Guid publishedId &&
-            catalog.PublishedRevisionId != catalog.ActiveDraftRevisionId)
-        {
-            revisionIds.Add(publishedId);
-        }
-
-        if (revisionIds.Count == 0)
-        {
-            return Array.Empty<ServiceCatalogEntry>();
-        }
-
-        return await dbContext.Set<ServiceCatalogEntry>()
-            .AsNoTracking()
-            .Where(entry => revisionIds.Contains(entry.ServiceCatalogRevisionId))
-            .OrderBy(entry => entry.DisplayOrder)
-            .ToListAsync(cancellationToken);
+        var entries = await ServiceManagementModel.LoadCatalogEntriesAsync(dbContext, catalog, cancellationToken);
+        return ServiceOperationResult<InternalServiceCatalogDto>.Success(
+            ServiceManagementModel.MapCatalog(catalog, entries));
     }
 
     private static ServiceOperationResult<InternalServiceDetailDto>? ValidateServiceContent(
@@ -723,60 +610,4 @@ internal sealed class EfServiceManagementService(InternalSystemDbContext dbConte
 
         return null;
     }
-
-    private static InternalServiceDetailDto MapService(Service service) =>
-        new(
-            service.Id,
-            service.DepartmentId,
-            service.Slug,
-            service.Title,
-            service.Description,
-            service.IsPublished,
-            service.DisplayOrder,
-            service.IsArchived,
-            service.RowVersion,
-            service.ActiveDraftRevision is null ? null : MapRevision(service.ActiveDraftRevision),
-            service.PublishedRevision is null ? null : MapRevision(service.PublishedRevision),
-            service.CreatedAt,
-            service.UpdatedAt);
-
-    private static InternalServiceRevisionDto MapRevision(ServiceRevision revision) =>
-        new(
-            revision.Id,
-            revision.Title,
-            revision.Description,
-            revision.CreatedAt,
-            revision.CreatedByTenantId,
-            revision.CreatedByObjectId);
-
-    private static InternalServiceCatalogDto MapCatalog(
-        ServiceCatalog catalog,
-        IReadOnlyList<ServiceCatalogEntry> entries) =>
-        new(
-            catalog.Id,
-            catalog.DepartmentId,
-            catalog.RowVersion,
-            catalog.IsArchived,
-            catalog.ActiveDraftRevision is null
-                ? null
-                : MapCatalogRevision(catalog.ActiveDraftRevision, entries),
-            catalog.PublishedRevision is null
-                ? null
-                : MapCatalogRevision(catalog.PublishedRevision, entries),
-            catalog.CreatedAt,
-            catalog.UpdatedAt);
-
-    private static InternalServiceCatalogRevisionDto MapCatalogRevision(
-        ServiceCatalogRevision revision,
-        IReadOnlyList<ServiceCatalogEntry> allEntries) =>
-        new(
-            revision.Id,
-            allEntries
-                .Where(entry => entry.ServiceCatalogRevisionId == revision.Id)
-                .OrderBy(entry => entry.DisplayOrder)
-                .Select(entry => new InternalServiceCatalogEntryDto(entry.ServiceId, entry.DisplayOrder))
-                .ToList(),
-            revision.CreatedAt,
-            revision.CreatedByTenantId,
-            revision.CreatedByObjectId);
 }

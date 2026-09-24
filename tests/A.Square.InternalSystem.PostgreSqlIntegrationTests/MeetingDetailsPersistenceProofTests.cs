@@ -45,7 +45,11 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
             SELECT indexname
             FROM pg_indexes
             WHERE schemaname = 'internal'
-              AND tablename LIKE 'meeting_%'
+              AND tablename IN (
+                'meeting_details',
+                'meeting_discussion_points',
+                'meeting_decisions',
+                'meeting_action_items')
             ORDER BY indexname;
             """;
         var indexes = new List<string>();
@@ -739,7 +743,11 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
                 FROM information_schema.table_constraints tc
                 WHERE tc.table_schema = 'internal'
                   AND tc.constraint_type = 'FOREIGN KEY'
-                  AND tc.table_name LIKE 'meeting_%'
+                  AND tc.table_name IN (
+                    'meeting_details',
+                    'meeting_discussion_points',
+                    'meeting_decisions',
+                    'meeting_action_items')
                 ORDER BY tc.constraint_name;
                 """;
             var fks = new List<string>();
@@ -777,7 +785,7 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         await using (var before = upgradeDatabase.CreateDbContext())
         {
             var appliedBefore = await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(4, appliedBefore.Count());
+            MigrationHistoryAssert.AppliedThrough(before, appliedBefore, "20260909194410_AddCalendarEntries");
             Assert.False(await TableExistsAsync(before, "meeting_details"));
         }
 
@@ -785,7 +793,7 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         await using (var after = upgradeDatabase.CreateDbContext())
         {
             var appliedAfter = await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(9, appliedAfter.Count());
+            MigrationHistoryAssert.AppliedThrough(after, appliedAfter);
             Assert.Contains(appliedAfter, id => id.Contains("AddMeetingDetails", StringComparison.Ordinal));
             Assert.True(await TableExistsAsync(after, "meeting_details"));
             Assert.True(await TableExistsAsync(after, "meeting_discussion_points"));

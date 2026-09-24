@@ -894,55 +894,6 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.FileStorage.Persistence.Configuration.StoredFileObjectEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("BlobContainer")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("blob_container");
-
-                    b.Property<string>("BlobKey")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("blob_key");
-
-                    b.Property<string>("ContentType")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("content_type");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("ScanStatus")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("scan_status");
-
-                    b.Property<DateTimeOffset?>("ScannedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("scanned_at");
-
-                    b.Property<string>("Sha256Hash")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("sha256_hash");
-
-                    b.Property<long>("SizeBytes")
-                        .HasColumnType("bigint")
-                        .HasColumnName("size_bytes");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("StoredFileObjectEntity", "internal");
-                });
-
             modelBuilder.Entity("A.Square.InternalSystem.FilesRepository.Domain.RepositoryFile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6794,6 +6745,10 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("attempt_count");
 
+                    b.Property<DateTimeOffset?>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claimed_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -7208,7 +7163,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_chat_attachments_message");
 
-                    b.HasOne("A.Square.InternalSystem.FileStorage.Persistence.Configuration.StoredFileObjectEntity", "StoredFileObject")
+                    b.HasOne("A.Square.InternalSystem.FileStorage.Domain.StoredFileObject", "StoredFileObject")
                         .WithMany()
                         .HasForeignKey("StoredFileObjectId")
                         .OnDelete(DeleteBehavior.Restrict)

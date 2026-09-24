@@ -1,6 +1,6 @@
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Domain.MachineClients;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
@@ -10,7 +10,7 @@ namespace A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 /// Credentials must match <c>MACHINE_CLIENT_ID</c> / <c>MACHINE_CLIENT_SECRET</c> in apps/api .env.
 /// </summary>
 public sealed class IdentityWebsiteBffMachineClientSeeder(
-    InternalSystemDbContext dbContext,
+    IInternalSystemDbSession dbContext,
     IMachineClientSecretHasher secretHasher,
     TimeProvider timeProvider)
 {

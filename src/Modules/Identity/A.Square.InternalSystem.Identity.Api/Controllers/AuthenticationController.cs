@@ -4,10 +4,12 @@ using A.Square.InternalSystem.Identity.Application.Passwords.RequestPasswordRese
 using A.Square.InternalSystem.Identity.Application.Passwords.ResetPassword;
 using A.Square.InternalSystem.Identity.Application.Passwords.ValidatePasswordReset;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = IdentityApiPolicies.Worker)]
 [Route("internal-api/v1/auth")]
 public sealed class AuthenticationController(
     IVerifyCredentials verifyCredentials,

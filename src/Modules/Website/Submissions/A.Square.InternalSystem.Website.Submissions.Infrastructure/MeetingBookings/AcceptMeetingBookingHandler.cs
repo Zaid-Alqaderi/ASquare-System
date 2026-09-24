@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Website.Content.Domain;
 using A.Square.InternalSystem.Website.Submissions.Application.Contracts;
 using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.AcceptMeetingBooking;
@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBookings;
 
 internal sealed class AcceptMeetingBookingHandler(
-    InternalSystemDbContext dbContext,
+    IInternalSystemDbSession dbContext,
     IOptions<SubmissionsOptions> submissionsOptions,
     SubmissionReferenceCodeGenerator referenceCodeGenerator,
     TimeProvider timeProvider) : IAcceptMeetingBooking

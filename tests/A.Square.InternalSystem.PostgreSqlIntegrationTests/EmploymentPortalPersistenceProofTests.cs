@@ -30,7 +30,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
         await using var database = _testDatabase.CreateDbContext();
         var migrations = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
         Assert.Contains(migrations, id => id.Contains("ExpandEmploymentPortalOperations", StringComparison.Ordinal));
-        Assert.Equal(9, migrations.Count());
+        MigrationHistoryAssert.AppliedThrough(database, migrations);
 
         await using var connection = database.Database.GetDbConnection();
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -84,9 +84,10 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             TestContext.Current.CancellationToken);
         await using (var before = upgradeDatabase.CreateDbContext())
         {
-            Assert.Equal(
-                8,
-                (await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken)).Count());
+            MigrationHistoryAssert.AppliedThrough(
+                before,
+                await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken),
+                EightMigrationId);
             Assert.DoesNotContain(
                 await before.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken),
                 id => id.Contains("ExpandEmploymentPortalOperations", StringComparison.Ordinal));
@@ -95,7 +96,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
         await upgradeDatabase.MigrateToAsync(null, TestContext.Current.CancellationToken);
         await using var after = upgradeDatabase.CreateDbContext();
         var applied = await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(9, applied.Count());
+        MigrationHistoryAssert.AppliedThrough(after, applied);
         Assert.Contains(applied, id => id.Contains(NineMigrationId, StringComparison.Ordinal)
             || id.Contains("ExpandEmploymentPortalOperations", StringComparison.Ordinal));
 

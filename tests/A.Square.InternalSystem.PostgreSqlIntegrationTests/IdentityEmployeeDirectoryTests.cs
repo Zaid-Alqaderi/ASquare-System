@@ -184,6 +184,8 @@ public sealed class IdentityEmployeeDirectoryTests(PostgreSqlFixture fixture) : 
                 npgsql.MigrationsAssembly(typeof(InternalSystemDbContext).Assembly.FullName);
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", "internal");
             }));
+        services.AddScoped<IInternalSystemDbSession>(serviceProvider =>
+            serviceProvider.GetRequiredService<InternalSystemDbContext>());
         services.AddIdentityInfrastructure();
         if (email is not null)
         {

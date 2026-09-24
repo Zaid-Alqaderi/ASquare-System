@@ -723,6 +723,8 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
                 npgsql.MigrationsAssembly(typeof(InternalSystemDbContext).Assembly.FullName);
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", "internal");
             }));
+        services.AddScoped<IInternalSystemDbSession>(serviceProvider =>
+            serviceProvider.GetRequiredService<InternalSystemDbContext>());
         services.AddIdentityInfrastructure();
         services.AddSingleton<IActivationEmailSender>(email);
         if (timeProvider is not null)

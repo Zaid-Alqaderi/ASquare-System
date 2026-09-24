@@ -2,6 +2,7 @@ using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Calendar.Domain;
+using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Profiles.Application;
@@ -23,8 +24,8 @@ public sealed class SharedAuditEventWriterValueSchemaTests
     private static readonly Guid ParticipantId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
     private static readonly Guid ParticipantId2 = Guid.Parse("dddddddd-dddd-dddd-dddd-ddddddddddde");
     private static readonly Guid CreatorId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
-    private static readonly Guid MarketingDepartmentId = Guid.Parse("10000000-0000-0000-0000-000000000002");
-    private static readonly Guid EventsDepartmentId = Guid.Parse("10000000-0000-0000-0000-000000000003");
+    private static readonly Guid MarketingDepartmentId = WellKnownDepartmentIds.Marketing;
+    private static readonly Guid EventsDepartmentId = WellKnownDepartmentIds.Events;
 
     private static Task Append(SharedAuditEventWriter writer, SharedAuditEventAppendRequest request) =>
         writer.AppendAsync(request, TestContext.Current.CancellationToken);

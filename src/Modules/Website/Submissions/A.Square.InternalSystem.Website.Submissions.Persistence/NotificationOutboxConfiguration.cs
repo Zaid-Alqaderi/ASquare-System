@@ -60,6 +60,10 @@ public sealed class NotificationOutboxConfiguration : IEntityTypeConfiguration<N
             .HasColumnName("sent_at")
             .IsRequired(false);
 
+        builder.Property(entry => entry.ClaimedAt)
+            .HasColumnName("claimed_at")
+            .IsRequired(false);
+
         builder.Property(entry => entry.LastError)
             .HasColumnName("last_error")
             .IsRequired(false);

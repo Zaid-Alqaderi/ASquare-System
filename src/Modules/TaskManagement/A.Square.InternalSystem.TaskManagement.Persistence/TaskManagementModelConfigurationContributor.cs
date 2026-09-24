@@ -3,7 +3,7 @@ using A.Square.InternalSystem.TaskManagement.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace A.Square.InternalSystem.TaskManagement.Infrastructure;
+namespace A.Square.InternalSystem.TaskManagement.Persistence;
 
 public sealed class TaskManagementModelConfigurationContributor : IInternalModelConfigurationContributor
 {

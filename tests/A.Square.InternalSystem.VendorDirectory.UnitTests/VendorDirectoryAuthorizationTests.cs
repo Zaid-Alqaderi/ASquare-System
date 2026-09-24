@@ -1,13 +1,14 @@
 using System.Collections.Immutable;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.VendorDirectory.Application;
 
 namespace A.Square.InternalSystem.VendorDirectory.UnitTests;
 
 public sealed class VendorDirectoryAuthorizationTests
 {
-    private static readonly Guid EventsId = Guid.Parse("10000000-0000-0000-0000-000000000003");
-    private static readonly Guid MarketingId = Guid.Parse("10000000-0000-0000-0000-000000000002");
+    private static readonly Guid EventsId = WellKnownDepartmentIds.Events;
+    private static readonly Guid MarketingId = WellKnownDepartmentIds.Marketing;
 
     [Fact]
     public void Ceo_can_view_and_manage()

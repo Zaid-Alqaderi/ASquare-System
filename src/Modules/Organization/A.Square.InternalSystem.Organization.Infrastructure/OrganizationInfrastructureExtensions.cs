@@ -1,14 +1,13 @@
-using A.Square.InternalSystem.Organization.Application.ServiceManagement;
-using A.Square.InternalSystem.Organization.Infrastructure.ServiceManagement;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace A.Square.InternalSystem.Organization.Infrastructure;
 
 public static class OrganizationInfrastructureExtensions
 {
-    public static IServiceCollection AddOrganizationInfrastructure(this IServiceCollection services)
-    {
-        services.AddScoped<IServiceManagementService, EfServiceManagementService>();
-        return services;
-    }
+    /// <summary>
+    /// Organization currently registers no infrastructure services of its own. Department service
+    /// management is a thin HTTP façade over the Website.Submissions Services write path
+    /// (<c>IServiceManagementCommands</c> / <c>IServiceManagementQueries</c>).
+    /// </summary>
+    public static IServiceCollection AddOrganizationInfrastructure(this IServiceCollection services) => services;
 }

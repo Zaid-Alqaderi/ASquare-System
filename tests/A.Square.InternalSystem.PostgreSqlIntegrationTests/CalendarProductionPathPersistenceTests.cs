@@ -80,7 +80,7 @@ public sealed class CalendarProductionPathPersistenceTests(PostgreSqlFixture fix
             RatifiedCalendarIndexNames.OrderBy(name => name, StringComparer.Ordinal),
             names.OrderBy(name => name, StringComparer.Ordinal));
         var applied = await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(4, applied.Count());
+        MigrationHistoryAssert.AppliedThrough(after, applied, "20260909194410_AddCalendarEntries");
         Assert.Contains(applied, id => id.Contains("AddCalendarEntries", StringComparison.Ordinal));
     }
 

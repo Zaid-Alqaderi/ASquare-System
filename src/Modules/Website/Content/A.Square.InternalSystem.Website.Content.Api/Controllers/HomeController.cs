@@ -1,9 +1,11 @@
 using A.Square.InternalSystem.Website.Content.Application.Home.GetHomeContent;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Website.Content.Api.Controllers;
 
 [ApiController]
+[AllowAnonymous]
 [Route("api/v1/home")]
 public sealed class HomeController(IGetHomeContent getHomeContent) : ControllerBase
 {

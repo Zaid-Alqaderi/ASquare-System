@@ -1,10 +1,12 @@
 using A.Square.InternalSystem.Identity.Api.Requests;
 using A.Square.InternalSystem.Identity.Application.Mfa.Enrollment;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = IdentityApiPolicies.Worker)]
 [Route("internal-api/v1/mfa/enrollment")]
 public sealed class InternalMfaEnrollmentController(
     IValidateMfaEnrollmentToken validateEnrollment,

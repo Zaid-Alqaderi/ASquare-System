@@ -20,7 +20,7 @@ public static class EmploymentPortalModuleExtensions
 
     public static IEndpointRouteBuilder MapEmploymentPortalEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/employment");
+        var group = app.MapGroup("/api/v1/employment").RequireAuthorization(InternalAuthorizationPolicies.AuthenticatedInternalUser);
         group.MapGet("/employees", ListAsync);
         group.MapGet("/employees/{employeeId:guid}", GetByIdAsync);
         group.MapPost("/employees", CreateAsync);

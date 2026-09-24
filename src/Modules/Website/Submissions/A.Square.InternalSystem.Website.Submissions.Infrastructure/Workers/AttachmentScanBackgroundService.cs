@@ -1,5 +1,5 @@
 using A.Square.InternalSystem.FileStorage;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Website.Submissions.Application.Ports;
 using A.Square.InternalSystem.Website.Submissions.Domain;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
@@ -51,7 +51,7 @@ internal sealed class AttachmentScanBackgroundService(
     internal async Task ProcessBatchAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<IInternalSystemDbSession>();
         var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
         var scanner = scope.ServiceProvider.GetRequiredService<IMalwareScanner>();
         var options = workerOptions.Value;
@@ -62,7 +62,7 @@ internal sealed class AttachmentScanBackgroundService(
     }
 
     private async Task ProcessServiceRequestAttachmentsAsync(
-        InternalSystemDbContext db,
+        IInternalSystemDbSession db,
         IFileStorage storage,
         IMalwareScanner scanner,
         int batchSize,
@@ -123,7 +123,7 @@ internal sealed class AttachmentScanBackgroundService(
     }
 
     private async Task ProcessCvFilesAsync(
-        InternalSystemDbContext db,
+        IInternalSystemDbSession db,
         IFileStorage storage,
         IMalwareScanner scanner,
         int batchSize,
@@ -179,7 +179,7 @@ internal sealed class AttachmentScanBackgroundService(
     }
 
     private async Task TryRollupServiceRequestAsync(
-        InternalSystemDbContext db,
+        IInternalSystemDbSession db,
         Guid serviceRequestId,
         CancellationToken cancellationToken)
     {
@@ -266,7 +266,7 @@ internal sealed class AttachmentScanBackgroundService(
     }
 
     private async Task TryRollupCareerApplicationAsync(
-        InternalSystemDbContext db,
+        IInternalSystemDbSession db,
         Guid applicationId,
         CancellationToken cancellationToken)
     {

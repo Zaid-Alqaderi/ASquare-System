@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using A.Square.InternalSystem.Services.Domain;
 using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.Website.Cms.Domain;
 using A.Square.InternalSystem.Website.Content.Domain;
@@ -337,105 +336,6 @@ internal static class WebsitePublishedContentFactory
             Id = seed.EventId,
             DepartmentId = seed.Id,
             DepartmentRevisionId = seed.RevisionId,
-            ActorKind = PublicationActorKinds.SystemBaseline,
-            SystemActorCode = PublicationActorCodes.Wp14BaselineMigration,
-            BaselineId = ContentBaselineIds.Wp14ApprovedV1,
-            BaselinePayloadSha256 = WebsitePublishedContentReferenceData.BaselinePayloadSha256,
-            CorrelationId = WebsitePublishedContentReferenceData.CorrelationId,
-            PublishedAt = now,
-        };
-
-    public static Service CreateServiceRoot(
-        WebsitePublishedContentReferenceData.ServiceSeed seed,
-        DateTimeOffset now) =>
-        new()
-        {
-            Id = seed.Id,
-            DepartmentId = seed.OrganizationDepartmentId,
-            Slug = seed.Slug,
-            Title = seed.Title,
-            Description = seed.Description,
-            IsPublished = false,
-            DisplayOrder = seed.DisplayOrder,
-            IsArchived = false,
-            CreatedAt = now,
-            UpdatedAt = now,
-        };
-
-    public static ServiceRevision CreateServiceRevision(
-        WebsitePublishedContentReferenceData.ServiceSeed seed,
-        DateTimeOffset now) =>
-        new()
-        {
-            Id = seed.RevisionId,
-            ServiceId = seed.Id,
-            SchemaVersion = 1,
-            ContentChecksum = Sha256Hex(seed.Title, seed.Description),
-            Title = seed.Title,
-            Description = seed.Description,
-            CreatedAt = now,
-        };
-
-    public static ServiceCatalog CreateServiceCatalogRoot(
-        WebsitePublishedContentReferenceData.ServiceCatalogSeed seed,
-        DateTimeOffset now) =>
-        new()
-        {
-            Id = seed.Id,
-            DepartmentId = seed.OrganizationDepartmentId,
-            IsArchived = false,
-            CreatedAt = now,
-            UpdatedAt = now,
-        };
-
-    public static ServiceCatalogRevision CreateServiceCatalogRevision(
-        WebsitePublishedContentReferenceData.ServiceCatalogSeed seed,
-        DateTimeOffset now) =>
-        new()
-        {
-            Id = seed.RevisionId,
-            ServiceCatalogId = seed.Id,
-            DepartmentId = seed.OrganizationDepartmentId,
-            SchemaVersion = 1,
-            ContentChecksum = Sha256Hex(seed.Id.ToString("D"), seed.OrganizationDepartmentId.ToString("D")),
-            CreatedAt = now,
-        };
-
-    public static IEnumerable<ServiceCatalogEntry> CreateServiceCatalogEntries(
-        WebsitePublishedContentReferenceData.ServiceCatalogSeed seed) =>
-        seed.ServiceIds.Select((serviceId, index) => new ServiceCatalogEntry
-        {
-            Id = seed.EntryIds[index],
-            ServiceCatalogRevisionId = seed.RevisionId,
-            DepartmentId = seed.OrganizationDepartmentId,
-            ServiceId = serviceId,
-            DisplayOrder = index,
-        });
-
-    public static ServicePublicationEvent CreateServiceEvent(
-        WebsitePublishedContentReferenceData.ServiceSeed seed,
-        DateTimeOffset now) =>
-        new()
-        {
-            Id = seed.EventId,
-            ServiceId = seed.Id,
-            ServiceRevisionId = seed.RevisionId,
-            ActorKind = PublicationActorKinds.SystemBaseline,
-            SystemActorCode = PublicationActorCodes.Wp14BaselineMigration,
-            BaselineId = ContentBaselineIds.Wp14ApprovedV1,
-            BaselinePayloadSha256 = WebsitePublishedContentReferenceData.BaselinePayloadSha256,
-            CorrelationId = WebsitePublishedContentReferenceData.CorrelationId,
-            PublishedAt = now,
-        };
-
-    public static ServiceCatalogPublicationEvent CreateServiceCatalogEvent(
-        WebsitePublishedContentReferenceData.ServiceCatalogSeed seed,
-        DateTimeOffset now) =>
-        new()
-        {
-            Id = seed.EventId,
-            ServiceCatalogId = seed.Id,
-            ServiceCatalogRevisionId = seed.RevisionId,
             ActorKind = PublicationActorKinds.SystemBaseline,
             SystemActorCode = PublicationActorCodes.Wp14BaselineMigration,
             BaselineId = ContentBaselineIds.Wp14ApprovedV1,

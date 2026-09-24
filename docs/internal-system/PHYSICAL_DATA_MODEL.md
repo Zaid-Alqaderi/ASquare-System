@@ -681,7 +681,7 @@ Status: **Accepted / owner-ratified** via [D-012](decisions/D-012-VENDOR-DIRECTO
 
 ## Sole write owner and physical tables
 
-Vendor Directory solely owns `internal.vendors`, `internal.vendor_contacts`, `internal.vendor_service_offerings`, and `internal.vendor_links`. Central Persistence owns command/query implementations, Shared Audit validation, migrations, and the two cross-module employee FKs. There is no Vendor Directory Persistence project.
+Vendor Directory solely owns `internal.vendors`, `internal.vendor_contacts`, `internal.vendor_service_offerings`, and `internal.vendor_links`. Central Persistence owns command/query implementations, Shared Audit validation, migrations, and the two cross-module employee FKs. Its EF mappings live in the mapping-only `VendorDirectory.Persistence` project (D-016, accepted).
 
 `vendors` stores `display_name` (255), `category` (128), `description` (4000), `address` (1000), `internal_notes` (4000), `status` (`Active` or `Inactive`), creation/update/archive attribution, and UUID `row_version`. Archive metadata is independent from business status and is pair-constrained.
 
@@ -697,7 +697,7 @@ Status: **Accepted / owner-ratified** via [D-013](decisions/D-013-TASK-MANAGEMEN
 
 ## Sole write owner and physical tables
 
-Task Management solely owns `internal.tasks`, `internal.task_assignments`, and `internal.task_assignment_status_history`. Central Persistence owns command/query implementations, Shared Audit validation, migrations, and cross-module employee/department foreign keys. There is no Task Management Persistence project. Module root: `src/Modules/TaskManagement` (Api, Application, Domain, Infrastructure).
+Task Management solely owns `internal.tasks`, `internal.task_assignments`, and `internal.task_assignment_status_history`. Central Persistence owns command/query implementations, Shared Audit validation, migrations, and cross-module employee/department foreign keys. Its EF mappings live in the mapping-only `TaskManagement.Persistence` project (D-016, accepted). Module root: `src/Modules/TaskManagement` (Api, Application, Domain, Infrastructure, Persistence).
 
 `tasks` stores required `title` (255), optional `description` (4000), `priority`, `deadline_at` (`timestamptz`), required IANA `time_zone_id` (128), creation/update/cancel/archive attribution (paired cancel and archive actors), and UUID `row_version`. Derived workflow/timeline statuses are not persisted.
 

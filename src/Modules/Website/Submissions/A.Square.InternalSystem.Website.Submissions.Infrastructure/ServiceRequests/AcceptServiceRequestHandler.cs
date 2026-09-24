@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using A.Square.InternalSystem.FileStorage;
-using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Services.Domain;
 using A.Square.InternalSystem.Turnstile;
 using A.Square.InternalSystem.Website.Content.Domain;
@@ -18,7 +18,7 @@ using Microsoft.Extensions.Options;
 namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceRequests;
 
 internal sealed class AcceptServiceRequestHandler(
-    InternalSystemDbContext dbContext,
+    IInternalSystemDbSession dbContext,
     IFileStorage fileStorage,
     ITurnstileVerifier turnstileVerifier,
     IOptions<SubmissionsOptions> submissionsOptions,

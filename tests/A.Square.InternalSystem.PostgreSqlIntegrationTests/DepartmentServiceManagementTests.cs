@@ -3,9 +3,10 @@ using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.Organization.Application.ServiceManagement;
 using A.Square.InternalSystem.Organization.Domain;
-using A.Square.InternalSystem.Organization.Infrastructure.ServiceManagement;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Services.Domain;
+using A.Square.InternalSystem.Website.Submissions.Application.ServiceManagement;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
@@ -79,9 +80,10 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
     {
         await using var database = _testDatabase.CreateDbContext();
         var actor = Actor();
-        IServiceManagementService services = new EfServiceManagementService(database);
+        IServiceManagementCommands commands = new ServiceManagementCommandHandler(database);
+        IServiceManagementQueries queries = new ServiceManagementQueryHandler(database);
 
-        var created = await services.CreateRootAsync(
+        var created = await commands.CreateRootAsync(
             new CreateServiceRootCommand(
                 FoundationReferenceData.Departments.ItSolutionsId,
                 "managed-consulting",
@@ -97,7 +99,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
         Assert.NotNull(created.Value.ActiveDraft);
         Assert.Null(created.Value.Published);
 
-        var draft = await services.SaveDraftAsync(
+        var draft = await commands.SaveDraftAsync(
             created.Value.Id,
             new SaveServiceDraftCommand(created.Value.RowVersion, "Managed Consulting v2", "Updated consulting description."),
             actor,
@@ -107,7 +109,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
         Assert.Equal("Managed Consulting v2", draft.Value.ActiveDraft!.Title);
         Assert.Equal("Managed Consulting", draft.Value.Title);
 
-        var published = await services.PublishAsync(
+        var published = await commands.PublishAsync(
             created.Value.Id,
             new PublishServiceCommand(draft.Value.RowVersion, draft.Value.ActiveDraft.RevisionId),
             actor,
@@ -128,7 +130,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
         Assert.Equal(actor.EmployeeId, publication.ActorObjectId);
         Assert.Equal(actor.CorrelationId, publication.CorrelationId);
 
-        var unpublished = await services.UnpublishAsync(
+        var unpublished = await commands.UnpublishAsync(
             created.Value.Id,
             new UnpublishServiceCommand(published.Value.RowVersion),
             actor,
@@ -138,7 +140,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
         Assert.NotNull(unpublished.Value.Published);
         Assert.Equal(published.Value.Published!.RevisionId, unpublished.Value.Published!.RevisionId);
 
-        var archived = await services.ArchiveAsync(
+        var archived = await commands.ArchiveAsync(
             created.Value.Id,
             new ArchiveServiceCommand(unpublished.Value.RowVersion),
             actor,
@@ -147,7 +149,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
         Assert.True(archived.Value!.IsArchived);
         Assert.False(archived.Value.IsPublished);
 
-        var restored = await services.RestoreDraftAsync(
+        var restored = await commands.RestoreDraftAsync(
             created.Value.Id,
             new RestoreServiceCommand(archived.Value.RowVersion, archived.Value.Published!.RevisionId),
             actor,
@@ -164,9 +166,10 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
     {
         await using var database = _testDatabase.CreateDbContext();
         var actor = Actor();
-        IServiceManagementService services = new EfServiceManagementService(database);
+        IServiceManagementCommands commands = new ServiceManagementCommandHandler(database);
+        IServiceManagementQueries queries = new ServiceManagementQueryHandler(database);
 
-        var first = await services.CreateRootAsync(
+        var first = await commands.CreateRootAsync(
             new CreateServiceRootCommand(
                 FoundationReferenceData.Departments.ItSolutionsId,
                 "shared-slug",
@@ -177,7 +180,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
             TestContext.Current.CancellationToken);
         Assert.Equal(ServiceOperationError.None, first.Error);
 
-        var slugConflict = await services.CreateRootAsync(
+        var slugConflict = await commands.CreateRootAsync(
             new CreateServiceRootCommand(
                 FoundationReferenceData.Departments.ItSolutionsId,
                 "shared-slug",
@@ -189,7 +192,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
         Assert.Equal(ServiceOperationError.Conflict, slugConflict.Error);
         Assert.Equal("slug_conflict", slugConflict.ErrorCode);
 
-        var versionConflict = await services.SaveDraftAsync(
+        var versionConflict = await commands.SaveDraftAsync(
             first.Value!.Id,
             new SaveServiceDraftCommand(first.Value.RowVersion + 5, "Changed", "Changed description text."),
             actor,
@@ -197,7 +200,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
         Assert.Equal(ServiceOperationError.Conflict, versionConflict.Error);
         Assert.Equal("version_conflict", versionConflict.ErrorCode);
 
-        var notPublished = await services.UnpublishAsync(
+        var notPublished = await commands.UnpublishAsync(
             first.Value.Id,
             new UnpublishServiceCommand(first.Value.RowVersion),
             actor,
@@ -211,24 +214,25 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
     {
         await using var database = _testDatabase.CreateDbContext();
         var actor = Actor();
-        IServiceManagementService services = new EfServiceManagementService(database);
+        IServiceManagementCommands commands = new ServiceManagementCommandHandler(database);
+        IServiceManagementQueries queries = new ServiceManagementQueryHandler(database);
         var departmentId = FoundationReferenceData.Departments.MarketingId;
 
-        var missing = await services.GetCatalogAsync(departmentId, actor, TestContext.Current.CancellationToken);
+        var missing = await queries.GetCatalogAsync(departmentId, actor, TestContext.Current.CancellationToken);
         Assert.Equal(ServiceOperationError.NotFound, missing.Error);
 
-        var alpha = await services.CreateRootAsync(
+        var alpha = await commands.CreateRootAsync(
             new CreateServiceRootCommand(departmentId, "alpha", "Alpha", "Alpha description body.", 0),
             actor,
             TestContext.Current.CancellationToken);
-        var beta = await services.CreateRootAsync(
+        var beta = await commands.CreateRootAsync(
             new CreateServiceRootCommand(departmentId, "beta", "Beta", "Beta description body.", 1),
             actor,
             TestContext.Current.CancellationToken);
         Assert.Equal(ServiceOperationError.None, alpha.Error);
         Assert.Equal(ServiceOperationError.None, beta.Error);
 
-        var badVersion = await services.SaveCatalogDraftAsync(
+        var badVersion = await commands.SaveCatalogDraftAsync(
             departmentId,
             new SaveServiceCatalogDraftCommand(3, [alpha.Value!.Id, beta.Value!.Id]),
             actor,
@@ -236,7 +240,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
         Assert.Equal(ServiceOperationError.Conflict, badVersion.Error);
         Assert.Equal("version_conflict", badVersion.ErrorCode);
 
-        var duplicateIds = await services.SaveCatalogDraftAsync(
+        var duplicateIds = await commands.SaveCatalogDraftAsync(
             departmentId,
             new SaveServiceCatalogDraftCommand(0, [alpha.Value.Id, alpha.Value.Id]),
             actor,
@@ -244,14 +248,14 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
         Assert.Equal(ServiceOperationError.Validation, duplicateIds.Error);
         Assert.Equal("invalid_service_ids", duplicateIds.ErrorCode);
 
-        var archived = await services.ArchiveAsync(
+        var archived = await commands.ArchiveAsync(
             beta.Value.Id,
             new ArchiveServiceCommand(beta.Value.RowVersion),
             actor,
             TestContext.Current.CancellationToken);
         Assert.Equal(ServiceOperationError.None, archived.Error);
 
-        var unknownOrArchived = await services.SaveCatalogDraftAsync(
+        var unknownOrArchived = await commands.SaveCatalogDraftAsync(
             departmentId,
             new SaveServiceCatalogDraftCommand(0, [alpha.Value.Id, archived.Value!.Id]),
             actor,
@@ -259,7 +263,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
         Assert.Equal(ServiceOperationError.Validation, unknownOrArchived.Error);
         Assert.Equal("unknown_or_archived_service", unknownOrArchived.ErrorCode);
 
-        var saved = await services.SaveCatalogDraftAsync(
+        var saved = await commands.SaveCatalogDraftAsync(
             departmentId,
             new SaveServiceCatalogDraftCommand(0, [alpha.Value.Id]),
             actor,
@@ -269,7 +273,7 @@ public sealed class DepartmentServiceManagementTests(PostgreSqlFixture fixture) 
         Assert.NotNull(saved.Value.ActiveDraft);
         Assert.Equal([new InternalServiceCatalogEntryDto(alpha.Value.Id, 0)], saved.Value.ActiveDraft!.Entries);
 
-        var published = await services.PublishCatalogAsync(
+        var published = await commands.PublishCatalogAsync(
             departmentId,
             new PublishServiceCatalogCommand(saved.Value.RowVersion, saved.Value.ActiveDraft.RevisionId),
             actor,

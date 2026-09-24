@@ -2,10 +2,12 @@ using A.Square.InternalSystem.Website.Submissions.Application.Contracts;
 using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.AcceptMeetingBooking;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
 
 [ApiController]
+[AllowAnonymous]
 [Route("api/v1/meeting-bookings")]
 public sealed class MeetingBookingsController(IAcceptMeetingBooking acceptMeetingBooking) : ControllerBase
 {

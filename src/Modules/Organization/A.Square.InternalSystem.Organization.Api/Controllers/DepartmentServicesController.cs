@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Organization.Application.ServiceManagement;
+using A.Square.InternalSystem.Website.Submissions.Application.ServiceManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,8 @@ namespace A.Square.InternalSystem.Organization.Api.Controllers;
 [Authorize]
 [Route("api/internal/v1/departments")]
 public sealed class DepartmentServicesController(
-    IServiceManagementService service,
+    IServiceManagementQueries queries,
+    IServiceManagementCommands commands,
     ICurrentEmployeeAccessor employeeAccessor) : ControllerBase
 {
     [HttpGet("{departmentId:guid}/services")]
@@ -25,7 +27,7 @@ public sealed class DepartmentServicesController(
             return Forbid();
         }
 
-        var result = await service.ListByDepartmentAsync(departmentId, ToActor(employee), cancellationToken);
+        var result = await queries.ListByDepartmentAsync(departmentId, ToActor(employee), cancellationToken);
         return FromResult(result);
     }
 
@@ -47,7 +49,7 @@ public sealed class DepartmentServicesController(
             return Forbid();
         }
 
-        var result = await service.CreateRootAsync(command, ToActor(employee), cancellationToken);
+        var result = await commands.CreateRootAsync(command, ToActor(employee), cancellationToken);
         if (result.Error != ServiceOperationError.None)
         {
             return Problem(statusCode: StatusFor(result.Error), title: result.ErrorCode);
@@ -69,7 +71,7 @@ public sealed class DepartmentServicesController(
             return access.Failure;
         }
 
-        var result = await service.GetAsync(id, ToActor(access.Employee!), cancellationToken);
+        var result = await queries.GetAsync(id, ToActor(access.Employee!), cancellationToken);
         return result.Error == ServiceOperationError.NotFound
             ? NotFound()
             : FromResult(result);
@@ -88,7 +90,7 @@ public sealed class DepartmentServicesController(
             return access.Failure;
         }
 
-        return FromResult(await service.SaveDraftAsync(id, command, ToActor(access.Employee!), cancellationToken));
+        return FromResult(await commands.SaveDraftAsync(id, command, ToActor(access.Employee!), cancellationToken));
     }
 
     [HttpPost("services/{id:guid}/publish")]
@@ -104,7 +106,7 @@ public sealed class DepartmentServicesController(
             return access.Failure;
         }
 
-        return FromResult(await service.PublishAsync(id, command, ToActor(access.Employee!), cancellationToken));
+        return FromResult(await commands.PublishAsync(id, command, ToActor(access.Employee!), cancellationToken));
     }
 
     [HttpPost("services/{id:guid}/unpublish")]
@@ -120,7 +122,7 @@ public sealed class DepartmentServicesController(
             return access.Failure;
         }
 
-        return FromResult(await service.UnpublishAsync(id, command, ToActor(access.Employee!), cancellationToken));
+        return FromResult(await commands.UnpublishAsync(id, command, ToActor(access.Employee!), cancellationToken));
     }
 
     [HttpPost("services/{id:guid}/archive")]
@@ -136,7 +138,7 @@ public sealed class DepartmentServicesController(
             return access.Failure;
         }
 
-        return FromResult(await service.ArchiveAsync(id, command, ToActor(access.Employee!), cancellationToken));
+        return FromResult(await commands.ArchiveAsync(id, command, ToActor(access.Employee!), cancellationToken));
     }
 
     [HttpPost("services/{id:guid}/restore")]
@@ -152,7 +154,7 @@ public sealed class DepartmentServicesController(
             return access.Failure;
         }
 
-        return FromResult(await service.RestoreDraftAsync(id, command, ToActor(access.Employee!), cancellationToken));
+        return FromResult(await commands.RestoreDraftAsync(id, command, ToActor(access.Employee!), cancellationToken));
     }
 
     [HttpGet("{departmentId:guid}/service-catalog")]
@@ -168,7 +170,7 @@ public sealed class DepartmentServicesController(
             return Forbid();
         }
 
-        var result = await service.GetCatalogAsync(departmentId, ToActor(employee), cancellationToken);
+        var result = await queries.GetCatalogAsync(departmentId, ToActor(employee), cancellationToken);
         return result.Error == ServiceOperationError.NotFound
             ? NotFound()
             : FromResult(result);
@@ -187,7 +189,7 @@ public sealed class DepartmentServicesController(
             return Forbid();
         }
 
-        return FromResult(await service.SaveCatalogDraftAsync(departmentId, command, ToActor(employee), cancellationToken));
+        return FromResult(await commands.SaveCatalogDraftAsync(departmentId, command, ToActor(employee), cancellationToken));
     }
 
     [HttpPost("{departmentId:guid}/service-catalog/publish")]
@@ -203,7 +205,7 @@ public sealed class DepartmentServicesController(
             return Forbid();
         }
 
-        return FromResult(await service.PublishCatalogAsync(departmentId, command, ToActor(employee), cancellationToken));
+        return FromResult(await commands.PublishCatalogAsync(departmentId, command, ToActor(employee), cancellationToken));
     }
 
     private async Task<(CurrentEmployeeAuthorizationContext? Employee, ActionResult? Failure)> RequireManageServiceAsync(
@@ -216,7 +218,7 @@ public sealed class DepartmentServicesController(
             return (null, NotFound());
         }
 
-        var existing = await service.GetAsync(serviceId, ToActor(employee), cancellationToken);
+        var existing = await queries.GetAsync(serviceId, ToActor(employee), cancellationToken);
         if (existing.Error != ServiceOperationError.None || existing.Value is null)
         {
             return (null, NotFound());

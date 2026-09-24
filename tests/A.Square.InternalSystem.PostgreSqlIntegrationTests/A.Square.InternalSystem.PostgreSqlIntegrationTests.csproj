@@ -45,5 +45,6 @@
     <ProjectReference Include="..\..\src\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Domain\A.Square.InternalSystem.FilesRepository.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Employment\A.Square.InternalSystem.Employment.Application\A.Square.InternalSystem.Employment.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Domain\A.Square.InternalSystem.Website.Submissions.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Infrastructure\A.Square.InternalSystem.Website.Submissions.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

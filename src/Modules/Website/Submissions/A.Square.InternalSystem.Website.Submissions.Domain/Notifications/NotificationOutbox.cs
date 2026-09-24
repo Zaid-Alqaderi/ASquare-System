@@ -24,5 +24,8 @@ public sealed class NotificationOutbox
 
     public DateTimeOffset? SentAt { get; set; }
 
+    /// <summary>When a worker claimed the row (status Processing); cleared when processing ends. Used for stale-claim recovery.</summary>
+    public DateTimeOffset? ClaimedAt { get; set; }
+
     public string? LastError { get; set; }
 }

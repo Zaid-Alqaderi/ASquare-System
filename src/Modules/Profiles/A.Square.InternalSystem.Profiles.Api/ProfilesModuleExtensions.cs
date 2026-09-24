@@ -16,7 +16,7 @@ public static class ProfilesModuleExtensions
 
     public static IEndpointRouteBuilder MapProfilesEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/profiles");
+        var group = app.MapGroup("/api/v1/profiles").RequireAuthorization(InternalAuthorizationPolicies.AuthenticatedInternalUser);
 
         group.MapGet(string.Empty, ListProfilesAsync);
         group.MapGet("/me", GetMeAsync);

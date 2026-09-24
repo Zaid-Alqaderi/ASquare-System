@@ -2,10 +2,12 @@ using A.Square.InternalSystem.Website.Submissions.Application.CareerApplications
 using A.Square.InternalSystem.Website.Submissions.Application.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
 
 [ApiController]
+[AllowAnonymous]
 [Route("api/v1/career-opportunities/{slug}/applications")]
 public sealed class CareerApplicationsController(IAcceptCareerApplication acceptCareerApplication)
     : ControllerBase

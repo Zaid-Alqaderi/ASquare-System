@@ -3,10 +3,12 @@ using A.Square.InternalSystem.Identity.Application.Authorization.AssignRole;
 using A.Square.InternalSystem.Identity.Application.Authorization.GetPermissions;
 using A.Square.InternalSystem.Identity.Application.Authorization.RemoveRole;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Identity.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = IdentityApiPolicies.NotExposed)]
 [Route("api/v1/authorization")]
 public sealed class AuthorizationController(
     IAssignRole assignRole,
