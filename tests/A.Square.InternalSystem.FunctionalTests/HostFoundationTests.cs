@@ -41,6 +41,7 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
                     ["Submissions:Careers:Enabled"] = "false",
                     ["Submissions:ServiceRequests:Enabled"] = "false",
                     ["Submissions:MeetingBookings:Enabled"] = "false",
+                    ["Submissions:Workers:Enabled"] = "false",
                 }));
         });
         using var client = unavailableFactory.CreateClient();

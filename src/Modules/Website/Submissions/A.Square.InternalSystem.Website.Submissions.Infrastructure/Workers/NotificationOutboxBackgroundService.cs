@@ -19,6 +19,12 @@ internal sealed class NotificationOutboxBackgroundService(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!workerOptions.Value.Enabled)
+        {
+            logger.LogInformation("Notification outbox worker is disabled by configuration.");
+            return;
+        }
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try

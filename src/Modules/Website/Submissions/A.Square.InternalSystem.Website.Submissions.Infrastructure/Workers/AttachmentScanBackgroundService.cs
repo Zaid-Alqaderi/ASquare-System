@@ -21,6 +21,12 @@ internal sealed class AttachmentScanBackgroundService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!workerOptions.Value.Enabled)
+        {
+            logger.LogInformation("Attachment scan worker is disabled by configuration.");
+            return;
+        }
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try

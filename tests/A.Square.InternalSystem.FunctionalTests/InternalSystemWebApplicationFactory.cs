@@ -196,6 +196,7 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
                 ["Submissions:Careers:Enabled"] = "false",
                 ["Submissions:ServiceRequests:Enabled"] = "false",
                 ["Submissions:MeetingBookings:Enabled"] = "false",
+                ["Submissions:Workers:Enabled"] = "false",
                 ["FileStorage:UseLocalFileSystem"] = "true",
                 ["FileStorage:AllowDevelopmentCleanScan"] = "true",
                 ["FileStorage:ContainerName"] = "internal-files",
