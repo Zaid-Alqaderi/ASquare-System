@@ -1,8 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
+using A.Square.InternalSystem.Website.Cms.Domain;
 using A.Square.InternalSystem.Website.Content.Domain;
 
-namespace A.Square.InternalSystem.Website.Content.Infrastructure.Persistence.Seeding;
+namespace A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence.Seeding;
 
 /// <summary>
 /// Fixed GUIDs and a-square.org / WP14 baseline copy for Development published-content seeding.

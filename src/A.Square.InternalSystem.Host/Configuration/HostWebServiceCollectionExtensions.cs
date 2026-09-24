@@ -1,6 +1,7 @@
 using A.Square.InternalSystem.Careers.Api;
 using A.Square.InternalSystem.Chat.Api;
 using A.Square.InternalSystem.Identity.Api;
+using A.Square.InternalSystem.Organization.Api;
 using A.Square.InternalSystem.Website.Cms.Api;
 using A.Square.InternalSystem.Website.Content.Api;
 using A.Square.InternalSystem.Website.Submissions.Api;
@@ -38,6 +39,7 @@ internal static class HostWebServiceCollectionExtensions
             .AddApplicationPart(typeof(WebsiteContentApiAssemblyMarker).Assembly)
             .AddApplicationPart(typeof(WebsiteCmsApiAssemblyMarker).Assembly)
             .AddApplicationPart(typeof(CareersApiAssemblyMarker).Assembly)
+            .AddApplicationPart(typeof(OrganizationApiAssemblyMarker).Assembly)
             .AddApplicationPart(typeof(WebsiteSubmissionsApiAssemblyMarker).Assembly)
             .AddApplicationPart(typeof(ChatController).Assembly)
             .AddInternalChatApi();

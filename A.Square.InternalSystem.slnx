@@ -26,12 +26,8 @@
     <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Api/A.Square.InternalSystem.Chat.Api.csproj" />
     <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Application/A.Square.InternalSystem.Chat.Application.csproj" />
     <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Domain/A.Square.InternalSystem.Chat.Domain.csproj" />
+    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Infrastructure/A.Square.InternalSystem.Chat.Infrastructure.csproj" />
     <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Persistence/A.Square.InternalSystem.Chat.Persistence.csproj" />
-    <Project Path="src/Modules/Chat/A.Square.InternalSystem.Chat.Persistence.Configuration/A.Square.InternalSystem.Chat.Persistence.Configuration.csproj" />
-  </Folder>
-  <Folder Name="/src/Modules/ContentGovernance/">
-    <Project Path="src/Modules/ContentGovernance/A.Square.InternalSystem.ContentGovernance.Domain/A.Square.InternalSystem.ContentGovernance.Domain.csproj" />
-    <Project Path="src/Modules/ContentGovernance/A.Square.InternalSystem.ContentGovernance.Persistence/A.Square.InternalSystem.ContentGovernance.Persistence.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Identity/">
     <Project Path="src/Modules/Identity/A.Square.InternalSystem.Identity.Api/A.Square.InternalSystem.Identity.Api.csproj" />
@@ -52,11 +48,12 @@
     <Project Path="src/Modules/Services/A.Square.InternalSystem.Services.Persistence/A.Square.InternalSystem.Services.Persistence.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Website/" />
-  <Folder Name="/src/Modules/Website/CMS/">
-    <Project Path="src/Modules/Website/CMS/A.Square.InternalSystem.Website.Cms.Api/A.Square.InternalSystem.Website.Cms.Api.csproj" />
-    <Project Path="src/Modules/Website/CMS/A.Square.InternalSystem.Website.Cms.Application/A.Square.InternalSystem.Website.Cms.Application.csproj" />
-    <Project Path="src/Modules/Website/CMS/A.Square.InternalSystem.Website.Cms.Domain/A.Square.InternalSystem.Website.Cms.Domain.csproj" />
-    <Project Path="src/Modules/Website/CMS/A.Square.InternalSystem.Website.Cms.Infrastructure/A.Square.InternalSystem.Website.Cms.Infrastructure.csproj" />
+  <Folder Name="/src/Modules/Website/Cms/">
+    <Project Path="src/Modules/Website/Cms/A.Square.InternalSystem.Website.Cms.Api/A.Square.InternalSystem.Website.Cms.Api.csproj" />
+    <Project Path="src/Modules/Website/Cms/A.Square.InternalSystem.Website.Cms.Application/A.Square.InternalSystem.Website.Cms.Application.csproj" />
+    <Project Path="src/Modules/Website/Cms/A.Square.InternalSystem.Website.Cms.Domain/A.Square.InternalSystem.Website.Cms.Domain.csproj" />
+    <Project Path="src/Modules/Website/Cms/A.Square.InternalSystem.Website.Cms.Infrastructure/A.Square.InternalSystem.Website.Cms.Infrastructure.csproj" />
+    <Project Path="src/Modules/Website/Cms/A.Square.InternalSystem.Website.Cms.Persistence/A.Square.InternalSystem.Website.Cms.Persistence.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Website/Content/">
     <Project Path="src/Modules/Website/Content/A.Square.InternalSystem.Website.Content.Api/A.Square.InternalSystem.Website.Content.Api.csproj" />

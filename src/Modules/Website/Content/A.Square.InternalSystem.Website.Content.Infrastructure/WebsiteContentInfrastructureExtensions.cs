@@ -5,7 +5,6 @@ using A.Square.InternalSystem.Website.Content.Application.Home.GetHomeContent;
 using A.Square.InternalSystem.Website.Content.Application.Legal.GetLegalDocument;
 using A.Square.InternalSystem.Website.Content.Application.Ports;
 using A.Square.InternalSystem.Website.Content.Application.Site.GetSiteProfile;
-using A.Square.InternalSystem.Website.Content.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Website.Content.Infrastructure.Queries;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,7 +23,6 @@ public static class WebsiteContentInfrastructureExtensions
         services.AddScoped<IListDepartments, ListDepartmentsHandler>();
         services.AddScoped<IGetDepartmentBySlug, GetDepartmentBySlugHandler>();
         services.AddScoped<IGetContactPage, GetContactPageHandler>();
-        services.AddScoped<WebsitePublishedContentDevelopmentSeeder>();
         return services;
     }
 }

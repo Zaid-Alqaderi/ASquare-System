@@ -161,7 +161,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         };
         Assert.All(required, name => Assert.Contains(name, names));
         Assert.All(requiredIdentity, name => Assert.Contains(name, names));
-        Assert.Equal(491, names.Count(name => !IsIdentityModuleSchemaObject(name)));
+        Assert.Equal(489, names.Count(name => !IsIdentityModuleSchemaObject(name)));
         Assert.Equal(79, names.Count(IsIdentityModuleSchemaObject));
         Assert.Equal(570, names.Count);
 

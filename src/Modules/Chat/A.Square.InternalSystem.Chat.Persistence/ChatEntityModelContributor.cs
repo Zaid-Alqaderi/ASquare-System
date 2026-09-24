@@ -4,7 +4,7 @@ using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace A.Square.InternalSystem.Chat.Persistence.Configuration;
+namespace A.Square.InternalSystem.Chat.Persistence;
 
 public sealed class ChatEntityModelContributor : IInternalModelConfigurationContributor
 {

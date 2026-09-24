@@ -1,4 +1,4 @@
-namespace A.Square.InternalSystem.Website.Content.Domain;
+namespace A.Square.InternalSystem.Services.Domain;
 
 public sealed class ServicePublicationEvent
 {

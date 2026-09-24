@@ -1,4 +1,4 @@
-namespace A.Square.InternalSystem.Website.Content.Domain;
+namespace A.Square.InternalSystem.Website.Cms.Domain;
 
 public static class PublicationActorCodes
 {

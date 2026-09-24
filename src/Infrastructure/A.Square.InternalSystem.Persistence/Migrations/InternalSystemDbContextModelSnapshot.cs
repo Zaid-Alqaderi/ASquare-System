@@ -145,7 +145,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatAttachmentEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatAttachmentEntity", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -234,7 +234,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatConversationEntity", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -299,7 +299,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationMemberEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatConversationMemberEntity", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -384,7 +384,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatMessageEntity", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -459,7 +459,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEventEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatMessageEventEntity", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -519,94 +519,6 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_chat_message_events_type", "\"event_type\" IN ('message.created', 'message.updated', 'message.deleted', 'read.updated', 'conversation.membershipChanged')");
                         });
-                });
-
-            modelBuilder.Entity("A.Square.InternalSystem.ContentGovernance.Domain.EntraRoleAssignmentAuditEvent", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<Guid?>("ActorObjectId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("actor_object_id");
-
-                    b.Property<string>("ActorObjectType")
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("actor_object_type");
-
-                    b.Property<string>("CorrelationId")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("correlation_id");
-
-                    b.Property<string>("EntraEventId")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("entra_event_id");
-
-                    b.Property<DateTimeOffset>("EventTimestamp")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("event_timestamp");
-
-                    b.Property<Guid?>("GroupOrRoleId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("group_or_role_id");
-
-                    b.Property<DateTimeOffset>("IngestedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ingested_at");
-
-                    b.Property<string>("NewMembershipJson")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
-                        .HasColumnName("new_membership_json");
-
-                    b.Property<string>("OldMembershipJson")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
-                        .HasColumnName("old_membership_json");
-
-                    b.Property<string>("Operation")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("operation");
-
-                    b.Property<string>("RawEventChecksum")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("raw_event_checksum");
-
-                    b.Property<string>("ResultStatus")
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("result_status");
-
-                    b.Property<Guid?>("TargetObjectId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("target_object_id");
-
-                    b.Property<string>("TargetObjectType")
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
-                        .HasColumnName("target_object_type");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId", "EntraEventId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_entra_role_assignment_audit_events_tenant_event");
-
-                    b.ToTable("entra_role_assignment_audit_events", "internal");
                 });
 
             modelBuilder.Entity("A.Square.InternalSystem.FileStorage.Persistence.Configuration.StoredFileObjectEntity", b =>
@@ -5816,16 +5728,16 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatAttachmentEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatAttachmentEntity", b =>
                 {
-                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", "Conversation")
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.ChatConversationEntity", "Conversation")
                         .WithMany("Attachments")
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_chat_attachments_conversation");
 
-                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEntity", "Message")
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.ChatMessageEntity", "Message")
                         .WithMany("Attachments")
                         .HasForeignKey("MessageId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -5852,7 +5764,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.Navigation("StoredFileObject");
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatConversationEntity", b =>
                 {
                     b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
                         .WithMany()
@@ -5874,7 +5786,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasConstraintName("fk_chat_conversations_direct_second_employee");
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationMemberEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatConversationMemberEntity", b =>
                 {
                     b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
                         .WithMany()
@@ -5883,7 +5795,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_chat_conversation_members_added_by_employee");
 
-                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", "Conversation")
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.ChatConversationEntity", "Conversation")
                         .WithMany("Members")
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -5900,9 +5812,9 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.Navigation("Conversation");
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatMessageEntity", b =>
                 {
-                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", "Conversation")
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.ChatConversationEntity", "Conversation")
                         .WithMany("Messages")
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -5919,7 +5831,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.Navigation("Conversation");
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEventEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatMessageEventEntity", b =>
                 {
                     b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
                         .WithMany()
@@ -5928,14 +5840,14 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_chat_message_events_actor_employee");
 
-                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", "Conversation")
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.ChatConversationEntity", "Conversation")
                         .WithMany("Events")
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_chat_message_events_conversation");
 
-                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEntity", "Message")
+                    b.HasOne("A.Square.InternalSystem.Chat.Persistence.ChatMessageEntity", "Message")
                         .WithMany()
                         .HasForeignKey("MessageId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -6961,7 +6873,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatConversationEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatConversationEntity", b =>
                 {
                     b.Navigation("Attachments");
 
@@ -6972,7 +6884,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.Navigation("Messages");
                 });
 
-            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.Configuration.ChatMessageEntity", b =>
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatMessageEntity", b =>
                 {
                     b.Navigation("Attachments");
                 });

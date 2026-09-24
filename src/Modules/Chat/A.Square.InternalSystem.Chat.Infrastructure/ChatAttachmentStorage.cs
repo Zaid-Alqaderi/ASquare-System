@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using A.Square.InternalSystem.Chat.Application;
 using A.Square.InternalSystem.Chat.Domain;
-using A.Square.InternalSystem.Chat.Persistence.Configuration;
+using A.Square.InternalSystem.Chat.Persistence;
 using A.Square.InternalSystem.FileStorage;
 using A.Square.InternalSystem.FileStorage.Persistence.Configuration;
 using A.Square.InternalSystem.Persistence.Abstractions;

@@ -5,7 +5,7 @@ using A.Square.InternalSystem.Identity.Domain.Authorization;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence;
-using A.Square.InternalSystem.Website.Content.Infrastructure.Persistence.Seeding;
+using A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using IdentityEmployee = A.Square.InternalSystem.Identity.Domain.Employees.Employee;
 using IdentityRole = A.Square.InternalSystem.Identity.Domain.Authorization.Role;

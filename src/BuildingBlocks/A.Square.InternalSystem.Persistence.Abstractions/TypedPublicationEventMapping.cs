@@ -2,7 +2,7 @@ using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace A.Square.InternalSystem.Website.Content.Persistence;
+namespace A.Square.InternalSystem.Persistence.Abstractions;
 
 public static class TypedPublicationEventMapping
 {

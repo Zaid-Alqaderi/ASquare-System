@@ -2,7 +2,7 @@ using System.Data;
 using System.Text.Json;
 using A.Square.InternalSystem.Chat.Application;
 using A.Square.InternalSystem.Chat.Domain;
-using A.Square.InternalSystem.Chat.Persistence.Configuration;
+using A.Square.InternalSystem.Chat.Persistence;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;

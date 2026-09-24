@@ -5,6 +5,7 @@ using A.Square.InternalSystem.Website.Cms.Application.Home;
 using A.Square.InternalSystem.Website.Cms.Application.Ports;
 using A.Square.InternalSystem.Website.Cms.Infrastructure.Authorization;
 using A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence;
+using A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence.Seeding;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace A.Square.InternalSystem.Website.Cms.Infrastructure;
@@ -17,6 +18,7 @@ public static class WebsiteCmsInfrastructureExtensions
 
         services.AddSingleton<ICmsPublicationActorAccessor, PlaceholderCmsPublicationActorAccessor>();
         services.AddScoped<IWebsiteCmsStore, WebsiteCmsStore>();
+        services.AddScoped<WebsitePublishedContentDevelopmentSeeder>();
 
         services.AddScoped<IGetOrCreateCompanyDraft, GetOrCreateCompanyDraftHandler>();
         services.AddScoped<IUpdateCompanyField, UpdateCompanyFieldHandler>();

@@ -5,9 +5,6 @@ namespace A.Square.InternalSystem.Website.Content.Persistence;
 
 public sealed class WebsiteContentModelConfigurationContributor : IInternalModelConfigurationContributor
 {
-    public void Configure(ModelBuilder modelBuilder)
-    {
+    public void Configure(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(WebsiteContentModelConfigurationContributor).Assembly);
-        WebsiteContentPublicationPointersConfiguration.Configure(modelBuilder);
-    }
 }

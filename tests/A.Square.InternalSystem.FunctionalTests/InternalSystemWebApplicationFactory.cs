@@ -2,7 +2,7 @@ using A.Square.InternalSystem.Careers.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Persistence;
-using A.Square.InternalSystem.Website.Content.Infrastructure.Persistence.Seeding;
+using A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence.Seeding;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;

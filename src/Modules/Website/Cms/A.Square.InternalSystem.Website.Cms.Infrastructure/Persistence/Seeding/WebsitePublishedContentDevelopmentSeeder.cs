@@ -1,9 +1,10 @@
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Services.Domain;
+using A.Square.InternalSystem.Website.Cms.Domain;
 using A.Square.InternalSystem.Website.Content.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace A.Square.InternalSystem.Website.Content.Infrastructure.Persistence.Seeding;
+namespace A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence.Seeding;
 
 /// <summary>
 /// Development-only seeder that publishes WP14 / a-square.org baseline website content

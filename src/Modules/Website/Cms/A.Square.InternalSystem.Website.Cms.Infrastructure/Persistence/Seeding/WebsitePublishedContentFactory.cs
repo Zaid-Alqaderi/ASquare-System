@@ -1,9 +1,11 @@
 using System.Security.Cryptography;
 using System.Text;
+using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.Services.Domain;
+using A.Square.InternalSystem.Website.Cms.Domain;
 using A.Square.InternalSystem.Website.Content.Domain;
 
-namespace A.Square.InternalSystem.Website.Content.Infrastructure.Persistence.Seeding;
+namespace A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence.Seeding;
 
 internal static class WebsitePublishedContentFactory
 {

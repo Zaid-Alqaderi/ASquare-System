@@ -31,6 +31,15 @@ public interface ICurrentEmployeeContextResolver
         CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// Resolves the active employee behind the current authenticated request, or null when the request
+/// is anonymous or does not map to an active employee.
+/// </summary>
+public interface ICurrentEmployeeAccessor
+{
+    Task<CurrentEmployeeAuthorizationContext?> GetAsync(CancellationToken cancellationToken = default);
+}
+
 public sealed record LinkEmployeeIdentityRequest(
     Guid EmployeeId,
     string Provider,

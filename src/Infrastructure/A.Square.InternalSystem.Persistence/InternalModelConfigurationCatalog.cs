@@ -1,12 +1,12 @@
 using System.Collections.Immutable;
 using A.Square.InternalSystem.Careers.Persistence;
-using A.Square.InternalSystem.Chat.Persistence.Configuration;
-using A.Square.InternalSystem.ContentGovernance.Persistence;
+using A.Square.InternalSystem.Chat.Persistence;
 using A.Square.InternalSystem.FileStorage.Persistence.Configuration;
 using A.Square.InternalSystem.Identity.Persistence;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Services.Persistence;
+using A.Square.InternalSystem.Website.Cms.Persistence;
 using A.Square.InternalSystem.Website.Content.Persistence;
 using A.Square.InternalSystem.Website.Submissions.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -19,11 +19,11 @@ public static class InternalModelConfigurationCatalog
         [
             new CareersModelConfigurationContributor(),
             new ChatEntityModelContributor(),
-            new ContentGovernanceModelConfigurationContributor(),
             new FileStorageModelConfigurationContributor(),
             new IdentityModelConfigurationContributor(),
             new OrganizationModelConfigurationContributor(),
             new ServicesModelConfigurationContributor(),
+            new WebsiteCmsModelConfigurationContributor(),
             new WebsiteContentModelConfigurationContributor(),
             new WebsiteSubmissionsModelConfigurationContributor(),
         ];

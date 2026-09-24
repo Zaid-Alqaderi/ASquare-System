@@ -1,8 +1,10 @@
+using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.Website.Cms.Domain;
 using A.Square.InternalSystem.Website.Content.Domain;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore;
 
-namespace A.Square.InternalSystem.Website.Content.Persistence;
+namespace A.Square.InternalSystem.Website.Cms.Persistence;
 
 public sealed class ContactPagePublicationEventConfiguration
     : IEntityTypeConfiguration<ContactPagePublicationEvent>

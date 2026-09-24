@@ -1,13 +1,13 @@
-using A.Square.InternalSystem.Services.Domain;
+using A.Square.InternalSystem.Website.Cms.Domain;
 using A.Square.InternalSystem.Website.Content.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace A.Square.InternalSystem.Website.Content.Persistence;
+namespace A.Square.InternalSystem.Website.Cms.Persistence;
 
 /// <summary>
-/// Configures published-event FKs on CMS/service roots (formerly ContentGovernance contributor).
+/// Configures the published-event foreign keys from website content roots to the CMS publication events.
 /// </summary>
-public static class WebsiteContentPublicationPointersConfiguration
+public static class WebsitePublicationPointersConfiguration
 {
     public static void Configure(ModelBuilder modelBuilder)
     {
@@ -29,15 +29,6 @@ public static class WebsiteContentPublicationPointersConfiguration
             .IsRequired(false)
             .HasConstraintName("fk_website_departments_published_event");
 
-        modelBuilder.Entity<Service>()
-            .HasOne<ServicePublicationEvent>()
-            .WithMany()
-            .HasForeignKey(service => new { service.Id, service.PublishedRevisionId, service.PublishedEventId })
-            .HasPrincipalKey(evt => new { evt.ServiceId, evt.ServiceRevisionId, evt.Id })
-            .OnDelete(DeleteBehavior.Restrict)
-            .IsRequired(false)
-            .HasConstraintName("fk_services_published_event");
-
         modelBuilder.Entity<ContactChannel>()
             .HasOne<ContactChannelPublicationEvent>()
             .WithMany()
@@ -55,15 +46,6 @@ public static class WebsiteContentPublicationPointersConfiguration
             .OnDelete(DeleteBehavior.Restrict)
             .IsRequired(false)
             .HasConstraintName("fk_department_catalogs_published_event");
-
-        modelBuilder.Entity<ServiceCatalog>()
-            .HasOne<ServiceCatalogPublicationEvent>()
-            .WithMany()
-            .HasForeignKey(catalog => new { catalog.Id, catalog.PublishedRevisionId, catalog.PublishedEventId })
-            .HasPrincipalKey(evt => new { evt.ServiceCatalogId, evt.ServiceCatalogRevisionId, evt.Id })
-            .OnDelete(DeleteBehavior.Restrict)
-            .IsRequired(false)
-            .HasConstraintName("fk_service_catalogs_published_event");
 
         modelBuilder.Entity<ContactCatalog>()
             .HasOne<ContactCatalogPublicationEvent>()

@@ -10,10 +10,7 @@
     <ProjectReference Include="..\..\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\A.Square.InternalSystem.Chat.Infrastructure\ChatEntities.cs" Link="ChatEntities.cs" />
-    <Compile Include="..\A.Square.InternalSystem.Chat.Infrastructure\ChatEntityModelContributor.cs" Link="ChatEntityModelContributor.cs" />
-  </ItemGroup>
-  <ItemGroup>
+    <InternalsVisibleTo Include="A.Square.InternalSystem.Chat.Infrastructure" />
     <InternalsVisibleTo Include="A.Square.InternalSystem.PostgreSqlIntegrationTests" />
   </ItemGroup>
 </Project>

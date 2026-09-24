@@ -1,7 +1,7 @@
 using A.Square.InternalSystem.Chat.Domain;
 using A.Square.InternalSystem.FileStorage.Persistence.Configuration;
 
-namespace A.Square.InternalSystem.Chat.Persistence.Configuration;
+namespace A.Square.InternalSystem.Chat.Persistence;
 
 internal sealed class ChatConversationEntity
 {

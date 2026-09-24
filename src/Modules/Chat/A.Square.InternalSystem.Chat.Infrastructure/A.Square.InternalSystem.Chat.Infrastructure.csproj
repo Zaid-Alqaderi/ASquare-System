@@ -9,14 +9,11 @@
   <ItemGroup>
     <ProjectReference Include="..\A.Square.InternalSystem.Chat.Application\A.Square.InternalSystem.Chat.Application.csproj" />
     <ProjectReference Include="..\A.Square.InternalSystem.Chat.Domain\A.Square.InternalSystem.Chat.Domain.csproj" />
-    <ProjectReference Include="..\A.Square.InternalSystem.Chat.Persistence.Configuration\A.Square.InternalSystem.Chat.Persistence.Configuration.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.Chat.Persistence\A.Square.InternalSystem.Chat.Persistence.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.FileStorage.Persistence.Configuration\A.Square.InternalSystem.FileStorage.Persistence.Configuration.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
     <ProjectReference Include="..\..\..\Infrastructure\A.Square.InternalSystem.FileStorage\A.Square.InternalSystem.FileStorage.csproj" />
     <ProjectReference Include="..\..\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <Compile Include="..\A.Square.InternalSystem.Chat.Infrastructure\**\*.cs" Exclude="..\A.Square.InternalSystem.Chat.Infrastructure\ChatEntities.cs;..\A.Square.InternalSystem.Chat.Infrastructure\ChatEntityModelContributor.cs" LinkBase="Infrastructure" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="A.Square.InternalSystem.PostgreSqlIntegrationTests" />

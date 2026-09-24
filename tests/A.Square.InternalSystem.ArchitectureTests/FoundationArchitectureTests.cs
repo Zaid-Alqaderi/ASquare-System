@@ -6,8 +6,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Careers.Persistence;
-using A.Square.InternalSystem.Chat.Persistence.Configuration;
-using A.Square.InternalSystem.ContentGovernance.Persistence;
+using A.Square.InternalSystem.Chat.Persistence;
 using A.Square.InternalSystem.FileStorage.Persistence.Configuration;
 using A.Square.InternalSystem.Identity.Persistence;
 using A.Square.InternalSystem.Organization.Domain;
@@ -15,6 +14,7 @@ using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Services.Persistence;
+using A.Square.InternalSystem.Website.Cms.Persistence;
 using A.Square.InternalSystem.Website.Content.Persistence;
 using A.Square.InternalSystem.Website.Submissions.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -110,7 +110,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Equal(17, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
+        Assert.Equal(18, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
     }
 
@@ -122,17 +122,17 @@ public sealed partial class FoundationArchitectureTests
             approved,
             contributor => Assert.IsType<CareersModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ChatEntityModelContributor>(contributor),
-            contributor => Assert.IsType<ContentGovernanceModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<FileStorageModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<IdentityModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ServicesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteCmsModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<WebsiteContentModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<WebsiteSubmissionsModelConfigurationContributor>(contributor));
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(90, productionModel.Model.GetEntityTypes().Count());
+        Assert.Equal(89, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(

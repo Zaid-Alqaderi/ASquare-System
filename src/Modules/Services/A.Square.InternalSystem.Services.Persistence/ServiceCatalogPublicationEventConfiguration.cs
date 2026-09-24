@@ -1,9 +1,9 @@
+using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Services.Domain;
-using A.Square.InternalSystem.Website.Content.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace A.Square.InternalSystem.Website.Content.Persistence;
+namespace A.Square.InternalSystem.Services.Persistence;
 
 public sealed class ServiceCatalogPublicationEventConfiguration
     : IEntityTypeConfiguration<ServiceCatalogPublicationEvent>

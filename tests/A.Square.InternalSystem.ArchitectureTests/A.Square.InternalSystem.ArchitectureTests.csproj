@@ -12,7 +12,6 @@
     <ProjectReference Include="..\..\src\BuildingBlocks\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\Careers\A.Square.InternalSystem.Careers.Persistence\A.Square.InternalSystem.Careers.Persistence.csproj" />
-    <ProjectReference Include="..\..\src\Modules\ContentGovernance\A.Square.InternalSystem.ContentGovernance.Persistence\A.Square.InternalSystem.ContentGovernance.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\Services\A.Square.InternalSystem.Services.Persistence\A.Square.InternalSystem.Services.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Domain\A.Square.InternalSystem.Website.Content.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Persistence\A.Square.InternalSystem.Website.Content.Persistence.csproj" />
