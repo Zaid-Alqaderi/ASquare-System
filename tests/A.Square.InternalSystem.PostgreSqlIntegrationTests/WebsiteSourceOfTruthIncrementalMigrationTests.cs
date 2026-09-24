@@ -101,13 +101,14 @@ public sealed class WebsiteSourceOfTruthIncrementalMigrationTests
 
     private static A.Square.InternalSystem.Persistence.InternalSystemDbContext CreateContext(string connectionString)
     {
-        var options = new DbContextOptionsBuilder<A.Square.InternalSystem.Persistence.InternalSystemDbContext>()
-            .UseNpgsql(connectionString, npgsql =>
-            {
-                npgsql.MigrationsAssembly(
-                    typeof(A.Square.InternalSystem.Persistence.InternalSystemDbContext).Assembly.FullName);
-                npgsql.MigrationsHistoryTable("__ef_migrations_history", "internal");
-            })
+        var options = ModelSchemaSync.AllowPendingModelChanges(
+                new DbContextOptionsBuilder<A.Square.InternalSystem.Persistence.InternalSystemDbContext>()
+                    .UseNpgsql(connectionString, npgsql =>
+                    {
+                        npgsql.MigrationsAssembly(
+                            typeof(A.Square.InternalSystem.Persistence.InternalSystemDbContext).Assembly.FullName);
+                        npgsql.MigrationsHistoryTable("__ef_migrations_history", "internal");
+                    }))
             .Options;
 
         return new A.Square.InternalSystem.Persistence.InternalSystemDbContext(

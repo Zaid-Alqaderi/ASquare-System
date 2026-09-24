@@ -16,9 +16,11 @@
   </ItemGroup>
   <ItemGroup><Using Include="Xunit" /></ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\ModelSchemaSync.cs" Link="ModelSchemaSync.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Application\A.Square.InternalSystem.FileStorage.Application.csproj" />
-    <ProjectReference Include="..\..\src\BuildingBlocks\A.Square.InternalSystem.FileStorage.Persistence.Configuration\A.Square.InternalSystem.FileStorage.Persistence.Configuration.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\Modules\Chat\A.Square.InternalSystem.Chat.Infrastructure\A.Square.InternalSystem.Chat.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\A.Square.InternalSystem.Identity.Application\A.Square.InternalSystem.Identity.Application.csproj" />
@@ -41,6 +43,7 @@
     <ProjectReference Include="..\..\src\Modules\TaskManagement\A.Square.InternalSystem.TaskManagement.Application\A.Square.InternalSystem.TaskManagement.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\TaskManagement\A.Square.InternalSystem.TaskManagement.Domain\A.Square.InternalSystem.TaskManagement.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Domain\A.Square.InternalSystem.FileStorage.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Infrastructure\A.Square.InternalSystem.FileStorage.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Application\A.Square.InternalSystem.FilesRepository.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Domain\A.Square.InternalSystem.FilesRepository.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Employment\A.Square.InternalSystem.Employment.Application\A.Square.InternalSystem.Employment.Application.csproj" />

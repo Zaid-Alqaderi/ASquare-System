@@ -5,7 +5,6 @@
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/A.Square.InternalSystem.Application.Abstractions/A.Square.InternalSystem.Application.Abstractions.csproj" />
     <Project Path="src/BuildingBlocks/A.Square.InternalSystem.Domain.Abstractions/A.Square.InternalSystem.Domain.Abstractions.csproj" />
-    <Project Path="src/BuildingBlocks/A.Square.InternalSystem.FileStorage.Persistence.Configuration/A.Square.InternalSystem.FileStorage.Persistence.Configuration.csproj" />
     <Project Path="src/BuildingBlocks/A.Square.InternalSystem.Persistence.Abstractions/A.Square.InternalSystem.Persistence.Abstractions.csproj" />
   </Folder>
   <Folder Name="/src/Infrastructure/">

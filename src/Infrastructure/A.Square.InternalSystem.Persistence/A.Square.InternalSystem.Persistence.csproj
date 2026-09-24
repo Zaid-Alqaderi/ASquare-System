@@ -17,7 +17,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
-    <ProjectReference Include="..\..\BuildingBlocks\A.Square.InternalSystem.FileStorage.Persistence.Configuration\A.Square.InternalSystem.FileStorage.Persistence.Configuration.csproj" />
     <ProjectReference Include="..\..\Modules\Careers\A.Square.InternalSystem.Careers.Persistence\A.Square.InternalSystem.Careers.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Chat\A.Square.InternalSystem.Chat.Persistence\A.Square.InternalSystem.Chat.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\A.Square.InternalSystem.Identity.Persistence\A.Square.InternalSystem.Identity.Persistence.csproj" />

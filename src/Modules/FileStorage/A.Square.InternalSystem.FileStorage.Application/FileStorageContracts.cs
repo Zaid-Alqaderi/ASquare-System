@@ -20,9 +20,27 @@ public interface IFileObjectStore
     Task DeleteIfExistsAsync(string containerName, string blobKey, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// The single malware-scanning contract for every module. Implementations must fail closed: only a
+/// definitive clean verdict may return <see cref="FileScanVerdict.Clean"/>; an unreachable scanner,
+/// a timeout or any error returns <see cref="FileScanVerdict.Failed"/>.
+/// </summary>
 public interface IFileScanner
 {
-    Task<FileScanVerdict> ScanAsync(FileScanRequest request, CancellationToken cancellationToken);
+    Task<FileScanVerdict> ScanAsync(Stream content, string originalFileName, CancellationToken cancellationToken);
+
+    async Task<FileScanVerdict> ScanAsync(FileScanRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        await using var content = new FileStream(
+            request.TemporaryFilePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            bufferSize: 81_920,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        return await ScanAsync(content, request.OriginalFileName, cancellationToken);
+    }
 }
 
 public sealed record FileScanRequest(
@@ -35,7 +53,7 @@ public sealed record FileScanRequest(
 public enum FileScanVerdict
 {
     Clean = 1,
-    Infected = 2,
+    Malicious = 2,
     Failed = 3,
 }
 

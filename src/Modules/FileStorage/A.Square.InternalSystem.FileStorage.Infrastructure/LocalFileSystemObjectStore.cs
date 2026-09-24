@@ -14,7 +14,6 @@ public sealed class LocalFileSystemObjectStore : IFileObjectStore
         }
 
         _rootDirectory = Path.GetFullPath(rootDirectory);
-        Directory.CreateDirectory(_rootDirectory);
         ContainerName = containerName;
     }
 
@@ -59,8 +58,9 @@ public sealed class LocalFileSystemObjectStore : IFileObjectStore
         }
         catch
         {
+            // Only the partial temp file is ours to remove: a failed move onto an existing object must
+            // never delete that object.
             TryDelete(tempPath);
-            TryDelete(target);
             throw;
         }
     }

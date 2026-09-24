@@ -5,7 +5,7 @@ using System.Text.Json;
 using A.Square.InternalSystem.Email;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Turnstile;
-using A.Square.InternalSystem.Website.Submissions.Application.Ports;
+using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.Website.Submissions.Domain;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBookings;
@@ -325,11 +325,11 @@ public sealed class ServiceRequestCapabilityTests(InternalSystemWebApplicationFa
     }
 
     [Theory]
-    [InlineData(MalwareScanVerdict.Clean, SubmissionSecurityStatuses.Clean, ServiceRequestBusinessStatuses.Submitted, FileScanStatuses.Clean)]
-    [InlineData(MalwareScanVerdict.Malicious, SubmissionSecurityStatuses.SecurityRejected, null, FileScanStatuses.Malicious)]
-    [InlineData(MalwareScanVerdict.Failed, SubmissionSecurityStatuses.ScanFailed, null, FileScanStatuses.Failed)]
+    [InlineData(FileScanVerdict.Clean, SubmissionSecurityStatuses.Clean, ServiceRequestBusinessStatuses.Submitted, FileScanStatuses.Clean)]
+    [InlineData(FileScanVerdict.Malicious, SubmissionSecurityStatuses.SecurityRejected, null, FileScanStatuses.Malicious)]
+    [InlineData(FileScanVerdict.Failed, SubmissionSecurityStatuses.ScanFailed, null, FileScanStatuses.Failed)]
     public async Task Scan_worker_rolls_up_parent_security_status(
-        MalwareScanVerdict verdict,
+        FileScanVerdict verdict,
         string expectedSecurity,
         string? expectedBusiness,
         string expectedScanStatus)
@@ -345,8 +345,8 @@ public sealed class ServiceRequestCapabilityTests(InternalSystemWebApplicationFa
                     configuration.AddInMemoryCollection(CreateEnabledConfig(storageRoot)));
                 builder.ConfigureServices(services =>
                 {
-                    services.RemoveAll<IMalwareScanner>();
-                    services.AddSingleton<IMalwareScanner>(new FixedMalwareScanner(verdict));
+                    services.RemoveAll<IFileScanner>();
+                    services.AddSingleton<IFileScanner>(new FixedFileScanner(verdict));
                 });
             });
 
@@ -569,11 +569,11 @@ public sealed class ServiceRequestCapabilityTests(InternalSystemWebApplicationFa
             Task.FromResult(outcome);
     }
 
-    private sealed class FixedMalwareScanner(MalwareScanVerdict verdict) : IMalwareScanner
+    private sealed class FixedFileScanner(FileScanVerdict verdict) : IFileScanner
     {
-        public Task<MalwareScanVerdict> ScanAsync(
+        public Task<FileScanVerdict> ScanAsync(
             Stream content,
-            string fileName,
+            string originalFileName,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(verdict);
     }

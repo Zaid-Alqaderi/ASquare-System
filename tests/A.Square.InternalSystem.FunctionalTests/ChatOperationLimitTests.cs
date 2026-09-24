@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 
 namespace A.Square.InternalSystem.FunctionalTests;
 
@@ -44,7 +45,7 @@ public sealed partial class ChatHostEndToEndTests
     /// </summary>
     [Theory]
     [InlineData("FileStorage:RootPath", "", "FileStorage:RootPath")]
-    [InlineData("Chat:Attachments:Scanner:Provider", "Development", "virus scanner")]
+    [InlineData("FileStorage:Scanner:Provider", "Development", "FileStorage:Scanner")]
     public void Host_refuses_to_start_when_chat_attachments_are_enabled_without_required_configuration(
         string key,
         string value,
@@ -55,10 +56,12 @@ public sealed partial class ChatHostEndToEndTests
             builder.UseSetting("Chat:Persistence:Enabled", "true");
             builder.UseSetting("Chat:Attachments:MaxBytes", "1048576");
             // Testing allows the Development scanner, so an unrelated startup failure cannot mask the check.
-            builder.UseSetting("Chat:Attachments:Scanner:Provider", "Development");
+            builder.UseSetting("FileStorage:Scanner:Provider", "Development");
             builder.UseSetting("FileStorage:RootPath", Path.Combine(Path.GetTempPath(), "asq-chat-config-check"));
-            builder.UseSetting(key, value);
-            if (key == "Chat:Attachments:Scanner:Provider")
+            // In-memory configuration is added last, so it wins over the factory's own FileStorage:RootPath.
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value }));
+            if (key == "FileStorage:Scanner:Provider")
             {
                 // Outside Development/Testing the Development provider must be refused.
                 builder.UseEnvironment("Production");

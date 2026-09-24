@@ -19,9 +19,19 @@ public sealed record RegisterStoredFileObjectRequest(
     DateTimeOffset? ScannedAt,
     DateTimeOffset CreatedAt);
 
+/// <summary>
+/// The single writer for <c>stored_file_objects</c>. Changes are staged on the shared unit of work; the
+/// caller's <c>SaveChanges</c> commits them together with its own rows.
+/// </summary>
 public interface IStoredFileObjectService
 {
     Task RegisterAsync(RegisterStoredFileObjectRequest request, CancellationToken cancellationToken = default);
 
     Task<StoredFileObjectRecord?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task SetScanResultAsync(
+        Guid id,
+        string scanStatus,
+        DateTimeOffset scannedAt,
+        CancellationToken cancellationToken = default);
 }

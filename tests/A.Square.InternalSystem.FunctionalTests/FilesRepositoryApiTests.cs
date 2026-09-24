@@ -10,6 +10,9 @@ using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.FileStorage.Infrastructure;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.PostgreSqlIntegrationTests;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -399,7 +402,7 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
         var cancellationToken = TestContext.Current.CancellationToken;
         var employee = await SeedEmployeeAsync("Scanner Employee");
 
-        using (var unavailableClient = ClientWithScanner(employee, new FailClosedFileScanner()))
+        using (var unavailableClient = ClientWithScanner(employee, new FixedVerdictScanner(FileScanVerdict.Failed)))
         using (var upload = BuildPdfUpload("blocked.pdf"))
         {
             Assert.Equal(
@@ -407,12 +410,12 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
                 (await unavailableClient.PostAsync("/api/v1/files", upload, cancellationToken)).StatusCode);
         }
 
-        using (var infectedClient = ClientWithScanner(employee, new FixedVerdictScanner(FileScanVerdict.Infected)))
+        using (var maliciousClient = ClientWithScanner(employee, new FixedVerdictScanner(FileScanVerdict.Malicious)))
         using (var upload = BuildPdfUpload("infected.pdf"))
         {
             Assert.Equal(
                 HttpStatusCode.UnprocessableEntity,
-                (await infectedClient.PostAsync("/api/v1/files", upload, cancellationToken)).StatusCode);
+                (await maliciousClient.PostAsync("/api/v1/files", upload, cancellationToken)).StatusCode);
         }
     }
 
@@ -486,6 +489,103 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
         Assert.Equal(archivedCount + 1, await CountSharedAuditsAsync(owner.EmployeeId, FilesRepositoryAuditCodes.FileArchived));
     }
 
+    private const string EicarText = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+
+    /// <summary>D-034 / F6: the file pipeline must work with Production configuration, not only Development adapters.</summary>
+    [Fact]
+    public async Task Production_host_accepts_a_multipart_upload_end_to_end_through_the_local_store_and_clamav()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var clamd = new FakeClamdServer();
+        var owner = await SeedEmployeeAsync("Production Uploader");
+        using var production = ProductionFactory(owner, clamd.Port);
+        Assert.Equal(
+            "Production",
+            production.Services.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>().EnvironmentName);
+        using var client = production.CreateClient();
+        var pdfBytes = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"u8.ToArray();
+
+        using var upload = BuildUpload("production.pdf", "application/pdf", pdfBytes);
+        using var response = await client.PostAsync("/api/v1/files", upload, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var file = await ReadFileAsync(response, cancellationToken);
+        Assert.Equal(pdfBytes, Assert.Single(clamd.ReceivedStreams));
+
+        await using var scope = production.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+        var stored = await (
+            from version in database.RepositoryFileVersions
+            join obj in database.StoredFileObjects on version.StoredFileObjectId equals obj.Id
+            where version.RepositoryFileId == file.Id
+            select obj).SingleAsync(cancellationToken);
+        Assert.Equal("Clean", stored.ScanStatus);
+        Assert.True(File.Exists(Path.Combine(
+            factory.FileStorageRootPath,
+            stored.BlobContainer,
+            stored.BlobKey.Replace('/', Path.DirectorySeparatorChar))));
+
+        using var download = await client.GetAsync($"/api/v1/files/{file.Id}/download", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal(pdfBytes, await download.Content.ReadAsByteArrayAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task Production_host_rejects_the_eicar_test_file_as_malicious_and_stores_nothing()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var clamd = new FakeClamdServer();
+        var owner = await SeedEmployeeAsync("Production Eicar Uploader");
+        using var production = ProductionFactory(owner, clamd.Port);
+        using var client = production.CreateClient();
+
+        // The shared scanner reports the EICAR test string as Malicious (the single scan-status vocabulary).
+        var scanner = production.Services.GetRequiredService<IFileScanner>();
+        Assert.IsType<ClamAvFileScanner>(scanner);
+        Assert.Equal(
+            FileScanVerdict.Malicious,
+            await scanner.ScanAsync(new MemoryStream(Encoding.ASCII.GetBytes(EicarText)), "eicar.txt", cancellationToken));
+
+        int StoredObjectCount()
+        {
+            using var scope = production.Services.CreateScope();
+            return scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>().StoredFileObjects.Count();
+        }
+
+        var objectsBefore = StoredObjectCount();
+        var filesBefore = Directory.Exists(factory.FileStorageRootPath)
+            ? Directory.GetFiles(factory.FileStorageRootPath, "*", SearchOption.AllDirectories).Length
+            : 0;
+
+        using var upload = BuildUpload(
+            "eicar.pdf",
+            "application/pdf",
+            Encoding.ASCII.GetBytes("%PDF-1.4\n" + EicarText));
+        using var response = await client.PostAsync("/api/v1/files", upload, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal(objectsBefore, StoredObjectCount());
+        Assert.Equal(
+            filesBefore,
+            Directory.Exists(factory.FileStorageRootPath)
+                ? Directory.GetFiles(factory.FileStorageRootPath, "*", SearchOption.AllDirectories).Length
+                : 0);
+    }
+
+    [Fact]
+    public async Task Production_host_reports_unavailable_when_clamd_cannot_be_reached()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var owner = await SeedEmployeeAsync("Production Outage Uploader");
+        using var production = ProductionFactory(owner, FakeClamdServer.UnusedPort());
+        using var client = production.CreateClient();
+
+        using var upload = BuildPdfUpload("outage.pdf");
+        using var response = await client.PostAsync("/api/v1/files", upload, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
+
     private HttpClient Client(SeededEmployee employee) =>
         factory.WithVerifiedIdentity(Provider, Tenant, employee.SubjectId).CreateClient();
 
@@ -499,6 +599,22 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
                 services.RemoveAll<IFileScanner>();
                 services.AddSingleton(scanner);
             })).CreateClient();
+
+    private WebApplicationFactory<Program> ProductionFactory(SeededEmployee employee, int clamdPort) =>
+        factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("FileStorage:Scanner:Provider", "ClamAv");
+            builder.UseSetting("FileStorage:Scanner:Host", "127.0.0.1");
+            builder.UseSetting("FileStorage:Scanner:Port", clamdPort.ToString());
+            builder.UseSetting("FileStorage:Scanner:TimeoutSeconds", "5");
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IExternalRequestIdentityAccessor>();
+                services.AddSingleton<IExternalRequestIdentityAccessor>(
+                    new VerifiedExternalRequestIdentityAccessor(Provider, Tenant, employee.SubjectId));
+            });
+        });
 
     private static MultipartFormDataContent BuildReplace(Guid rowVersion, string fileName, byte[] bytes)
     {
@@ -687,7 +803,7 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
 
     private sealed class FixedVerdictScanner(FileScanVerdict verdict) : IFileScanner
     {
-        public Task<FileScanVerdict> ScanAsync(FileScanRequest request, CancellationToken cancellationToken) =>
+        public Task<FileScanVerdict> ScanAsync(Stream content, string originalFileName, CancellationToken cancellationToken) =>
             Task.FromResult(verdict);
     }
 }

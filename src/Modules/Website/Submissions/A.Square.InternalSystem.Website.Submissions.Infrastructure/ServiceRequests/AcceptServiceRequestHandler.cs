@@ -1,8 +1,8 @@
+using A.Square.InternalSystem.FileStorage.Application;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using A.Square.InternalSystem.FileStorage;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Services.Domain;
 using A.Square.InternalSystem.Turnstile;
@@ -19,7 +19,7 @@ namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceRequ
 
 internal sealed class AcceptServiceRequestHandler(
     IInternalSystemDbSession dbContext,
-    IFileStorage fileStorage,
+    IFileObjectStore objectStore,
     ITurnstileVerifier turnstileVerifier,
     IOptions<SubmissionsOptions> submissionsOptions,
     SubmissionReferenceCodeGenerator referenceCodeGenerator,
@@ -163,27 +163,29 @@ internal sealed class AcceptServiceRequestHandler(
         {
             if (hasAttachments)
             {
-                var relativeDirectory = $"service-requests/{serviceRequestId:D}/attachments";
+                var blobDirectory = $"service-requests/{serviceRequestId:D}/attachments";
                 foreach (var prepared in preparedAttachments)
                 {
+                    var blobKey = SubmissionFileStorage.NewBlobKey(blobDirectory, prepared.FileName);
                     prepared.Content.Position = 0;
-                    var stored = await fileStorage.SaveAsync(
+                    await objectStore.UploadAsync(
+                        SubmissionFileStorage.Container,
+                        blobKey,
                         prepared.Content,
-                        prepared.FileName,
-                        relativeDirectory,
+                        prepared.ContentType ?? "application/octet-stream",
+                        prepared.SizeBytes,
+                        prepared.Checksum,
                         cancellationToken);
-                    writtenKeys.Add(stored.RelativePath);
+                    writtenKeys.Add(blobKey);
 
                     attachmentEntities.Add(new ServiceRequestAttachment
                     {
                         Id = Guid.NewGuid(),
                         ServiceRequestId = serviceRequestId,
                         OriginalFilename = Path.GetFileName(prepared.FileName),
-                        StorageKey = stored.RelativePath,
-                        ContentType = prepared.ContentType
-                            ?? stored.ContentType
-                            ?? "application/octet-stream",
-                        SizeBytes = stored.Size,
+                        StorageKey = blobKey,
+                        ContentType = prepared.ContentType ?? "application/octet-stream",
+                        SizeBytes = prepared.SizeBytes,
                         Checksum = prepared.Checksum,
                         ScanStatus = FileScanStatuses.Pending,
                         ScannedAt = null,
@@ -346,7 +348,7 @@ internal sealed class AcceptServiceRequestHandler(
         {
             try
             {
-                await fileStorage.DeleteAsync(key, cancellationToken);
+                await objectStore.DeleteIfExistsAsync(SubmissionFileStorage.Container, key, cancellationToken);
             }
             catch
             {

@@ -278,6 +278,14 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
             response.Content.Headers.ContentDisposition?.ToString() ?? string.Empty);
     }
 
+    /// <summary>
+    /// The shared factory already sets FileStorage:RootPath in memory, which outranks UseSetting, so a per-test
+    /// storage root has to be layered on top the same way.
+    /// </summary>
+    private static void UseStorageRoot(IWebHostBuilder builder, string storageRoot) =>
+        builder.ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["FileStorage:RootPath"] = storageRoot }));
+
     private WebApplicationFactory<Program> CreateChatFactory(
         int? clamdPort = null,
         string? storageRoot = null,
@@ -298,8 +306,8 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
             {
                 // The Development provider is allowed only in Development/Testing.
                 builder.UseSetting("Chat:Attachments:MaxBytes", "1048576");
-                builder.UseSetting("Chat:Attachments:Scanner:Provider", "Development");
-                builder.UseSetting("FileStorage:RootPath", storageRoot!);
+                builder.UseSetting("FileStorage:Scanner:Provider", "Development");
+                UseStorageRoot(builder, storageRoot!);
                 return;
             }
 
@@ -311,11 +319,11 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
             }
 
             builder.UseSetting("Chat:Attachments:MaxBytes", "1048576");
-            builder.UseSetting("Chat:Attachments:Scanner:Provider", "ClamAv");
-            builder.UseSetting("Chat:Attachments:Scanner:Host", "127.0.0.1");
-            builder.UseSetting("Chat:Attachments:Scanner:Port", clamdPort.Value.ToString());
-            builder.UseSetting("Chat:Attachments:Scanner:TimeoutSeconds", "5");
-            builder.UseSetting("FileStorage:RootPath", storageRoot!);
+            builder.UseSetting("FileStorage:Scanner:Provider", "ClamAv");
+            builder.UseSetting("FileStorage:Scanner:Host", "127.0.0.1");
+            builder.UseSetting("FileStorage:Scanner:Port", clamdPort.Value.ToString());
+            builder.UseSetting("FileStorage:Scanner:TimeoutSeconds", "5");
+            UseStorageRoot(builder, storageRoot!);
         });
 
     private static HubConnection BuildHub(

@@ -68,18 +68,24 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
 
     private async Task MigrateStandaloneAsync(CancellationToken cancellationToken)
     {
-        var options = new DbContextOptionsBuilder<InternalSystemDbContext>()
+        var options = ModelSchemaSync.AllowPendingModelChanges(new DbContextOptionsBuilder<InternalSystemDbContext>()
             .UseNpgsql(_container.GetConnectionString(), npgsql =>
             {
                 npgsql.MigrationsAssembly(typeof(InternalSystemDbContext).Assembly.FullName);
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", "internal");
-            })
+            }))
             .Options;
 
         await using var context = new InternalSystemDbContext(
             options,
             InternalModelConfigurationCatalog.CreateApprovedContributors());
         await context.Database.MigrateAsync(cancellationToken);
+
+        // Phase 1 only (see ModelSchemaSync): bring the migrated scratch database up to the current model.
+        if (ModelSchemaSync.Enabled)
+        {
+            await ModelSchemaSync.ApplyPendingModelChangesAsync(context, cancellationToken);
+        }
     }
 
     public async Task EnsureIdentitySeedAsync(CancellationToken cancellationToken)
@@ -197,10 +203,8 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
                 ["Submissions:ServiceRequests:Enabled"] = "false",
                 ["Submissions:MeetingBookings:Enabled"] = "false",
                 ["Submissions:Workers:Enabled"] = "false",
-                ["FileStorage:UseLocalFileSystem"] = "true",
-                ["FileStorage:AllowDevelopmentCleanScan"] = "true",
                 ["FileStorage:ContainerName"] = "internal-files",
-                ["FileStorage:LocalRootPath"] = FileStorageRootPath,
+                ["FileStorage:RootPath"] = FileStorageRootPath,
             }));
     }
 

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
-using A.Square.InternalSystem.Chat.Application;
-using A.Square.InternalSystem.Chat.Infrastructure;
+using A.Square.InternalSystem.FileStorage.Application;
+using A.Square.InternalSystem.FileStorage.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -11,24 +11,24 @@ public sealed class ClamAvScannerTests
 {
     private const string EicarText = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
-    private static ClamAvChatAttachmentScanner CreateScanner(string host, int port, int timeoutSeconds = 5) =>
+    private static ClamAvFileScanner CreateScanner(string host, int port, int timeoutSeconds = 5) =>
         new(
-            Options.Create(new ChatAttachmentOptions
+            Options.Create(new FileStorageOptions
             {
-                Scanner = new ChatAttachmentScannerOptions
+                Scanner = new FileScannerOptions
                 {
-                    Provider = ChatAttachmentScannerOptions.ClamAvProvider,
+                    Provider = FileScannerOptions.ClamAvProvider,
                     Host = host,
                     Port = port,
                     TimeoutSeconds = timeoutSeconds,
                 },
             }),
-            NullLogger<ClamAvChatAttachmentScanner>.Instance);
+            NullLogger<ClamAvFileScanner>.Instance);
 
-    private static Task<ChatAttachmentScanDisposition> ScanAsync(ClamAvChatAttachmentScanner scanner, byte[] content)
+    private static Task<FileScanVerdict> ScanAsync(ClamAvFileScanner scanner, byte[] content)
     {
         var stream = new MemoryStream(content);
-        return scanner.ScanAsync(stream, "file.txt", "text/plain", TestContext.Current.CancellationToken);
+        return scanner.ScanAsync(stream, "file.txt", TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class ClamAvScannerTests
 
         var result = await ScanAsync(scanner, "hello"u8.ToArray());
 
-        Assert.Equal(ChatAttachmentScanDisposition.Clean, result);
+        Assert.Equal(FileScanVerdict.Clean, result);
         Assert.Equal("hello", Encoding.UTF8.GetString(Assert.Single(server.ReceivedStreams)));
     }
 
@@ -53,18 +53,18 @@ public sealed class ClamAvScannerTests
 
         var result = await ScanAsync(scanner, content);
 
-        Assert.Equal(ChatAttachmentScanDisposition.Clean, result);
+        Assert.Equal(FileScanVerdict.Clean, result);
         Assert.Equal(content, Assert.Single(server.ReceivedStreams));
     }
 
     [Fact]
-    public async Task Eicar_test_string_is_reported_as_security_rejected()
+    public async Task Eicar_test_string_is_reported_as_malicious()
     {
         await using var server = new FakeClamdServer();
         var scanner = CreateScanner("127.0.0.1", server.Port);
 
         Assert.Equal(
-            ChatAttachmentScanDisposition.SecurityRejected,
+            FileScanVerdict.Malicious,
             await ScanAsync(scanner, Encoding.ASCII.GetBytes(EicarText)));
     }
 
@@ -76,7 +76,7 @@ public sealed class ClamAvScannerTests
         await using var server = new FakeClamdServer(behavior);
         var scanner = CreateScanner("127.0.0.1", server.Port);
 
-        Assert.Equal(ChatAttachmentScanDisposition.ScanFailed, await ScanAsync(scanner, "hello"u8.ToArray()));
+        Assert.Equal(FileScanVerdict.Failed, await ScanAsync(scanner, "hello"u8.ToArray()));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class ClamAvScannerTests
     {
         var scanner = CreateScanner("127.0.0.1", FakeClamdServer.UnusedPort());
 
-        Assert.Equal(ChatAttachmentScanDisposition.ScanFailed, await ScanAsync(scanner, "hello"u8.ToArray()));
+        Assert.Equal(FileScanVerdict.Failed, await ScanAsync(scanner, "hello"u8.ToArray()));
     }
 
     [Fact]
@@ -96,18 +96,18 @@ public sealed class ClamAvScannerTests
 
         var result = await ScanAsync(scanner, "hello"u8.ToArray());
 
-        Assert.Equal(ChatAttachmentScanDisposition.ScanFailed, result);
+        Assert.Equal(FileScanVerdict.Failed, result);
         Assert.InRange(clock.Elapsed, TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(10));
     }
 
     [Theory]
-    [InlineData("stream: OK\0", ChatAttachmentScanDisposition.Clean)]
-    [InlineData("stream: Win.Test.EICAR_HDB-1 FOUND\0", ChatAttachmentScanDisposition.SecurityRejected)]
-    [InlineData("INSTREAM size limit exceeded. ERROR\0", ChatAttachmentScanDisposition.ScanFailed)]
-    [InlineData("", ChatAttachmentScanDisposition.ScanFailed)]
-    [InlineData("OK", ChatAttachmentScanDisposition.ScanFailed)]
-    public void Only_an_explicit_ok_reply_is_clean(string reply, ChatAttachmentScanDisposition expected) =>
-        Assert.Equal(expected, ClamAvChatAttachmentScanner.Parse(reply));
+    [InlineData("stream: OK\0", FileScanVerdict.Clean)]
+    [InlineData("stream: Win.Test.EICAR_HDB-1 FOUND\0", FileScanVerdict.Malicious)]
+    [InlineData("INSTREAM size limit exceeded. ERROR\0", FileScanVerdict.Failed)]
+    [InlineData("", FileScanVerdict.Failed)]
+    [InlineData("OK", FileScanVerdict.Failed)]
+    public void Only_an_explicit_ok_reply_is_clean(string reply, FileScanVerdict expected) =>
+        Assert.Equal(expected, ClamAvFileScanner.Parse(reply));
 
     /// <summary>
     /// Runs against a real clamd when CLAMD_HOST (and optionally CLAMD_PORT) is set, for example
@@ -125,9 +125,9 @@ public sealed class ClamAvScannerTests
         var port = int.TryParse(Environment.GetEnvironmentVariable("CLAMD_PORT"), out var parsed) ? parsed : 3310;
         var scanner = CreateScanner(host, port, timeoutSeconds: 30);
 
-        Assert.Equal(ChatAttachmentScanDisposition.Clean, await ScanAsync(scanner, "hello, not a virus"u8.ToArray()));
+        Assert.Equal(FileScanVerdict.Clean, await ScanAsync(scanner, "hello, not a virus"u8.ToArray()));
         Assert.Equal(
-            ChatAttachmentScanDisposition.SecurityRejected,
+            FileScanVerdict.Malicious,
             await ScanAsync(scanner, Encoding.ASCII.GetBytes(EicarText)));
     }
 }

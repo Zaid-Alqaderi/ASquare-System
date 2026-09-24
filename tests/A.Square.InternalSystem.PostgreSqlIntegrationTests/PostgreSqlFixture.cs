@@ -80,8 +80,16 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         try
         {
             await using var context = testDatabase.CreateDbContext();
+
             var migrator = context.Database.GetService<IMigrator>();
             await migrator.MigrateAsync(targetMigration, cancellationToken);
+
+            // Phase 1 only (see ModelSchemaSync): bring the migrated scratch database up to the current model.
+            if (targetMigration is null && ModelSchemaSync.Enabled)
+            {
+                await ModelSchemaSync.ApplyPendingModelChangesAsync(context, cancellationToken);
+            }
+
             return testDatabase;
         }
         catch
@@ -113,6 +121,8 @@ public sealed class PostgreSqlTestDatabase(
         {
             builder.AddInterceptors(interceptors);
         }
+
+        ModelSchemaSync.AllowPendingModelChanges(builder);
 
         return new InternalSystemDbContext(builder.Options, InternalModelConfigurationCatalog.CreateApprovedContributors());
     }

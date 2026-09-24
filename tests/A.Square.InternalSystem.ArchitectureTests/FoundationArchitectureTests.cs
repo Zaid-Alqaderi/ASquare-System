@@ -344,7 +344,8 @@ public sealed partial class FoundationArchitectureTests
         var fileStorageProjects = graph.Values
             .Where(project => project.Name.StartsWith("A.Square.InternalSystem.FileStorage.", StringComparison.Ordinal))
             .ToArray();
-        Assert.Equal(5, fileStorageProjects.Length);
+        // Application, Domain, Infrastructure, Persistence (the BuildingBlocks lifecycle project was removed by D-034).
+        Assert.Equal(4, fileStorageProjects.Length);
         Assert.All(
             fileStorageProjects,
             project =>
@@ -359,8 +360,23 @@ public sealed partial class FoundationArchitectureTests
 
         var fileStorageInfrastructure = graph.Values.Single(
             project => project.Name == "A.Square.InternalSystem.FileStorage.Infrastructure");
-        Assert.Contains(fileStorageInfrastructure.Packages, package => package.Equals("Azure.Storage.Blobs", StringComparison.Ordinal));
-        Assert.Contains(fileStorageInfrastructure.Packages, package => package.Equals("Azure.Identity", StringComparison.Ordinal));
+        // D-034: one local /storage object store; Azure is removed from the whole solution.
+        Assert.DoesNotContain(
+            graph.Values.SelectMany(project => project.Packages),
+            package => package.StartsWith("Azure.", StringComparison.Ordinal));
+        Assert.DoesNotContain(fileStorageInfrastructure.Packages, package => package.StartsWith("Azure.", StringComparison.Ordinal));
+
+        // D-034: Chat and Submissions depend on FileStorage, never the other way round.
+        var chatInfrastructure = graph.Values.Single(
+            project => project.Name == "A.Square.InternalSystem.Chat.Infrastructure");
+        Assert.Contains(
+            chatInfrastructure.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FileStorage.Application");
+        Assert.DoesNotContain(
+            fileStorageProjects,
+            project => project.References.Any(reference =>
+                graph[reference].Name.StartsWith("A.Square.InternalSystem.Chat.", StringComparison.Ordinal)
+                || graph[reference].Name.StartsWith("A.Square.InternalSystem.Website.Submissions.", StringComparison.Ordinal)));
 
         var filesRepoApplication = graph.Values.Single(
             project => project.Name == "A.Square.InternalSystem.FilesRepository.Application");

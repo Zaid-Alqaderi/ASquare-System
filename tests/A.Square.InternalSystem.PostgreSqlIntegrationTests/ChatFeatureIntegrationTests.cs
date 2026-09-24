@@ -3,8 +3,7 @@ using A.Square.InternalSystem.Chat.Application;
 using A.Square.InternalSystem.Chat.Domain;
 using A.Square.InternalSystem.Chat.Infrastructure;
 using A.Square.InternalSystem.Chat.Persistence;
-using A.Square.InternalSystem.FileStorage;
-using A.Square.InternalSystem.FileStorage.Persistence.Configuration;
+using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
@@ -189,8 +188,8 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     {
         await using var database = _testDatabase.CreateDbContext();
         var (alice, bob, ceo) = await SeedEmployeesAsync(database);
-        var storage = new RecordingFileStorage();
-        var scanner = new FixedAttachmentScanner(ChatAttachmentScanDisposition.Clean);
+        var storage = new RecordingObjectStore();
+        var scanner = new FixedAttachmentScanner(FileScanVerdict.Clean);
         await using var services = CreateChatServices(database, TimeProvider.System, storage, scanner);
         using var scope = services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
@@ -684,54 +683,13 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
             [Guid.NewGuid(), conversationId, employeeId, role, leftAt!],
             TestContext.Current.CancellationToken);
 
-    [Theory]
-    [InlineData("Production", null, null, "1048576", null, "virus scanner")]
-    [InlineData("Production", "Development", null, "1048576", null, "virus scanner")]
-    [InlineData("Production", "Bogus", "clamd", "1048576", null, "virus scanner")]
-    [InlineData("Production", "ClamAv", null, "1048576", null, "Host")]
-    [InlineData("Production", "ClamAv", "clamd", "1048576", "ClamAvChatAttachmentScanner", null)]
-    [InlineData("Development", null, null, "1048576", "DevelopmentChatAttachmentScanner", null)]
-    [InlineData("Testing", "Development", null, "1048576", "DevelopmentChatAttachmentScanner", null)]
-    [InlineData("Production", null, null, "0", null, null)]
-    public void Chat_attachment_scanner_configuration_is_validated_at_startup(
-        string environment,
-        string? provider,
-        string? host,
-        string maxBytes,
-        string? expectedScanner,
-        string? expectedError)
-    {
-        var settings = new Dictionary<string, string?>
-        {
-            ["Chat:Persistence:Enabled"] = "true",
-            ["Chat:Attachments:MaxBytes"] = maxBytes,
-            ["Chat:Attachments:Scanner:Provider"] = provider,
-            ["Chat:Attachments:Scanner:Host"] = host,
-        };
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        var services = new ServiceCollection();
-        var hostEnvironment = new TestHostEnvironment(environment);
-
-        if (expectedError is not null)
-        {
-            var exception = Assert.Throws<InvalidOperationException>(() =>
-                services.AddInternalChatInfrastructure(configuration, hostEnvironment));
-            Assert.Contains(expectedError, exception.Message, StringComparison.Ordinal);
-            return;
-        }
-
-        services.AddInternalChatInfrastructure(configuration, hostEnvironment);
-        var scanner = services.SingleOrDefault(descriptor => descriptor.ServiceType == typeof(IChatAttachmentScanner));
-        Assert.Equal(expectedScanner, scanner?.ImplementationType?.Name);
-    }
-
     [Fact]
     public async Task Attachments_require_clean_storage_objects_and_remain_private_to_active_members()
     {
         await using var database = _testDatabase.CreateDbContext();
         var (alice, bob, ceo) = await SeedEmployeesAsync(database);
-        var storage = new RecordingFileStorage();
-        var scanner = new FixedAttachmentScanner(ChatAttachmentScanDisposition.Clean);
+        var storage = new RecordingObjectStore();
+        var scanner = new FixedAttachmentScanner(FileScanVerdict.Clean);
         await using var services = CreateChatServices(database, TimeProvider.System, storage, scanner);
         using var scope = services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
@@ -806,7 +764,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     {
         await using var database = _testDatabase.CreateDbContext();
         var (alice, bob, _) = await SeedEmployeesAsync(database);
-        var storage = new RecordingFileStorage();
+        var storage = new RecordingObjectStore();
         await using var services = CreateChatServices(database, TimeProvider.System, storage);
         using var scope = services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
@@ -834,8 +792,8 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     {
         await using var database = _testDatabase.CreateDbContext();
         var (alice, bob, _) = await SeedEmployeesAsync(database);
-        var storage = new RecordingFileStorage();
-        var scanner = new FixedAttachmentScanner(ChatAttachmentScanDisposition.SecurityRejected);
+        var storage = new RecordingObjectStore();
+        var scanner = new FixedAttachmentScanner(FileScanVerdict.Malicious);
         await using var services = CreateChatServices(database, TimeProvider.System, storage, scanner);
         using var scope = services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
@@ -857,7 +815,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         Assert.Equal("ASQ-CHAT-ATTACHMENT-REJECTED", upload.ErrorCode);
         var (attachmentId, storedFileId) = await SingleAttachmentAsync(database);
         Assert.Equal("SecurityRejected", await ScalarAsync(database, "SELECT scan_state AS \"Value\" FROM internal.chat_attachments WHERE id = {0}", attachmentId));
-        Assert.Equal("Infected", await ScalarAsync(database, "SELECT scan_status AS \"Value\" FROM internal.stored_file_objects WHERE id = {0}", storedFileId));
+        Assert.Equal("Malicious", await ScalarAsync(database, "SELECT scan_status AS \"Value\" FROM internal.stored_file_objects WHERE id = {0}", storedFileId));
         Assert.Equal(1, storage.DeleteCount);
 
         var send = await repository.SendAsync(
@@ -878,10 +836,10 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     {
         await using var database = _testDatabase.CreateDbContext();
         var (alice, bob, _) = await SeedEmployeesAsync(database);
-        var storage = new RecordingFileStorage();
-        IChatAttachmentScanner scanner = scannerThrows
+        var storage = new RecordingObjectStore();
+        IFileScanner scanner = scannerThrows
             ? new ThrowingAttachmentScanner()
-            : new FixedAttachmentScanner(ChatAttachmentScanDisposition.ScanFailed);
+            : new FixedAttachmentScanner(FileScanVerdict.Failed);
         await using var services = CreateChatServices(database, TimeProvider.System, storage, scanner);
         using var scope = services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
@@ -907,8 +865,8 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     {
         await using var database = _testDatabase.CreateDbContext();
         var (alice, bob, _) = await SeedEmployeesAsync(database);
-        var storage = new RecordingFileStorage();
-        var scanner = new FixedAttachmentScanner(ChatAttachmentScanDisposition.Clean);
+        var storage = new RecordingObjectStore();
+        var scanner = new FixedAttachmentScanner(FileScanVerdict.Clean);
         await using var services = CreateChatServices(database, TimeProvider.System, storage, scanner);
         using var scope = services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
@@ -939,7 +897,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         await using var database = _testDatabase.CreateDbContext();
         var (alice, bob, _) = await SeedEmployeesAsync(database);
         var clock = new AdjustableTimeProvider(DateTimeOffset.Parse("2026-09-19T10:00:00Z"));
-        var storage = new RecordingFileStorage();
+        var storage = new RecordingObjectStore();
         await using var services = CreateChatServices(
             database,
             clock,
@@ -970,7 +928,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         Assert.Equal(2, keys.Count);
         foreach (var key in keys)
         {
-            Assert.False(await storage.ExistsAsync(key, TestContext.Current.CancellationToken), $"bytes for {key} were never removed");
+            Assert.False(await storage.ExistsAsync(FileSystemChatContainer, key, TestContext.Current.CancellationToken), $"bytes for {key} were never removed");
         }
     }
 
@@ -980,7 +938,7 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         await using var database = _testDatabase.CreateDbContext();
         var (alice, bob, _) = await SeedEmployeesAsync(database);
         var clock = new AdjustableTimeProvider(DateTimeOffset.Parse("2026-09-19T10:00:00Z"));
-        var storage = new RecordingFileStorage();
+        var storage = new RecordingObjectStore();
         await using var services = CreateChatServices(database, clock, storage);
         using var scope = services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
@@ -1698,8 +1656,8 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     private static ServiceProvider CreateChatServices(
         InternalSystemDbContext database,
         TimeProvider timeProvider,
-        IFileStorage? fileStorage = null,
-        IChatAttachmentScanner? scanner = null,
+        IFileObjectStore? objectStore = null,
+        IFileScanner? scanner = null,
         IChatEventPublisher? eventPublisher = null,
         INotificationOutboxWriter? notificationWriter = null,
         IReadOnlyDictionary<string, string?>? settingsOverride = null)
@@ -1722,8 +1680,8 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(timeProvider);
-        services.AddSingleton(fileStorage ?? new RecordingFileStorage());
-        services.AddSingleton(scanner ?? new FixedAttachmentScanner(ChatAttachmentScanDisposition.Clean));
+        services.AddSingleton(objectStore ?? new RecordingObjectStore());
+        services.AddSingleton(scanner ?? new FixedAttachmentScanner(FileScanVerdict.Clean));
         if (eventPublisher is not null)
         {
             services.AddSingleton(eventPublisher);
@@ -1733,7 +1691,8 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
             services.AddSingleton(notificationWriter);
         }
         services.AddSingleton<IInternalSystemDbSession>(database);
-        services.AddScoped<IStoredFileObjectLifecycle, StoredFileObjectLifecycle>();
+        services.AddSingleton(database);
+        services.AddScoped<IStoredFileObjectService, DatabaseStoredFileObjectService>();
         services.AddInternalChatInfrastructure(configuration);
         return services.BuildServiceProvider(validateScopes: true);
     }
@@ -1776,13 +1735,12 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
             new Microsoft.Extensions.FileProviders.NullFileProvider();
     }
 
-    private sealed class ThrowingAttachmentScanner : IChatAttachmentScanner
+    private sealed class ThrowingAttachmentScanner : IFileScanner
     {
-        public Task<ChatAttachmentScanDisposition> ScanAsync(
+        public Task<FileScanVerdict> ScanAsync(
             Stream content,
-            string fileName,
-            string contentType,
-            CancellationToken cancellationToken = default) =>
+            string originalFileName,
+            CancellationToken cancellationToken) =>
             throw new IOException("scanner unavailable");
     }
 
@@ -1796,20 +1754,18 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     private static Task<string> ScalarAsync(InternalSystemDbContext database, string sql, params object[] parameters) =>
         database.Database.SqlQueryRaw<string>(sql, parameters).SingleAsync(TestContext.Current.CancellationToken);
 
-    private sealed class FixedAttachmentScanner(ChatAttachmentScanDisposition disposition)
-        : IChatAttachmentScanner
+    private sealed class FixedAttachmentScanner(FileScanVerdict verdict) : IFileScanner
     {
         public int ScanCount { get; private set; }
 
-        public Task<ChatAttachmentScanDisposition> ScanAsync(
+        public Task<FileScanVerdict> ScanAsync(
             Stream content,
-            string fileName,
-            string contentType,
-            CancellationToken cancellationToken = default)
+            string originalFileName,
+            CancellationToken cancellationToken)
         {
-            _ = (content, fileName, contentType, cancellationToken);
+            _ = (content, originalFileName, cancellationToken);
             ScanCount++;
-            return Task.FromResult(disposition);
+            return Task.FromResult(verdict);
         }
     }
 
@@ -1885,80 +1841,56 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         }
     }
 
-    private sealed class RecordingFileStorage : IFileStorage
+    private const string FileSystemChatContainer = "chat";
+
+    private sealed class RecordingObjectStore : IFileObjectStore
     {
-        private readonly Dictionary<string, byte[]> _files = new(StringComparer.Ordinal);
+        private readonly Dictionary<(string Container, string Key), byte[]> _files = [];
+
+        public string ContainerName => FileSystemChatContainer;
 
         public int SaveCount { get; private set; }
         public int OpenReadCount { get; private set; }
         public int DeleteCount { get; private set; }
         public Func<string, Task>? BeforeDeleteAsync { get; set; }
 
-        public async Task<StoredFile> SaveAsync(
+        public async Task UploadAsync(
+            string containerName,
+            string blobKey,
             Stream content,
-            string fileName,
-            string? relativeDirectory = null,
-            CancellationToken cancellationToken = default)
+            string contentType,
+            long sizeBytes,
+            string sha256Hash,
+            CancellationToken cancellationToken)
         {
             using var destination = new MemoryStream();
             await content.CopyToAsync(destination, cancellationToken);
-            var id = Guid.NewGuid();
-            var storedName = id.ToString("N") + Path.GetExtension(fileName);
-            var key = string.IsNullOrWhiteSpace(relativeDirectory)
-                ? storedName
-                : $"{relativeDirectory}/{storedName}";
-            _files[key] = destination.ToArray();
+            _files[(containerName, blobKey)] = destination.ToArray();
             SaveCount++;
-            return new StoredFile
-            {
-                Id = id,
-                OriginalFileName = fileName,
-                StoredFileName = storedName,
-                RelativePath = key,
-                Size = destination.Length,
-                ContentType = null,
-                CreatedAt = DateTimeOffset.UtcNow,
-            };
         }
 
-        public Task<StoredFolder> SaveFolderAsync(
-            string sourceDirectory,
-            string? relativeDirectory = null,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+        public Task<bool> ExistsAsync(string containerName, string blobKey, CancellationToken cancellationToken) =>
+            Task.FromResult(_files.ContainsKey((containerName, blobKey)));
 
-        public Task<Stream> OpenReadAsync(
-            string relativePath,
-            CancellationToken cancellationToken = default)
+        public Task<Stream> OpenReadAsync(string containerName, string blobKey, CancellationToken cancellationToken)
         {
-            if (!_files.TryGetValue(relativePath, out var content))
+            if (!_files.TryGetValue((containerName, blobKey), out var content))
             {
-                throw new FileNotFoundException("Missing test object.", relativePath);
+                throw new FileStorageNotFoundException();
             }
 
             OpenReadCount++;
             return Task.FromResult<Stream>(new MemoryStream(content, writable: false));
         }
 
-        public Task<bool> ExistsAsync(
-            string relativePath,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(_files.ContainsKey(relativePath));
-
-        public async Task DeleteAsync(
-            string relativePath,
-            CancellationToken cancellationToken = default)
+        public async Task DeleteIfExistsAsync(string containerName, string blobKey, CancellationToken cancellationToken)
         {
             if (BeforeDeleteAsync is not null)
             {
-                await BeforeDeleteAsync(relativePath);
+                await BeforeDeleteAsync(blobKey);
             }
 
-            if (!_files.Remove(relativePath))
-            {
-                throw new FileNotFoundException("Missing test object.", relativePath);
-            }
-
+            _files.Remove((containerName, blobKey));
             DeleteCount++;
         }
     }

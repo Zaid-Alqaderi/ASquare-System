@@ -151,8 +151,10 @@ public sealed class ServiceRequestAcceptApiTests(InternalSystemWebApplicationFac
                 StringComparison.Ordinal);
             Assert.EndsWith(".pdf", attachment.StorageKey, StringComparison.Ordinal);
 
+            // Submissions files live in the shared object store's "submissions" container (D-034).
             var absolute = Path.Combine(
                 storageRoot,
+                "submissions",
                 attachment.StorageKey.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(absolute));
             Assert.StartsWith(

@@ -2,8 +2,8 @@ using System.Security.Cryptography;
 using A.Square.InternalSystem.Chat.Application;
 using A.Square.InternalSystem.Chat.Domain;
 using A.Square.InternalSystem.Chat.Persistence;
-using A.Square.InternalSystem.FileStorage;
-using A.Square.InternalSystem.FileStorage.Persistence.Configuration;
+using A.Square.InternalSystem.FileStorage.Application;
+using A.Square.InternalSystem.FileStorage.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -21,26 +21,28 @@ public sealed class ChatAttachmentOptions
 
     public int MaxReconciliationRowsPerCycle { get; set; } = 100;
 
-    public ChatAttachmentScannerOptions Scanner { get; set; } = new();
-
     internal bool IsUsable => MaxBytes > 0
         && MaxBytes <= 100 * 1024 * 1024;
 }
 
 /// <summary>
-/// Private, quarantine-first attachment provider. Production can replace the same
-/// application ports with blob storage without changing the chat API contract.
+/// Private, quarantine-first attachment provider. It stores bytes through the shared
+/// <see cref="IFileObjectStore"/>, scans them with the shared <see cref="IFileScanner"/> and records
+/// metadata through <see cref="IStoredFileObjectService"/>, FileStorage's single <c>stored_file_objects</c> writer.
 /// </summary>
 internal sealed class FileSystemChatAttachmentStorage(
     IInternalSystemDbSession db,
-    IStoredFileObjectLifecycle storedFiles,
-    IFileStorage fileStorage,
+    IStoredFileObjectService storedFiles,
+    IFileObjectStore objectStore,
     IOptions<ChatAttachmentOptions> options,
-    IChatAttachmentScanner scanner,
+    IFileScanner scanner,
     TimeProvider timeProvider,
     ILogger<FileSystemChatAttachmentStorage> logger)
     : IChatAttachmentService, IChatAttachmentReferenceResolver, IChatAttachmentScanResultSink
 {
+    /// <summary>Object-store container (top-level directory under the storage root) for chat attachments.</summary>
+    internal const string StorageContainer = "chat";
+
     private ChatAttachmentOptions Settings => options.Value;
 
     public async Task<ChatOperationResult<ChatAttachmentReference>> UploadAsync(
@@ -81,7 +83,10 @@ internal sealed class FileSystemChatAttachmentStorage(
             return Failure<ChatAttachmentReference>(ChatOperationStatus.Validation, "ASQ-CHAT-ATTACHMENT-TOO-LARGE");
         }
 
-        StoredFile? storedFile = null;
+        var storedObjectId = Guid.NewGuid();
+        var blobKey = $"attachments/{storedObjectId:N}{Path.GetExtension(originalName)}";
+        string? temporaryPath = null;
+        var uploaded = false;
         var committed = false;
         try
         {
@@ -95,11 +100,39 @@ internal sealed class FileSystemChatAttachmentStorage(
                 prefix,
                 upload.Content,
                 Settings.MaxBytes);
-            storedFile = await fileStorage.SaveAsync(
-                validatedContent,
-                originalName,
-                "chat",
-                cancellationToken);
+            temporaryPath = Path.Combine(Path.GetTempPath(), $"asq-chat-{Guid.NewGuid():N}.upload");
+            await using (var temporary = new FileStream(
+                             temporaryPath,
+                             FileMode.CreateNew,
+                             FileAccess.Write,
+                             FileShare.None,
+                             bufferSize: 81_920,
+                             FileOptions.Asynchronous))
+            {
+                await validatedContent.CopyToAsync(temporary, cancellationToken);
+            }
+
+            var sha256Hash = validatedContent.Sha256Hash;
+            var storedSize = new FileInfo(temporaryPath).Length;
+            await using (var source = new FileStream(
+                             temporaryPath,
+                             FileMode.Open,
+                             FileAccess.Read,
+                             FileShare.Read,
+                             bufferSize: 81_920,
+                             FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                await objectStore.UploadAsync(
+                    StorageContainer,
+                    blobKey,
+                    source,
+                    contentType,
+                    storedSize,
+                    sha256Hash,
+                    cancellationToken);
+            }
+
+            uploaded = true;
             var now = timeProvider.GetUtcNow();
             var entity = new ChatAttachmentEntity
             {
@@ -107,26 +140,30 @@ internal sealed class FileSystemChatAttachmentStorage(
                 ConversationId = conversationId,
                 MessageId = null,
                 UploadedByEmployeeId = actor.EmployeeId,
-                StoredFileObjectId = storedFile.Id,
+                StoredFileObjectId = storedObjectId,
                 OriginalNameSnapshot = originalName,
                 ValidatedContentType = contentType,
-                SizeBytes = storedFile.Size,
+                SizeBytes = storedSize,
                 ScanState = "PendingScan",
                 CreatedAt = now,
                 RowVersion = 0,
             };
-            storedFiles.Stage(new NewStoredFileObject(
-                storedFile.Id,
-                "local",
-                storedFile.RelativePath,
-                contentType,
-                storedFile.Size,
-                validatedContent.Sha256Hash,
-                now));
+            await storedFiles.RegisterAsync(
+                new RegisterStoredFileObjectRequest(
+                    storedObjectId,
+                    StorageContainer,
+                    blobKey,
+                    contentType,
+                    storedSize,
+                    sha256Hash,
+                    FileScanStatuses.Pending,
+                    ScannedAt: null,
+                    now),
+                cancellationToken);
             db.Add(entity);
             await db.SaveChangesAsync(cancellationToken);
             committed = true;
-            return await ScanInlineAsync(entity, storedFile.RelativePath, cancellationToken);
+            return await ScanInlineAsync(entity, StorageContainer, blobKey, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -143,10 +180,12 @@ internal sealed class FileSystemChatAttachmentStorage(
         }
         finally
         {
-            if (!committed && storedFile is not null)
+            if (!committed && uploaded)
             {
-                await TryDeleteAsync(storedFile.RelativePath, CancellationToken.None);
+                await TryDeleteAsync(StorageContainer, blobKey, CancellationToken.None);
             }
+
+            TryDeleteTemporary(temporaryPath);
         }
     }
 
@@ -157,22 +196,21 @@ internal sealed class FileSystemChatAttachmentStorage(
     /// </summary>
     private async Task<ChatOperationResult<ChatAttachmentReference>> ScanInlineAsync(
         ChatAttachmentEntity entity,
+        string storageContainer,
         string storageKey,
         CancellationToken cancellationToken)
     {
         var disposition = ChatAttachmentScanDisposition.ScanFailed;
         try
         {
-            await using var stored = await fileStorage.OpenReadAsync(storageKey, cancellationToken);
-            disposition = await scanner.ScanAsync(
-                stored,
-                entity.OriginalNameSnapshot,
-                entity.ValidatedContentType,
-                cancellationToken);
-            if (!Enum.IsDefined(disposition))
+            await using var stored = await objectStore.OpenReadAsync(storageContainer, storageKey, cancellationToken);
+            var verdict = await scanner.ScanAsync(stored, entity.OriginalNameSnapshot, cancellationToken);
+            disposition = verdict switch
             {
-                disposition = ChatAttachmentScanDisposition.ScanFailed;
-            }
+                FileScanVerdict.Clean => ChatAttachmentScanDisposition.Clean,
+                FileScanVerdict.Malicious => ChatAttachmentScanDisposition.SecurityRejected,
+                _ => ChatAttachmentScanDisposition.ScanFailed,
+            };
         }
         catch (OperationCanceledException)
         {
@@ -242,15 +280,18 @@ internal sealed class FileSystemChatAttachmentStorage(
 
         try
         {
-            var stream = await fileStorage.OpenReadAsync(entity.StoredFileObject.BlobKey, cancellationToken);
+            var stream = await objectStore.OpenReadAsync(
+                entity.StoredFileObject.BlobContainer,
+                entity.StoredFileObject.BlobKey,
+                cancellationToken);
             return ChatOperationResult<ChatAttachmentDownload>.Success(
                 new ChatAttachmentDownload(stream, entity.ValidatedContentType, entity.OriginalNameSnapshot, entity.SizeBytes));
         }
-        catch (FileNotFoundException)
+        catch (FileStorageNotFoundException)
         {
             return Failure<ChatAttachmentDownload>(ChatOperationStatus.DependencyUnavailable, "ASQ-CHAT-ATTACHMENT-MISSING");
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception exception) when (exception is UnauthorizedAccessException or FileStorageUnavailableException)
         {
             return Failure<ChatAttachmentDownload>(ChatOperationStatus.DependencyUnavailable, "ASQ-CHAT-ATTACHMENTS-UNAVAILABLE");
         }
@@ -288,9 +329,9 @@ internal sealed class FileSystemChatAttachmentStorage(
         };
         var storageScanStatus = disposition switch
         {
-            ChatAttachmentScanDisposition.Clean => "Clean",
-            ChatAttachmentScanDisposition.SecurityRejected => "Infected",
-            ChatAttachmentScanDisposition.ScanFailed => "Failed",
+            ChatAttachmentScanDisposition.Clean => FileScanStatuses.Clean,
+            ChatAttachmentScanDisposition.SecurityRejected => FileScanStatuses.Malicious,
+            ChatAttachmentScanDisposition.ScanFailed => FileScanStatuses.Failed,
             _ => throw new ArgumentOutOfRangeException(nameof(disposition), disposition, null),
         };
         if (string.Equals(entity.ScanState, targetState, StringComparison.Ordinal)
@@ -325,7 +366,10 @@ internal sealed class FileSystemChatAttachmentStorage(
 
         if (entity.DeletedAt is not null)
         {
-            await TryDeleteAsync(entity.StoredFileObject.BlobKey, CancellationToken.None);
+            await TryDeleteAsync(
+                entity.StoredFileObject.BlobContainer,
+                entity.StoredFileObject.BlobKey,
+                CancellationToken.None);
         }
 
         return ChatOperationResult<bool>.Success(true);
@@ -378,22 +422,31 @@ internal sealed class FileSystemChatAttachmentStorage(
     private static ChatOperationResult<T> Failure<T>(ChatOperationStatus status, string code) =>
         ChatOperationResult<T>.Failure(status, code);
 
-    private async Task TryDeleteAsync(string storageKey, CancellationToken cancellationToken)
+    private async Task TryDeleteAsync(string storageContainer, string storageKey, CancellationToken cancellationToken)
     {
         try
         {
-            await fileStorage.DeleteAsync(storageKey, cancellationToken);
+            await objectStore.DeleteIfExistsAsync(storageContainer, storageKey, cancellationToken);
         }
-        catch (FileNotFoundException)
-        {
-        }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FileStorageUnavailableException)
         {
             // A later orphan cleanup pass can remove failed-upload files.
         }
-        catch (UnauthorizedAccessException)
+    }
+
+    private static void TryDeleteTemporary(string? temporaryPath)
+    {
+        if (temporaryPath is null)
         {
-            // A later orphan cleanup pass can remove failed-upload files.
+            return;
+        }
+
+        try
+        {
+            File.Delete(temporaryPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
         }
     }
 

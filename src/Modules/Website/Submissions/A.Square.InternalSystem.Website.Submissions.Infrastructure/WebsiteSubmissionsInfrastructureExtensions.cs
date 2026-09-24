@@ -9,7 +9,6 @@ using A.Square.InternalSystem.Website.Submissions.Infrastructure.CareerApplicati
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBookings;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Queries;
-using A.Square.InternalSystem.Website.Submissions.Infrastructure.Scanning;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement.Seeding;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceRequests;
@@ -44,7 +43,6 @@ public static class WebsiteSubmissionsInfrastructureExtensions
         services.AddScoped<IServiceManagementCommands, ServiceManagementCommandHandler>();
         services.AddScoped<IServiceManagementQueries, ServiceManagementQueryHandler>();
         services.AddScoped<ServicesDevelopmentSeeder>();
-        services.AddSingleton<IMalwareScanner, UnconfiguredMalwareScanner>();
         services.AddHostedService<NotificationOutboxBackgroundService>();
         services.AddHostedService<AttachmentScanBackgroundService>();
         return services;

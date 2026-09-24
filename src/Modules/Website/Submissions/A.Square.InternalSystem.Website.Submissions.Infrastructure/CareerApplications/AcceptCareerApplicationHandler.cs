@@ -1,8 +1,8 @@
+using A.Square.InternalSystem.FileStorage.Application;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using A.Square.InternalSystem.Careers.Domain;
-using A.Square.InternalSystem.FileStorage;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Turnstile;
 using A.Square.InternalSystem.Website.Content.Domain;
@@ -17,7 +17,7 @@ namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.CareerAppli
 
 internal sealed class AcceptCareerApplicationHandler(
     IInternalSystemDbSession dbContext,
-    IFileStorage fileStorage,
+    IFileObjectStore objectStore,
     ITurnstileVerifier turnstileVerifier,
     IOptions<SubmissionsOptions> submissionsOptions,
     SubmissionReferenceCodeGenerator referenceCodeGenerator,
@@ -131,14 +131,17 @@ internal sealed class AcceptCareerApplicationHandler(
 
         try
         {
-            var relativeDirectory = $"career-applications/{applicationId:D}/cv";
+            var blobKey = SubmissionFileStorage.NewBlobKey($"career-applications/{applicationId:D}/cv", prepared.FileName);
             prepared.Content.Position = 0;
-            var stored = await fileStorage.SaveAsync(
+            await objectStore.UploadAsync(
+                SubmissionFileStorage.Container,
+                blobKey,
                 prepared.Content,
-                prepared.FileName,
-                relativeDirectory,
+                prepared.ContentType ?? "application/octet-stream",
+                prepared.SizeBytes,
+                prepared.Checksum,
                 cancellationToken);
-            writtenKey = stored.RelativePath;
+            writtenKey = blobKey;
 
             var application = new CareerApplication
             {
@@ -164,11 +167,9 @@ internal sealed class AcceptCareerApplicationHandler(
                 Id = Guid.NewGuid(),
                 ApplicationId = applicationId,
                 OriginalFilename = Path.GetFileName(prepared.FileName),
-                StorageKey = stored.RelativePath,
-                ContentType = prepared.ContentType
-                    ?? stored.ContentType
-                    ?? "application/octet-stream",
-                SizeBytes = stored.Size,
+                StorageKey = blobKey,
+                ContentType = prepared.ContentType ?? "application/octet-stream",
+                SizeBytes = prepared.SizeBytes,
                 Checksum = prepared.Checksum,
                 ScanStatus = FileScanStatuses.Pending,
                 ScannedAt = null,
@@ -263,7 +264,7 @@ internal sealed class AcceptCareerApplicationHandler(
     {
         try
         {
-            await fileStorage.DeleteAsync(writtenKey, cancellationToken);
+            await objectStore.DeleteIfExistsAsync(SubmissionFileStorage.Container, writtenKey, cancellationToken);
         }
         catch
         {

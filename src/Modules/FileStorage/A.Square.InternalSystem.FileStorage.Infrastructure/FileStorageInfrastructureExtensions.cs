@@ -1,26 +1,25 @@
-using A.Square.InternalSystem.FileStorage;
 using A.Square.InternalSystem.FileStorage.Application;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace A.Square.InternalSystem.FileStorage.Infrastructure;
 
 /// <summary>
-/// Selects how File Storage adapters are composed for a process.
+/// Selects how File Storage adapters are validated for a process.
 /// </summary>
 public enum FileStorageCompositionKind
 {
     /// <summary>
-    /// API Host: Development/Testing may use the local-filesystem adapter; Production uses Azure or fails closed.
+    /// API Host: storage root and scanner configuration are validated at startup.
     /// </summary>
     ApplicationHost = 0,
 
     /// <summary>
-    /// CLI/tools: always register fail-closed adapters so DI validates without Azure or local roots.
+    /// CLI/tools: the same adapters are registered but nothing is validated or touched until used, so
+    /// DI validates without a storage root or a scanner.
     /// </summary>
     ToolingHost = 1,
 }
@@ -47,6 +46,8 @@ public static class FileStorageInfrastructureExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(environment);
 
+        var relaxed = environment.IsDevelopment() || environment.IsEnvironment("Testing");
+
         services.AddOptions<FileStorageOptions>()
             .Bind(configuration.GetSection(FileStorageOptions.SectionName))
             .PostConfigure(options =>
@@ -64,78 +65,66 @@ public static class FileStorageInfrastructureExtensions
 
         services.TryAddSingleton(TimeProvider.System);
 
-        if (compositionKind == FileStorageCompositionKind.ToolingHost)
+        if (compositionKind == FileStorageCompositionKind.ApplicationHost)
         {
-            services.AddSingleton<IFileObjectStore, UnconfiguredFileObjectStore>();
-            services.AddSingleton<IFileScanner, FailClosedFileScanner>();
-            return services;
+            services.AddOptions<FileStorageOptions>()
+                .Validate(
+                    options => !string.IsNullOrWhiteSpace(options.RootPath),
+                    "FileStorage:RootPath must be supplied through configuration.")
+                .Validate(
+                    options => !string.IsNullOrWhiteSpace(options.ResolvedRootFullPath),
+                    "FileStorage root path could not be resolved.")
+                .Validate(
+                    options => ScannerConfigurationIsValid(options.Scanner, relaxed),
+                    "FileStorage:Scanner requires Provider=ClamAv with Host, a Port from 1 to 65535 and "
+                    + "TimeoutSeconds of at least 1 outside Development/Testing (the Development provider is not allowed there).")
+                .ValidateOnStart();
         }
 
-        services.AddOptions<FileStorageOptions>()
-            .Validate(
-                options => !string.IsNullOrWhiteSpace(options.RootPath),
-                "FileStorage:RootPath must be supplied through configuration.")
-            .Validate(
-                options => !string.IsNullOrWhiteSpace(options.ResolvedRootFullPath),
-                "FileStorage root path could not be resolved.")
-            .ValidateOnStart();
-
-        services.AddSingleton<IFileStorage, LocalFileStorage>();
-
+        // One object store, the local /storage implementation, in every environment including Production.
         services.AddSingleton<IFileObjectStore>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<FileStorageOptions>>().Value;
-            var allowLocalAdapter = environment.IsDevelopment() || environment.IsEnvironment("Testing");
-
-            // Production never uses the local-filesystem adapter, even if misconfigured.
-            if (allowLocalAdapter)
-            {
-                var root = options.LocalRootPath;
-                if (string.IsNullOrWhiteSpace(root))
-                {
-                    root = !string.IsNullOrWhiteSpace(options.ResolvedRootFullPath)
-                        ? options.ResolvedRootFullPath
-                        : Path.Combine(
-                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                            "A-Square-InternalSystem",
-                            "file-storage");
-                }
-
-                return new LocalFileSystemObjectStore(root, options.ContainerName);
-            }
-
-            if (options.UseLocalFileSystem ||
-                !Uri.TryCreate(options.ServiceUri, UriKind.Absolute, out _))
-            {
-                return new UnconfiguredFileObjectStore();
-            }
-
-            try
-            {
-                var client = AzureBlobFileObjectStore.CreateClient(options, environment);
-                return new AzureBlobFileObjectStore(
-                    client,
-                    provider.GetRequiredService<IOptions<FileStorageOptions>>(),
-                    provider.GetRequiredService<ILogger<AzureBlobFileObjectStore>>());
-            }
-            catch (InvalidOperationException)
-            {
-                return new UnconfiguredFileObjectStore();
-            }
+            return new LocalFileSystemObjectStore(options.ResolvedRootFullPath, options.ContainerName);
         });
 
+        // One scanner. ClamAV everywhere; the EICAR-aware development scanner only in Development/Testing.
         services.AddSingleton<IFileScanner>(provider =>
         {
-            var options = provider.GetRequiredService<IOptions<FileStorageOptions>>().Value;
-            // Development clean scanner is never registered outside Development/Testing.
-            if (environment.IsDevelopment() || environment.IsEnvironment("Testing"))
+            var scanner = provider.GetRequiredService<IOptions<FileStorageOptions>>().Value.Scanner;
+            if (ScannerConfigurationIsValid(scanner, relaxed: false))
             {
-                return new DevelopmentCleanFileScanner(options.AllowDevelopmentCleanScan);
+                return ActivatorUtilities.CreateInstance<ClamAvFileScanner>(provider);
             }
 
-            return new FailClosedFileScanner();
+            if (relaxed && IsRelaxedProvider(scanner))
+            {
+                return new DevelopmentFileScanner();
+            }
+
+            throw new InvalidOperationException(
+                "File scanning requires FileStorage:Scanner:Provider=ClamAv with Host, Port and TimeoutSeconds outside Development/Testing.");
         });
 
         return services;
+    }
+
+    private static bool ScannerConfigurationIsValid(FileScannerOptions scanner, bool relaxed)
+    {
+        if (string.Equals(scanner.Provider?.Trim(), FileScannerOptions.ClamAvProvider, StringComparison.OrdinalIgnoreCase))
+        {
+            return !string.IsNullOrWhiteSpace(scanner.Host)
+                && scanner.Port is >= 1 and <= 65535
+                && scanner.TimeoutSeconds >= 1;
+        }
+
+        return relaxed && IsRelaxedProvider(scanner);
+    }
+
+    private static bool IsRelaxedProvider(FileScannerOptions scanner)
+    {
+        var provider = scanner.Provider?.Trim();
+        return string.IsNullOrWhiteSpace(provider)
+            || string.Equals(provider, FileScannerOptions.DevelopmentProvider, StringComparison.OrdinalIgnoreCase);
     }
 }

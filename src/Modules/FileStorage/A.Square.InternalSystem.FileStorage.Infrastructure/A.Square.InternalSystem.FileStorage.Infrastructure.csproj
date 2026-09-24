@@ -1,11 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <InternalsVisibleTo Include="A.Square.InternalSystem.FileStorageTests" />
+    <InternalsVisibleTo Include="A.Square.InternalSystem.PostgreSqlIntegrationTests" />
     <InternalsVisibleTo Include="A.Square.InternalSystem.FilesRepository.UnitTests" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Azure.Identity" />
-    <PackageReference Include="Azure.Storage.Blobs" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />

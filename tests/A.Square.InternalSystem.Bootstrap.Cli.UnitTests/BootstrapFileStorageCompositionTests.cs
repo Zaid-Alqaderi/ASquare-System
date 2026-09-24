@@ -13,7 +13,7 @@ namespace A.Square.InternalSystem.Bootstrap.Cli.UnitTests;
 public sealed class BootstrapFileStorageCompositionTests
 {
     [Fact]
-    public void Bootstrap_composition_root_builds_and_resolves_files_services_with_fail_closed_store()
+    public void Bootstrap_composition_root_builds_and_resolves_files_services_without_touching_storage()
     {
         var probeRoot = Path.Combine(
             Path.GetTempPath(),
@@ -33,40 +33,13 @@ public sealed class BootstrapFileStorageCompositionTests
         var workforce = scope.ServiceProvider.GetRequiredService<ICompanyWorkforceBootstrapService>();
         var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
 
-        Assert.IsType<UnconfiguredFileObjectStore>(store);
-        Assert.IsType<FailClosedFileScanner>(scanner);
+        Assert.IsType<LocalFileSystemObjectStore>(store);
+        Assert.IsType<DevelopmentFileScanner>(scanner);
         Assert.NotNull(commands);
         Assert.NotNull(queries);
         Assert.NotNull(workforce);
         Assert.NotNull(database);
         Assert.False(Directory.Exists(probeRoot));
-    }
-
-    [Fact]
-    public async Task Unconfigured_cli_composition_fails_closed_on_file_operations()
-    {
-        using var host = BuildBootstrapHost(localRootProbe: null);
-        using var scope = host.Services.CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<IFileObjectStore>();
-        var scanner = scope.ServiceProvider.GetRequiredService<IFileScanner>();
-
-        await Assert.ThrowsAsync<FileStorageUnavailableException>(() =>
-            store.UploadAsync(
-                "internal-files",
-                "repository/probe",
-                new MemoryStream([1, 2, 3]),
-                "text/plain",
-                3,
-                "abc",
-                TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<FileStorageUnavailableException>(() =>
-            store.OpenReadAsync("internal-files", "repository/probe", TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<FileStorageUnavailableException>(() =>
-            store.ExistsAsync("internal-files", "repository/probe", TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<FileStorageUnavailableException>(() =>
-            scanner.ScanAsync(
-                new FileScanRequest("probe.txt", "text/plain", 3, "abc", @"C:\unused\probe.upload"),
-                TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -76,8 +49,8 @@ public sealed class BootstrapFileStorageCompositionTests
         using var scope = host.Services.CreateScope();
         var services = scope.ServiceProvider;
 
-        Assert.IsType<UnconfiguredFileObjectStore>(services.GetRequiredService<IFileObjectStore>());
-        Assert.IsType<FailClosedFileScanner>(services.GetRequiredService<IFileScanner>());
+        Assert.IsType<LocalFileSystemObjectStore>(services.GetRequiredService<IFileObjectStore>());
+        Assert.IsType<DevelopmentFileScanner>(services.GetRequiredService<IFileScanner>());
         var database = services.GetRequiredService<InternalSystemDbContext>();
         Assert.Contains(
             database.Database.GetMigrations(),
@@ -121,9 +94,7 @@ public sealed class BootstrapFileStorageCompositionTests
             "Host=127.0.0.1;Port=5433;Database=a_square_bootstrap_composition_probe;Username=probe;Password=probe");
         if (localRootProbe is not null)
         {
-            Environment.SetEnvironmentVariable("FileStorage__LocalRootPath", localRootProbe);
-            Environment.SetEnvironmentVariable("FileStorage__UseLocalFileSystem", "true");
-            Environment.SetEnvironmentVariable("FileStorage__AllowDevelopmentCleanScan", "true");
+            Environment.SetEnvironmentVariable("FileStorage__RootPath", localRootProbe);
         }
 
         try
@@ -136,9 +107,7 @@ public sealed class BootstrapFileStorageCompositionTests
             Environment.SetEnvironmentVariable("ConnectionStrings__InternalDatabase", previousConnection);
             Environment.SetEnvironmentVariable("DOTNET_ENVIRONMENT", previousDotnet);
             Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", previousAspNet);
-            Environment.SetEnvironmentVariable("FileStorage__LocalRootPath", null);
-            Environment.SetEnvironmentVariable("FileStorage__UseLocalFileSystem", null);
-            Environment.SetEnvironmentVariable("FileStorage__AllowDevelopmentCleanScan", null);
+            Environment.SetEnvironmentVariable("FileStorage__RootPath", null);
         }
     }
 }

@@ -1,5 +1,5 @@
 using A.Square.InternalSystem.Chat.Persistence;
-using A.Square.InternalSystem.FileStorage;
+using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +25,7 @@ internal sealed class UnavailableChatAttachmentReconciler : IChatAttachmentRecon
 
 internal sealed class FileSystemChatAttachmentReconciler(
     IInternalSystemDbSession db,
-    IFileStorage fileStorage,
+    IFileObjectStore objectStore,
     IOptions<ChatAttachmentOptions> options,
     TimeProvider timeProvider,
     ILogger<FileSystemChatAttachmentReconciler> logger) : IChatAttachmentReconciler
@@ -72,18 +72,13 @@ internal sealed class FileSystemChatAttachmentReconciler(
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                await fileStorage.DeleteAsync(attachment.StoredFileObject.BlobKey, cancellationToken);
+                // Idempotent: a file that is already gone is not an error.
+                await objectStore.DeleteIfExistsAsync(
+                    attachment.StoredFileObject.BlobContainer,
+                    attachment.StoredFileObject.BlobKey,
+                    cancellationToken);
             }
-            catch (FileNotFoundException)
-            {
-                // Already gone: nothing left to remove.
-            }
-            catch (IOException)
-            {
-                logger.LogWarning("Unable to remove an abandoned chat attachment during reconciliation.");
-                continue;
-            }
-            catch (UnauthorizedAccessException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FileStorageUnavailableException)
             {
                 logger.LogWarning("Unable to remove an abandoned chat attachment during reconciliation.");
                 continue;

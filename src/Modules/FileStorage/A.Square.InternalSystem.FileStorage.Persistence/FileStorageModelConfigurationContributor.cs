@@ -31,7 +31,7 @@ public sealed class FileStorageModelConfigurationContributor : IInternalModelCon
                 "sha256_hash ~ '^[0-9a-f]{64}$'");
             table.HasCheckConstraint(
                 "ck_stored_file_objects_scan_status",
-                "scan_status IN ('Pending', 'Clean', 'Infected', 'Failed')");
+                "scan_status IN ('Pending', 'Clean', 'Malicious', 'Failed')");
             table.HasCheckConstraint(
                 "ck_stored_file_objects_scan_pair",
                 """

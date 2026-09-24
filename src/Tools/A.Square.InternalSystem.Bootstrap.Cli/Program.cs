@@ -356,7 +356,7 @@ internal static class Program
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddSingleton<IExternalRequestIdentityAccessor, UnauthenticatedBootstrapIdentityAccessor>();
         builder.Services.AddInternalPersistence(builder.Configuration);
-        // Tooling composition: fail-closed File Storage so DI validates without Azure/local roots.
+        // Tooling composition: same adapters, but nothing is validated or touched until used, so DI validates without a storage root or scanner.
         builder.Services.AddFileStorageInfrastructure(
             builder.Configuration,
             builder.Environment,

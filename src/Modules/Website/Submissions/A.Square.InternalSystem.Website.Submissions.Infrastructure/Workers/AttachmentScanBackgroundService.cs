@@ -1,6 +1,5 @@
-using A.Square.InternalSystem.FileStorage;
+using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.Persistence.Abstractions;
-using A.Square.InternalSystem.Website.Submissions.Application.Ports;
 using A.Square.InternalSystem.Website.Submissions.Domain;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -58,19 +57,19 @@ internal sealed class AttachmentScanBackgroundService(
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<IInternalSystemDbSession>();
-        var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
-        var scanner = scope.ServiceProvider.GetRequiredService<IMalwareScanner>();
+        var objectStore = scope.ServiceProvider.GetRequiredService<IFileObjectStore>();
+        var scanner = scope.ServiceProvider.GetRequiredService<IFileScanner>();
         var options = workerOptions.Value;
         var batchSize = Math.Max(1, options.BatchSize);
 
-        await ProcessServiceRequestAttachmentsAsync(db, storage, scanner, batchSize, cancellationToken);
-        await ProcessCvFilesAsync(db, storage, scanner, batchSize, cancellationToken);
+        await ProcessServiceRequestAttachmentsAsync(db, objectStore, scanner, batchSize, cancellationToken);
+        await ProcessCvFilesAsync(db, objectStore, scanner, batchSize, cancellationToken);
     }
 
     private async Task ProcessServiceRequestAttachmentsAsync(
         IInternalSystemDbSession db,
-        IFileStorage storage,
-        IMalwareScanner scanner,
+        IFileObjectStore objectStore,
+        IFileScanner scanner,
         int batchSize,
         CancellationToken cancellationToken)
     {
@@ -92,7 +91,8 @@ internal sealed class AttachmentScanBackgroundService(
         {
             try
             {
-                await using var stream = await storage.OpenReadAsync(
+                await using var stream = await objectStore.OpenReadAsync(
+                    SubmissionFileStorage.Container,
                     attachment.StorageKey,
                     cancellationToken);
                 var verdict = await scanner.ScanAsync(
@@ -101,8 +101,8 @@ internal sealed class AttachmentScanBackgroundService(
                     cancellationToken);
                 attachment.ScanStatus = verdict switch
                 {
-                    MalwareScanVerdict.Clean => FileScanStatuses.Clean,
-                    MalwareScanVerdict.Malicious => FileScanStatuses.Malicious,
+                    FileScanVerdict.Clean => FileScanStatuses.Clean,
+                    FileScanVerdict.Malicious => FileScanStatuses.Malicious,
                     _ => FileScanStatuses.Failed,
                 };
                 attachment.ScannedAt = now;
@@ -130,8 +130,8 @@ internal sealed class AttachmentScanBackgroundService(
 
     private async Task ProcessCvFilesAsync(
         IInternalSystemDbSession db,
-        IFileStorage storage,
-        IMalwareScanner scanner,
+        IFileObjectStore objectStore,
+        IFileScanner scanner,
         int batchSize,
         CancellationToken cancellationToken)
     {
@@ -153,12 +153,12 @@ internal sealed class AttachmentScanBackgroundService(
         {
             try
             {
-                await using var stream = await storage.OpenReadAsync(cv.StorageKey, cancellationToken);
+                await using var stream = await objectStore.OpenReadAsync(SubmissionFileStorage.Container, cv.StorageKey, cancellationToken);
                 var verdict = await scanner.ScanAsync(stream, cv.OriginalFilename, cancellationToken);
                 cv.ScanStatus = verdict switch
                 {
-                    MalwareScanVerdict.Clean => FileScanStatuses.Clean,
-                    MalwareScanVerdict.Malicious => FileScanStatuses.Malicious,
+                    FileScanVerdict.Clean => FileScanStatuses.Clean,
+                    FileScanVerdict.Malicious => FileScanStatuses.Malicious,
                     _ => FileScanStatuses.Failed,
                 };
                 cv.ScannedAt = now;

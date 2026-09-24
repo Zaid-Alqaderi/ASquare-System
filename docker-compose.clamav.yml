@@ -1,12 +1,12 @@
-# ClamAV daemon for Chat attachment scanning (clamd INSTREAM over TCP).
+# ClamAV daemon for the shared file scanner (Files, Chat and Submissions; clamd INSTREAM over TCP).
 #
 #   docker compose -f docker-compose.clamav.yml up -d
 #
 # Then set (appsettings or environment variables):
-#   Chat__Attachments__Scanner__Provider=ClamAv
-#   Chat__Attachments__Scanner__Host=localhost
-#   Chat__Attachments__Scanner__Port=3310
-#   Chat__Attachments__Scanner__TimeoutSeconds=30
+#   FileStorage__Scanner__Provider=ClamAv
+#   FileStorage__Scanner__Host=localhost
+#   FileStorage__Scanner__Port=3310
+#   FileStorage__Scanner__TimeoutSeconds=30
 #
 # The first start downloads the virus signatures and can take a few minutes; wait for "healthy".
 # Apple Silicon: the image is amd64-only, so it runs under emulation (slower start and scans).

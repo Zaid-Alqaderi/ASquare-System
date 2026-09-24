@@ -659,6 +659,13 @@ public sealed class DatabaseFilesRepositoryCommandService(
                 validated.Sha256Hash,
                 validated.TemporaryFilePath),
             cancellationToken);
+
+        // A scanner that could not give a verdict is an outage (503), not a rejected file (422).
+        if (scan is FileScanVerdict.Failed)
+        {
+            throw new FileStorageUnavailableException("The malware scanner did not return a verdict.");
+        }
+
         return scan is FileScanVerdict.Clean;
     }
 
