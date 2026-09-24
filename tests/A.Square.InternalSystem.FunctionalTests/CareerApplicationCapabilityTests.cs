@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using A.Square.InternalSystem.Email;
 using A.Square.InternalSystem.Persistence;
+using A.Square.InternalSystem.PostgreSqlIntegrationTests;
 using A.Square.InternalSystem.Turnstile;
 using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.Website.Submissions.Domain;
@@ -308,6 +309,68 @@ public sealed class CareerApplicationCapabilityTests(InternalSystemWebApplicatio
                                 && row.NewBusinessStatus == CareerApplicationBusinessStatuses.Submitted
                                 && row.Reason == "system-scan-clean",
                             cancellationToken));
+            }
+        }
+        finally
+        {
+            TryDeleteDirectory(storageRoot);
+        }
+    }
+
+    /// <summary>
+    /// D-034 / F6: Submissions uses the one shared scanner that FileStorage wires from <c>FileStorage:Scanner</c> (no test
+    /// double registered). Runs against a real clamd when <c>CLAMD_HOST</c> is set, otherwise against a protocol-level fake.
+    /// </summary>
+    [Fact]
+    public async Task Scan_worker_scans_the_cv_through_the_shared_clamd_scanner()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
+        var storageRoot = CreateTempStorageRoot();
+        await using var fake = new FakeClamdServer();
+        var realHost = Environment.GetEnvironmentVariable("CLAMD_HOST");
+        var useReal = !string.IsNullOrWhiteSpace(realHost);
+        var host = useReal ? realHost! : "127.0.0.1";
+        var port = useReal && int.TryParse(Environment.GetEnvironmentVariable("CLAMD_PORT"), out var parsed) ? parsed : useReal ? 3310 : fake.Port;
+        try
+        {
+            using var enabledFactory = factory.WithWebHostBuilder(builder =>
+                builder.ConfigureAppConfiguration((_, configuration) =>
+                    configuration.AddInMemoryCollection(new Dictionary<string, string?>(CreateEnabledConfig(storageRoot))
+                    {
+                        ["FileStorage:Scanner:Provider"] = "ClamAv",
+                        ["FileStorage:Scanner:Host"] = host,
+                        ["FileStorage:Scanner:Port"] = port.ToString(),
+                        ["FileStorage:Scanner:TimeoutSeconds"] = "30",
+                    })));
+            Assert.IsType<A.Square.InternalSystem.FileStorage.Infrastructure.ClamAvFileScanner>(
+                enabledFactory.Services.GetRequiredService<IFileScanner>());
+
+            using var client = enabledFactory.CreateClient();
+            using var accept = await SendApplicationAsync(
+                client,
+                OpenOpportunitySlug,
+                Guid.NewGuid(),
+                turnstileToken: "functional-test-token",
+                cancellationToken: cancellationToken);
+            Assert.Equal(HttpStatusCode.Created, accept.StatusCode);
+            var referenceCode = await ReadReferenceCodeAsync(accept, cancellationToken);
+
+            await using var scope = enabledFactory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            var application = await db.Set<CareerApplication>()
+                .SingleAsync(row => row.ReferenceCode == referenceCode, cancellationToken);
+            var cv = await db.Set<CvFile>().SingleAsync(row => row.ApplicationId == application.Id, cancellationToken);
+
+            await CreateScanWorker(enabledFactory.Services).ProcessBatchAsync(cancellationToken);
+
+            await db.Entry(cv).ReloadAsync(cancellationToken);
+            await db.Entry(application).ReloadAsync(cancellationToken);
+            Assert.Equal(FileScanStatuses.Clean, cv.ScanStatus);
+            Assert.Equal(SubmissionSecurityStatuses.Clean, application.SecurityStatus);
+            if (!useReal)
+            {
+                Assert.Equal("%PDF-1.4\n%EOF\n"u8.ToArray(), Assert.Single(fake.ReceivedStreams));
             }
         }
         finally

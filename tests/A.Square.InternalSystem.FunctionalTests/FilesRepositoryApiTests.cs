@@ -572,6 +572,32 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
                 : 0);
     }
 
+    /// <summary>Opt-in: the same Production pipeline against a real clamd (<c>CLAMD_HOST</c>, e.g. docker-compose.clamav.yml).</summary>
+    [Fact]
+    public async Task Production_host_uploads_and_rejects_eicar_through_a_real_clamd()
+    {
+        var host = Environment.GetEnvironmentVariable("CLAMD_HOST");
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            Assert.Skip("CLAMD_HOST is not set; real ClamAV was not exercised.");
+        }
+
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var port = int.TryParse(Environment.GetEnvironmentVariable("CLAMD_PORT"), out var parsed) ? parsed : 3310;
+        var owner = await SeedEmployeeAsync("Production Real Clamd Uploader");
+        using var production = ProductionFactory(owner, port, host);
+        using var client = production.CreateClient();
+
+        using var clean = BuildPdfUpload("real-clean.pdf");
+        using var cleanResponse = await client.PostAsync("/api/v1/files", clean, cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, cleanResponse.StatusCode);
+
+        // A real clamd only flags the EICAR test file when it is the whole file, so upload it as plain text.
+        using var eicar = BuildUpload("real-eicar.txt", "text/plain", Encoding.ASCII.GetBytes(EicarText));
+        using var eicarResponse = await client.PostAsync("/api/v1/files", eicar, cancellationToken);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, eicarResponse.StatusCode);
+    }
+
     [Fact]
     public async Task Production_host_reports_unavailable_when_clamd_cannot_be_reached()
     {
@@ -600,14 +626,14 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
                 services.AddSingleton(scanner);
             })).CreateClient();
 
-    private WebApplicationFactory<Program> ProductionFactory(SeededEmployee employee, int clamdPort) =>
+    private WebApplicationFactory<Program> ProductionFactory(SeededEmployee employee, int clamdPort, string host = "127.0.0.1") =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Production");
             builder.UseSetting("FileStorage:Scanner:Provider", "ClamAv");
-            builder.UseSetting("FileStorage:Scanner:Host", "127.0.0.1");
+            builder.UseSetting("FileStorage:Scanner:Host", host);
             builder.UseSetting("FileStorage:Scanner:Port", clamdPort.ToString());
-            builder.UseSetting("FileStorage:Scanner:TimeoutSeconds", "5");
+            builder.UseSetting("FileStorage:Scanner:TimeoutSeconds", "30");
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IExternalRequestIdentityAccessor>();
