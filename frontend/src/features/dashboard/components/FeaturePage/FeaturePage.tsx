@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import { Badge, Panel } from '@/shared/components/ui';
@@ -250,7 +250,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
                   <div>
                     <h3 className="text-base font-bold text-slate-900">{m.title}</h3>
                     <p className="text-xs text-slate-400">
-                      {m.type} · {m.time} ({m.date})
+                      {m.type} ┬╖ {m.time} ({m.date})
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -309,7 +309,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
               <div className="flex items-center justify-between border-b pb-3">
                 <h3 className="text-base font-semibold text-slate-900">Add New Meeting Details</h3>
                 <button type="button" onClick={() => setShowMeetingModal(false)} className="text-slate-400 hover:text-slate-600">
-                  ✕
+                  Γ£ò
                 </button>
               </div>
               <form onSubmit={handleAddMeeting} className="mt-4 space-y-3 text-xs">
@@ -517,7 +517,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
               <div className="flex items-center justify-between border-b pb-3">
                 <h3 className="text-base font-semibold text-slate-900">Add Vendor</h3>
                 <button type="button" onClick={() => setShowVendorModal(false)} className="text-slate-400 hover:text-slate-600">
-                  ✕
+                  Γ£ò
                 </button>
               </div>
               <form onSubmit={handleAddVendor} className="mt-4 space-y-3 text-xs">
@@ -602,7 +602,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
                   <input
                     type="text"
                     required
-                    placeholder="Enter file title…"
+                    placeholder="Enter file titleΓÇª"
                     value={newFileTitle}
                     onChange={e => setNewFileTitle(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900 outline-none focus:border-brand-500"
@@ -650,7 +650,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
                           onClick={() => alert(`Downloading file: ${f.fileName}`)}
                           className="text-xs font-semibold text-brand-600 hover:underline"
                         >
-                          Download 🡇
+                          Download ≡ƒíç
                         </button>
                       </td>
                     </tr>
@@ -719,7 +719,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
                             Verify Account
                           </button>
                         ) : (
-                          <span className="text-xs font-semibold text-brand-600">✓ Verified</span>
+                          <span className="text-xs font-semibold text-brand-600">Γ£ô Verified</span>
                         )}
                       </td>
                     </tr>
@@ -740,7 +740,7 @@ export function FeaturePage({ page, createRequest = 0 }: { page: string; createR
       sub="Workspace module ready for system operations"
     >
       <div className="p-8 text-center">
-        <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-brand-50 text-xl text-brand-700">⌘</div>
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-brand-50 text-xl text-brand-700">Γîÿ</div>
         <h3 className="mt-4 font-semibold">Manage Workspace Content</h3>
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
           This module is active and connected to the A Square core system.
@@ -771,7 +771,7 @@ function TaskTable({ rows, full = false, onCreate }: { rows: Task[]; full?: bool
               <tr className="border-b border-slate-50 last:border-0" key={x.id}>
                 <td className="px-5 py-4">
                   <p className="font-medium">{x.title}</p>
-                  <p className="text-xs text-slate-400">{x.id} · {x.project}</p>
+                  <p className="text-xs text-slate-400">{x.id} ┬╖ {x.project}</p>
                 </td>
                 <td className="text-xs">{x.department.toUpperCase()}</td>
                 <td>{x.assignee}</td>

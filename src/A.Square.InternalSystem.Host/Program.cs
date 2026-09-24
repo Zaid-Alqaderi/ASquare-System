@@ -1,44 +1,80 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Api;
+using A.Square.InternalSystem.Careers.Infrastructure;
+using A.Square.InternalSystem.Chat.Api;
+using A.Square.InternalSystem.Chat.Application;
+using A.Square.InternalSystem.Chat.Infrastructure;
 using A.Square.InternalSystem.EmploymentPortal.Api;
 using A.Square.InternalSystem.FilesRepository.Api;
 using A.Square.InternalSystem.FileStorage.Infrastructure;
 using A.Square.InternalSystem.Host;
-using A.Square.InternalSystem.Host.DevelopmentIdentity;
+using A.Square.InternalSystem.Host.Configuration;
+using A.Square.InternalSystem.Identity.Api;
+using A.Square.InternalSystem.Identity.Infrastructure;
 using A.Square.InternalSystem.MeetingDetails.Api;
-using A.Square.InternalSystem.Organization.Api;
+using A.Square.InternalSystem.Organization.Infrastructure;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Profiles.Api;
 using A.Square.InternalSystem.TaskManagement.Api;
 using A.Square.InternalSystem.VendorDirectory.Api;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using A.Square.InternalSystem.Website.Cms.Api;
+using A.Square.InternalSystem.Website.Cms.Infrastructure;
+using A.Square.InternalSystem.Website.Content.Infrastructure;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure;
+using global::A.Square.InternalSystem.Email;
+using global::A.Square.InternalSystem.Turnstile;
 
+LocalDotEnv.ApplyRepoFile();
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddProblemDetails();
-builder.Services.AddSingleton<IExternalRequestIdentityAccessor, UnauthenticatedExternalRequestIdentityAccessor>();
+builder.Services.AddSingleton<IExternalRequestIdentityAccessor, TemporaryHumanJwtExternalRequestIdentityAccessor>();
 builder.Services.AddInternalPersistence(builder.Configuration);
-builder.Services.AddDevelopmentRequestIdentity(builder.Environment, builder.Configuration);
-builder.Services.AddOrganizationModule();
+builder.Services.AddEmailInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddFileStorageInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddTurnstileInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddOrganizationInfrastructure();
+builder.Services.AddScoped<ICurrentEmployeeAccessor, HttpCurrentEmployeeAccessor>();
+builder.Services.AddIdentityInfrastructure();
+builder.Services.AddWebsiteContentInfrastructure();
+builder.Services.AddWebsiteCmsInfrastructure();
+builder.Services.AddScoped<CmsContentAuthorizationFilter>();
+builder.Services.AddCareersInfrastructure();
+builder.Services.AddWebsiteSubmissionsInfrastructure(builder.Configuration);
+builder.Services.AddInternalChatInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddChatRateLimiting(builder.Configuration);
+builder.Services.AddScoped<IChatActorResolver, ChatActorResolver>();
+builder.Services.AddHumanAccessAuthentication();
+builder.Services.AddChatUseAuthorization();
+builder.Services.AddInternalFrontendCors(builder.Configuration, builder.Environment);
+builder.Services.AddHostApiControllers();
 builder.Services.AddProfilesModule();
 builder.Services.AddCalendarModule();
 builder.Services.AddMeetingDetailsModule();
 builder.Services.AddVendorDirectoryModule();
 builder.Services.AddTaskManagementModule();
-builder.Services.AddFileStorageInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddFilesRepositoryModule();
 builder.Services.AddEmploymentPortalModule();
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment())
+{
+    await DevelopmentSeeding.SeedAsync(app);
+}
+
 app.UseExceptionHandler();
-app.MapHealthChecks("/health/live", new HealthCheckOptions
-{
-    Predicate = _ => false,
-});
-app.MapHealthChecks("/health/ready", new HealthCheckOptions
-{
-    Predicate = check => check.Tags.Contains(InternalPersistenceExtensions.ReadyHealthCheckTag),
-});
+app.UseCors();
+app.UseChatHubBearerRedaction();
+app.UseAuthentication();
+app.UseWorkerAuthentication();
+app.UseChatEmployeeIdentity();
+app.UseRateLimiter();
+app.UseAuthorization();
+app.UseChatOperationalLimits();
+app.MapApplicationHealthChecks();
+app.MapControllers();
+app.MapHub<ChatHub>("/hubs/chat").RequireAuthorization(ChatAuthorization.Use);
 app.MapProfilesEndpoints();
 app.MapCalendarEndpoints();
 app.MapMeetingDetailsEndpoints();
@@ -47,6 +83,6 @@ app.MapTaskManagementEndpoints();
 app.MapFilesRepositoryEndpoints();
 app.MapEmploymentPortalEndpoints();
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program;

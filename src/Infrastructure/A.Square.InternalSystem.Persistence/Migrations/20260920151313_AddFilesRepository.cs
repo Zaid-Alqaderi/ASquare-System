@@ -11,6 +11,18 @@ public partial class AddFilesRepository : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        // Chat foundation already created a narrower stored_file_objects table.
+        // Rebuild it to the File Storage / Files Repository constraints while
+        // preserving the chat_attachments foreign key.
+        migrationBuilder.DropForeignKey(
+            name: "fk_chat_attachments_stored_file_object",
+            schema: "internal",
+            table: "chat_attachments");
+
+        migrationBuilder.DropTable(
+            name: "stored_file_objects",
+            schema: "internal");
+
         migrationBuilder.CreateTable(
             name: "stored_file_objects",
             schema: "internal",
@@ -37,6 +49,16 @@ public partial class AddFilesRepository : Migration
                 table.CheckConstraint("ck_stored_file_objects_sha256", "sha256_hash ~ '^[0-9a-f]{64}$'");
                 table.CheckConstraint("ck_stored_file_objects_size_bytes", "size_bytes BETWEEN 1 AND 104857600");
             });
+
+        migrationBuilder.AddForeignKey(
+            name: "fk_chat_attachments_stored_file_object",
+            schema: "internal",
+            table: "chat_attachments",
+            column: "stored_file_object_id",
+            principalSchema: "internal",
+            principalTable: "stored_file_objects",
+            principalColumn: "id",
+            onDelete: ReferentialAction.Restrict);
 
         migrationBuilder.CreateTable(
             name: "repository_file_versions",

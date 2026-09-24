@@ -1,4 +1,4 @@
-using A.Square.InternalSystem.Persistence;
+﻿using A.Square.InternalSystem.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -25,6 +25,35 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
 
     public Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(CancellationToken cancellationToken) =>
         CreateTestDatabaseAsync(targetMigration: null, cancellationToken);
+
+    public async Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(
+        CancellationToken cancellationToken,
+        bool migrate)
+    {
+        if (migrate)
+        {
+            return await CreateTestDatabaseAsync(targetMigration: null, cancellationToken);
+        }
+
+        var databaseName = $"a_square_test_{Guid.NewGuid():N}";
+        var adminConnectionString = new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
+        {
+            Pooling = false,
+        }.ConnectionString;
+
+        await using (var admin = new NpgsqlConnection(adminConnectionString))
+        {
+            await admin.OpenAsync(cancellationToken);
+            await using var create = new NpgsqlCommand($"CREATE DATABASE {databaseName}", admin);
+            await create.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        var testConnectionString = new NpgsqlConnectionStringBuilder(adminConnectionString)
+        {
+            Database = databaseName,
+        }.ConnectionString;
+        return new PostgreSqlTestDatabase(databaseName, adminConnectionString, testConnectionString);
+    }
 
     public async Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(
         string? targetMigration,

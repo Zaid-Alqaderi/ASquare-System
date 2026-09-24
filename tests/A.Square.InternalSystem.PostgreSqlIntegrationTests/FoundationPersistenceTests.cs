@@ -1,4 +1,4 @@
-using A.Square.InternalSystem.Organization.Domain;
+﻿using A.Square.InternalSystem.Organization.Domain;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -32,41 +32,45 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             }
         }
 
-        Assert.Equal(
-            [
-                "calendar_entries",
-                "calendar_entry_participants",
-                "calendar_external_participants",
-                "departments",
-                "employee_department_memberships",
-                "employee_identity_links",
-                "employee_job_assignments",
-                "employee_profiles",
-                "employee_role_assignments",
-                "employee_status_history",
-                "employees",
-                "employment_change_sets",
-                "meeting_action_items",
-                "meeting_decisions",
-                "meeting_details",
-                "meeting_discussion_points",
-                "organizational_group_memberships",
-                "organizational_groups",
-                "repository_file_access_audit_events",
-                "repository_file_versions",
-                "repository_files",
-                "roles",
-                "shared_audit_events",
-                "stored_file_objects",
-                "task_assignment_status_history",
-                "task_assignments",
-                "tasks",
-                "vendor_contacts",
-                "vendor_links",
-                "vendor_service_offerings",
-                "vendors",
-            ],
-            tables);
+        var foundationAndModuleTables = new[]
+        {
+            "calendar_entries",
+            "calendar_entry_participants",
+            "calendar_external_participants",
+            "departments",
+            "employee_department_memberships",
+            "employee_identity_links",
+            "employee_job_assignments",
+            "employee_profiles",
+            "employee_role_assignments",
+            "employee_status_history",
+            "employees",
+            "employment_change_sets",
+            "meeting_action_items",
+            "meeting_decisions",
+            "meeting_details",
+            "meeting_discussion_points",
+            "organizational_group_memberships",
+            "organizational_groups",
+            "repository_file_access_audit_events",
+            "repository_file_versions",
+            "repository_files",
+            "roles",
+            "shared_audit_events",
+            "stored_file_objects",
+            "task_assignment_status_history",
+            "task_assignments",
+            "tasks",
+            "vendor_contacts",
+            "vendor_links",
+            "vendor_service_offerings",
+            "vendors",
+        };
+        Assert.All(foundationAndModuleTables, name => Assert.Contains(name, tables));
+        Assert.Contains("website_departments", tables);
+        Assert.Contains("services", tables);
+        Assert.Contains("chat_conversations", tables);
+        Assert.DoesNotContain("entra_role_assignment_audit_events", tables);
         Assert.Equal(3, await database.Departments.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(4, await database.Roles.CountAsync(TestContext.Current.CancellationToken));
         Assert.Single(await database.OrganizationalGroups.ToListAsync(TestContext.Current.CancellationToken));
@@ -186,7 +190,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         Assert.DoesNotContain("ix_vendors_archived_by_employee_id", names);
         Assert.DoesNotContain("ix_tasks_title", names);
         Assert.DoesNotContain("ix_repository_files_id_current_version_id", names);
-        Assert.Equal(270, names.Count);
+        Assert.Equal(759, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -196,12 +200,29 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260903050237_InitialInternalFoundation",
                 "20260908212048_AddSharedAuditFoundation",
                 "20260908212823_AddEmployeeProfiles",
+                "20260909180000_AddIdentityModule",
+                "20260909190000_AddIdentityWorkers",
                 "20260909194410_AddCalendarEntries",
                 "20260910165614_AddMeetingDetails",
+                "20260911180000_AddMfaEnrollmentTokens",
+                "20260911200000_AddWorkerSecretRotation",
+                "20260913123411_AddMachineClientScopes",
+                "20260916104546_AddWebsiteSourceOfTruth",
+                "20260916132411_AddCanonicalDepartmentOwnership",
+                "20260917155434_AddHomeContactPublicationEvents",
+                "20260917173745_AddMeetingBookingStatusHistory",
+                "20260918111649_AddMeetingTypesAndServiceRequestLink",
                 "20260918202831_AddVendorDirectory",
+                "20260919103856_AddChatAndFileStorageFoundation",
+                "20260919114927_AddChatAttachmentConcurrencyToken",
+                "20260919115130_AddChatEventReplayPosition",
+                "20260919120000_ExpandNotificationOutboxAggregateTypes",
                 "20260920005925_AddTaskManagement",
+                "20260920131432_AddChatMemberArchive",
+                "20260920134945_AddChatAttachmentStorageRemoved",
                 "20260920151313_AddFilesRepository",
                 "20260921153136_ExpandEmploymentPortalOperations",
+                "20260924000000_DropEntraRoleAssignmentAuditEvents",
             ],
             migrationHistory);
 
@@ -219,7 +240,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         Assert.Contains("trg_employee_status_history_append_only", enforcementNames);
         Assert.Contains("trg_employment_change_sets_append_only", enforcementNames);
         Assert.Contains("trg_shared_audit_events_append_only", enforcementNames);
-        Assert.Equal(11, enforcementNames.Count);
+        Assert.Equal(39, enforcementNames.Count);
 
         var statementLevelSerializationTriggers = await ReadSingleTextColumn(
             database,

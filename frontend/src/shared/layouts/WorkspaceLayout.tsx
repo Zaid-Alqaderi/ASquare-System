@@ -2,9 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { Footer } from "@/shared/components/Footer";
-import { Sidebar, pageLabels } from "@/shared/components/Sidebar";
+import { Sidebar } from "@/shared/components/Sidebar";
 import { Topbar } from "@/shared/components/Topbar";
 
+/** Shell layout. Session gating is owned by root AppProviders / AuthGate. */
 export function WorkspaceLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -13,7 +14,9 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
       <Sidebar />
       <main className="md:ml-64">
         <Topbar onClick={() => setSidebarOpen(!sidebarOpen)} />
-        <div className="mx-auto max-w-[1550px] p-4 md:p-8">{children}</div>
+        <div className="mx-auto max-w-[1550px] p-4 md:p-8 flex-1">
+          {children}
+        </div>
         <Footer />
       </main>
     </div>

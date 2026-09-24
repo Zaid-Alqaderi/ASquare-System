@@ -13,7 +13,7 @@ It must validate those values using the approved provider mechanism. It must nev
 
 `ICurrentEmployeeContextResolver.ResolveAsync` is implemented by the central persistence assembly because module Infrastructure projects are forbidden from referencing the writable `InternalSystemDbContext`. It resolves one active `employee_identity_links` row, requires an active local employee, then independently loads active role assignments and department scopes, the optional active department membership, and active organizational-group memberships. It returns an immutable `CurrentEmployeeAuthorizationContext` for feature modules.
 
-The Host currently registers `UnauthenticatedExternalRequestIdentityAccessor`, which always returns unauthenticated and ignores arbitrary HTTP headers. Tests may replace configuration or services only through test-host dependency injection.
+The Host currently registers `TemporaryHumanJwtExternalRequestIdentityAccessor` as the temporary external-identity adapter until the final authentication boundary replaces it. Tests may replace configuration or services only through test-host dependency injection.
 
 Authentication integration is the sole writer of `employee_identity_links`. Its owner-issued `IEmployeeIdentityLinkRequestService` exposes `RequestLinkAsync(LinkEmployeeIdentityRequest, ...)` and `RequestUnlinkAsync(UnlinkEmployeeIdentityRequest, ...)`, implemented in the central persistence assembly. Link and unlink writes remain Authentication-owned (and may be used by Authentication integration and by D-011 Bootstrap identity-phase tooling where separately authorized).
 

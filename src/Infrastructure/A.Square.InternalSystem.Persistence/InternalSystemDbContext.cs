@@ -18,7 +18,8 @@ namespace A.Square.InternalSystem.Persistence;
 
 public sealed class InternalSystemDbContext(
     DbContextOptions<InternalSystemDbContext> options,
-    IEnumerable<IInternalModelConfigurationContributor> configurationContributors) : DbContext(options)
+    IEnumerable<IInternalModelConfigurationContributor> configurationContributors)
+    : DbContext(options), IInternalSystemDbSession
 {
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Employee> Employees => Set<Employee>();
@@ -162,6 +163,12 @@ public sealed class InternalSystemDbContext(
         {
             foreach (var property in entity.GetProperties())
             {
+                // Respect explicit HasColumnName / ColumnAttribute mappings from module configurations.
+                if (!string.Equals(property.GetColumnName(), property.Name, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 property.SetColumnName(ToSnakeCase(property.Name));
             }
 

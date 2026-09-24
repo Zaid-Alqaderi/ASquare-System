@@ -31,6 +31,11 @@ public interface ICurrentEmployeeContextResolver
         CancellationToken cancellationToken = default);
 }
 
+public interface ICurrentEmployeeAccessor
+{
+    ValueTask<CurrentEmployeeAuthorizationContext?> GetAsync(CancellationToken cancellationToken = default);
+}
+
 public sealed record LinkEmployeeIdentityRequest(
     Guid EmployeeId,
     string Provider,

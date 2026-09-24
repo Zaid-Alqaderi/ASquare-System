@@ -1,0 +1,8 @@
+# Local development — copy to `.dev.vars` and adjust if needed.
+# Do not commit `.dev.vars`. Production build values belong in CI / Cloudflare, not here.
+NEXT_PUBLIC_HUMAN_IDENTITY_FRONTEND_URL=http://localhost:3000/login
+NEXT_PUBLIC_MAIN_FRONTEND_URL=http://localhost:3002
+NEXT_PUBLIC_INTERNAL_API_URL=http://localhost:8080
+NEXT_PUBLIC_MFA_API_URL=http://localhost:8788
+NEXT_PUBLIC_MFA_USE_MOCK=false
+MFA_FRONTEND_ORIGIN=http://localhost:3001

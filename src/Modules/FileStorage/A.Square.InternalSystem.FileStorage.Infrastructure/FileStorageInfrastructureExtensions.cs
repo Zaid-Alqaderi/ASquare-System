@@ -1,6 +1,8 @@
+using A.Square.InternalSystem.FileStorage;
 using A.Square.InternalSystem.FileStorage.Application;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -45,7 +47,22 @@ public static class FileStorageInfrastructureExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(environment);
 
-        services.Configure<FileStorageOptions>(configuration.GetSection(FileStorageOptions.SectionName));
+        services.AddOptions<FileStorageOptions>()
+            .Bind(configuration.GetSection(FileStorageOptions.SectionName))
+            .PostConfigure(options =>
+            {
+                if (string.IsNullOrWhiteSpace(options.RootPath))
+                {
+                    return;
+                }
+
+                var combined = Path.IsPathRooted(options.RootPath)
+                    ? options.RootPath
+                    : Path.Combine(environment.ContentRootPath, options.RootPath);
+                options.ResolvedRootFullPath = Path.GetFullPath(combined);
+            });
+
+        services.TryAddSingleton(TimeProvider.System);
 
         if (compositionKind == FileStorageCompositionKind.ToolingHost)
         {
@@ -53,6 +70,17 @@ public static class FileStorageInfrastructureExtensions
             services.AddSingleton<IFileScanner, FailClosedFileScanner>();
             return services;
         }
+
+        services.AddOptions<FileStorageOptions>()
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.RootPath),
+                "FileStorage:RootPath must be supplied through configuration.")
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.ResolvedRootFullPath),
+                "FileStorage root path could not be resolved.")
+            .ValidateOnStart();
+
+        services.AddSingleton<IFileStorage, LocalFileStorage>();
 
         services.AddSingleton<IFileObjectStore>(provider =>
         {
@@ -65,10 +93,12 @@ public static class FileStorageInfrastructureExtensions
                 var root = options.LocalRootPath;
                 if (string.IsNullOrWhiteSpace(root))
                 {
-                    root = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "A-Square-InternalSystem",
-                        "file-storage");
+                    root = !string.IsNullOrWhiteSpace(options.ResolvedRootFullPath)
+                        ? options.ResolvedRootFullPath
+                        : Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                            "A-Square-InternalSystem",
+                            "file-storage");
                 }
 
                 return new LocalFileSystemObjectStore(root, options.ContainerName);

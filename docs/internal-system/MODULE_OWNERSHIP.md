@@ -1,4 +1,4 @@
----
+﻿---
 title: A Square Internal System Module and Table Ownership
 version: 1.8
 status: shared-foundation-ratified; shared-audit-profiles-v1-calendar-meeting-details-vendor-directory-task-management-and-files-repository-implemented; employment-portal-d015-documentation-ready
@@ -19,6 +19,12 @@ The 11 shared-foundation table owners are ratified and implemented. Shared Audit
 | Employment Portal | `employees`, `employee_status_history`, `employee_job_assignments`, `employee_department_memberships`, `employee_role_assignments`, `employment_change_sets` (logical production write owner; physical entities remain Organization Domain; module root `src/Modules/EmploymentPortal`; existing `src/Modules/Employment` remains Bootstrap/D-011 contracts only; backend **implemented** under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)) | Profiles, Calendar, Tasks, Chat, actor attribution |
 | Authentication integration | `employee_identity_links` | Request identity resolution |
 | Authorization foundation | `roles` and policy-query contracts | Every protected module |
+| Identity — worker/machine authentication | `identity_workers`, `identity_machine_clients`, `identity_machine_client_credentials`, `identity_machine_client_scopes` | Human Identity Worker, MFA Worker and Machine Identity Worker (Layer 1 worker auth); external machine clients (Layer 2/3 client auth and scope checks) |
+| Careers | `career_opportunities`, `opportunity_skills` | Website.Submissions |
+| Services | `services`, `service_revisions`, `service_catalogs`, `service_catalog_revisions`, `service_catalog_entries`, `service_publication_events`, `service_catalog_publication_events` | Website.Submissions; Organization service management |
+| Website.Content | `website_departments` (DepartmentPageContent), `department_*`, company/contact/home/legal CMS roots and revisions, `portfolio_*` | Public read APIs |
+| Website.Cms | website `*_publication_events`, `content_authorization_audit_events`, `content_baseline_applications`, CMS draft/publish API and development seeding | Website.Content roots |
+| Website.Submissions | `career_applications`, `cv_files`, `service_requests`, attachments, status histories, `meeting_bookings`, `notification_outbox` | Workers/email (future) |
 | **Shared Audit/Integration** | **`shared_audit_events`** (owner-ratified and **implemented**; migration `20260908212048_AddSharedAuditFoundation`) | Profiles V1 and later sensitive modules via **contract-only** writes |
 | Profiles | `employee_profiles` (V1 owner-ratified and **implemented**; migration `20260908212823_AddEmployeeProfiles`); logical `employee_profile_skills` and photograph relationship remain approved requirements deferred from V1 by [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) (Accepted / owner-ratified) | Directory, participant display projections |
 | Calendar | `calendar_entries`, `calendar_entry_participants`, `calendar_external_participants` (**Accepted** physical model in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260909194410_AddCalendarEntries`) | Meeting Details |
@@ -42,6 +48,8 @@ The 11 shared-foundation table owners are ratified and implemented. Shared Audit
 - **Bootstrap.Cli / D-011** remain separate non-HTTP Development/non-production workforce workflows under `src/Modules/Employment` Application contracts. They are not replaced by Employment Portal HTTP ([D-011](decisions/D-011-COMPANY-BOOTSTRAP-AND-DEV-DATABASE.md), [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)).
 - Profiles Domain stores profile `EmployeeId` as a scalar and must not reference Organization Domain. Cross-module employee foreign keys for Profiles (and Shared Audit actor FK when required) are configured in **central Persistence** after contributors register entities. No `Profiles.Persistence` → `Organization.Domain` dependency is introduced.
 - Calendar does not own employee or department records.
+- Careers, Services, Portfolio items, and service requests FK Organization `departments` (canonical HR IDs). Website department page CMS uses `website_departments.organization_department_id`.
+- Website.Submissions does not own Careers or Services; applications/requests reference those modules.
 - Calendar owns both Department and CompanyWide Project entries within `calendar_entries`; this requirement introduces no `projects` table, multi-department association, separate Project module or write owner, and no project-management status, budgets, members, files, tasks or progress tracking.
 - Meeting Details does not duplicate calendar authorization or visibility fields.
 - Tasks own formal tasks; Meeting Details own meeting action items.
@@ -83,17 +91,18 @@ Employment Portal physical/behavior packet is **Accepted / owner-ratified** unde
 
 1. Shared Organization, Employment, Authorization and authentication-link foundation
 2. Authentication provider adapter supplied through the approved handoff contract
-3. Public-schema reconciliation before public-integrated modules
-4. **Shared Audit foundation** (`shared_audit_events`) before Profiles V1 — **implemented**
-5. **Profiles V1** (`employee_profiles` bio/phone only per D-008 Accepted / owner-ratified; photograph/skills deferred approved requirements) — **implemented** (backend)
-6. File Storage foundation before Profiles photograph restoration (ownership ratified in D-014; backend **implemented** for Files Repository V1 object storage)
-7. Calendar — physical/behavior packet **Accepted** ([D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md)); backend and `20260909194410_AddCalendarEntries` **implemented**
-8. Meeting Details — backend **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`)
-9. Vendor Directory — backend **implemented**; physical/behavior packet **Accepted** ([D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md)); migration `20260918202831_AddVendorDirectory`
-10. Task Management — physical/behavior packet **Accepted** ([D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md)); backend and `20260920005925_AddTaskManagement` **implemented**; optional Meeting Details action-item link remains deferred
-11. Files Repository — physical/behavior packet **Accepted** ([D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md)); backend and `20260920151313_AddFilesRepository` **implemented**; automated validation complete; manual acceptance pending
-12. Employment Portal — physical/behavior packet **Accepted** ([D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)); backend **implemented**; migration `20260921153136_ExpandEmploymentPortalOperations`; module root `src/Modules/EmploymentPortal`; Bootstrap/D-011 remains under `src/Modules/Employment`
-13. Remaining modules according to their dependencies
+3. Website SoT persistence (D-026) and ownership packaging (D-027) — Domain/Persistence
+4. Public-schema reconciliation before public-integrated modules
+5. **Shared Audit foundation** (`shared_audit_events`) before Profiles V1 — **implemented**
+6. **Profiles V1** (`employee_profiles` bio/phone only per D-008 Accepted / owner-ratified; photograph/skills deferred approved requirements) — **implemented** (backend)
+7. File Storage foundation before Profiles photograph restoration (ownership ratified in D-014; backend **implemented** for Files Repository V1 object storage)
+8. Calendar — physical/behavior packet **Accepted** ([D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md)); backend and `20260909194410_AddCalendarEntries` **implemented**
+9. Meeting Details — backend **implemented**; [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified** (migration `20260910165614_AddMeetingDetails`)
+10. Vendor Directory — backend **implemented**; physical/behavior packet **Accepted** ([D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md)); migration `20260918202831_AddVendorDirectory`
+11. Task Management — physical/behavior packet **Accepted** ([D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md)); backend and `20260920005925_AddTaskManagement` **implemented**; optional Meeting Details action-item link remains deferred
+12. Files Repository — physical/behavior packet **Accepted** ([D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md)); backend and `20260920151313_AddFilesRepository` **implemented**; automated validation complete; manual acceptance pending
+13. Employment Portal — physical/behavior packet **Accepted** ([D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)); backend **implemented**; migration `20260921153136_ExpandEmploymentPortalOperations`; module root `src/Modules/EmploymentPortal`; Bootstrap/D-011 remains under `src/Modules/Employment`
+14. Remaining modules according to their dependencies
 
 # 6. Change control
 

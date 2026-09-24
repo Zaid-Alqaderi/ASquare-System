@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.Website.Content.Application\A.Square.InternalSystem.Website.Content.Application.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.Website.Content.Domain\A.Square.InternalSystem.Website.Content.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Services\A.Square.InternalSystem.Services.Domain\A.Square.InternalSystem.Services.Domain.csproj" />
+  </ItemGroup>
+</Project>

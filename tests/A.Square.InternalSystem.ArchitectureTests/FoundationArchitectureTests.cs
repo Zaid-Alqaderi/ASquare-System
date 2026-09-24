@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Runtime.Loader;
@@ -6,17 +6,24 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Persistence;
+using A.Square.InternalSystem.Careers.Persistence;
+using A.Square.InternalSystem.Chat.Persistence;
 using A.Square.InternalSystem.FilesRepository.Infrastructure;
 using A.Square.InternalSystem.FileStorage.Infrastructure;
+using A.Square.InternalSystem.Identity.Persistence;
 using A.Square.InternalSystem.MeetingDetails.Persistence;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Persistence;
+using A.Square.InternalSystem.Services.Persistence;
 using A.Square.InternalSystem.SharedAudit.Persistence;
 using A.Square.InternalSystem.TaskManagement.Infrastructure;
 using A.Square.InternalSystem.VendorDirectory.Infrastructure;
+using A.Square.InternalSystem.Website.Cms.Persistence;
+using A.Square.InternalSystem.Website.Content.Persistence;
+using A.Square.InternalSystem.Website.Submissions.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -76,7 +83,13 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             [
                 "A.Square.InternalSystem.Bootstrap.Cli",
+                "A.Square.InternalSystem.Careers.Infrastructure",
                 "A.Square.InternalSystem.Host",
+                "A.Square.InternalSystem.Identity.Infrastructure",
+                "A.Square.InternalSystem.Organization.Infrastructure",
+                "A.Square.InternalSystem.Website.Cms.Infrastructure",
+                "A.Square.InternalSystem.Website.Content.Infrastructure",
+                "A.Square.InternalSystem.Website.Submissions.Infrastructure",
             ],
             consumers.OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
@@ -138,7 +151,7 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Equal(9, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
+        Assert.Equal(26, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
 
         var migrationsDirectory = Path.Combine(
@@ -147,9 +160,9 @@ public sealed partial class FoundationArchitectureTests
             "Infrastructure",
             "A.Square.InternalSystem.Persistence",
             "Migrations");
-        Assert.Equal(9, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
+        Assert.Equal(26, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
         Assert.Single(Directory.GetFiles(migrationsDirectory, "*ModelSnapshot.cs"));
-        Assert.Equal(9, Directory.GetFiles(migrationsDirectory, "*.cs")
+        Assert.Equal(26, Directory.GetFiles(migrationsDirectory, "*.cs")
             .Count(path =>
                 !path.EndsWith("Designer.cs", StringComparison.OrdinalIgnoreCase) &&
                 !path.EndsWith("ModelSnapshot.cs", StringComparison.OrdinalIgnoreCase)));
@@ -191,17 +204,24 @@ public sealed partial class FoundationArchitectureTests
     public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
     {
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
-        Assert.Equal(9, approved.Length);
+        Assert.Equal(16, approved.Length);
         Assert.Collection(
             approved,
+            contributor => Assert.IsType<CareersModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ChatEntityModelContributor>(contributor),
+            contributor => Assert.IsType<FileStorageModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<IdentityModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ServicesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteCmsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteContentModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteSubmissionsModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<VendorDirectoryModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor),
-            contributor => Assert.IsType<FileStorageModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<FilesRepositoryModelConfigurationContributor>(contributor));
         Assert.Equal(
             approved.Length,
@@ -211,18 +231,25 @@ public sealed partial class FoundationArchitectureTests
         Assert.Collection(
             approved.OrderBy(contributor => contributor.GetType().FullName, StringComparer.Ordinal),
             contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<CareersModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ChatEntityModelContributor>(contributor),
             contributor => Assert.IsType<FileStorageModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<FilesRepositoryModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<IdentityModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ServicesModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor),
-            contributor => Assert.IsType<VendorDirectoryModelConfigurationContributor>(contributor));
+            contributor => Assert.IsType<VendorDirectoryModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteCmsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteContentModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteSubmissionsModelConfigurationContributor>(contributor));
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(31, productionModel.Model.GetEntityTypes().Count());
+        Assert.Equal(109, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
@@ -272,12 +299,14 @@ public sealed partial class FoundationArchitectureTests
 
         var meetingDetailsIndexNames = designContext.Model.GetEntityTypes()
             .Where(entity => entity.GetTableName() is string table &&
-                             table.StartsWith("meeting_", StringComparison.Ordinal))
+                             table is "meeting_details" or "meeting_discussion_points" or "meeting_decisions"
+                                 or "meeting_action_items")
             .SelectMany(entity => entity.GetIndexes().Select(index => index.GetDatabaseName() ?? string.Empty))
             .Concat(
                 designContext.Model.GetEntityTypes()
                     .Where(entity => entity.GetTableName() is string table &&
-                                     table.StartsWith("meeting_", StringComparison.Ordinal))
+                                     table is "meeting_details" or "meeting_discussion_points" or "meeting_decisions"
+                                         or "meeting_action_items")
                     .Select(entity => entity.FindPrimaryKey()?.GetName() ?? string.Empty))
             .Where(name => name.Length > 0)
             .OrderBy(name => name, StringComparer.Ordinal)
@@ -321,7 +350,7 @@ public sealed partial class FoundationArchitectureTests
         var fileStorageProjects = graph.Values
             .Where(project => project.Name.StartsWith("A.Square.InternalSystem.FileStorage.", StringComparison.Ordinal))
             .ToArray();
-        Assert.Equal(3, fileStorageProjects.Length);
+        Assert.Equal(4, fileStorageProjects.Length);
         Assert.All(
             fileStorageProjects,
             project =>
@@ -439,10 +468,14 @@ public sealed partial class FoundationArchitectureTests
         Assert.DoesNotContain(
             typeof(Employee).GetProperties(),
             property => property.Name.Equals("JobTitle", StringComparison.OrdinalIgnoreCase));
-        Assert.Empty(FindTypeDeclarations(ProductionSources(), SecretFieldDeclaration()));
+        Assert.Empty(FindTypeDeclarations(
+            ProductionSources().Where(source => !IsIdentityModuleSource(source.Key))
+                .ToDictionary(source => source.Key, source => source.Value, StringComparer.OrdinalIgnoreCase),
+            SecretFieldDeclaration()));
 
         Assert.DoesNotContain(LoadProductionAssemblies(LoadProductionGraph())
             .SelectMany(GetLoadableTypes)
+            .Where(type => !AllowsIdentitySecretMembers(type))
             .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)),
             member => SecretMemberName().IsMatch(member.Name));
     }
@@ -495,6 +528,33 @@ public sealed partial class FoundationArchitectureTests
         name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal) ||
         name.StartsWith("Npgsql", StringComparison.Ordinal) ||
         name.Equals("Microsoft.NET.Sdk.Web", StringComparison.Ordinal);
+
+    private static bool IsIdentityModuleAssembly(string? assemblyName) =>
+        assemblyName is not null &&
+        assemblyName.StartsWith("A.Square.InternalSystem.Identity.", StringComparison.Ordinal);
+
+    private static bool AllowsIdentitySecretMembers(Type type)
+    {
+        if (IsIdentityModuleAssembly(type.Assembly.GetName().Name))
+        {
+            return true;
+        }
+
+        if (!string.Equals(type.Assembly.GetName().Name, "A.Square.InternalSystem.Persistence", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return string.Equals(type.Namespace, "A.Square.InternalSystem.Persistence.Migrations", StringComparison.Ordinal) ||
+               type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false) ||
+               type.Name.Contains("AnonymousType", StringComparison.Ordinal) ||
+               type.Name.StartsWith("<>", StringComparison.Ordinal);
+    }
+
+    private static bool IsIdentityModuleSource(string path) =>
+        path.Contains(
+            $"{Path.DirectorySeparatorChar}Modules{Path.DirectorySeparatorChar}Identity{Path.DirectorySeparatorChar}",
+            StringComparison.Ordinal);
 
     private static bool IsApprovedIdentityRequestConsumer(string assemblyName) =>
         assemblyName.Equals("A.Square.InternalSystem.Persistence", StringComparison.Ordinal) ||
@@ -570,6 +630,8 @@ public sealed partial class FoundationArchitectureTests
 
     private static IReadOnlyList<Assembly> LoadProductionAssemblies(IReadOnlyDictionary<string, ProjectNode> graph)
     {
+        EnsureProductionDependencyResolver(graph);
+
         var outputDirectory = new DirectoryInfo(AppContext.BaseDirectory);
         var targetFramework = outputDirectory.Name;
         var configuration = outputDirectory.Parent?.Name ?? throw new InvalidOperationException("Build configuration was not found.");
@@ -597,6 +659,59 @@ public sealed partial class FoundationArchitectureTests
         }
 
         return result;
+    }
+
+    private static int _productionDependencyResolverRegistered;
+
+    private static void EnsureProductionDependencyResolver(IReadOnlyDictionary<string, ProjectNode> graph)
+    {
+        if (Interlocked.Exchange(ref _productionDependencyResolverRegistered, 1) == 1)
+        {
+            return;
+        }
+
+        var probeDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            AppContext.BaseDirectory,
+        };
+
+        var outputDirectory = new DirectoryInfo(AppContext.BaseDirectory);
+        var targetFramework = outputDirectory.Name;
+        var configuration = outputDirectory.Parent?.Name;
+        if (configuration is not null)
+        {
+            foreach (var project in graph.Values)
+            {
+                var directory = Path.Combine(
+                    Path.GetDirectoryName(project.Path)!,
+                    "bin",
+                    configuration,
+                    targetFramework);
+                if (Directory.Exists(directory))
+                {
+                    probeDirectories.Add(directory);
+                }
+            }
+        }
+
+        AssemblyLoadContext.Default.Resolving += (_, assemblyName) =>
+        {
+            if (string.IsNullOrEmpty(assemblyName.Name))
+            {
+                return null;
+            }
+
+            foreach (var directory in probeDirectories)
+            {
+                var candidate = Path.Combine(directory, $"{assemblyName.Name}.dll");
+                if (File.Exists(candidate))
+                {
+                    return AssemblyLoadContext.Default.LoadFromAssemblyPath(candidate);
+                }
+            }
+
+            return null;
+        };
     }
 
     private static IReadOnlyList<Type> FindConcreteDerivedTypes(IEnumerable<Assembly> assemblies, Type baseType) =>

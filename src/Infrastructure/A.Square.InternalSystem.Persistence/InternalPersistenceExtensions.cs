@@ -2,6 +2,7 @@ using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Employment.Application;
 using A.Square.InternalSystem.EmploymentPortal.Application;
+using A.Square.InternalSystem.FileStorage.Persistence.Configuration;
 using A.Square.InternalSystem.FilesRepository.Application;
 using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.MeetingDetails.Application;
@@ -42,6 +43,9 @@ public static class InternalPersistenceExtensions
             });
             options.AddInterceptors(new MeetingDetailsForUpdateCommandInterceptor());
         });
+        services.AddScoped<IInternalSystemDbSession>(serviceProvider =>
+            serviceProvider.GetRequiredService<InternalSystemDbContext>());
+        services.AddScoped<IStoredFileObjectLifecycle, StoredFileObjectLifecycle>();
         foreach (var contributor in InternalModelConfigurationCatalog.CreateApprovedContributors())
         {
             services.AddSingleton<IInternalModelConfigurationContributor>(contributor);
@@ -51,6 +55,7 @@ public static class InternalPersistenceExtensions
         services.AddScoped<ICurrentEmployeeContextResolver, DatabaseCurrentEmployeeContextResolver>();
         services.AddScoped<IEmployeeIdentityLinkRequestService, DatabaseEmployeeIdentityLinkRequestService>();
         services.AddScoped<IEmployeeIdentityLinkQueryService, DatabaseEmployeeIdentityLinkQueryService>();
+        services.AddScoped<INotificationOutboxWriter, EfNotificationOutboxWriter>();
         services.AddScoped<ISharedAuditEventWriter, SharedAuditEventWriter>();
         services.AddScoped<IEmployeeProfileProvisioningService, DatabaseEmployeeProfileProvisioningService>();
         services.AddScoped<IProfileDirectoryService, DatabaseProfileDirectoryService>();

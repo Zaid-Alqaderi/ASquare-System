@@ -9,6 +9,7 @@ artifacts/
 # IDE and user state
 .vs/
 .idea/
+.cursor/
 *.user
 *.suo
 *.userosscache
@@ -33,6 +34,11 @@ secrets.json
 *.pfx
 *.p12
 *.key
+/keys/*.pem
+/keys/*
+
+# Local file storage runtime data
+/storage/
 
 # Company bootstrap local manifests (real workforce data; never commit)
 tools/bootstrap/manifests/*.local.json
@@ -67,3 +73,8 @@ yarn-error.log*
 # TypeScript generated files
 next-env.d.ts
 *.tsbuildinfo
+
+__pycache__/
+*.py[cod]
+debug-*.log
+

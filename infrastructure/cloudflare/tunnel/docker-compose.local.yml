@@ -1,0 +1,13 @@
+# Optional local override: publish the Host on the machine for browser/worker
+# development without Cloudflare. Does not apply unless you pass -f explicitly
+# (Compose does not auto-load this file from a non-project directory name).
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml --env-file .env up --build
+
+services:
+  asquare-backend:
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
