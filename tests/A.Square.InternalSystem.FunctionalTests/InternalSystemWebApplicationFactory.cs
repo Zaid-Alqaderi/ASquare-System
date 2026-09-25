@@ -205,6 +205,16 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
         return (factory, recorder);
     }
 
+    /// <summary>
+    /// Every test client behaves like the frontend API client: it sends the CSRF header (D-037).
+    /// Tests that exercise the CSRF check remove it explicitly.
+    /// </summary>
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add("X-Requested-With", "fetch");
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         Directory.CreateDirectory(FileStorageRootPath);

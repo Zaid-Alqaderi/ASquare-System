@@ -47,6 +47,7 @@ builder.Services.AddScoped<IChatActorResolver, ChatActorResolver>();
 builder.Services.AddHumanAccessAuthentication();
 builder.Services.AddChatUseAuthorization();
 builder.Services.AddInternalAuthorization();
+builder.Services.AddInternalEdge();
 builder.Services.AddInternalFrontendCors(builder.Configuration, builder.Environment);
 builder.Services.AddHostApiControllers();
 builder.Services.AddProfilesModule();
@@ -64,8 +65,18 @@ if (app.Environment.IsDevelopment())
     await DevelopmentSeeding.SeedAsync(app);
 }
 
+// Edge pipeline order matters: forwarded headers first (client IP + scheme for everything below),
+// then HSTS, CORS, the CSRF header check, and only then authentication.
+app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
 app.UseExceptionHandler();
+app.UseRouting();
 app.UseCors();
+app.UseCsrfProtection();
 app.UseChatHubBearerRedaction();
 app.UseAuthentication();
 app.UseWorkerAuthentication();

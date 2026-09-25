@@ -6,6 +6,8 @@ async function requestInternalResponse(path: string, options: RequestOptions = {
   const method = options.method ?? "GET";
   const headers: Record<string, string> = {
     Accept: "application/json",
+    // CSRF guard (D-037): forces a CORS preflight for cross-origin calls; the API rejects state-changing requests without it.
+    "X-Requested-With": "fetch",
   };
 
   if (options.body && !(options.body instanceof FormData)) {

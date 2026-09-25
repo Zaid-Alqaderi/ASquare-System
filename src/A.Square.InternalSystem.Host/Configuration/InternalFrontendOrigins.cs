@@ -27,6 +27,17 @@ internal static class InternalFrontendOrigins
         return [.. origins];
     }
 
+    /// <summary>
+    /// The public-site origin (<c>Cors:PublicSiteOrigin</c>), allowed for <c>/api/v1/cms/*</c> only.
+    /// No default: an unset value grants nothing.
+    /// </summary>
+    public static string[] ResolvePublicSite(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        var value = configuration["Cors:PublicSiteOrigin"]?.Trim().TrimEnd('/');
+        return string.IsNullOrWhiteSpace(value) ? [] : [value];
+    }
+
     private static void AddOrigin(HashSet<string> origins, string? configured, string fallback)
     {
         var value = configured?.Trim().TrimEnd('/');

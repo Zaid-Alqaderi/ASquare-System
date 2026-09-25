@@ -5,6 +5,7 @@ using A.Square.InternalSystem.Organization.Api;
 using A.Square.InternalSystem.Website.Cms.Api;
 using A.Square.InternalSystem.Website.Content.Api;
 using A.Square.InternalSystem.Website.Submissions.Api;
+using Microsoft.AspNetCore.Cors.Infrastructure;
 
 namespace A.Square.InternalSystem.Host.Configuration;
 
@@ -19,13 +20,15 @@ internal static class HostWebServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(environment);
 
-        services.AddCors(options =>
+        services.AddCors();
+        // Registered after AddCors so it replaces the default provider: the policy depends on the request path.
+        // Built lazily so configuration added after Program.cs runs (e.g. test hosts) is honoured.
+        services.AddSingleton<ICorsPolicyProvider>(serviceProvider =>
         {
-            options.AddDefaultPolicy(policy =>
-                policy.WithOrigins(InternalFrontendOrigins.Resolve(configuration, environment))
-                    .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-                    .AllowAnyHeader()
-                    .AllowCredentials());
+            var resolvedConfiguration = serviceProvider.GetRequiredService<IConfiguration>();
+            return new InternalCorsPolicyProvider(
+                InternalFrontendOrigins.Resolve(resolvedConfiguration, environment),
+                InternalFrontendOrigins.ResolvePublicSite(resolvedConfiguration));
         });
 
         return services;
