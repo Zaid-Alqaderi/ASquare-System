@@ -24,7 +24,7 @@ using A.Square.InternalSystem.Website.Submissions.Infrastructure;
 using global::A.Square.InternalSystem.Email;
 using global::A.Square.InternalSystem.Turnstile;
 
-LocalDotEnv.ApplyRepoFile();
+LocalDotEnv.ApplyRepoFile(args);
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddProblemDetails();

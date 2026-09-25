@@ -36,7 +36,7 @@ tell application "Terminal"
     activate
 
     -- Backend on localhost:8080 (binds 127.0.0.1 and ::1; do not also list 127.0.0.1 or Kestrel self-conflicts).
-    do script "cd '$ROOT' && dotnet run --project src/A.Square.InternalSystem.Host --urls 'http://localhost:8080'"
+    do script "cd '$ROOT' && ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/A.Square.InternalSystem.Host --urls 'http://localhost:8080'"
 
     delay 2
 

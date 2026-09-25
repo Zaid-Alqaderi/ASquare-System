@@ -1,21 +1,65 @@
+using Microsoft.Extensions.Hosting;
+
 namespace A.Square.InternalSystem.Host;
 
 internal static class LocalDotEnv
 {
-    public static void ApplyRepoFile()
+    public static void ApplyRepoFile(string[]? args = null)
     {
         if (IsRunningUnderTestHost())
         {
             return;
         }
 
-        var path = FindFromAncestors(".env");
+        ApplyRepoFile(ResolveEnvironmentName(args), startDirectory: null);
+    }
+
+    /// <summary>
+    /// Loads the repository <c>.env</c> only when <paramref name="environmentName"/> is <c>Development</c>.
+    /// In every other environment (including an unset one, which ASP.NET Core treats as Production) this is a no-op.
+    /// </summary>
+    internal static bool ApplyRepoFile(string? environmentName, string? startDirectory)
+    {
+        if (!string.Equals(environmentName, Environments.Development, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var path = FindFromAncestors(".env", startDirectory);
         if (path is null)
         {
-            return;
+            return false;
         }
 
         ApplyFile(path);
+        return true;
+    }
+
+    // Mirrors the host's precedence: --environment, then ASPNETCORE_ENVIRONMENT, then DOTNET_ENVIRONMENT.
+    // Read from the process only: the .env file must not be able to choose whether it is loaded.
+    internal static string? ResolveEnvironmentName(string[]? args)
+    {
+        if (args is not null)
+        {
+            for (var i = 0; i < args.Length; i++)
+            {
+                if (string.Equals(args[i], "--environment", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                {
+                    return args[i + 1];
+                }
+
+                const string prefix = "--environment=";
+                if (args[i].StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return args[i][prefix.Length..];
+                }
+            }
+        }
+
+        var aspNet = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+        return string.IsNullOrWhiteSpace(aspNet)
+            ? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+            : aspNet;
     }
 
     public static void ApplyFile(string path, IReadOnlySet<string>? allowedKeys = null)
