@@ -33,6 +33,7 @@ public sealed class EndpointAuthorizationArchitectureTests(InternalSystemWebAppl
         "POST /api/v1/career-opportunities/{slug}/applications",
         "POST /api/v1/session/establish",
         "POST /api/v1/session/logout",
+        "POST /api/v1/session/refresh",
         "GET /api/v1/me",
         "* /health/live",
         "* /health/ready",

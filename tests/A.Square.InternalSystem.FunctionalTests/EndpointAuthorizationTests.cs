@@ -106,6 +106,7 @@ public sealed class EndpointAuthorizationTests(InternalSystemWebApplicationFacto
         { "POST", "/api/v1/career-opportunities/no-such-role/applications", HttpStatusCode.BadRequest },
         { "POST", "/api/v1/session/establish", HttpStatusCode.BadRequest },
         { "POST", "/api/v1/session/logout", HttpStatusCode.NoContent },
+        { "POST", "/api/v1/session/refresh", HttpStatusCode.BadRequest },
         { "GET", "/api/v1/me", HttpStatusCode.Unauthorized },
         { "GET", "/health/live", HttpStatusCode.OK },
         { "GET", "/health/ready", HttpStatusCode.OK },

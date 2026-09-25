@@ -10,6 +10,7 @@ using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Identity.Domain.Mfa;
 using A.Square.InternalSystem.Identity.Domain.Sessions;
 using A.Square.InternalSystem.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -61,7 +62,11 @@ public sealed class CompleteMfaChallengeTests(InternalSystemWebApplicationFactor
                 .AnyAsync(employee => employee.Id == seeded.EmployeeId, cancellationToken));
         }
 
-        using var browser = factory.CreateClient();
+        // Outside Development the session cookies are Secure, so a cookie-keeping client must talk https.
+        using var browser = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+        });
         var establish = await browser.PostAsJsonAsync(
             "/api/v1/session/establish",
             new { accessToken, refreshToken },
@@ -115,7 +120,11 @@ public sealed class CompleteMfaChallengeTests(InternalSystemWebApplicationFactor
         var refreshToken = document.RootElement.GetProperty("refreshToken").GetString();
         var accessToken = document.RootElement.GetProperty("accessToken").GetString();
 
-        using var browser = factory.CreateClient();
+        // Outside Development the session cookies are Secure, so a cookie-keeping client must talk https.
+        using var browser = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+        });
         var establish = await browser.PostAsJsonAsync(
             "/api/v1/session/establish",
             new { accessToken, refreshToken },

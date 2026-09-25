@@ -22,6 +22,7 @@ public static class IdentityAuditCodes
     public const string WorkerSecretRotated = "WorkerSecretRotated";
     public const string MachineClientCredentialRotated = "MachineClientCredentialRotated";
     public const string MachineClientCredentialRevoked = "MachineClientCredentialRevoked";
+    public const string SessionFamilyRevoked = "SessionFamilyRevoked";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -38,6 +39,7 @@ public static class IdentityAuditCodes
         WorkerSecretRotated,
         MachineClientCredentialRotated,
         MachineClientCredentialRevoked,
+        SessionFamilyRevoked,
     ];
 
     /// <summary>Actions performed by a worker or machine client rather than an employee.</summary>

@@ -42,6 +42,11 @@ internal sealed class EmployeeSessionStore(IInternalSystemDbSession dbContext) :
     public Task<EmployeeSession?> GetByIdAsync(Guid sessionId, CancellationToken cancellationToken) =>
         dbContext.Set<EmployeeSession>().SingleOrDefaultAsync(session => session.Id == sessionId, cancellationToken);
 
+    public Task<EmployeeSession?> GetByRefreshHashAsync(string refreshHash, CancellationToken cancellationToken) =>
+        dbContext.Set<EmployeeSession>().SingleOrDefaultAsync(
+            session => session.RefreshHash == refreshHash,
+            cancellationToken);
+
     public Task<EmployeeSession?> GetActiveByRefreshHashAsync(string refreshHash, CancellationToken cancellationToken) =>
         dbContext.Set<EmployeeSession>().SingleOrDefaultAsync(
             session => session.RefreshHash == refreshHash && session.RevokedAt == null,
