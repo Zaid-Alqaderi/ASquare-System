@@ -39,20 +39,48 @@ using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Stores;
 using A.Square.InternalSystem.Identity.Infrastructure.Security;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure;
 
 public static class IdentityInfrastructureServiceCollectionExtensions
 {
+    private const string DevelopmentApplicationDiscriminator = "A.Square.InternalSystem.Host";
+
     public static IServiceCollection AddIdentityInfrastructure(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddDataProtection()
-            .PersistKeysToFileSystem(ResolveDataProtectionKeysDirectory());
+        services.AddDataProtection();
+        // ASP.NET isolates protected payloads by an "application discriminator" that defaults to the content root path.
+        // In Development the content root is whatever the working directory was, so the same key ring still could not
+        // read data written from another launch directory. Pin it (Development only: changing it elsewhere would
+        // orphan data already protected under the container's content root).
+        // Both registrations resolve configuration and environment optionally: a bare ServiceCollection (unit and
+        // integration test hosts) has neither and keeps the working-directory behaviour.
+        services.AddSingleton<IPostConfigureOptions<DataProtectionOptions>>(provider =>
+            new PostConfigureOptions<DataProtectionOptions>(Options.DefaultName, options =>
+            {
+                if (provider.GetService<IHostEnvironment>()?.IsDevelopment() == true)
+                {
+                    options.ApplicationDiscriminator = DevelopmentApplicationDiscriminator;
+                }
+            }));
+        // Built lazily: the ring location depends on configuration and the environment (see IdentityKeyDirectory).
+        services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(provider =>
+            new ConfigureOptions<KeyManagementOptions>(options =>
+                options.XmlRepository = new FileSystemXmlRepository(
+                    ResolveDataProtectionKeysDirectory(
+                        provider.GetService<IConfiguration>(),
+                        provider.GetService<IHostEnvironment>()),
+                    provider.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance)));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<Pbkdf2PasswordHasher>();
         services.AddSingleton<IPasswordHasher>(provider => provider.GetRequiredService<Pbkdf2PasswordHasher>());
@@ -143,7 +171,18 @@ public static class IdentityInfrastructureServiceCollectionExtensions
             return new RsaSignedProofService(configuredPrivate);
         }
 
-        var (privatePem, publicPem) = MfaPendingProofKeyFiles.TryRead();
+        var environment = services.GetService<IHostEnvironment>();
+        var keysDirectory = IdentityKeyDirectory.Resolve(configuration, environment);
+        var (privatePem, publicPem) = MfaPendingProofKeyFiles.TryRead(keysDirectory);
+        if ((string.IsNullOrWhiteSpace(privatePem) || string.IsNullOrWhiteSpace(publicPem))
+            && keysDirectory is not null
+            && environment?.IsDevelopment() == true)
+        {
+            // Development-only fallback (same idea as MachineClientSecretPepper.DevelopmentDefault), but generated per
+            // machine and persisted, so no key is ever committed and access tokens survive Host restarts.
+            (privatePem, publicPem) = MfaPendingProofKeyFiles.GenerateDevelopmentKeyPair(keysDirectory);
+        }
+
         if (string.IsNullOrWhiteSpace(privatePem) || string.IsNullOrWhiteSpace(publicPem))
         {
             throw new InvalidOperationException(
@@ -176,9 +215,15 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         return new HmacSha256MachineClientSecretHasher(pepper);
     }
 
-    private static DirectoryInfo ResolveDataProtectionKeysDirectory()
+    private static DirectoryInfo ResolveDataProtectionKeysDirectory(IConfiguration? configuration, IHostEnvironment? environment)
     {
-        // Prefer repo-root keys/ when Host is launched from the repository (win-dev / scripts).
+        var pinned = IdentityKeyDirectory.Resolve(configuration, environment);
+        if (pinned is not null)
+        {
+            // Pinned on purpose: silently falling back to another folder is what created a second, empty ring.
+            return Directory.CreateDirectory(Path.Combine(pinned, "data-protection"));
+        }
+
         var candidates = new[]
         {
             Path.Combine(Directory.GetCurrentDirectory(), "keys", "data-protection"),

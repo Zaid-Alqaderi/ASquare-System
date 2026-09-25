@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
@@ -99,12 +100,12 @@ public sealed class IdentityDevelopmentAdminSeeder(
             credential.UpdatedAt = now;
         }
 
-        var hasMethod = await dbContext.Set<MfaMethod>().AnyAsync(
-            method => method.EmployeeId == AdminEmployeeId
-                && method.IsVerified
-                && method.DisabledAt == null,
+        var method = await dbContext.Set<MfaMethod>().SingleOrDefaultAsync(
+            row => row.EmployeeId == AdminEmployeeId
+                && row.IsVerified
+                && row.DisabledAt == null,
             cancellationToken);
-        if (!hasMethod)
+        if (method is null)
         {
             dbContext.Set<MfaMethod>().Add(new MfaMethod
             {
@@ -116,6 +117,29 @@ public sealed class IdentityDevelopmentAdminSeeder(
                 CreatedAt = now,
                 VerifiedAt = now,
             });
+        }
+        else if (!HoldsSecret(method.ProtectedSecret, secretBytes))
+        {
+            // The stored secret was protected by a Data Protection key ring this Host cannot read (or is a different
+            // secret). Without this repair the documented TOTP secret would silently stop working.
+            logger.LogWarning("Development admin TOTP secret could not be read back; re-protecting it with the current key ring.");
+            method.ProtectedSecret = protector.Protect(secretBytes);
+        }
+    }
+
+    private bool HoldsSecret(string protectedSecret, byte[] expected)
+    {
+        try
+        {
+            return protector.Unprotect(protectedSecret).AsSpan().SequenceEqual(expected);
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+        catch (FormatException)
+        {
+            return false;
         }
     }
 

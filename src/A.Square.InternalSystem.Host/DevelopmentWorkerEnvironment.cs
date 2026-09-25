@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
+using A.Square.InternalSystem.Identity.Infrastructure.Security;
 
 namespace A.Square.InternalSystem.Host;
 
@@ -9,13 +10,18 @@ internal static class DevelopmentWorkerEnvironment
     public static IReadOnlyList<IdentityWorkerSeed> LoadWorkers(string contentRootPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(contentRootPath);
-        var zeroTrustRoot = Path.GetFullPath(Path.Combine(
-            contentRootPath,
-            "..",
-            "..",
+        // Locate the repository by its solution file, not by counting ".." from the content root: the content root is
+        // the working directory, which is the repository root, the project folder or an IDE output folder.
+        var repositoryRoot = IdentityKeyDirectory.FindRepositoryRoot(
+                contentRootPath,
+                Directory.GetCurrentDirectory(),
+                AppContext.BaseDirectory)
+            ?? Path.GetFullPath(Path.Combine(contentRootPath, "..", ".."));
+        var zeroTrustRoot = Path.Combine(
+            repositoryRoot,
             "infrastructure",
             "cloudflare",
-            "zero-trust-environment"));
+            "zero-trust-environment");
         if (!Directory.Exists(zeroTrustRoot))
         {
             return [];
