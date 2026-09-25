@@ -1,11 +1,11 @@
-import type { EmployeeStatus } from "./employees.types";
+import type { EmploymentStatus } from "./employment.types";
 
 export interface CurrentEmployee {
   employeeId: string;
   email: string;
   firstName: string;
   lastName: string;
-  status: EmployeeStatus;
+  status: EmploymentStatus;
 }
 
 export interface EstablishBrowserSessionInput {

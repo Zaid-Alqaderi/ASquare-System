@@ -166,6 +166,29 @@ export async function requestInternalJson<T = unknown>(
   }
 }
 
+/** Same as `requestInternalJson`, but also hands back the response headers (e.g. `X-Activation-Email`). */
+export async function requestInternalJsonWithHeaders<T = unknown>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ body: T; headers: Headers }> {
+  const response = await requestInternalResponse(path, options);
+
+  if (!response.ok) {
+    throw await readApiError(response);
+  }
+
+  const text = response.status === 204 ? "" : await response.text();
+  if (!text) {
+    return { body: undefined as T, headers: response.headers };
+  }
+
+  try {
+    return { body: JSON.parse(text) as T, headers: response.headers };
+  } catch {
+    throw new InternalApiError("The API returned invalid JSON.", 500);
+  }
+}
+
 export async function requestInternalJsonOrNotFound<T = unknown>(
   path: string,
   options: RequestOptions = {},

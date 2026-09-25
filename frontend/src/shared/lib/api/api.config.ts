@@ -1,37 +1,11 @@
 export const DEFAULT_LOCAL_INTERNAL_API_BASE_URL = "http://localhost:8080";
 
-export const ACTIVATION_RESEND_MS = 5 * 60 * 1000;
-
 export const API_PATHS = {
   session: {
     establish: "/api/v1/session/establish",
     refresh: "/api/v1/session/refresh",
     logout: "/api/v1/session/logout",
     me: "/api/v1/me",
-  },
-  employees: {
-    list: "/api/v1/employees",
-    create: "/api/v1/employees",
-    byId: (employeeId: string) =>
-      `/api/v1/employees/${encodeURIComponent(employeeId)}`,
-    suspend: (employeeId: string) =>
-      `/api/v1/employees/${encodeURIComponent(employeeId)}/suspend`,
-    reactivate: (employeeId: string) =>
-      `/api/v1/employees/${encodeURIComponent(employeeId)}/reactivate`,
-    offboard: (employeeId: string) =>
-      `/api/v1/employees/${encodeURIComponent(employeeId)}/offboard`,
-  },
-  activation: {
-    send: (employeeId: string) =>
-      `/api/v1/activation/${encodeURIComponent(employeeId)}`,
-  },
-  authorization: {
-    assignRole: (employeeId: string) =>
-      `/api/v1/authorization/employees/${encodeURIComponent(employeeId)}/roles`,
-    revokeRole: (employeeId: string, roleId: string) =>
-      `/api/v1/authorization/employees/${encodeURIComponent(employeeId)}/roles/${encodeURIComponent(roleId)}`,
-    permissions: (employeeId: string) =>
-      `/api/v1/authorization/employees/${encodeURIComponent(employeeId)}/permissions`,
   },
   profiles: {
     list: "/api/v1/profiles",
@@ -109,6 +83,8 @@ export const API_PATHS = {
       `/api/v1/employment/employees/${encodeURIComponent(employeeId)}`,
     activate: (employeeId: string) =>
       `/api/v1/employment/employees/${encodeURIComponent(employeeId)}/activate`,
+    resendActivation: (employeeId: string) =>
+      `/api/v1/employment/employees/${encodeURIComponent(employeeId)}/activation`,
     deactivate: (employeeId: string) =>
       `/api/v1/employment/employees/${encodeURIComponent(employeeId)}/deactivate`,
     reactivate: (employeeId: string) =>
