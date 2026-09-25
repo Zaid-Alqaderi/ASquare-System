@@ -34,6 +34,11 @@ Hosting facts: a Render **private service** (no public URL) runs the Host; `clou
 - The runbook and the production bootstrap command are new artifacts; the Development-only guards on the existing CLI stay.
 - The existing Host `Dockerfile` must be checked against these requirements (non-root user, port 8080, health checks) rather than assumed sufficient.
 
+## Open items (recorded 2026-09-25; the decision above is unchanged)
+
+- **Render's private-network CIDR is unconfirmed.** The "Forwarded headers" row says to trust only Render's private network, but no document in this repository states that range. The `10.0.0.0/8` default in `EdgeServiceCollectionExtensions.cs` and `appsettings.Example.json` is an unsourced guess. The real range must be read from the Render dashboard once the private network exists, and set as `Edge__TrustedProxyNetworks__0` (declared `sync: false` in `render.yaml`) before this Host serves production traffic. Render's published private-network page does not state a CIDR either. See [RENDER_SETUP.md](../deployment/RENDER_SETUP.md).
+- **Data Protection storage is not yet implemented.** The Host still uses `PersistKeysToFileSystem`; the container file system is not durable, so deploying before the D8 change loses the key ring and every MFA enrollment with it.
+
 ## Implementing phase
 
 **Pre-launch.**

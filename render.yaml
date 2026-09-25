@@ -1,0 +1,155 @@
+# Render Blueprint for the A Square internal system (D-038). PREPARED, NOT YET APPLIED.
+#
+# Nothing here has been deployed. Read docs/internal-system/deployment/RENDER_SETUP.md before creating the
+# Blueprint in Render. Every `sync: false` variable is prompted for once, when the Blueprint is first created,
+# and is never stored in git.
+#
+# Scope: Host, cloudflared, clamd and Postgres only. The two frontends (D-038 lists them for the blueprint) are
+# deliberately not declared yet, so `app.a-square.org` has no origin behind the tunnel until they are added.
+#
+# Values that are NOT filled in on purpose (they only exist once the Render / Cloudflare accounts are set up):
+#   - Edge__TrustedProxyNetworks__0  Render's real private-network CIDR. It is NOT known, and NOT 10.0.0.0/8 by
+#                                    assumption. See the note on that variable below.
+#   - the Postgres connection string, secrets, tokens and keys (all `sync: false`).
+#
+# Plan names, region and Postgres major version below are starting points for the owner to confirm against the
+# Render dashboard. `region` is omitted on purpose: every service and the database must land in the SAME region
+# for the private network to connect them, so choose one region when creating the Blueprint.
+
+services:
+  # ---------------------------------------------------------------------------------------------------------------
+  # ASP.NET Core Host. Private service: no public Render URL. Reached only by cloudflared over Render's private
+  # network. Built from the existing Dockerfile (repo root is the build context, as the Dockerfile requires).
+  # Private services do not support `healthCheckPath` (web services only); use /health/live and /health/ready by hand.
+  # ---------------------------------------------------------------------------------------------------------------
+  - type: pserv
+    name: asquare-host
+    runtime: docker
+    dockerfilePath: ./src/A.Square.InternalSystem.Host/Dockerfile
+    dockerContext: .
+    plan: starter
+    disk:
+      name: asquare-storage
+      mountPath: /storage
+      sizeGB: 10
+    envVars:
+      # --- Runtime ---
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ASPNETCORE_URLS
+        value: http://0.0.0.0:8080
+
+      # --- Database (Npgsql key/value format, NOT the postgres:// URL Render shows) ---
+      # Build it from the database's internal host, port, database and user/password shown in the dashboard:
+      #   Host=<internal host>;Port=5432;Database=a_square_internal;Username=<user>;Password=<password>
+      - key: ConnectionStrings__InternalDatabase
+        sync: false
+
+      # --- Trusted proxy network: MANUAL FILL-IN, DO NOT GUESS ---
+      # Must be Render's actual private-network CIDR, read from the Render dashboard AFTER the private network
+      # exists (i.e. after the services in this Blueprint have been created). Nothing in this repository or in
+      # Render's published docs states that range; 10.0.0.0/8 (the code default and the appsettings example) is an
+      # unconfirmed guess. Trusting a range wider than Render's real one lets other peers spoof the client IP that
+      # rate limiting uses; a wrong range makes the real proxy untrusted. An empty value makes the Host refuse to
+      # start (invalid CIDR); a missing variable would silently fall back to the code default, so do not delete it.
+      - key: Edge__TrustedProxyNetworks__0
+        sync: false
+
+      # --- File storage (persistent disk) and ClamAV scanner (private service below) ---
+      - key: FileStorage__RootPath
+        value: /storage
+      - key: FileStorage__Scanner__Provider
+        value: ClamAv
+      - key: FileStorage__Scanner__Host
+        fromService:
+          type: pserv
+          name: asquare-clamd
+          property: host
+      - key: FileStorage__Scanner__Port
+        value: "3310"
+      - key: FileStorage__Scanner__TimeoutSeconds
+        value: "30"
+
+      # --- Email (Resend). ApiKey, FromEmail and FromName are all required at startup. ---
+      - key: Resend__ApiKey
+        sync: false
+      - key: Resend__FromEmail
+        sync: false
+      - key: Resend__FromName
+        sync: false
+
+      # --- Turnstile. Unset = the Host registers UnconfiguredTurnstileVerifier instead of the Cloudflare one. ---
+      - key: Turnstile__SecretKey
+        sync: false
+
+      # --- Identity origins (activation / reset links and CORS). Values are the defaults already used in
+      # infrastructure/cloudflare/tunnel/docker-compose.yml and .env.example; confirm they are the live hostnames. ---
+      - key: Identity__HumanIdentityFrontendOrigin
+        value: https://human-identity.a-square.org
+      - key: Identity__HumanIdentityWorkerOrigin
+        value: https://human-identity.a-square.org
+      - key: Identity__InternalFrontendOrigin
+        value: https://app.a-square.org
+      - key: Identity__MfaFrontendOrigin
+        value: https://mfa.a-square.org
+
+      # --- CORS: public website origin, allowed for /api/v1/cms/* only. No code default: unset grants nothing. ---
+      - key: Cors__PublicSiteOrigin
+        sync: false
+
+      # --- Secrets ---
+      # HMAC pepper for machine-client secrets. Back it up: changing or losing it invalidates every stored secret.
+      - key: MACHINE_CLIENT_SECRET_PEPPER
+        sync: false
+      # RSA private key (PEM, multi-line) for the Host's signed proofs. If unset the Host looks for keys/*.pem files, which the
+      # container does not have, and refuses to start.
+      - key: MFA_PENDING_PRIVATE_KEY
+        sync: false
+
+      # NOT DECLARED, because the code reads no such setting today:
+      #   - Data Protection key storage. D-038 specifies PersistKeysToDbContext + a certificate from a Render secret
+      #     file, but the Host still calls PersistKeysToFileSystem (Identity.Infrastructure). See RENDER_SETUP.md.
+      #   - Chat__Persistence__Enabled: defaults to false (Chat disabled) when unset. Owner decision, see RENDER_SETUP.md.
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # ClamAV daemon (clamd INSTREAM over TCP 3310). Private service, image from docker-compose.clamav.yml.
+  # D-038 sizes it at about 2 GB RAM. No disk: signatures are downloaded on every start (a few minutes).
+  # ---------------------------------------------------------------------------------------------------------------
+  - type: pserv
+    name: asquare-clamd
+    runtime: image
+    image:
+      url: docker.io/clamav/clamav:stable
+    plan: standard
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # cloudflared: outbound-only tunnel connector, so a background worker (no port, no public URL).
+  # Tunnel ingress is configured in the Cloudflare dashboard (remotely managed tunnel), not here:
+  #   api.a-square.org -> http://asquare-host:8080   (Render private-service hostname = the service name)
+  # `latest` mirrors the existing compose file; pin a specific version before production.
+  # dockerCommand mirrors `command:` in infrastructure/cloudflare/tunnel/docker-compose.yml. Whether Render appends it
+  # to the image ENTRYPOINT the same way is unverified: check the worker's first-start logs.
+  # ---------------------------------------------------------------------------------------------------------------
+  - type: worker
+    name: asquare-cloudflared
+    runtime: image
+    image:
+      url: docker.io/cloudflare/cloudflared:latest
+    dockerCommand: tunnel --no-autoupdate run
+    plan: starter
+    envVars:
+      - key: TUNNEL_TOKEN
+        sync: false
+
+databases:
+  # Render managed Postgres. Dev uses postgres:17 (docker/development/docker-compose.yml); D-038 says match the dev
+  # major version, 18 only if Render offers it. `ipAllowList: []` blocks all external connections, so only services
+  # on the private network can connect. The migration maintainer (D-038) needs an entry here, or another route, to
+  # run the idempotent migration script: add their IP as `- source: <cidr>` when needed.
+  # `plan` values here and on the services are unverified placeholders: Render's plan names change, so confirm each
+  # one (and its size) in the dashboard before applying; the Blueprint editor rejects an unknown name.
+  - name: asquare-internal-db
+    databaseName: a_square_internal
+    postgresMajorVersion: "17"
+    plan: basic-1gb
+    ipAllowList: []
