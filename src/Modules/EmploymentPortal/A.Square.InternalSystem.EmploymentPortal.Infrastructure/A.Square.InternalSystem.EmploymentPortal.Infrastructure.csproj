@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\A.Square.InternalSystem.EmploymentPortal.Application\A.Square.InternalSystem.EmploymentPortal.Application.csproj" />
     <ProjectReference Include="..\A.Square.InternalSystem.EmploymentPortal.Domain\A.Square.InternalSystem.EmploymentPortal.Domain.csproj" />
+    <ProjectReference Include="..\..\Identity\A.Square.InternalSystem.Identity.Application\A.Square.InternalSystem.Identity.Application.csproj" />
   </ItemGroup>
 </Project>

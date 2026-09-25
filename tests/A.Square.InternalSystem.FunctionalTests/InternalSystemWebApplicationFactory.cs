@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Careers.Infrastructure.Persistence.Seeding;
+using A.Square.InternalSystem.Email;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Persistence;
@@ -36,6 +37,9 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
     private bool _identitySeeded;
     private bool _schemaMigrated;
     private bool _websiteContentSeeded;
+
+    /// <summary>Every e-mail the host would send is captured here instead of reaching Resend.</summary>
+    public RecordingEmailSender Emails { get; } = new();
 
     public string FileStorageRootPath { get; } =
         Path.Combine(Path.GetTempPath(), "a-square-functional-files", Guid.NewGuid().ToString("N"));
@@ -219,6 +223,11 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
     {
         Directory.CreateDirectory(FileStorageRootPath);
         builder.UseEnvironment("Testing");
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
+        });
         builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -243,6 +252,51 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
     {
         await _container.DisposeAsync();
         await base.DisposeAsync();
+    }
+}
+
+public sealed class RecordingEmailSender : IEmailSender
+{
+    private readonly List<EmailMessage> _sent = [];
+    private readonly HashSet<string> _failing = new(StringComparer.OrdinalIgnoreCase);
+
+    public IReadOnlyList<EmailMessage> SentTo(string toEmail)
+    {
+        lock (_sent)
+        {
+            return _sent.Where(message => string.Equals(message.ToEmail, toEmail, StringComparison.OrdinalIgnoreCase)).ToArray();
+        }
+    }
+
+    public void FailFor(string toEmail)
+    {
+        lock (_sent)
+        {
+            _failing.Add(toEmail);
+        }
+    }
+
+    public void StopFailing(string toEmail)
+    {
+        lock (_sent)
+        {
+            _failing.Remove(toEmail);
+        }
+    }
+
+    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
+    {
+        lock (_sent)
+        {
+            if (_failing.Contains(message.ToEmail))
+            {
+                throw new InvalidOperationException("Simulated e-mail provider outage.");
+            }
+
+            _sent.Add(message);
+        }
+
+        return Task.CompletedTask;
     }
 }
 

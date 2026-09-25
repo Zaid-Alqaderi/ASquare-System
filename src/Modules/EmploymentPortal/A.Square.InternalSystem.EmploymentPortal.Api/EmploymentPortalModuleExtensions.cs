@@ -15,6 +15,9 @@ public static class EmploymentPortalModuleExtensions
     private const string CorrelationHeader = "X-Correlation-Id";
     private const string OperationHeader = "X-Operation-Id";
 
+    /// <summary>Set on a successful hire: <c>Sent</c> or <c>NotSent</c> (retry via the activation resend route).</summary>
+    public const string ActivationEmailHeader = "X-Activation-Email";
+
     public static IServiceCollection AddEmploymentPortalModule(this IServiceCollection services) =>
         services.AddEmploymentPortalInfrastructure();
 
@@ -26,6 +29,7 @@ public static class EmploymentPortalModuleExtensions
         group.MapPost("/employees", CreateAsync);
         group.MapMethods("/employees/{employeeId:guid}", ["PATCH"], PatchAsync);
         group.MapPost("/employees/{employeeId:guid}/activate", ActivateAsync);
+        group.MapPost("/employees/{employeeId:guid}/activation", ResendActivationAsync);
         group.MapPost("/employees/{employeeId:guid}/deactivate", DeactivateAsync);
         group.MapPost("/employees/{employeeId:guid}/reactivate", ReactivateAsync);
         group.MapPost("/employees/{employeeId:guid}/promote", PromoteAsync);
@@ -105,6 +109,7 @@ public static class EmploymentPortalModuleExtensions
         IExternalRequestIdentityAccessor identityAccessor,
         ICurrentEmployeeContextResolver employeeResolver,
         IEmploymentPortalCommandService commands,
+        IEmploymentPortalActivationDispatcher activation,
         CancellationToken cancellationToken)
     {
         var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
@@ -138,7 +143,57 @@ public static class EmploymentPortalModuleExtensions
         }
 
         var result = await commands.CreateAsync(caller.Context!, document, correlationId, operationId, cancellationToken);
+        if (result is EmploymentPortalMutationResult.Created created)
+        {
+            // The hire is committed; a delivery problem must not turn it into an error. The CEO can resend.
+            var sent = await activation.SendAsync(created.Employee.Id, cancellationToken);
+            request.HttpContext.Response.Headers[ActivationEmailHeader] =
+                sent.Outcome == EmploymentPortalActivationOutcome.Sent ? "Sent" : "NotSent";
+        }
+
         return MapMutationResult(result, createdLocationFactory: detail => $"/api/v1/employment/employees/{detail.Id}");
+    }
+
+    private static async Task<IResult> ResendActivationAsync(
+        Guid employeeId,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IEmploymentPortalQueryService queries,
+        IEmploymentPortalCommandService commands,
+        IEmploymentPortalActivationDispatcher activation,
+        CancellationToken cancellationToken)
+    {
+        var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
+        if (caller.Failure is not null)
+        {
+            return caller.Failure;
+        }
+
+        if (!EmploymentPortalAuthorization.IsActiveCeo(caller.Context!))
+        {
+            await commands.AppendAccessDeniedAsync(caller.Context!, employeeId, cancellationToken);
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var existing = await queries.GetByIdAsync(caller.Context!, employeeId, cancellationToken);
+        if (existing is EmploymentPortalGetResult.NotFound)
+        {
+            return Results.NotFound();
+        }
+
+        if (existing is EmploymentPortalGetResult.Denied)
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var sent = await activation.SendAsync(employeeId, cancellationToken);
+        return sent.Outcome switch
+        {
+            EmploymentPortalActivationOutcome.Sent => Results.Accepted(value: new { activationEmail = "Sent" }),
+            EmploymentPortalActivationOutcome.NotFound => Results.NotFound(),
+            EmploymentPortalActivationOutcome.Rejected => Results.Conflict(new { detail = sent.Detail }),
+            _ => Results.Json(new { detail = sent.Detail }, statusCode: StatusCodes.Status502BadGateway),
+        };
     }
 
     private static Task<IResult> PatchAsync(

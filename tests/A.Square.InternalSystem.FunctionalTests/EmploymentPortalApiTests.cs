@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using A.Square.InternalSystem.EmploymentPortal.Application;
+using A.Square.InternalSystem.EmploymentPortal.Api;
 using A.Square.InternalSystem.EmploymentPortal.Domain;
+using A.Square.InternalSystem.Identity.Domain.Activation;
 using A.Square.InternalSystem.Identity.Domain.Credentials;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence;
@@ -1173,6 +1175,141 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         Assert.Equal(changeSetsAfterFirst, await CountChangeSetsForEmployeeAsync(target.EmployeeId));
     }
+    [Fact]
+    public async Task Ceo_hire_creates_an_activation_and_sends_the_activation_email_once()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ceo = await SeedEmployeeAsync("EP Activation Hire CEO", roleId: FoundationReferenceData.Roles.CeoId);
+        using var client = Client(ceo);
+        var workEmail = $"{Guid.NewGuid():N}@example.test";
+        var body = HireBody($"EP-{Guid.NewGuid():N}"[..20], "Portal Activation Hire", workEmail);
+        var correlationId = Guid.NewGuid();
+        var operationId = Guid.NewGuid();
+
+        using var first = await SendAsync(
+            client, HttpMethod.Post, "/api/v1/employment/employees", body, correlationId, operationId, cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal("Sent", Assert.Single(first.Headers.GetValues(EmploymentPortalModuleExtensions.ActivationEmailHeader)));
+        using var created = JsonDocument.Parse(await first.Content.ReadAsStringAsync(cancellationToken));
+        var employeeId = created.RootElement.GetProperty("id").GetGuid();
+        Assert.Equal("PendingOnboarding", created.RootElement.GetProperty("employmentStatus").GetString());
+
+        var email = Assert.Single(factory.Emails.SentTo(workEmail));
+        Assert.Contains("/", email.TextBody);
+        Assert.Contains("Activate your A Square account", email.Subject);
+        var activation = Assert.Single(await ActivationsForAsync(employeeId));
+        Assert.Null(activation.ConsumedAt);
+        Assert.True(activation.ExpiresAt > activation.CreatedAt);
+
+        // An idempotent replay of the same hire is a 200 and must not send a second e-mail.
+        using var replay = await SendAsync(
+            client, HttpMethod.Post, "/api/v1/employment/employees", body, correlationId, operationId, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        Assert.False(replay.Headers.Contains(EmploymentPortalModuleExtensions.ActivationEmailHeader));
+        Assert.Single(factory.Emails.SentTo(workEmail));
+        Assert.Single(await ActivationsForAsync(employeeId));
+    }
+
+    [Fact]
+    public async Task Ceo_hire_still_succeeds_when_the_email_provider_fails_and_the_activation_can_be_resent()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ceo = await SeedEmployeeAsync("EP Activation Outage CEO", roleId: FoundationReferenceData.Roles.CeoId);
+        using var client = Client(ceo);
+        var workEmail = $"{Guid.NewGuid():N}@example.test";
+        factory.Emails.FailFor(workEmail);
+
+        using var hire = await SendAsync(
+            client,
+            HttpMethod.Post,
+            "/api/v1/employment/employees",
+            HireBody($"EP-{Guid.NewGuid():N}"[..20], "Portal Outage Hire", workEmail),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, hire.StatusCode);
+        Assert.Equal("NotSent", Assert.Single(hire.Headers.GetValues(EmploymentPortalModuleExtensions.ActivationEmailHeader)));
+        using var created = JsonDocument.Parse(await hire.Content.ReadAsStringAsync(cancellationToken));
+        var employeeId = created.RootElement.GetProperty("id").GetGuid();
+        Assert.Empty(factory.Emails.SentTo(workEmail));
+
+        // The failed attempt burned its token (consumed) but still counts for the 5-minute resend window.
+        var failed = Assert.Single(await ActivationsForAsync(employeeId));
+        Assert.NotNull(failed.ConsumedAt);
+        factory.Emails.StopFailing(workEmail);
+        using var tooSoon = await client.PostAsync($"/api/v1/employment/employees/{employeeId}/activation", null, cancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, tooSoon.StatusCode);
+
+        await BackdateActivationsAsync(employeeId, TimeSpan.FromMinutes(10));
+        using var resend = await client.PostAsync($"/api/v1/employment/employees/{employeeId}/activation", null, cancellationToken);
+        Assert.Equal(HttpStatusCode.Accepted, resend.StatusCode);
+        Assert.Single(factory.Emails.SentTo(workEmail));
+        Assert.Equal(2, (await ActivationsForAsync(employeeId)).Count);
+    }
+
+    [Fact]
+    public async Task Activation_resend_is_ceo_only_and_only_for_pending_employees()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ceo = await SeedEmployeeAsync("EP Resend CEO", roleId: FoundationReferenceData.Roles.CeoId);
+        var nonCeo = await SeedEmployeeAsync("EP Resend NonCEO", departmentId: FoundationReferenceData.Departments.MarketingId);
+        var active = await SeedEmployeeAsync("EP Resend Active Target");
+        using var ceoClient = Client(ceo);
+        using var nonCeoClient = Client(nonCeo);
+        using var anonymous = factory.CreateClient();
+        var pending = await HireAsync(ceoClient, cancellationToken);
+        var pendingId = pending.GetProperty("id").GetGuid();
+        var emailsBefore = factory.Emails.SentTo(pending.GetProperty("workEmail").GetString()!).Count;
+
+        using (var response = await anonymous.PostAsync($"/api/v1/employment/employees/{pendingId}/activation", null, cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        using (var response = await nonCeoClient.PostAsync($"/api/v1/employment/employees/{pendingId}/activation", null, cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+
+        using (var response = await ceoClient.PostAsync($"/api/v1/employment/employees/{Guid.NewGuid()}/activation", null, cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        using (var response = await ceoClient.PostAsync($"/api/v1/employment/employees/{active.EmployeeId}/activation", null, cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        }
+
+        Assert.Equal(emailsBefore, factory.Emails.SentTo(pending.GetProperty("workEmail").GetString()!).Count);
+    }
+
+    private async Task<IReadOnlyList<EmployeeActivation>> ActivationsForAsync(Guid employeeId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+        return await database.Set<EmployeeActivation>()
+            .AsNoTracking()
+            .Where(item => item.EmployeeId == employeeId)
+            .OrderBy(item => item.CreatedAt)
+            .ToListAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task BackdateActivationsAsync(Guid employeeId, TimeSpan age)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+        foreach (var activation in await database.Set<EmployeeActivation>()
+                     .Where(item => item.EmployeeId == employeeId)
+                     .ToListAsync(TestContext.Current.CancellationToken))
+        {
+            activation.CreatedAt -= age;
+            activation.ExpiresAt -= age;
+        }
+
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
     private HttpClient Client(SeededEmployee employee) =>
         factory.WithVerifiedIdentity(Provider, Tenant, employee.SubjectId).CreateClient();
 
