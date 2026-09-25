@@ -6,7 +6,8 @@
     "dev": "next dev -p 3002",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "api:types": "openapi-typescript ../.openapi/openapi.json -o src/shared/lib/api/types/generated/schema.ts"
   },
   "dependencies": {
     "@types/node": "20.14.10",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "autoprefixer": "10.4.19",
+    "openapi-typescript": "^7.13.0",
     "postcss": "^8.5.28",
     "tailwindcss": "3.4.7"
   }

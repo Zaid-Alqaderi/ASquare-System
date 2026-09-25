@@ -28,6 +28,7 @@ LocalDotEnv.ApplyRepoFile(args);
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi();
 builder.Services.AddSingleton<IExternalRequestIdentityAccessor, HumanAccessExternalRequestIdentityAccessor>();
 builder.Services.AddInternalPersistence(builder.Configuration);
 builder.Services.AddEmailInfrastructure(builder.Configuration, builder.Environment);
@@ -86,6 +87,10 @@ app.UseAuthorization();
 app.UseChatOperationalLimits();
 app.MapApplicationHealthChecks();
 app.MapControllers();
+if (!app.Environment.IsProduction())
+{
+    app.MapOpenApi().RequireAuthorization(InternalAuthorizationPolicies.AuthenticatedInternalUser);
+}
 app.MapHub<ChatHub>("/hubs/chat").RequireAuthorization(ChatAuthorization.Use);
 app.MapProfilesEndpoints();
 app.MapCalendarEndpoints();

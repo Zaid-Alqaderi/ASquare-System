@@ -11,6 +11,8 @@ on:
       - ".gitignore"
       - "AGENTS.md"
       - ".github/workflows/internal-foundation.yml"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
       - "A.Square.InternalSystem.slnx"
       - "Directory.*.props"
       - "global.json"
@@ -43,3 +45,27 @@ jobs:
         run: dotnet format A.Square.InternalSystem.slnx --verify-no-changes --no-restore
       - name: Verify EF model matches the migration snapshot
         run: dotnet ef migrations has-pending-model-changes --project src/Infrastructure/A.Square.InternalSystem.Persistence/A.Square.InternalSystem.Persistence.csproj --no-build --configuration Release
+
+  api-types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.400
+          cache: true
+          cache-dependency-path: "**/*.csproj"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Export OpenAPI document from the functional-test host
+        env:
+          OPENAPI_OUTPUT_PATH: ${{ github.workspace }}/.openapi/openapi.json
+        run: dotnet test tests/A.Square.InternalSystem.FunctionalTests --configuration Release --filter-class "*OpenApiContractTests"
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+      - name: Generate TypeScript API types
+        run: npm run api:types --prefix frontend

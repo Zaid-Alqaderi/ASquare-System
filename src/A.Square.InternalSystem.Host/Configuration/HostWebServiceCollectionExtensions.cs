@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using A.Square.InternalSystem.Careers.Api;
 using A.Square.InternalSystem.Chat.Api;
 using A.Square.InternalSystem.Identity.Api;
@@ -37,7 +38,12 @@ internal static class HostWebServiceCollectionExtensions
     public static IMvcBuilder AddHostApiControllers(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
         return services.AddControllers()
+            .AddJsonOptions(options =>
+                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
             .AddApplicationPart(typeof(IdentityApiAssemblyMarker).Assembly)
             .AddApplicationPart(typeof(OrganizationApiAssemblyMarker).Assembly)
             .AddApplicationPart(typeof(WebsiteContentApiAssemblyMarker).Assembly)

@@ -81,3 +81,7 @@ __pycache__/
 *.py[cod]
 debug-*.log
 
+
+# OpenAPI contract output and generated frontend API types (produced in CI; see Phase 2 Block 4)
+.openapi/
+frontend/src/shared/lib/api/types/generated/
