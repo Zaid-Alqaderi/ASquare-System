@@ -2,13 +2,12 @@
 title: A Square Public Website and Internal System Schema Reconciliation
 version: 0.3
 status: closed-for-persistence-sot
-last_updated: 2026-09-16
+last_updated: 2026-09-25
 ---
 
 # 1. Purpose
 
 Reconcile the former PublicApi website SoT with the ASquare-System database so System owns website persistence without colliding with Organization HR departments.
-tell cusror
 # 2. Outcome (2026-09-16)
 
 **Gate closed for persistence/domain SoT** under [D-026](decisions/D-026-WEBSITE-SOT-IN-INTERNAL-DATABASE.md).
@@ -19,6 +18,8 @@ Careers | Services | Website.Content | Website.Submissions
 ```
 
 `entra_role_assignment_audit_events` / ContentGovernance ownership was removed; the table is dropped by migration `DropEntraRoleAssignmentAuditEvents`.
+
+**Amended 2026-09-25 ([D-036](decisions/D-036-PUBLIC-SITE-UI-AND-SUBMISSIONS-REVIEW.md)):** the gate is **closed for persistence source of truth**. Public content is edited in the public site's CMS inspector through `/api/v1/cms/*` at launch; the public forms live only on the public website (the internal copies are deleted); public submissions are reviewed through an internal review screen delivered before launch (committee members list/view, CEO-only transitions with a required note, status history, shared audit event, outbox e-mail).
 
 # 3. Department classification
 

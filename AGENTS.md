@@ -74,16 +74,21 @@ Logical tables in `CANONICAL_DATA_MODEL.md` are requirements, not automatic perm
 
 ## 6. Identity and authorization boundaries
 
-- Cloudflare Access, authentication and external identity provisioning are owned by another contributor.
-- The internal backend stores no employee password.
-- Business tables reference the local `employee_id`, not external provider subjects.
-- Resolve the external subject through `employee_identity_links`, then require an active employee.
+Ratified by [D-028](docs/internal-system/decisions/D-028-IDENTITY-VS-ORGANIZATION.md), [D-035](docs/internal-system/decisions/D-035-REQUEST-IDENTITY-ADAPTER.md) and [D-037](docs/internal-system/decisions/D-037-SESSION-CSRF-ORIGINS-AND-EDGE.md). This replaces the earlier "no passwords" rule.
+
+- Human authentication **is in scope** for the backend: activation → credentials → MFA → access. Identity owns credentials, password hashing, sessions and refresh tokens, MFA enrollment (TOTP), activation and password-reset tokens, workers, machine clients and scopes. Identity owns nothing about employment.
+- **Organization** owns employees, roles, departments and role assignments, and only Organization. Identity tables reference `employees.id` with a real foreign key; the JWT `sub` is `employees.id`.
+- Cloudflare Tunnel provides network protection only. Cloudflare is not an identity source and no `Cf-Access-*` header is trusted.
+- Business tables reference the local `employee_id`, not external provider subjects. `employee_identity_links` is kept at launch only because two consumers still read it (D-028 exception); no new code may depend on it.
+- Employment status is Organization's (`PendingOnboarding`, `Active`, `Deactivated`). `Suspended` and `Locked` are credential-level security state in Identity, not employee status.
+- Authorization is Organization role codes (`CEO`, `Administration`, `HeadOfDepartment`, `Employee`, defined once in `BuildingBlocks …Authorization.RoleCodes`) plus Administration Committee membership. Identity has no separate permission system. Every `Active` employee may use Chat.
 - Load active role assignments, department membership and organizational-group memberships separately.
 - `HeadOfDepartment` is department-scoped.
 - `Administration` belongs only to the two global administrators and has no required department.
 - Administration Committee membership is explicit and is never inferred from roles.
 - The CEO has the highest business authority, but authentication, validation, concurrency and auditing remain mandatory.
 - The CEO does not receive automatic access to private Chat content.
+- Identity writes audit events (sign-in, failed sign-in, lockout, password change, MFA enroll/reset, worker-secret operations) through `ISharedAuditEventWriter`. Identity's seeders must not write Organization tables.
 
 ## 7. Employment source of truth
 

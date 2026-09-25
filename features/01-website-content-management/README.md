@@ -2,6 +2,8 @@
 
 **Status:** Not started
 
+> **Amended 2026-09-25 (Phase 0):** the public-site reconciliation gate is **closed for persistence source of truth** (D-026, D-027; see D-036). The internal database owns website persistence; statements below that the public migration stream is authoritative are historical. Public content is edited at launch in the **public site's CMS inspector** through `/api/v1/cms/*` (D-031, D-036); an internal Cms UI is post-launch.
+
 > Coordination only. This page cannot change the normative requirements, RBAC policy, public ownership or migration boundary.
 
 ## Purpose

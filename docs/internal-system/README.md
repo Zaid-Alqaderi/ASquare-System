@@ -31,11 +31,51 @@ No contributor or agent may silently resolve a conflict. Record the conflict and
 | `AUTHENTICATION_HANDOFF_CONTRACT.md` | Authentication-adapter and current-employee boundary | Ratified contract (Employment Portal V1 identity-link verify-only boundary clarified under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)) |
 | `MIGRATION_STRATEGY.md` | Single internal context and migration stream | Ratified by D-007; Vendor Directory sixth; Task Management seventh `20260920005925_AddTaskManagement` under [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md); Files Repository eighth `20260920151313_AddFilesRepository` under [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md); Employment Portal ninth `20260921153136_ExpandEmploymentPortalOperations` under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md); inventory **9 / 9 / 1 / 1 / 1** |
 | `MODULE_OWNERSHIP.md` | Write owners, dependencies and migration boundaries | Foundation + Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory + Task Management + Files Repository / File Storage backends **implemented** under [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md); Employment Portal V1 ownership/contracts **Accepted / owner-ratified** under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md) (backend **implemented**) |
-| `PUBLIC_SITE_RECONCILIATION.md` | Public-schema inventory and reuse/adaptation decisions | Open gate |
+| `PUBLIC_SITE_RECONCILIATION.md` | Public-schema inventory and reuse/adaptation decisions | Closed for persistence source of truth (D-026, D-027; amended under D-036) |
 | `IMPLEMENTATION_SEQUENCE.md` | Branches, checkpoints and acceptance gates | Active plan (Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory + Task Management + Files Repository backends **implemented**; D-014 automated validation complete; manual acceptance pending; D-015 Employment Portal backend implemented; automated validation complete; manual acceptance pending) |
 | `decisions/` | Focused, durable decisions that must not be rediscovered | Locked where marked; D-012/D-013/D-014 **Accepted / owner-ratified** (backends implemented; D-014 manual acceptance pending); D-015 **Accepted / owner-ratified** (Employment Portal backend implemented; automated validation complete; manual acceptance pending) |
 
 The non-normative [feature coordination index](../../features/README.md) tracks implementation status, dependencies and evidence without changing these requirements.
+
+## Phase 0 status (2026-09-25)
+
+Phase 0 ("Decide and Baseline") ratified eleven decision records and produced the evidence below. Branch `integration/internal-system` at `4eeb5e6` is 70 commits ahead of `origin/main`; nothing on it is on `main`. The brief's decisions D1–D8 map to records as follows.
+
+| Brief | Record | Timing |
+|---|---|---|
+| D1 Identity vs Organization | [D-028](decisions/D-028-IDENTITY-VS-ORGANIZATION.md) | Pre-launch |
+| D2 Retroactive ratification | [D-029 Identity](decisions/D-029-IDENTITY-MODULE-RATIFICATION.md), [D-030 Chat](decisions/D-030-CHAT-MODULE-RATIFICATION.md), [D-031 Website.Cms](decisions/D-031-WEBSITE-CMS-RATIFICATION.md), [D-032 Website.Submissions](decisions/D-032-WEBSITE-SUBMISSIONS-RATIFICATION.md) | Pre-launch (schema/config) |
+| D3 Migration history | [D-033](decisions/D-033-MIGRATION-HISTORY-REGENERATION.md) | Pre-launch |
+| D4 Write ownership and file pipeline | [D-034](decisions/D-034-WRITE-OWNERSHIP-PER-TABLE.md) | Pre-launch (launch owners); post-launch (target owners) |
+| D5 Request-identity adapter | [D-035](decisions/D-035-REQUEST-IDENTITY-ADAPTER.md) | Pre-launch |
+| D6 Public-site UI and submissions review | [D-036](decisions/D-036-PUBLIC-SITE-UI-AND-SUBMISSIONS-REVIEW.md) | Pre-launch |
+| D7 Session, CSRF, origins, edge | [D-037](decisions/D-037-SESSION-CSRF-ORIGINS-AND-EDGE.md) | Pre-launch |
+| D8 Production-only deployment | [D-038](decisions/D-038-PRODUCTION-DEPLOYMENT-BOOTSTRAP-AND-MIGRATIONS.md) | Pre-launch |
+
+D-016 (persistence layout) stands. The migration-count documents (9 → 27) are deliberately not updated until the migrations are regenerated (D-033).
+
+Evidence (all under [`phase-0/`](phase-0/)):
+
+| Evidence | Headline |
+|---|---|
+| [`TEST_BASELINE.md`](phase-0/TEST_BASELINE.md) | 982 tests, 0 failed, 1 skipped (opt-in ClamAV; passes when run). Last recorded: 146 of 916 failing at `daf4bb6`. |
+| [`MIGRATION_INVENTORY.md`](phase-0/MIGRATION_INVENTORY.md) | 27 migrations; 1 on `origin/main` (byte-identical), 26 branch-only; 18 not ratified by a physical-model packet; schema-change list S1–S12. |
+| [`WRITE_OWNERSHIP_MATRIX.md`](phase-0/WRITE_OWNERSHIP_MATRIX.md) | 108 tables; 7 launch-time violations; `employee_identity_links` has consumers outside the Identity bridge, so it is kept. |
+| [`LAUNCH_SCOPE.md`](phase-0/LAUNCH_SCOPE.md) | 13 go-live items: 1 Missing (submissions review), the rest Ready or Needs work. |
+| [`../security/data-protection-key-revocation.md`](../security/data-protection-key-revocation.md) | Committed Data Protection key `913f4121-…` revoked. |
+
+Phase 0 also made three small code changes: `.env` loads only in `Development` (with a unit test; dev scripts now set `ASPNETCORE_ENVIRONMENT=Development`), and `tools/debug-module-inventory.py` was deleted.
+
+### Launch scope
+
+Go-live is a fixed date under two weeks away. Production only, on Render; no staging (D-038). The public website launches the same day.
+
+| Must work at go-live | Deferred until after launch |
+|---|---|
+| **Internal app:** login + session refresh, Profiles, Calendar + Projects view, Tasks, Files, Employment Portal, Submissions review screen | Chat frontend, Meeting Details, Vendors, Careers management UI |
+| **Public site:** Content reads, Services reads, Careers reads, Submissions intake + notification outbox + email, Turnstile, Cms drafts and publish through the public site's CMS inspector | Services module split, Cms→Content merge, outbox move to BuildingBlocks, moving Submissions file metadata to `stored_file_objects`, observability extras, WebAuthn, mTLS, S3 storage |
+
+Schema rule: changes that fix history, naming, row versions or duplicated models (the Identity→Organization merge, snake_case, `Guid` row versions) land **before** the first production migration; additive restructures after launch are ordinary new migrations. Launch fallback: Employment Portal is the first feature to slip; the production first-CEO bootstrap command (D-038) covers onboarding until it ships.
 
 ## Project scope
 
@@ -65,8 +105,8 @@ The internal system covers:
 
 - ASP.NET Core backend
 - PostgreSQL and EF Core/Npgsql
-- Cloudflare Tunnels and Cloudflare Access at the protected network boundary
-- Authentication and external identity provisioning owned by another contributor
+- Cloudflare Tunnel at the protected network boundary (network protection only; not an identity source, D-035)
+- Human authentication owned by the internal backend's Identity module (activation → credentials → MFA → access); employees, roles and departments owned by Organization (D-028)
 - Database-backed business authorization enforced by each backend module
 
 ## Current implementation state

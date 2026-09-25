@@ -2,6 +2,8 @@
 
 **Status:** Not started
 
+> **Amended 2026-09-25 (Phase 0):** the public-site reconciliation gate is **closed for persistence source of truth** (D-026, D-027; see D-036). The internal database owns website persistence; statements below that the public migration stream is authoritative are historical. Services reads are served from the content module; writes go through the single `ServiceManagementCommandHandler` at launch (D-034).
+
 > Coordination only. Public ownership and the normative authorization policy take precedence.
 
 ## Purpose

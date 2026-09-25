@@ -35,7 +35,7 @@ This document is the approved logical database baseline for the internal A Squar
 
 - Recreating or renaming public website tables already owned by the public-site migration stream.
 
-- Employee password storage or authentication-provider implementation.
+- ~~Employee password storage or authentication-provider implementation.~~ **Withdrawn 2026-09-25** ([D-028](decisions/D-028-IDENTITY-VS-ORGANIZATION.md), [D-035](decisions/D-035-REQUEST-IDENTITY-ADAPTER.md), [D-037](decisions/D-037-SESSION-CSRF-ORIGINS-AND-EDGE.md)): the backend owns human authentication (activation → credentials → MFA → access). Identity owns credentials, password hashes, sessions, MFA enrollment, workers and machine clients; Organization owns employees, roles and departments; the JWT `sub` is `employees.id`; Cloudflare is not an identity source. `employee_identity_links` is kept at launch (D-028 exception) and dropped later. WebAuthn and worker mTLS are deferred, not rejected.
 
 - Automatic company, department or committee Chat rooms in version one.
 

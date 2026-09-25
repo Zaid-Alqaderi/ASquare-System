@@ -2,7 +2,7 @@
 title: A Square Internal System Module and Table Ownership
 version: 1.8
 status: shared-foundation-ratified; shared-audit-profiles-v1-calendar-meeting-details-vendor-directory-task-management-and-files-repository-implemented; employment-portal-d015-documentation-ready
-last_updated: 2026-09-21
+last_updated: 2026-09-25
 ---
 
 # 1. Rule
@@ -13,28 +13,31 @@ The 11 shared-foundation table owners are ratified and implemented. Shared Audit
 
 # 2. Ownership matrix
 
-| Owner | Logical / physical tables | Main dependants |
+> **Replaced 2026-09-25 (Phase 0)** by decision [D-034](decisions/D-034-WRITE-OWNERSHIP-PER-TABLE.md) (D4), with [D-028](decisions/D-028-IDENTITY-VS-ORGANIZATION.md) for Identity/Organization and D-029 … D-032 for the retroactively ratified modules. Each row gives the **launch owner** (what must be true at go-live) and the **target owner after launch**. Evidence for every table is in [`phase-0/WRITE_OWNERSHIP_MATRIX.md`](phase-0/WRITE_OWNERSHIP_MATRIX.md); at `4eeb5e6` seven tables violate the launch column (six Organization tables written by EmploymentPortal, and `stored_file_objects` with two writers). "(pre-launch)" means the row is not yet true in code and must be before the first production migration.
+
+| Table set | Launch write owner | Target owner after launch |
 |---|---|---|
-| Shared Organization | `departments`, `organizational_groups`, `organizational_group_memberships` | Every internal module; Employment Portal committee changes only via Organization-owned contract ([D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)) |
-| Employment Portal | `employees`, `employee_status_history`, `employee_job_assignments`, `employee_department_memberships`, `employee_role_assignments`, `employment_change_sets` (logical production write owner; physical entities remain Organization Domain; module root `src/Modules/EmploymentPortal`; existing `src/Modules/Employment` remains Bootstrap/D-011 contracts only; backend **implemented** under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)) | Profiles, Calendar, Tasks, Chat, actor attribution |
-| Authentication integration | `employee_identity_links` | Request identity resolution |
-| Authorization foundation | `roles` and policy-query contracts | Every protected module |
-| Identity — worker/machine authentication | `identity_workers`, `identity_machine_clients`, `identity_machine_client_credentials`, `identity_machine_client_scopes` | Human Identity Worker, MFA Worker and Machine Identity Worker (Layer 1 worker auth); external machine clients (Layer 2/3 client auth and scope checks) |
-| Careers | `career_opportunities`, `opportunity_skills` | Website.Submissions |
-| Services | `services`, `service_revisions`, `service_catalogs`, `service_catalog_revisions`, `service_catalog_entries`, `service_publication_events`, `service_catalog_publication_events` | Website.Submissions; Organization service management |
-| Website.Content | `website_departments` (DepartmentPageContent), `department_*`, company/contact/home/legal CMS roots and revisions, `portfolio_*` | Public read APIs |
-| Website.Cms | website `*_publication_events`, `content_authorization_audit_events`, `content_baseline_applications`, CMS draft/publish API and development seeding | Website.Content roots |
-| Website.Submissions | `career_applications`, `cv_files`, `service_requests`, attachments, status histories, `meeting_bookings`, `notification_outbox` | Workers/email (future) |
-| **Shared Audit/Integration** | **`shared_audit_events`** (owner-ratified and **implemented**; migration `20260908212048_AddSharedAuditFoundation`) | Profiles V1 and later sensitive modules via **contract-only** writes |
-| Profiles | `employee_profiles` (V1 owner-ratified and **implemented**; migration `20260908212823_AddEmployeeProfiles`); logical `employee_profile_skills` and photograph relationship remain approved requirements deferred from V1 by [D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) (Accepted / owner-ratified) | Directory, participant display projections |
-| Calendar | `calendar_entries`, `calendar_entry_participants`, `calendar_external_participants` (**Accepted** physical model in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260909194410_AddCalendarEntries`) | Meeting Details |
-| Meeting Details | `meeting_details`, `meeting_discussion_points`, `meeting_decisions`, `meeting_action_items` (**Accepted** physical model in [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260910165614_AddMeetingDetails`) | Tasks through optional explicit link (deferred from Meeting Details V1 physical per Accepted D-010) |
-| Tasks / **Task Management** | `tasks`, `task_assignments`, `task_assignment_status_history` (**Accepted** physical/behavior model in [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260920005925_AddTaskManagement`) | Meeting action-item traceability (link deferred) |
-| **Vendor Directory** | `vendors`, `vendor_contacts`, `vendor_service_offerings`, `vendor_links` (**Accepted** physical model in [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260918202831_AddVendorDirectory`) | Events workflows |
-| File Storage foundation | `stored_file_objects` (**Accepted** ownership in [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260920151313_AddFilesRepository`) | Profiles (future photograph), Files Repository, Chat |
-| Files Repository | `repository_files`, `repository_file_versions`, `repository_file_access_audit_events` (**Accepted** physical/behavior model in [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; migration `20260920151313_AddFilesRepository`) | All active employees |
-| Chat | `chat_conversations`, `chat_conversation_members`, `chat_messages`, `chat_message_events`, `chat_attachments` | File Storage foundation |
-| Public website migration stream | Existing public Departments, Services, Careers, Content, Portfolio, Submissions, attachments and notification-outbox roots | Internal management adapters/contracts |
+| `employees`, `roles`, `employee_role_assignments`, department memberships, `employee_status_history`, `employment_change_sets` (also `employee_job_assignments`, `departments`, `organizational_groups`, `organizational_group_memberships`, per D-028: Organization owns employees, roles, departments and role assignments) | **Organization.** Employment Portal calls Organization's application services and writes no tables itself. *(pre-launch)* | Same |
+| Identity credential, session, MFA, activation, password-reset, worker and machine-client tables (13 tables, [D-029](decisions/D-029-IDENTITY-MODULE-RATIFICATION.md)) | Identity *(pre-launch)* | Same |
+| `identity_employees`, `identity_roles`, `identity_employee_roles`, `identity_permissions`, `identity_role_permissions` | **Dropped before launch** (D-028) | — |
+| `employee_identity_links` | Authentication bridge (sole writer). **Kept** at launch: two consumers outside the bridge exist (D-028 exception) | Dropped by a later migration once its consumers are re-pointed |
+| `services*` (7 tables) | The existing `ServiceManagementCommandHandler` is the single writer. Development seeding is dev-only | A Services module with its own Application and Api layers; the handler moves out of Submissions and the controller out of Organization |
+| Content tables and `*_publication_events` (Website.Content and Website.Cms tables) | **Website.Cms** writes; Website.Content reads ([D-031](decisions/D-031-WEBSITE-CMS-RATIFICATION.md)) | Website.Content owns both, with Cms merged in |
+| `career_opportunities`, `opportunity_skills` | Careers (read-only at launch) | Careers, with the management workflow Draft → Published → Closed → Archived, scoped to HeadOfDepartment and CEO |
+| `career_applications`, `service_requests`, `meeting_bookings`, `meeting_types` and their status-history tables | Website.Submissions ([D-032](decisions/D-032-WEBSITE-SUBMISSIONS-RATIFICATION.md)); the internal review API adds CEO-only transitions ([D-036](decisions/D-036-PUBLIC-SITE-UI-AND-SUBMISSIONS-REVIEW.md)) | Same |
+| `cv_files`, `service_request_attachments` | Submissions | FileStorage's `stored_file_objects`; Submissions keeps references |
+| `stored_file_objects` | FileStorage, **one writer**. `StoredFileObjectLifecycle` moves out of BuildingBlocks *(pre-launch)* | Same |
+| `notification_outbox` | Submissions. Chat keeps enqueueing into it | A new `BuildingBlocks.Notifications` with a handler registry; no hard-coded types |
+| `shared_audit_events` | SharedAudit. All "who did what" audit goes through `ISharedAuditEventWriter`; domain history tables stay | Same |
+| `employee_profiles` | Profiles (D-008) | Same |
+| `calendar_*` | Calendar (D-009) | Same |
+| `meeting_details`, `meeting_discussion_points`, `meeting_decisions`, `meeting_action_items` | Meeting Details (D-010) | Same |
+| `tasks`, `task_assignments`, `task_assignment_status_history` | Task Management (D-013) | Same |
+| `vendors`, `vendor_contacts`, `vendor_service_offerings`, `vendor_links` | Vendor Directory (D-012) | Same |
+| `repository_files`, `repository_file_versions`, `repository_file_access_audit_events` | Files Repository (D-014) | Same |
+| `chat_conversations`, `chat_conversation_members`, `chat_messages`, `chat_message_events`, `chat_attachments` | Chat ([D-030](decisions/D-030-CHAT-MODULE-RATIFICATION.md)) | Same |
+
+Dropped from this table: the "Public website migration stream" row. Under D-026 and D-027 the internal database is the source of truth for website content and submissions; the separate public-site stream is no longer a table owner.
 
 # 3. Shared references
 
