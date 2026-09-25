@@ -20,7 +20,7 @@
 	},
 
 	// Private Worker. Public hostname is owned by asquare-edge-gateway only.
-	// Secrets (WORKER_SECRET_KEY, MFA_PENDING_PUBLIC_KEY) stay out of vars — use
+	// Secrets (WORKER_SECRET_KEY) stay out of vars — use
 	// Cloudflare Secrets in production and `.dev.vars` locally.
 	"vars": {
 		"BACKEND_BASE_URL": "https://api.a-square.org",

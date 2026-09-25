@@ -63,18 +63,19 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddSingleton<ITotpProvider, Rfc6238TotpProvider>();
         services.AddSingleton<IMfaSecretProtector, DataProtectionMfaSecretProtector>();
         services.AddSingleton<IWorkerSecretHasher, Sha256WorkerSecretHasher>();
-        services.AddSingleton(provider => CreateMfaPendingProofService(provider));
-        services.AddSingleton<IMfaPendingProofIssuer>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
-        services.AddSingleton<IMfaPendingProofValidator>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
-        services.AddSingleton<IHumanAccessTokenIssuer>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
-        services.AddSingleton<IHumanAccessTokenValidator>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
-        services.AddSingleton<ISignedProofIssuer>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
-        services.AddSingleton<ISignedProofValidator>(provider => provider.GetRequiredService<RsaMfaPendingProofService>());
+        services.AddSingleton(provider => CreateSignedProofService(provider));
+        services.AddSingleton<IHumanAccessTokenIssuer>(provider => provider.GetRequiredService<RsaSignedProofService>());
+        services.AddSingleton<IHumanAccessTokenValidator>(provider => provider.GetRequiredService<RsaSignedProofService>());
+        services.AddSingleton<ISignedProofIssuer>(provider => provider.GetRequiredService<RsaSignedProofService>());
+        services.AddSingleton<ISignedProofValidator>(provider => provider.GetRequiredService<RsaSignedProofService>());
         services.AddSingleton<IActivationUrlBuilder, ActivationUrlBuilder>();
         services.AddScoped<IActivationEmailSender, ActivationEmailSender>();
         services.AddSingleton<IPasswordResetUrlBuilder, PasswordResetUrlBuilder>();
         services.AddScoped<IPasswordResetEmailSender, PasswordResetEmailSender>();
         services.AddScoped<IIdentityTransaction, IdentityTransaction>();
+        services.AddScoped<MfaPendingProofService>();
+        services.AddScoped<IMfaPendingProofIssuer>(provider => provider.GetRequiredService<MfaPendingProofService>());
+        services.AddScoped<IMfaPendingProofValidator>(provider => provider.GetRequiredService<MfaPendingProofService>());
 
         services.AddScoped<IdentityEmployeeSeeder>();
         services.AddScoped<IdentityDevelopmentAdminSeeder>();
@@ -89,6 +90,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<IMfaEnrollmentTokenStore, MfaEnrollmentTokenStore>();
         services.AddScoped<IPasswordResetTokenStore, PasswordResetTokenStore>();
         services.AddScoped<IMfaStore, MfaStore>();
+        services.AddScoped<IMfaPendingProofTokenStore, MfaPendingProofTokenStore>();
         services.AddScoped<IMachineClientStore, MachineClientStore>();
 
         services.AddScoped<IGetCurrentEmployee, GetCurrentEmployeeHandler>();
@@ -112,6 +114,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<ISetupMfaEnrollment, SetupMfaEnrollmentHandler>();
         services.AddScoped<ICompleteMfaEnrollment, CompleteMfaEnrollmentHandler>();
         services.AddScoped<ICompleteMfaChallenge, CompleteMfaChallengeHandler>();
+        services.AddScoped<IValidateMfaPendingProof, ValidateMfaPendingProofHandler>();
         services.AddScoped<IEstablishBrowserSession, EstablishBrowserSessionHandler>();
         services.AddScoped<IEndBrowserSession, EndBrowserSessionHandler>();
         services.AddScoped<IDisableMfa, DisableMfaHandler>();
@@ -130,14 +133,14 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         return services;
     }
 
-    private static RsaMfaPendingProofService CreateMfaPendingProofService(IServiceProvider services)
+    private static RsaSignedProofService CreateSignedProofService(IServiceProvider services)
     {
         var configuration = services.GetService<IConfiguration>();
         var configuredPrivate = configuration?[MfaPendingProof.PrivateKeyConfigurationKey]
             ?? Environment.GetEnvironmentVariable(MfaPendingProof.PrivateKeyConfigurationKey);
         if (!string.IsNullOrWhiteSpace(configuredPrivate))
         {
-            return new RsaMfaPendingProofService(configuredPrivate);
+            return new RsaSignedProofService(configuredPrivate);
         }
 
         var (privatePem, publicPem) = MfaPendingProofKeyFiles.TryRead();
@@ -147,7 +150,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
                 $"MFA pending proof keys are required at {MfaPendingProof.PrivateKeyRelativePath} and {MfaPendingProof.PublicKeyRelativePath}.");
         }
 
-        return new RsaMfaPendingProofService(privatePem, publicPem);
+        return new RsaSignedProofService(privatePem, publicPem);
     }
 
     private static HmacSha256MachineClientSecretHasher CreateMachineClientSecretHasher(IServiceProvider services)

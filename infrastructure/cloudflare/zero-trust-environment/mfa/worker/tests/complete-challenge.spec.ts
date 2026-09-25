@@ -1,9 +1,10 @@
 import { SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readCookieAttribute, readSetCookie, signTestMfaPendingProof } from './fixtures/sign-test-proof';
+import { readCookieAttribute, readSetCookie } from './fixtures/cookies';
 
 const WORKER_SECRET = 'test-worker-secret';
 const BACKEND_PATH = '/internal-api/v1/mfa/challenges/complete';
+const OPAQUE_PROOF = 'q3Vn0m-opaque_proof-value';
 
 type CapturedBackend = {
 	url: string;
@@ -97,14 +98,17 @@ describe('POST /api/mfa/challenges/complete', () => {
 		});
 	});
 
-	it('returns INVALID_PROOF for an invalid body proof', async () => {
+	it('returns INVALID_PROOF when the backend rejects the proof', async () => {
+		backendStatus = 401;
+		backendBody = { title: 'identity_unauthorized', detail: 'The MFA pending proof is invalid.' };
+
 		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
 			},
-			body: JSON.stringify({ code: '123456', proof: 'not-a-jwt' }),
+			body: JSON.stringify({ code: '123456', proof: 'not-a-real-proof' }),
 		});
 
 		expect(response.status).toBe(401);
@@ -114,8 +118,10 @@ describe('POST /api/mfa/challenges/complete', () => {
 		});
 	});
 
-	it('returns EXPIRED for an expired body proof', async () => {
-		const proof = await signTestMfaPendingProof({ expiresInSeconds: -120 });
+	it('returns EXPIRED when the backend reports the proof expired', async () => {
+		backendStatus = 410;
+		backendBody = { title: 'identity_expired', status: 410 };
+		const proof = OPAQUE_PROOF;
 		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
@@ -130,7 +136,21 @@ describe('POST /api/mfa/challenges/complete', () => {
 			result: 'EXPIRED',
 			message: 'Your login session has expired. Please sign in again.',
 		});
-		expect(capturedBackend).toBeUndefined();
+		expect(capturedBackend?.body).toEqual({ mfaPendingProof: proof, code: '123456' });
+	});
+
+	it('does not parse or verify the proof itself; the backend call is the only check', async () => {
+		backendStatus = 401;
+		backendBody = { title: 'identity_unauthorized', detail: 'The MFA pending proof is invalid.' };
+
+		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
+			method: 'POST',
+			headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+			body: JSON.stringify({ code: '123456', proof: 'not-a-real-proof' }),
+		});
+
+		expect(response.status).toBe(401);
+		expect(capturedBackend?.body).toEqual({ mfaPendingProof: 'not-a-real-proof', code: '123456' });
 	});
 
 	it('returns SIGNED_IN with tokens and clears mfa_pending when the backend accepts the code', async () => {
@@ -141,7 +161,7 @@ describe('POST /api/mfa/challenges/complete', () => {
 			accessToken: 'access-token',
 		};
 
-		const proof = await signTestMfaPendingProof();
+		const proof = OPAQUE_PROOF;
 		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
@@ -177,7 +197,7 @@ describe('POST /api/mfa/challenges/complete', () => {
 		backendStatus = 401;
 		backendBody = { title: 'identity_mfa_failed' };
 
-		const proof = await signTestMfaPendingProof();
+		const proof = OPAQUE_PROOF;
 		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
@@ -205,7 +225,7 @@ describe('POST /api/mfa/challenges/complete', () => {
 			detail: 'Worker authentication is required.',
 		};
 
-		const proof = await signTestMfaPendingProof();
+		const proof = OPAQUE_PROOF;
 		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
@@ -226,7 +246,7 @@ describe('POST /api/mfa/challenges/complete', () => {
 		backendStatus = 401;
 		backendBody = { title: 'identity_expired' };
 
-		const proof = await signTestMfaPendingProof();
+		const proof = OPAQUE_PROOF;
 		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
@@ -251,7 +271,7 @@ describe('POST /api/mfa/challenges/complete', () => {
 			accessToken: 'access-token',
 		};
 
-		const proof = await signTestMfaPendingProof();
+		const proof = OPAQUE_PROOF;
 		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {
@@ -280,7 +300,7 @@ describe('POST /api/mfa/challenges/complete', () => {
 	it('returns UNAVAILABLE when the backend is unreachable', async () => {
 		backendShouldFail = true;
 
-		const proof = await signTestMfaPendingProof();
+		const proof = OPAQUE_PROOF;
 		const response = await SELF.fetch('https://example.com/api/mfa/challenges/complete', {
 			method: 'POST',
 			headers: {

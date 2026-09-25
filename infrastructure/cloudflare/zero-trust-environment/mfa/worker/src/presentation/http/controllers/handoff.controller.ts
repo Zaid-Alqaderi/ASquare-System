@@ -5,7 +5,9 @@ import { isHttpsRequest, serializeMfaPendingCookie } from '../../../infrastructu
 export async function handoffController(request: Request, response: Response) {
 	const result = await acceptMfaHandoff(request.headers.authorization);
 	if (!result.ok) {
-		response.status(401).end();
+		// 401 for a proof Identity rejects; a backend outage or worker-auth problem is not the caller's fault.
+		const status = result.kind === 'unavailable' ? 503 : result.kind === 'worker_auth_failed' ? 502 : 401;
+		response.status(status).end();
 		return;
 	}
 

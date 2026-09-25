@@ -9,7 +9,6 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 #nullable disable
 
 namespace A.Square.InternalSystem.Persistence.Migrations;
-
 [DbContext(typeof(InternalSystemDbContext))]
 partial class InternalSystemDbContextModelSnapshot : ModelSnapshot
 {
@@ -1490,6 +1489,48 @@ partial class InternalSystemDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("is_verified = TRUE AND disabled_at IS NULL");
 
                 b.ToTable("identity_mfa_methods", "internal");
+            });
+
+        modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.MfaPendingProofToken", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("ConsumedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("consumed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("token_hash");
+
+                b.HasKey("Id")
+                    .HasName("pk_identity_mfa_pending_proof_tokens");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("ux_identity_mfa_pending_proof_tokens_token_hash");
+
+                b.HasIndex("EmployeeId", "ConsumedAt")
+                    .HasDatabaseName("ix_identity_mfa_pending_proof_tokens_employee_consumed_at");
+
+                b.ToTable("identity_mfa_pending_proof_tokens", "internal");
             });
 
         modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.RecoveryCode", b =>
@@ -7240,6 +7281,16 @@ partial class InternalSystemDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_identity_mfa_methods_employee");
+            });
+
+        modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.MfaPendingProofToken", b =>
+            {
+                b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_identity_mfa_pending_proof_tokens_employee");
             });
 
         modelBuilder.Entity("A.Square.InternalSystem.Identity.Domain.Mfa.RecoveryCode", b =>

@@ -41,7 +41,7 @@ npm test
 Set on each private Worker at deploy time (Wrangler vars/secrets), not on the gateway:
 
 - Human Identity API: `HUMAN_IDENTITY_FRONTEND_ORIGIN=https://human-identity.a-square.org`, `MFA_WORKER_ORIGIN=https://mfa.a-square.org`
-- MFA API: `HUMAN_IDENTITY_FRONTEND_ORIGIN`, `HUMAN_IDENTITY_LOGIN_URL`, `MFA_FRONTEND_ORIGIN`, `MAIN_FRONTEND_URL=https://app.a-square.org`, plus secrets (`MFA_PENDING_PUBLIC_KEY`, backend URLs, worker secret)
+- MFA API: `HUMAN_IDENTITY_FRONTEND_ORIGIN`, `HUMAN_IDENTITY_LOGIN_URL`, `MFA_FRONTEND_ORIGIN`, `MAIN_FRONTEND_URL=https://app.a-square.org`, plus secrets (backend URLs, worker secret)
 - Frontends (build-time): `NEXT_PUBLIC_HUMAN_IDENTITY_API_URL`, `NEXT_PUBLIC_MFA_WORKER_URL`, `NEXT_PUBLIC_MFA_FRONTEND_URL`, `NEXT_PUBLIC_MFA_API_URL` — all should use the public gateway hostnames above, not `*.workers.dev`.
 
 Local development uses `wrangler dev` and `npm run dev` on the Next.js apps with localhost URLs from each component’s `.env.example` / `.dev.vars`.

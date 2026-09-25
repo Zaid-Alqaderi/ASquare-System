@@ -8,7 +8,6 @@ interface __BaseEnv_Env {
 	INTENDED_PUBLIC_HOSTNAME?: string;
 	HUMAN_IDENTITY_FRONTEND_ORIGIN?: string;
 	WORKER_SECRET_KEY?: string;
-	MFA_PENDING_PUBLIC_KEY?: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -21,7 +20,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "BACKEND_BASE_URL" | "WORKER_NAME" | "MFA_FRONTEND_ORIGIN" | "INTENDED_PUBLIC_HOSTNAME" | "HUMAN_IDENTITY_FRONTEND_ORIGIN" | "WORKER_SECRET_KEY" | "MFA_PENDING_PUBLIC_KEY">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "BACKEND_BASE_URL" | "WORKER_NAME" | "MFA_FRONTEND_ORIGIN" | "INTENDED_PUBLIC_HOSTNAME" | "HUMAN_IDENTITY_FRONTEND_ORIGIN" | "WORKER_SECRET_KEY">> {}
 }
 
 // Begin runtime types

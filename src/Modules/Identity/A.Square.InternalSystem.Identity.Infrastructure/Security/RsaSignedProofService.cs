@@ -7,9 +7,11 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace A.Square.InternalSystem.Identity.Infrastructure.Security;
 
-internal sealed class RsaMfaPendingProofService :
-    IMfaPendingProofIssuer,
-    IMfaPendingProofValidator,
+/// <summary>
+/// RS256 proofs that only Identity issues and checks: the human access token and the activation, password-reset and
+/// MFA-enrollment proofs. The MFA-login pending proof is not signed; see <see cref="MfaPendingProofService"/>.
+/// </summary>
+internal sealed class RsaSignedProofService :
     IHumanAccessTokenIssuer,
     IHumanAccessTokenValidator,
     ISignedProofIssuer,
@@ -22,7 +24,7 @@ internal sealed class RsaMfaPendingProofService :
     private readonly RsaSecurityKey _validationKey;
     private readonly JsonWebTokenHandler _handler = new();
 
-    public RsaMfaPendingProofService(string? privateKeyPem, string? publicKeyPem = null)
+    public RsaSignedProofService(string? privateKeyPem, string? publicKeyPem = null)
     {
         var privatePem = NormalizePem(privateKeyPem);
         if (privatePem.Length == 0)
@@ -45,9 +47,6 @@ internal sealed class RsaMfaPendingProofService :
         _validationRsa = ImportRsa(publicPem, requirePrivate: false);
         _validationKey = new RsaSecurityKey(_validationRsa);
     }
-
-    public string Issue(Guid employeeId, DateTimeOffset now) =>
-        IssueCore(employeeId, now, MfaPendingProof.Purpose, MfaPendingProof.Audience, IdentityDurations.MfaChallenge);
 
     string IHumanAccessTokenIssuer.Issue(Guid employeeId, DateTimeOffset now) =>
         IssueCore(
@@ -96,26 +95,6 @@ internal sealed class RsaMfaPendingProofService :
             IdentityProofs.MfaEnrollmentPurpose,
             IdentityProofs.MfaEnrollmentAudience,
             IdentityDurations.MfaEnrollment);
-
-    public IdentityResult<MfaPendingProofPayload> Validate(string token, DateTimeOffset now)
-    {
-        var result = ValidateCore(
-            token,
-            now,
-            MfaPendingProof.Purpose,
-            MfaPendingProof.Audience,
-            requireActivationId: false,
-            requirePasswordResetId: false,
-            "The MFA pending proof is invalid.",
-            "The MFA pending proof has expired.");
-        if (!result.Succeeded)
-        {
-            return IdentityResult<MfaPendingProofPayload>.Failure(result.Error!.Code, result.Error.Message);
-        }
-
-        return IdentityResult<MfaPendingProofPayload>.Success(
-            new MfaPendingProofPayload(result.Value!.EmployeeId, result.Value.JwtId));
-    }
 
     IdentityResult<HumanAccessPayload> IHumanAccessTokenValidator.Validate(string token, DateTimeOffset now)
     {

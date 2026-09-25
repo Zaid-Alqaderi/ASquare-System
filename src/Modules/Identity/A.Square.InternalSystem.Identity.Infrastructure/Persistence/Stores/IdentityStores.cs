@@ -198,6 +198,38 @@ internal sealed class PasswordResetTokenStore(IInternalSystemDbSession dbContext
                 cancellationToken);
 }
 
+internal sealed class MfaPendingProofTokenStore(IInternalSystemDbSession dbContext) : IMfaPendingProofTokenStore
+{
+    public Task AddAsync(MfaPendingProofToken token, CancellationToken cancellationToken)
+    {
+        dbContext.Set<MfaPendingProofToken>().Add(token);
+        return Task.CompletedTask;
+    }
+
+    public Task<MfaPendingProofToken?> GetByTokenHashAsync(string tokenHash, CancellationToken cancellationToken) =>
+        dbContext.Set<MfaPendingProofToken>().SingleOrDefaultAsync(
+            token => token.TokenHash == tokenHash,
+            cancellationToken);
+
+    public async Task InvalidateOutstandingAsync(Guid employeeId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var outstanding = await dbContext.Set<MfaPendingProofToken>()
+            .Where(token => token.EmployeeId == employeeId && token.ConsumedAt == null)
+            .ToListAsync(cancellationToken);
+        foreach (var token in outstanding)
+        {
+            token.ConsumedAt = now;
+        }
+    }
+
+    public Task<int> ConsumeIfActiveAsync(Guid proofId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        dbContext.Set<MfaPendingProofToken>()
+            .Where(token => token.Id == proofId && token.ConsumedAt == null && token.ExpiresAt > now)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(token => token.ConsumedAt, now),
+                cancellationToken);
+}
+
 internal sealed class MfaStore(IInternalSystemDbSession dbContext) : IMfaStore
 {
     public Task AddEnrollmentAsync(MfaEnrollment enrollment, CancellationToken cancellationToken)

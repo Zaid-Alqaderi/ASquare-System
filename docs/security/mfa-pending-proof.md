@@ -1,24 +1,32 @@
 # MFA Pending Proof
 
-Status: implemented for password verification, proof issuance, MFA-worker verification, and OTP completion.
+Status: implemented for password verification, proof issuance, MFA-worker relay, and OTP completion.
 
-This document is the audit record for the MFA-pending JWT: why it exists, who signs it, who must not verify it, who verifies it first, and who remains the final authority.
+This document is the audit record for the MFA-pending proof: what it is, who issues it, who checks it, and why nothing verifies it locally.
 
-## 1. Architecture overview
+## 1. Decision
+
+The MFA-pending proof is an **opaque random value that Identity remembers**, not a signed token.
+
+Only the Identity backend ever needs to know whether a proof is real, so it stores the proof instead of proving it cryptographically. The MFA worker never verifies a signature. Every time it needs to know "is this proof real", it asks Identity. Identity is the single source of truth.
+
+This replaces the earlier RS256 JWT for this one proof. The worker used to hold the backend's RSA public key and run `jwtVerify` locally. That key, the algorithm and the local check are gone from the worker.
+
+Proofs that are never seen by a worker stay signed and are unchanged (section 8).
+
+## 2. Architecture
 
 Human login is split across four components:
 
-- **Credential check + issuer (ASP.NET Identity backend):** verify email/password and account state; sign a short-lived RS256 JWT; return `{ mfaPendingProof }`.
-- **Transport (Human Identity worker):** authenticate itself to the backend with a worker bearer secret; forward success or mapped errors to the login frontend; do not verify, decode, or inspect the JWT.
+- **Credential check + issuer (ASP.NET Identity backend):** verify email/password and account state, generate the proof, store its hash, return `{ mfaPendingProof }`.
+- **Transport (Human Identity worker):** authenticate itself to the backend with a worker bearer secret; forward success or mapped errors to the login frontend. It does not parse, verify or inspect the proof.
 - **Browser (Human Identity frontend):** on `MFA_REQUIRED`, POST the proof to the MFA Worker `/api/handoff` with `Authorization: Bearer <mfaPendingProof>`, then `window.location.assign` to `GET /challenge`.
-- **First verifier (MFA worker):** verify the JWT with the backend public key, set an HttpOnly `mfa_pending` cookie, and gate `GET /challenge`.
-- **Final authority (ASP.NET Identity backend):** verify the JWT again, verify the OTP or recovery code, create the session, and issue a short-lived Human JWT plus opaque refresh token. Never trust only a worker.
+- **Relay (MFA worker):** ask Identity to validate the proof, put it in an HttpOnly `mfa_pending` cookie, and forward it back to Identity when the code is submitted. It holds no key and does no cryptography on the proof.
+- **Authority (ASP.NET Identity backend):** validate the proof, verify the OTP or recovery code, consume the proof, create the session, and issue a short-lived Human JWT plus opaque refresh token.
 
-The Identity worker holds `WORKER_SECRET_KEY` so it can call `/internal-api`. It does not read `keys/mfa-pending-proof-private.pem` or `keys/mfa-pending-proof-public.pem`. Cryptographic verification at the Identity worker would duplicate work already guaranteed by HTTPS between worker and backend, and it would put the public key on a component that is not the JWT audience.
+The Identity worker holds `WORKER_SECRET_KEY` so it can call `/internal-api`; the MFA worker holds its own. How workers authenticate to the backend is unchanged by this design.
 
-`aud` is `mfa-worker`, not `human-identity-worker`, because the Identity worker is not a consumer of the token.
-
-## 2. Sequence
+## 3. Sequence
 
 ```mermaid
 sequenceDiagram
@@ -28,252 +36,95 @@ sequenceDiagram
     participant MfaFrontend
     participant MfaWorker
     Frontend->>IdentityWorker: POST /api/auth/login email+password
-    IdentityWorker->>Backend: POST /internal-api/v1/auth/verify-credentials Bearer worker
-    Backend->>Backend: Verify password and account gate
-    Backend->>Backend: Sign RS256 MFA-pending JWT
+    IdentityWorker->>Backend: POST /internal-api/v1/auth/verify-credentials
+    Backend->>Backend: Verify password, generate opaque proof, store its hash
     Backend-->>IdentityWorker: 200 mfaPendingProof
     IdentityWorker-->>Frontend: 200 MFA_REQUIRED plus mfaPendingProof
     Frontend->>MfaWorker: POST /api/handoff Authorization Bearer proof
+    MfaWorker->>Backend: POST /internal-api/v1/mfa/pending-proofs/validate
+    Backend-->>MfaWorker: 200 expiresAtUnixSeconds
     MfaWorker-->>Frontend: 204 Set-Cookie mfa_pending
-    Frontend->>MfaWorker: GET /challenge
-    MfaFrontend->>MfaWorker: OTP plus mfaPendingProof
-    MfaWorker->>MfaWorker: Verify JWT with public key
-    MfaWorker->>Backend: POST /internal-api/v1/mfa/challenges/complete
-    Backend->>Backend: Verify JWT then OTP
+    MfaFrontend->>MfaWorker: OTP (proof travels in the mfa_pending cookie)
+    MfaWorker->>Backend: POST /internal-api/v1/mfa/challenges/complete proof plus code
+    Backend->>Backend: Look up proof, verify OTP, consume proof
     Backend-->>MfaWorker: Session plus Human JWT and refresh token
     MfaFrontend->>Backend: POST /api/v1/session/establish
     Backend-->>MfaFrontend: Set-Cookie identity_access identity_refresh
-    MfaFrontend->>MfaFrontend: Redirect to main frontend
 ```
 
-This slice implements the path from frontend login through Identity worker to `verify-credentials` and back as `MFA_REQUIRED`.
+Cookie names, where the cookie is set, and the public request and response shapes of the worker are unchanged. The only new call is worker to backend.
 
-Human Identity continue is now two steps on the MFA Worker public origin (different origin from the login app, same site in production under `a-square.org`): `POST /api/handoff` transfers the verified MFA-pending JWT into an HttpOnly cookie; `GET /challenge` is the browser navigation to the MFA application. `fetch` POST is not navigation. OTP completion posts `{ mfaPendingProof, code }` to `/internal-api/v1/mfa/challenges/complete`. After success, the MFA frontend establishes Host cookies and redirects to the main frontend. Access Portal is not inserted yet.
+## 4. The proof
 
-## 3. JWT structure
+The proof is 32 random bytes from a cryptographic RNG, base64url encoded (43 characters). It has no structure, no claims and no signature; it means nothing to anyone who does not hold Identity's table.
 
-Header:
+Identity stores it in `identity_mfa_pending_proof_tokens`:
 
-```json
-{
-  "alg": "RS256",
-  "typ": "JWT"
-}
-```
+| Column | Notes |
+|---|---|
+| `id` | UUID primary key |
+| `employee_id` | FK to `employees.id`, `RESTRICT`. The only identity the proof stands for |
+| `token_hash` | SHA-256 hex of the proof. The raw value is never stored. Unique index |
+| `created_at`, `expires_at` | `timestamptz`. Lifetime is five minutes (`IdentityDurations.MfaChallenge`) |
+| `consumed_at` | Null until used or retired |
 
-Payload (illustrative):
+There is one purpose (`mfa-login`), so there is no purpose column. Rows are kept after use as history; nothing deletes them.
 
-```json
-{
-  "sub": "40000000-0000-0000-0000-000000000001",
-  "purpose": "mfa-login",
-  "iss": "identity-backend",
-  "aud": "mfa-worker",
-  "iat": 1770000000,
-  "exp": 1770000300,
-  "jti": "3f2c1a0b-4d5e-6789-abcd-ef0123456789"
-}
-```
+## 5. Endpoints
 
-The compact serialization of that payload is the `mfaPendingProof` string.
+`POST /internal-api/v1/mfa/pending-proofs/validate` (worker-authenticated, under the existing `/internal-api/v1/mfa` route group)
 
-## 4. Claim descriptions
+- Request: `{ "mfaPendingProof": "<value>" }`
+- `200`: `{ "expiresAtUnixSeconds": 1770000300 }`. Read-only. It can be called repeatedly and does not use the proof up.
+- `401` (`identity_unauthorized`): unknown, tampered, empty or already-used proof.
+- `410` (`identity_expired`): the proof exists, is unused, and is past `expires_at`.
 
-- `sub`: local `employee_id` (UUID). The only identity the proof carries.
-- `purpose`: must equal `mfa-login`. Prevents reuse of this token for other Identity JWTs later.
-- `iss`: `identity-backend`. Only the Identity module may mint this proof.
-- `aud`: `mfa-worker`. The first intended consumer. The Identity worker is not the audience and must not validate audience.
-- `iat`: issued-at, UTC.
-- `exp`: `iat` plus five minutes (`IdentityDurations.MfaChallenge`).
-- `jti`: unique id per issuance. Not persisted in this slice, so it does not yet provide single-use semantics.
+`POST /internal-api/v1/mfa/challenges/complete` is unchanged on the wire (`{ mfaPendingProof, code }`). Behind it, the proof is now looked up instead of signature-verified, and it is consumed when the code is correct.
 
-The token must not contain password, email, roles, permissions, MFA secrets, recovery codes, or other confidential attributes.
+## 6. Where the worker checks
 
-Issuer, audience, and purpose are code constants shared by the backend issuer and validator. They are not environment variables, so worker and backend cannot drift by misconfiguration of those three values.
+| Call site | Behaviour |
+|---|---|
+| `POST /api/handoff` (`accept-handoff.ts`) | Calls `validate`. Valid: set the cookie with `Max-Age = min(remaining, 300)`. Rejected or expired: `401`, no cookie. Backend unavailable: `503`. Worker secret rejected: `502` |
+| Cookie state read (`read-pending-state.ts`) | Calls `validate`. Currently unused by any route; kept converted so nothing can reintroduce a local check |
+| `POST /api/mfa/challenges/complete` (`complete-challenge.use-case.ts`) | No separate pre-check. `complete` itself looks the proof up, so one call decides both the proof and the code, and there is no window between "checked" and "used" |
 
-## 5. Why RS256 (asymmetric)
+## 7. Single use and expiry
 
-- The Identity worker and MFA worker must never possess the signing secret. HS256 would require sharing a HMAC secret with every verifier.
-- ASP.NET signs with `keys/mfa-pending-proof-private.pem` and validates with `keys/mfa-pending-proof-public.pem`. The MFA worker later reads only the public file.
-- RS256 (2048-bit) is the clean path on `Microsoft.IdentityModel.JsonWebTokens` today. Ed25519 is viable on .NET 10 and Workers; it is not used here to avoid a less common IdentityModel configuration for the first issuance.
+- **Consumption is atomic.** `complete` marks the proof used with a conditional `UPDATE ... WHERE consumed_at IS NULL AND expires_at > now` and requires exactly one row changed. Two concurrent requests carrying the same proof and a valid code cannot both create a session; the loser gets `identity_unauthorized`.
+- **A wrong code does not burn the proof.** Consumption happens only after the code (or a recovery code) is verified. Repeated wrong codes are bounded by the credential lockout policy, not by the proof.
+- **A new login retires the old proof.** Issuing a proof marks the employee's other outstanding proofs consumed, so at most one is live per employee.
+- **Expiry is the server's clock.** There is no clock skew allowance because there is no second party comparing clocks.
+- A stolen but unused proof is replayable until it is consumed or expires. That window is unchanged from before; it is now closed by use, which the signed JWT could not do.
 
-## 6. Key files and environment
+## 8. What was not converted
 
-Backend key files (repo root, gitignored `*.pem`):
+Only the proof the MFA worker used to verify was converted. These stay RS256 signed tokens, issued and checked only inside the Identity backend, because no worker verifies them:
 
-- `keys/mfa-pending-proof-private.pem`: PKCS#8 private key. Used to sign. Required for the Host.
-- `keys/mfa-pending-proof-public.pem`: SubjectPublicKeyInfo public key. Used to validate on the backend, and later by the MFA worker. Required for the Host.
+| Proof | Purpose claim | Note |
+|---|---|---|
+| Human access token | `human_access` | Issued on OTP success; validated by the Host |
+| Employee activation proof | `employee_activation` | Backed by an activation row |
+| Password reset proof | `password_reset` | Backed by a reset row |
+| MFA enrollment proof | `mfa_enrollment` | Audience `mfa-worker`, but the worker only relays it and Identity validates it |
 
-The Host walks ancestor directories from the process working directory and `AppContext.BaseDirectory` until it finds those relative paths. Automated tests may still inject a PEM through `MFA_PENDING_PRIVATE_KEY` so they do not depend on the local `keys/` files.
+They are implemented by `RsaSignedProofService`. The RSA key files (`keys/mfa-pending-proof-private.pem`, `keys/mfa-pending-proof-public.pem`) and the `MFA_PENDING_PRIVATE_KEY` setting are therefore still required by the Host, and are no longer needed by any worker. `MFA_PENDING_PUBLIC_KEY` was removed from the MFA worker. Renaming those files and settings is a separate operational change.
 
-Backend process environment (not the JWT key):
+## 9. Security considerations
 
-- `WORKER_NAME` / `WORKER_SECRET_KEY`: existing worker authentication for `/internal-api`. Copied in Development from the Identity worker env file.
+- The worker cannot mint or vouch for a proof, and holds no verification key. A compromised worker can relay or withhold proofs, but cannot forge one.
+- The trade is availability: the handoff and completion now depend on the backend being reachable. That dependency already existed for completion.
+- `token_hash` is unique, so a proof cannot be confused with another.
+- HTTPS between browser and worker, and between worker and backend, still protects the proof in transit. Do not put the proof in a URL. Access logs that record Authorization headers can leak proofs; that is an MFA-worker concern.
+- Worker authentication to the backend is unchanged and out of scope for this design.
 
-Identity worker (wrangler `.dev.vars` locally):
+## 10. Physical model status
 
-- `BACKEND_BASE_URL`: origin of the Host, for example `http://localhost:8080`. Read per request.
-- `WORKER_SECRET_KEY`: bearer presented to `/internal-api`.
-- No MFA pending PEM files.
+`identity_mfa_pending_proof_tokens` is a fourteenth Identity table added after D-029 ratified thirteen. It is added by migration `AddMfaPendingProofTokens` (new, additive; earlier migrations untouched). Its write owner is Identity. Per `AGENTS.md` §4 the physical model for this table (columns, constraints, indexes above) is **ratified** by the [D-029 addendum of 2026-09-25](../internal-system/decisions/D-029-IDENTITY-MODULE-RATIFICATION.md), which was recorded before the migration was applied.
 
-MFA worker (later):
-
-- Reads `keys/mfa-pending-proof-public.pem` (or a deployed copy of that public key only).
-
-Generate a local pair:
-
-```bash
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out keys/mfa-pending-proof-private.pem
-openssl pkey -in keys/mfa-pending-proof-private.pem -pubout -out keys/mfa-pending-proof-public.pem
-```
-
-Do not commit the PEM files. Do not copy the private key into the Identity worker.
-
-## 7. Signing flow
-
-1. Worker `POST /internal-api/v1/auth/verify-credentials` with `{ email, password }` and `Authorization: Bearer <worker secret>`.
-2. `WorkerAuthenticationMiddleware` resolves an active worker by secret hash. Failure is `401` / `identity_unauthorized`.
-3. `VerifyCredentialsHandler` validates input, loads the employee, applies the account gate and lockout policy, and verifies the password hash.
-4. On success it always issues a proof (`Employee.MfaEnabled` does not gate this). `IMfaPendingProofIssuer.Issue(employeeId, now)` signs RS256 with the claims above.
-5. HTTP maps the internal result to `{ "mfaPendingProof": "<jwt>" }` only. `employeeId` is not returned to the worker.
-
-Failure uses ProblemDetails whose `title` is an `IdentityErrorCodes` value (`identity_invalid_credentials`, `identity_locked`, `identity_pending`, and so on).
-
-## 8. Verification flow
-
-### Identity worker (this slice)
-
-Not a verifier. On HTTP 200 it checks only that `mfaPendingProof` is a non-empty string (JSON envelope). It does not parse JWT segments, check `exp`, or use a public key. A missing field is treated as transport failure (`UNAVAILABLE` → frontend `SERVER_ERROR`).
-
-ProblemDetails `title` mapping:
-
-- `identity_invalid_credentials` → `INVALID_CREDENTIALS`
-- `identity_locked` → `ACCOUNT_LOCKED`
-- `identity_pending`, `identity_suspended`, `identity_disabled`, `identity_offboarded` → `ACCOUNT_INACTIVE`
-- `identity_unauthorized` or HTTP 5xx → `UNAVAILABLE`
-
-Success response to the frontend:
-
-```json
-{
-  "result": "MFA_REQUIRED",
-  "mfaPendingProof": "<jwt>"
-}
-```
-
-### MFA worker
-
-Verify with the public key: signature, expiration, issuer `identity-backend`, audience `mfa-worker`, purpose `mfa-login`. Use a clock skew no greater than 30 seconds. Handoff stores that verified state in an HttpOnly cookie. OTP completion posts `{ mfaPendingProof, code }` to `/internal-api/v1/mfa/challenges/complete`. The worker does not mint Human JWTs.
-
-### ASP.NET backend (final authority)
-
-`IMfaPendingProofValidator.Validate(token, now)` repeats the same checks before TOTP or recovery-code verification. Completing OTP then creates `identity_employee_sessions`, returns an opaque refresh token, and issues a 15-minute Human JWT (`purpose=human_access`, `aud=internal-host`). A worker saying the proof is valid is not sufficient.
-
-## 9. Expiration strategy
-
-Lifetime is five minutes, matching `IdentityDurations.MfaChallenge`. That is a pending-MFA window, not a session.
-
-IdentityModel’s default clock skew is five minutes. On a five-minute token that would approximately double lifetime. Backend validation sets clock skew to 30 seconds. The MFA worker must use the same bound.
-
-`jti` is unique per issue but not stored. A stolen proof is replayable until `exp`.
-
-## 10. Security considerations
-
-- HTTPS between Identity worker and backend is what protects the proof in transit on that hop. JWT verification on the Identity worker would not add a new trust boundary.
-- The frontend receives the proof in JSON and sends it to the MFA Worker `/api/handoff` as `Authorization: Bearer <proof>`. Do not put the proof in the URL. HTTPS on the MFA origin is required. Access logs that record Authorization headers can still leak proofs; that is an MFA-Worker concern.
-- Private key compromise lets an attacker mint proofs for any `sub`. Rotate by replacing both files under `keys/` together. Outstanding proofs die at `exp`.
-- Worker bearer compromise lets an attacker call `verify-credentials` and obtain proofs for guessed passwords; it does not let them sign arbitrary JWTs.
-- `ILogin` / `LoginHandler` no longer creates a session after password success. Session creation stays on the MFA-complete path.
-- `AUTHENTICATION_HANDOFF_CONTRACT.md` covers Cloudflare Access → local employee resolution and forbids storing provider secrets. This JWT is an Identity-module signing key for a pending-MFA step, not an external IdP secret. Password hashes remain in Identity tables as before.
+Named objects: `pk_identity_mfa_pending_proof_tokens`, `fk_identity_mfa_pending_proof_tokens_employee`, `ux_identity_mfa_pending_proof_tokens_token_hash`, `ix_identity_mfa_pending_proof_tokens_employee_consumed_at`.
 
 ## 11. Future improvements
 
-- Persist `jti` (database or Redis) and reject replays so a proof is single-use.
-- Bind the proof to the MFA challenge row after enrollment/challenge APIs exist.
-- Insert Access Portal between MFA success and the main frontend; replace the temporary Host Human JWT accessor with Cloudflare Access.
-- Enrollment vs challenge for employees with `MfaEnabled = false` (including the seeded `a2mby@a-square.org` user). Password success still issues a proof; the MFA frontend must later decide enroll vs challenge.
-- Consider Ed25519 if library support is standardized across Host and Workers.
-
-## 12. Files modified
-
-- `docs/security/mfa-pending-proof.md` (this file)
-- `docs` / human-identity README
-- `.env.example`
-- `Directory.Packages.props`
-- Identity Application ports, constants, `VerifyCredentialsHandler`, `LoginHandler`
-- Identity Infrastructure RSA issuer/validator and DI
-- Identity API `AuthenticationController`, `IdentityHttp`, `VerifyCredentialsResponse`
-- Host is unchanged except env example consumption via existing `LocalDotEnv`
-- Functional and PostgreSQL tests
-- Human Identity worker mapping, config, responses, `.dev.vars.example`, tests
-
-## 13. Public APIs changed
-
-`POST /internal-api/v1/auth/verify-credentials`
-
-- Success 200 body was `{ employeeId, mfaRequired }`.
-- Success 200 body is now `{ mfaPendingProof }`.
-- Failures remain ProblemDetails with `title` equal to Identity error codes.
-
-`POST /api/auth/login` on the Identity worker
-
-- Success 200 body is `{ result: "MFA_REQUIRED", mfaPendingProof }`.
-- It no longer returns `{ result: "SUCCESS" }`.
-
-Frontend `login.service.ts` / `parseLoginResponse` are unchanged; they already require `MFA_REQUIRED` plus proof.
-
-## 14. Example requests and responses
-
-Worker → backend, valid password:
-
-```http
-POST /internal-api/v1/auth/verify-credentials
-Authorization: Bearer <worker-secret>
-Content-Type: application/json
-
-{"email":"a2mby@a-square.org","password":"12345678"}
-```
-
-```http
-HTTP/1.1 200 OK
-Content-Type: application/json
-
-{"mfaPendingProof":"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9..."}
-```
-
-Worker → frontend:
-
-```http
-HTTP/1.1 200 OK
-Content-Type: application/json
-
-{"result":"MFA_REQUIRED","mfaPendingProof":"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9..."}
-```
-
-Invalid password (backend):
-
-```http
-HTTP/1.1 401 Unauthorized
-Content-Type: application/problem+json
-
-{"title":"identity_invalid_credentials","status":401,"detail":"Email or password is incorrect."}
-```
-
-Identity worker maps that to:
-
-```json
-{"result":"INVALID_CREDENTIALS","message":"Invalid email or password."}
-```
-
-## 15. Design decisions
-
-1. **Identity worker does not verify the JWT.** The token arrives from the backend over HTTPS. Verification belongs to the audience (MFA worker) and to the issuer (backend) before session creation.
-2. **Audience is `mfa-worker`.** Putting `human-identity-worker` in `aud` would describe a consumer that is forbidden from consuming the token.
-3. **Backend still has a validator in this slice.** OTP HTTP is later, but issuance without a tested validation contract would be unverifiable. Tests cover claims, wrong audience, wrong purpose, expiry, bad signature, and 30-second skew.
-4. **Always issue a proof after a valid password.** MFA is always required at this boundary. `Employee.MfaEnabled` is not a login gate.
-5. **Do not call `ILogin` from HTTP.** That handler previously created sessions when MFA was off. It now only forwards the pending proof and remains unused by controllers.
-6. **No `jose` on the Identity worker.** That dependency belongs on the MFA worker later.
-7. **Envelope check is not JWT inspection.** Requiring a non-empty `mfaPendingProof` string on 200 is JSON-shape mapping so the frontend never receives `SUCCESS` or an empty proof.
-8. **No migration.** The proof is not stored.
-9. **Constants in code.** `iss` / `aud` / `purpose` are not configurable, to prevent a worker from “validating” a token minted for a different audience by changing env.
-10. **Private key only on the Host.** `DevelopmentWorkerEnvironment` still copies only `WORKER_NAME` and `WORKER_SECRET_KEY` from the worker env file.
+- Delete or archive consumed and expired rows on a schedule. Normal hard deletion of history is prohibited by `AGENTS.md`, so this needs a decision first.
+- Rename the RSA key files and `MFA_PENDING_PRIVATE_KEY` to reflect that they now sign only Identity-internal proofs.

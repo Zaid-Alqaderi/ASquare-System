@@ -319,7 +319,7 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
             Assert.False(shortPassword.Succeeded);
             Assert.Equal(IdentityErrorCodes.InvalidRequest, shortPassword.Error!.Code);
 
-            var loginProof = scope.ServiceProvider.GetRequiredService<IMfaPendingProofIssuer>().Issue(employeeId, now);
+            var loginProof = await scope.ServiceProvider.IssueMfaPendingProofAsync(employeeId, now, cancellationToken);
             var wrongPurpose = await scope.ServiceProvider.GetRequiredService<ICompleteActivation>()
                 .ExecuteAsync(new CompleteActivationCommand(loginProof, Password), cancellationToken);
             AssertInvalidActivation(wrongPurpose);

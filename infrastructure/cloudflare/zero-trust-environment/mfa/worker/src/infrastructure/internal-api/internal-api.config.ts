@@ -3,6 +3,7 @@ export const INTERNAL_API_CONFIG = {
 		return process.env.BACKEND_BASE_URL;
 	},
 	ROUTES: {
+		VALIDATE_PENDING_PROOF: '/internal-api/v1/mfa/pending-proofs/validate',
 		COMPLETE_CHALLENGE: '/internal-api/v1/mfa/challenges/complete',
 		VALIDATE_ENROLLMENT: '/internal-api/v1/mfa/enrollment/validate',
 		SETUP_ENROLLMENT: '/internal-api/v1/mfa/enrollment/setup',

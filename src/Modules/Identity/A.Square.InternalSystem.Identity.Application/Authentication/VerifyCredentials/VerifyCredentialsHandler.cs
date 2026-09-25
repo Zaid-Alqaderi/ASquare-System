@@ -68,8 +68,8 @@ public sealed class VerifyCredentialsHandler(
         }
 
         IdentityLockoutPolicy.ClearFailures(credential, now);
+        var proof = await mfaPendingProofIssuer.IssueAsync(employee.EmployeeId, now, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        var proof = mfaPendingProofIssuer.Issue(employee.EmployeeId, now);
         return IdentityResult<VerifyCredentialsResult>.Success(
             new VerifyCredentialsResult(employee.EmployeeId, proof));
     }

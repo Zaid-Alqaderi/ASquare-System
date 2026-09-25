@@ -5,10 +5,13 @@ import type {
 	CompleteMfaEnrollmentRequest,
 	SetupMfaEnrollmentRequest,
 	ValidateMfaEnrollmentRequest,
+	ValidatePendingProofRequest,
 } from './internal-api.types';
 
 export const api = {
 	mfa: {
+		validatePendingProof: (body: ValidatePendingProofRequest) =>
+			SendPostJsonRequest(INTERNAL_API_CONFIG.ROUTES.VALIDATE_PENDING_PROOF, body),
 		completeChallenge: (body: CompleteChallengeRequest) =>
 			SendPostJsonRequest(INTERNAL_API_CONFIG.ROUTES.COMPLETE_CHALLENGE, body),
 		validateEnrollment: (body: ValidateMfaEnrollmentRequest) =>

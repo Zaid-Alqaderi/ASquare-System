@@ -43,21 +43,33 @@ public interface IWorkerSecretHasher
     bool AreEqual(string leftHash, string rightHash);
 }
 
-public sealed record MfaPendingProofPayload(Guid EmployeeId, string JwtId);
+public sealed record MfaPendingProofPayload(Guid EmployeeId, Guid ProofId, DateTimeOffset ExpiresAt);
 
 public sealed record HumanAccessPayload(
     Guid EmployeeId,
     string JwtId,
     DateTimeOffset ExpiresAt);
 
+/// <summary>
+/// The MFA-login proof is an opaque random value remembered by Identity, not a signed token: only Identity ever checks
+/// it, so it looks the value up instead of proving it cryptographically.
+/// </summary>
 public interface IMfaPendingProofIssuer
 {
-    string Issue(Guid employeeId, DateTimeOffset now);
+    /// <summary>Stages a new proof (and retires the employee's outstanding ones). The caller saves the unit of work.</summary>
+    Task<string> IssueAsync(Guid employeeId, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 public interface IMfaPendingProofValidator
 {
-    IdentityResult<MfaPendingProofPayload> Validate(string token, DateTimeOffset now);
+    /// <summary>Checks the proof without consuming it: unknown or already used is Unauthorized, past expiry is Expired.</summary>
+    Task<IdentityResult<MfaPendingProofPayload>> ValidateAsync(
+        string token,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    /// <summary>Atomically marks the proof used. False when another request already consumed it or it expired.</summary>
+    Task<bool> ConsumeAsync(Guid proofId, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 public interface IHumanAccessTokenIssuer

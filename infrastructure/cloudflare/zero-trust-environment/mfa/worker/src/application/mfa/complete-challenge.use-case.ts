@@ -1,23 +1,17 @@
 import type { CompleteChallengeInput, CompleteChallengeResult } from './mfa.types';
 import { requestCompleteChallenge } from '../../infrastructure/internal-api/requests/complete-challenge.request';
-import { inspectMfaPendingProof } from '../../infrastructure/security/mfa-pending-proof.verifier';
 
+/**
+ * The worker does not judge the proof. Identity checks it (exists, unexpired, unused) as part of completing the
+ * challenge and consumes it on success, so a single call decides both the proof and the code.
+ */
 export async function completeChallenge(input: CompleteChallengeInput): Promise<CompleteChallengeResult> {
 	if (!input.proof) {
 		return { kind: 'PENDING_MISSING' };
 	}
 
-	const inspected = await inspectMfaPendingProof(input.proof);
-	if (inspected.kind === 'expired') {
-		return { kind: 'EXPIRED' };
-	}
-
-	if (inspected.kind !== 'valid') {
-		return { kind: 'INVALID_PROOF' };
-	}
-
 	return requestCompleteChallenge({
-		proof: inspected.token,
+		proof: input.proof,
 		code: input.code,
 	});
 }

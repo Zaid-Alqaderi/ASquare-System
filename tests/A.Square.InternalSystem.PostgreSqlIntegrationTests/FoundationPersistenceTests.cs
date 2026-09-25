@@ -192,7 +192,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         Assert.DoesNotContain("ix_repository_files_id_current_version_id", names);
         // D-028: five Identity tables dropped (identity_employees, roles, employee_roles, permissions, role_permissions)
         // and shared_audit_events gained ck_shared_audit_events_actor (actor kind: employee, worker or machine client).
-        Assert.Equal(738, names.Count);
+        Assert.Equal(742, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -216,6 +216,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260924232857_AddCareers",
                 "20260924232903_AddWebsiteSubmissions",
                 "20260924232909_AddChat",
+                "20260925122533_AddMfaPendingProofTokens",
             ],
             migrationHistory);
 

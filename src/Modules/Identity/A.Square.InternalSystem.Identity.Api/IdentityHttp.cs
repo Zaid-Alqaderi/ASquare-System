@@ -47,6 +47,18 @@ internal static class IdentityHttp
         return controller.ProblemFrom(result.Error!);
     }
 
+    public static ActionResult FromValidateMfaPendingProof(
+        this ControllerBase controller,
+        IdentityResult<ValidateMfaPendingProofResult> result)
+    {
+        if (result.Succeeded)
+        {
+            return controller.Ok(new ValidateMfaPendingProofResponse(result.Value!.ExpiresAt.ToUnixTimeSeconds()));
+        }
+
+        return controller.ProblemFrom(result.Error!);
+    }
+
     public static ActionResult FromValidateActivation(
         this ControllerBase controller,
         IdentityResult<ValidateActivationResult> result)

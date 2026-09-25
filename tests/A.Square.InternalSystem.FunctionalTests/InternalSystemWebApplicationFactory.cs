@@ -225,7 +225,7 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
                 ["ConnectionStrings:InternalDatabase"] = _container.GetConnectionString(),
                 [IdentityWorkerSeeder.NameConfigurationKey] = WorkerName,
                 [IdentityWorkerSeeder.SecretConfigurationKey] = WorkerSecret,
-                [MfaPendingProof.PrivateKeyConfigurationKey] = MfaPendingProofTests.CreatePrivateKeyPem(),
+                [MfaPendingProof.PrivateKeyConfigurationKey] = SignedProofTests.CreatePrivateKeyPem(),
                 [MachineClientSecretPepper.ConfigurationKey] = MachineClientSecretPepperValue,
                 ["Resend:ApiKey"] = "functional-test-resend-api-key",
                 ["Resend:FromEmail"] = "noreply@a-square.org",

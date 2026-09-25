@@ -28,7 +28,7 @@ if [ ! -f "$MACHINE_WORKER/.dev.vars" ] && [ -f "$MACHINE_WORKER/.dev.vars.examp
 fi
 
 echo "Starting A-Square development environment..."
-echo "Ensure WORKER_SECRET_KEY is set in each worker .dev.vars and MFA_PENDING_PUBLIC_KEY in the MFA worker."
+echo "Ensure WORKER_SECRET_KEY is set in each worker .dev.vars."
 echo "Dev seed login: a2mby@a-square.org / 12345678 (MFA enrollment required before challenge succeeds)."
 
 osascript <<EOF

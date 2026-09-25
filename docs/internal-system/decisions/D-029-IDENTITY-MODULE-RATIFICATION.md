@@ -117,3 +117,30 @@ Other ratified behavior: Identity writes audit events through `ISharedAuditEvent
 ## Docs amended
 
 `docs/internal-system/MODULE_OWNERSHIP.md`, `docs/internal-system/AUTHENTICATION_HANDOFF_CONTRACT.md`, `docs/internal-system/README.md`.
+
+## Addendum (2026-09-25) — `identity_mfa_pending_proof_tokens`
+
+- Status: **Accepted / owner-ratified**
+- Related: [D-037](D-037-SESSION-CSRF-ORIGINS-AND-EDGE.md); design in `docs/security/mfa-pending-proof.md`
+
+The `mfa-login` pending proof is no longer a signed RS256 token that the MFA Worker verifies on its own. It is an opaque 32-byte random value, and every check is a live call to .NET. Identity stores only the SHA-256 hash of the value, with its employee, expiry and consumed time. This adds a fourteenth Identity table to the thirteen ratified above.
+
+The owner approved this table as described in the Block 5 report and requested no changes. This addendum satisfies the [`AGENTS.md`](../../../AGENTS.md) §4 gate for this table and its migration `AddMfaPendingProofTokens`, and it is recorded before that migration is applied. The migration is additive; earlier migrations are untouched.
+
+- Write owner: **Identity** (one write owner, per `AGENTS.md` §5). No other module writes the table.
+- `DbContext` and migration ownership: unchanged (single `InternalSystemDbContext`, central migrations assembly, D-007).
+- Migration ordering: the migration follows every existing migration. It depends only on `employees`, which Organization already owns, and on no other new table.
+- Public-site overlap: none. The table holds internal employee credentials state only.
+- Authentication identity-handoff contract: unchanged. The proof is still handed from the credential step to the MFA step, and only its form differs.
+
+#### `identity_mfa_pending_proof_tokens`
+- Columns: `id` uuid, `employee_id` uuid, `token_hash` varchar(128), `created_at` timestamptz, `expires_at` timestamptz, `consumed_at` timestamptz?
+- PK: `pk_identity_mfa_pending_proof_tokens`
+- Indexes: `ux_identity_mfa_pending_proof_tokens_token_hash` (TokenHash) UNIQUE; `ix_identity_mfa_pending_proof_tokens_employee_consumed_at` (EmployeeId,ConsumedAt)
+- FKs: `fk_identity_mfa_pending_proof_tokens_employee` (EmployeeId) → `employees` ON DELETE Restrict
+
+Behavior covered by this ratification: a proof is single use. `complete` consumes it atomically, and only after the OTP or recovery code is correct. A new login retires the employee's older outstanding proofs. Rows are marked consumed and never hard-deleted, in line with `AGENTS.md` §5.
+
+**Not decided here.** Cleanup of consumed and expired rows has no decision yet. `AGENTS.md` §5 prohibits hard-deleting histories, so a retention rule needs its own decision before any purge is built. Until then the rows accumulate.
+
+Docs amended: `docs/security/mfa-pending-proof.md` §10 (status changed from "awaiting ratification" to ratified).

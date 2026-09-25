@@ -1,3 +1,7 @@
+export interface ValidatePendingProofRequest {
+	mfaPendingProof: string;
+}
+
 export interface CompleteChallengeRequest {
 	mfaPendingProof: string;
 	code: string;

@@ -79,8 +79,8 @@ public sealed class IdentityPersistenceTests(PostgreSqlFixture fixture) : IAsync
             Assert.True(result.Succeeded);
             Assert.Equal(employeeId, result.Value!.EmployeeId);
             Assert.False(string.IsNullOrWhiteSpace(result.Value.MfaPendingProof));
-            var validated = scope.ServiceProvider.GetRequiredService<IMfaPendingProofValidator>()
-                .Validate(result.Value.MfaPendingProof, DateTimeOffset.UtcNow);
+            var validated = await scope.ServiceProvider.GetRequiredService<IMfaPendingProofValidator>()
+                .ValidateAsync(result.Value.MfaPendingProof, DateTimeOffset.UtcNow, cancellationToken);
             Assert.True(validated.Succeeded);
             Assert.Equal(employeeId, validated.Value!.EmployeeId);
         }

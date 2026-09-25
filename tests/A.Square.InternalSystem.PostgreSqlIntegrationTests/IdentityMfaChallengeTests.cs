@@ -46,7 +46,7 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
         string proof;
         await using (var scope = provider.CreateAsyncScope())
         {
-            proof = scope.ServiceProvider.GetRequiredService<IMfaPendingProofIssuer>().Issue(seeded.EmployeeId, now);
+            proof = await scope.ServiceProvider.IssueMfaPendingProofAsync(seeded.EmployeeId, now, cancellationToken);
         }
 
         CompleteMfaChallengeResult completed;
@@ -113,7 +113,7 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
         string proof;
         await using (var scope = provider.CreateAsyncScope())
         {
-            proof = scope.ServiceProvider.GetRequiredService<IMfaPendingProofIssuer>().Issue(seeded.EmployeeId, now);
+            proof = await scope.ServiceProvider.IssueMfaPendingProofAsync(seeded.EmployeeId, now, cancellationToken);
         }
 
         await using (var scope = provider.CreateAsyncScope())
@@ -144,7 +144,7 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
         string enrollmentProof;
         await using (var scope = provider.CreateAsyncScope())
         {
-            proof = scope.ServiceProvider.GetRequiredService<IMfaPendingProofIssuer>().Issue(seeded.EmployeeId, now);
+            proof = await scope.ServiceProvider.IssueMfaPendingProofAsync(seeded.EmployeeId, now, cancellationToken);
             enrollmentProof = scope.ServiceProvider.GetRequiredService<ISignedProofIssuer>()
                 .IssueMfaEnrollment(seeded.EmployeeId, now);
         }
@@ -194,6 +194,116 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
     }
 
     [Fact]
+    public async Task Pending_proof_is_single_use_and_replay_after_success_is_rejected()
+    {
+        var now = DateTimeOffset.Parse("2026-09-12T16:00:00Z");
+        var clock = new MutableTimeProvider(now);
+        await using var provider = CreateIdentityServices(clock).BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seeded = await SeedEnrolledEmployeeAsync(provider, "challenge-replay@a-square.org", now, cancellationToken);
+
+        string proof;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            proof = await scope.ServiceProvider.IssueMfaPendingProofAsync(seeded.EmployeeId, now, cancellationToken);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var wrong = await scope.ServiceProvider.GetRequiredService<ICompleteMfaChallenge>()
+                .ExecuteAsync(new CompleteMfaChallengeCommand(proof, "000000"), cancellationToken);
+            Assert.Equal(IdentityErrorCodes.MfaFailed, wrong.Error!.Code);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            // A wrong code does not burn the proof; the correct code still completes the challenge.
+            var ok = await scope.ServiceProvider.GetRequiredService<ICompleteMfaChallenge>()
+                .ExecuteAsync(new CompleteMfaChallengeCommand(proof, ComputeTotp(seeded.Secret, now)), cancellationToken);
+            Assert.True(ok.Succeeded, ok.Error?.Message);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var validate = await scope.ServiceProvider.GetRequiredService<IValidateMfaPendingProof>()
+                .ExecuteAsync(new ValidateMfaPendingProofCommand(proof), cancellationToken);
+            Assert.Equal(IdentityErrorCodes.Unauthorized, validate.Error!.Code);
+
+            var replay = await scope.ServiceProvider.GetRequiredService<ICompleteMfaChallenge>()
+                .ExecuteAsync(new CompleteMfaChallengeCommand(proof, ComputeTotp(seeded.Secret, now)), cancellationToken);
+            Assert.Equal(IdentityErrorCodes.Unauthorized, replay.Error!.Code);
+
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            Assert.Equal(
+                1,
+                await database.Set<EmployeeSession>().CountAsync(
+                    session => session.EmployeeId == seeded.EmployeeId,
+                    cancellationToken));
+        }
+    }
+
+    [Fact]
+    public async Task Concurrent_completions_with_one_proof_create_exactly_one_session()
+    {
+        var now = DateTimeOffset.Parse("2026-09-12T16:00:00Z");
+        var clock = new MutableTimeProvider(now);
+        await using var provider = CreateIdentityServices(clock).BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seeded = await SeedEnrolledEmployeeAsync(provider, "challenge-race@a-square.org", now, cancellationToken);
+
+        string proof;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            proof = await scope.ServiceProvider.IssueMfaPendingProofAsync(seeded.EmployeeId, now, cancellationToken);
+        }
+
+        var code = ComputeTotp(seeded.Secret, now);
+        var attempts = await Task.WhenAll(Enumerable.Range(0, 4).Select(async _ =>
+        {
+            await using var scope = provider.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<ICompleteMfaChallenge>()
+                .ExecuteAsync(new CompleteMfaChallengeCommand(proof, code), cancellationToken);
+        }));
+
+        Assert.Single(attempts, attempt => attempt.Succeeded);
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            Assert.Equal(
+                1,
+                await database.Set<EmployeeSession>().CountAsync(
+                    session => session.EmployeeId == seeded.EmployeeId,
+                    cancellationToken));
+        }
+    }
+
+    [Fact]
+    public async Task Expired_pending_proof_is_rejected_as_expired()
+    {
+        var now = DateTimeOffset.Parse("2026-09-12T16:00:00Z");
+        var clock = new MutableTimeProvider(now);
+        await using var provider = CreateIdentityServices(clock).BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seeded = await SeedEnrolledEmployeeAsync(provider, "challenge-expired@a-square.org", now, cancellationToken);
+
+        string proof;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            proof = await scope.ServiceProvider.IssueMfaPendingProofAsync(seeded.EmployeeId, now, cancellationToken);
+        }
+
+        clock.UtcNow = now.Add(IdentityDurations.MfaChallenge);
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var result = await scope.ServiceProvider.GetRequiredService<ICompleteMfaChallenge>()
+                .ExecuteAsync(
+                    new CompleteMfaChallengeCommand(proof, ComputeTotp(seeded.Secret, clock.UtcNow)),
+                    cancellationToken);
+            Assert.Equal(IdentityErrorCodes.Expired, result.Error!.Code);
+        }
+    }
+
+    [Fact]
     public async Task Establish_browser_session_accepts_issued_tokens()
     {
         var now = DateTimeOffset.Parse("2026-09-12T16:00:00Z");
@@ -205,7 +315,7 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
         CompleteMfaChallengeResult completed;
         await using (var scope = provider.CreateAsyncScope())
         {
-            var proof = scope.ServiceProvider.GetRequiredService<IMfaPendingProofIssuer>().Issue(seeded.EmployeeId, now);
+            var proof = await scope.ServiceProvider.IssueMfaPendingProofAsync(seeded.EmployeeId, now, cancellationToken);
             var result = await scope.ServiceProvider.GetRequiredService<ICompleteMfaChallenge>()
                 .ExecuteAsync(new CompleteMfaChallengeCommand(proof, ComputeTotp(seeded.Secret, now)), cancellationToken);
             Assert.True(result.Succeeded, result.Error?.Message);
@@ -236,7 +346,7 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
         CompleteMfaChallengeResult completed;
         await using (var scope = provider.CreateAsyncScope())
         {
-            var proof = scope.ServiceProvider.GetRequiredService<IMfaPendingProofIssuer>().Issue(seeded.EmployeeId, now);
+            var proof = await scope.ServiceProvider.IssueMfaPendingProofAsync(seeded.EmployeeId, now, cancellationToken);
             var result = await scope.ServiceProvider.GetRequiredService<ICompleteMfaChallenge>()
                 .ExecuteAsync(new CompleteMfaChallengeCommand(proof, ComputeTotp(seeded.Secret, now)), cancellationToken);
             Assert.True(result.Succeeded, result.Error?.Message);

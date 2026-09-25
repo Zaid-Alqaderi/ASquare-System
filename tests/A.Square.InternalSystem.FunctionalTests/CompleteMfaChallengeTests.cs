@@ -20,6 +20,64 @@ namespace A.Square.InternalSystem.FunctionalTests;
 public sealed class CompleteMfaChallengeTests(InternalSystemWebApplicationFactory factory)
 {
     [Fact]
+    public async Task Pending_proof_validation_endpoint_reports_valid_unknown_and_consumed_proofs()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await factory.EnsureIdentitySeedAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var seeded = await SeedEnrolledEmployeeAsync("pending-proof-validate@a-square.org", now, cancellationToken);
+
+        string proof;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            proof = await scope.ServiceProvider.IssueMfaPendingProofAsync(seeded.EmployeeId, now, cancellationToken);
+        }
+
+        using var mfaClient = factory.CreateClient();
+        mfaClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            InternalSystemWebApplicationFactory.MfaWorkerSecret);
+        const string validateRoute = "/internal-api/v1/mfa/pending-proofs/validate";
+
+        var valid = await mfaClient.PostAsJsonAsync(validateRoute, new { mfaPendingProof = proof }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+        using (var document = JsonDocument.Parse(await valid.Content.ReadAsStringAsync(cancellationToken)))
+        {
+            var expiresAt = document.RootElement.GetProperty("expiresAtUnixSeconds").GetInt64();
+            Assert.InRange(expiresAt, now.ToUnixTimeSeconds(), now.Add(IdentityDurations.MfaChallenge).ToUnixTimeSeconds() + 5);
+        }
+
+        // Validation is read-only: it can be asked repeatedly without using the proof up.
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await mfaClient.PostAsJsonAsync(validateRoute, new { mfaPendingProof = proof }, cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await mfaClient.PostAsJsonAsync(validateRoute, new { mfaPendingProof = "made-up" }, cancellationToken)).StatusCode);
+
+        using var anonymous = factory.CreateClient();
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await anonymous.PostAsJsonAsync(validateRoute, new { mfaPendingProof = proof }, cancellationToken)).StatusCode);
+
+        var complete = await mfaClient.PostAsJsonAsync(
+            "/internal-api/v1/mfa/challenges/complete",
+            new { mfaPendingProof = proof, code = ComputeTotp(seeded.Secret, now) },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await mfaClient.PostAsJsonAsync(validateRoute, new { mfaPendingProof = proof }, cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await mfaClient.PostAsJsonAsync(
+                "/internal-api/v1/mfa/challenges/complete",
+                new { mfaPendingProof = proof, code = ComputeTotp(seeded.Secret, now) },
+                cancellationToken)).StatusCode);
+    }
+
+    [Fact]
     public async Task Mfa_worker_completes_challenge_and_browser_session_can_read_me()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -30,7 +88,7 @@ public sealed class CompleteMfaChallengeTests(InternalSystemWebApplicationFactor
         string proof;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
-            proof = scope.ServiceProvider.GetRequiredService<IMfaPendingProofIssuer>().Issue(seeded.EmployeeId, now);
+            proof = await scope.ServiceProvider.IssueMfaPendingProofAsync(seeded.EmployeeId, now, cancellationToken);
         }
 
         using var mfaClient = factory.CreateClient();
@@ -101,7 +159,7 @@ public sealed class CompleteMfaChallengeTests(InternalSystemWebApplicationFactor
         string proof;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
-            proof = scope.ServiceProvider.GetRequiredService<IMfaPendingProofIssuer>().Issue(seeded.EmployeeId, now);
+            proof = await scope.ServiceProvider.IssueMfaPendingProofAsync(seeded.EmployeeId, now, cancellationToken);
         }
 
         using var mfaClient = factory.CreateClient();

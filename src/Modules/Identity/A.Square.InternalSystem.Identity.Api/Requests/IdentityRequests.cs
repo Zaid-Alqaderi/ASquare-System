@@ -49,6 +49,10 @@ public sealed record ConfirmMfaRequest(Guid ChallengeId, string Code);
 
 public sealed record CompleteMfaChallengeRequest(string MfaPendingProof, string Code);
 
+public sealed record ValidateMfaPendingProofRequest(string MfaPendingProof);
+
+public sealed record ValidateMfaPendingProofResponse(long ExpiresAtUnixSeconds);
+
 public sealed record CompleteMfaChallengeResponse(Guid SessionId, string RefreshToken, string AccessToken);
 
 public sealed record EstablishBrowserSessionRequest(string AccessToken, string RefreshToken);

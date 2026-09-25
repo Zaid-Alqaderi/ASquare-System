@@ -54,7 +54,7 @@ export function mapBackendCompleteChallengeResponse(
 	return { kind: 'UNAVAILABLE' };
 }
 
-function isWorkerAuthFailure(title: string | undefined, detail: string | undefined): boolean {
+export function isWorkerAuthFailure(title: string | undefined, detail: string | undefined): boolean {
 	if (title === IDENTITY_PROBLEM_TITLES.FORBIDDEN) {
 		return true;
 	}

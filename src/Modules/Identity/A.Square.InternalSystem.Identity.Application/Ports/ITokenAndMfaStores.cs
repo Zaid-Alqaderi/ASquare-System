@@ -22,6 +22,14 @@ public interface IMfaEnrollmentTokenStore
     Task<int> ConsumeOutstandingIfActiveAsync(Guid employeeId, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
+public interface IMfaPendingProofTokenStore
+{
+    Task AddAsync(MfaPendingProofToken token, CancellationToken cancellationToken);
+    Task<MfaPendingProofToken?> GetByTokenHashAsync(string tokenHash, CancellationToken cancellationToken);
+    Task InvalidateOutstandingAsync(Guid employeeId, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<int> ConsumeIfActiveAsync(Guid proofId, DateTimeOffset now, CancellationToken cancellationToken);
+}
+
 public interface IPasswordResetTokenStore
 {
     Task AddAsync(PasswordResetToken token, CancellationToken cancellationToken);

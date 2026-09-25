@@ -62,7 +62,7 @@ The container will not stay healthy without:
 
 1. **PostgreSQL** reachable via `ConnectionStrings__InternalDatabase`
 2. **`MACHINE_CLIENT_SECRET_PEPPER`** (machine-client hashing)
-3. **MFA pending signing key** — set `MFA_PENDING_PRIVATE_KEY` (PEM) or mount
+3. **Identity proof signing key** (human access token and activation, reset and enrollment proofs; the MFA login proof is opaque and unsigned) — set `MFA_PENDING_PRIVATE_KEY` (PEM) or mount
    `keys/mfa-pending-proof-private.pem` (and public) where the Host can discover
    them under `keys/` relative to the process working directory
 4. **Resend** settings if email features are used
@@ -136,7 +136,7 @@ dashboard instead.
 Deploy Workers before relying on login in production (see `../zero-trust-environment/DEPLOYMENT.md`):
 
 1. HI FE/API → MFA FE/API → machine-identity → edge-gateway
-2. Worker secrets: distinct `WORKER_SECRET_KEY`s, `MFA_PENDING_PUBLIC_KEY`, `BACKEND_BASE_URL=https://api.a-square.org`
+2. Worker secrets: distinct `WORKER_SECRET_KEY`s, `BACKEND_BASE_URL=https://api.a-square.org`
 3. Frontend build vars use gateway hostnames (`human-identity.a-square.org`, `mfa.a-square.org`)
 4. Host workers seeded / registered with matching secrets in the database
 

@@ -32,7 +32,7 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
                 {
                     ["ConnectionStrings:InternalDatabase"] = "Host=127.0.0.1;Port=1;Database=unavailable;Username=none;Password=none;Timeout=1;Command Timeout=1",
                     [MfaPendingProof.PrivateKeyConfigurationKey] =
-                        MfaPendingProofTests.CreatePrivateKeyPem(),
+                        SignedProofTests.CreatePrivateKeyPem(),
                     [MachineClientSecretPepper.ConfigurationKey] =
                         InternalSystemWebApplicationFactory.MachineClientSecretPepperValue,
                     ["Resend:ApiKey"] = "functional-test-resend-api-key",

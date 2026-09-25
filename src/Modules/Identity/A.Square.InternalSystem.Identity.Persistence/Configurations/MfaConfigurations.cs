@@ -87,3 +87,24 @@ internal sealed class MfaChallengeConfiguration : IEntityTypeConfiguration<MfaCh
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_identity_mfa_challenges_enrollment");
     }
 }
+
+internal sealed class MfaPendingProofTokenConfiguration : IEntityTypeConfiguration<MfaPendingProofToken>
+{
+    public void Configure(EntityTypeBuilder<MfaPendingProofToken> builder)
+    {
+        builder.ToTable("identity_mfa_pending_proof_tokens");
+        builder.HasKey(token => token.Id).HasName("pk_identity_mfa_pending_proof_tokens");
+        builder.Property(token => token.Id).HasColumnName("id");
+        builder.Property(token => token.EmployeeId).HasColumnName("employee_id").IsRequired();
+        builder.Property(token => token.TokenHash).HasColumnName("token_hash").HasMaxLength(128).IsRequired();
+        builder.Property(token => token.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").IsRequired();
+        builder.Property(token => token.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamp with time zone").IsRequired();
+        builder.Property(token => token.ConsumedAt).HasColumnName("consumed_at").HasColumnType("timestamp with time zone");
+        builder.HasIndex(token => token.TokenHash).IsUnique()
+            .HasDatabaseName("ux_identity_mfa_pending_proof_tokens_token_hash");
+        builder.HasIndex(token => new { token.EmployeeId, token.ConsumedAt })
+            .HasDatabaseName("ix_identity_mfa_pending_proof_tokens_employee_consumed_at");
+        builder.HasOne<Employee>().WithMany().HasForeignKey(token => token.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_identity_mfa_pending_proof_tokens_employee");
+    }
+}

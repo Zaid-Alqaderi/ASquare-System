@@ -1,6 +1,6 @@
 import { SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readCookieAttribute, readSetCookie } from './fixtures/sign-test-proof';
+import { readCookieAttribute, readSetCookie } from './fixtures/cookies';
 
 const WORKER_SECRET = 'test-worker-secret';
 const VALIDATE_PATH = '/internal-api/v1/mfa/enrollment/validate';

@@ -45,7 +45,7 @@ public sealed class CompleteMfaChallengeHandler(
         }
 
         var now = timeProvider.GetUtcNow();
-        var proof = proofs.Validate(command.MfaPendingProof, now);
+        var proof = await proofs.ValidateAsync(command.MfaPendingProof, now, cancellationToken);
         if (!proof.Succeeded || proof.Value is null)
         {
             return IdentityResult<CompleteMfaChallengeResult>.Failure(
@@ -87,6 +87,15 @@ public sealed class CompleteMfaChallengeHandler(
         if (matchingRecovery is not null)
         {
             matchingRecovery.UsedAt = now;
+        }
+
+        // Single use: consume the proof atomically before any session exists, so a replayed proof (or a concurrent
+        // request carrying the same proof and code) cannot mint a second session.
+        if (!await proofs.ConsumeAsync(proof.Value.ProofId, now, cancellationToken))
+        {
+            return IdentityResult<CompleteMfaChallengeResult>.Failure(
+                IdentityErrorCodes.Unauthorized,
+                "The MFA pending proof is invalid.");
         }
 
         IdentityLockoutPolicy.ClearFailures(credential, now);

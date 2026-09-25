@@ -29,7 +29,7 @@ Local origins:
 
 After `POST /api/mfa/challenges/complete` succeeds, the MFA frontend posts the Identity-issued access and refresh tokens to the Host (`POST /api/v1/session/establish`) and then navigates to the main frontend. Access Portal is not in this path yet.
 
-Activation enrollment uses `POST /api/enrollment/validate|setup|complete` on the MFA Worker. Local source of truth is `worker/.dev.vars` (`BACKEND_BASE_URL`, `WORKER_NAME`, `WORKER_SECRET_KEY`, origins, `MFA_PENDING_PUBLIC_KEY`). Do not reuse the Human Identity worker secret.
+Activation enrollment uses `POST /api/enrollment/validate|setup|complete` on the MFA Worker. Local source of truth is `worker/.dev.vars` (`BACKEND_BASE_URL`, `WORKER_NAME`, `WORKER_SECRET_KEY`, origins). Do not reuse the Human Identity worker secret.
 
 ## Cloudflare deploy
 
@@ -38,6 +38,5 @@ This API Worker deploys as private Worker `asquare-mfa-api` (`workers_dev: false
 ```bash
 cd infrastructure/cloudflare/zero-trust-environment/mfa/worker
 npx wrangler secret put WORKER_SECRET_KEY
-npx wrangler secret put MFA_PENDING_PUBLIC_KEY
 npm run deploy
 ```
