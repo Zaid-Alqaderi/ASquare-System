@@ -561,7 +561,7 @@ public sealed class CalendarProductionPathPersistenceTests(PostgreSqlFixture fix
         Guid? roleId = null)
     {
         var employee = NewEmployee(displayName);
-        var subjectId = Guid.NewGuid().ToString("N");
+        var subjectId = employee.Id.ToString("D"); // the request identity's subject is employees.id (D-035)
         database.Employees.Add(employee);
         database.EmployeeIdentityLinks.Add(new EmployeeIdentityLink
         {

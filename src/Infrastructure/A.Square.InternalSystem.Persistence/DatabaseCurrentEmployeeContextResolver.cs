@@ -12,24 +12,11 @@ public sealed class DatabaseCurrentEmployeeContextResolver(InternalSystemDbConte
         ExternalRequestIdentity externalIdentity,
         CancellationToken cancellationToken = default)
     {
+        // D-035: the request identity's subject is employees.id. Provider and tenant are vestigial and ignored here, and
+        // employee_identity_links is not consulted on this path.
         if (!externalIdentity.IsAuthenticated ||
-            string.IsNullOrWhiteSpace(externalIdentity.Provider) ||
-            string.IsNullOrWhiteSpace(externalIdentity.SubjectId))
-        {
-            return null;
-        }
-
-        var employeeId = await database.EmployeeIdentityLinks
-            .AsNoTracking()
-            .Where(link =>
-                link.UnlinkedAt == null &&
-                link.IdentityProvider == externalIdentity.Provider &&
-                link.TenantId == externalIdentity.TenantId &&
-                link.SubjectId == externalIdentity.SubjectId)
-            .Select(link => (Guid?)link.EmployeeId)
-            .SingleOrDefaultAsync(cancellationToken);
-
-        if (employeeId is null)
+            !Guid.TryParseExact(externalIdentity.SubjectId, "D", out var employeeId) ||
+            employeeId == Guid.Empty)
         {
             return null;
         }
@@ -90,7 +77,7 @@ public sealed class DatabaseCurrentEmployeeContextResolver(InternalSystemDbConte
             .ToImmutableArray();
 
         return new CurrentEmployeeAuthorizationContext(
-            employeeId.Value,
+            employeeId,
             status.Value.ToString(),
             activeDepartmentId,
             roles,

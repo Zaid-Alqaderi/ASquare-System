@@ -6,10 +6,13 @@ using Microsoft.AspNetCore.Http;
 namespace A.Square.InternalSystem.Host;
 
 /// <summary>
-/// Temporary stand-in for Cloudflare Access / Access Portal. Reads the Identity-issued
-/// Human JWT cookie and will be replaced by the ratified external identity accessor.
+/// The permanent request-identity adapter (D-035). It reads the <c>identity_access</c> JWT that Identity issues
+/// (cookie, Bearer header, or a Chat hub access token), validates its signature and lifetime, and reports the
+/// employee it names. The token's subject is <c>employees.id</c>, so no external identity provider and no
+/// <c>employee_identity_links</c> row is involved. Whether that employee may act (Active, roles, scope) is decided
+/// afterwards, from the database, by <see cref="ICurrentEmployeeContextResolver"/>.
 /// </summary>
-public sealed class TemporaryHumanJwtExternalRequestIdentityAccessor(
+public sealed class HumanAccessExternalRequestIdentityAccessor(
     IHttpContextAccessor httpContextAccessor,
     IHumanAccessTokenValidator tokens,
     TimeProvider timeProvider) : IExternalRequestIdentityAccessor
@@ -35,11 +38,12 @@ public sealed class TemporaryHumanJwtExternalRequestIdentityAccessor(
             return ValueTask.FromResult(Anonymous);
         }
 
+        // Provider and tenant are vestigial (D-035): nothing resolves through them any more. The subject is employees.id.
         return ValueTask.FromResult(new ExternalRequestIdentity(
             true,
             HumanAccess.TemporaryProvider,
             null,
-            result.Value.EmployeeId.ToString()));
+            result.Value.EmployeeId.ToString("D")));
     }
 
     private static bool TryReadCredential(HttpContext context, out string credential)

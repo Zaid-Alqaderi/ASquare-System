@@ -28,7 +28,7 @@ LocalDotEnv.ApplyRepoFile(args);
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddProblemDetails();
-builder.Services.AddSingleton<IExternalRequestIdentityAccessor, TemporaryHumanJwtExternalRequestIdentityAccessor>();
+builder.Services.AddSingleton<IExternalRequestIdentityAccessor, HumanAccessExternalRequestIdentityAccessor>();
 builder.Services.AddInternalPersistence(builder.Configuration);
 builder.Services.AddEmailInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddFileStorageInfrastructure(builder.Configuration, builder.Environment);

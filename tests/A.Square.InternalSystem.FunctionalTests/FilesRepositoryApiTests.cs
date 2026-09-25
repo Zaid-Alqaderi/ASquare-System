@@ -815,7 +815,8 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
         }
 
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);
-        return new SeededEmployee(employee.Id, subjectId);
+        // The request identity's subject is employees.id (D-035); the link row above is no longer how a caller resolves.
+        return new SeededEmployee(employee.Id, employee.Id.ToString("D"));
     }
 
     private sealed record SeededEmployee(Guid EmployeeId, string SubjectId);

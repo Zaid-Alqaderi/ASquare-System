@@ -140,14 +140,40 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
 
     ValueTask IAsyncDisposable.DisposeAsync() => new(DisposeContainerAndFactoryAsync());
 
-    public WebApplicationFactory<Program> WithVerifiedIdentity(string provider, string? tenantId, string subjectId) =>
-        WithWebHostBuilder(builder =>
+    public WebApplicationFactory<Program> WithVerifiedIdentity(string provider, string? tenantId, string subjectId)
+    {
+        var employeeSubject = ToEmployeeSubject(provider, tenantId, subjectId);
+        return WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IExternalRequestIdentityAccessor>();
                 services.AddSingleton<IExternalRequestIdentityAccessor>(
-                    new VerifiedExternalRequestIdentityAccessor(provider, tenantId, subjectId));
+                    new VerifiedExternalRequestIdentityAccessor(provider, tenantId, employeeSubject));
             }));
+    }
+
+    /// <summary>
+    /// The request identity's subject is <c>employees.id</c> (D-035), and the resolver reads it directly. Tests written
+    /// before that seeded an <c>employee_identity_links</c> row with an arbitrary subject and authenticated with it. This
+    /// maps such a legacy subject to the employee it was linked to, once, when the client is built (never on the request
+    /// path). A subject with no link is passed through unchanged, so an employee id works as it is and anything else
+    /// resolves to nobody. New tests should pass the employee id (or use a real token) and need no link at all.
+    /// </summary>
+    private string ToEmployeeSubject(string provider, string? tenantId, string subjectId)
+    {
+        using var scope = Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+        var employeeId = database.EmployeeIdentityLinks
+            .AsNoTracking()
+            .Where(link =>
+                link.UnlinkedAt == null &&
+                link.IdentityProvider == provider &&
+                link.TenantId == tenantId &&
+                link.SubjectId == subjectId)
+            .Select(link => (Guid?)link.EmployeeId)
+            .SingleOrDefault();
+        return employeeId?.ToString("D") ?? subjectId;
+    }
 
     /// <summary>
     /// Same verified-identity override as <see cref="WithVerifiedIdentity"/>, plus a recording decorator around
@@ -161,12 +187,13 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
         string subjectId)
     {
         var recorder = new ProfileUpdateCallRecorder();
+        var employeeSubject = ToEmployeeSubject(provider, tenantId, subjectId);
         var factory = WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IExternalRequestIdentityAccessor>();
                 services.AddSingleton<IExternalRequestIdentityAccessor>(
-                    new VerifiedExternalRequestIdentityAccessor(provider, tenantId, subjectId));
+                    new VerifiedExternalRequestIdentityAccessor(provider, tenantId, employeeSubject));
                 services.AddSingleton(recorder);
                 services.RemoveAll<IProfileUpdateService>();
                 services.AddScoped<DatabaseProfileUpdateService>();

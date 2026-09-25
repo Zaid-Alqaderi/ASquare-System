@@ -393,7 +393,7 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
         context.Request.Path = "/hubs/chat";
         context.Request.QueryString = new QueryString("?access_token=hub-token");
         var contextAccessor = new HttpContextAccessor { HttpContext = context };
-        var identityAccessor = new TemporaryHumanJwtExternalRequestIdentityAccessor(
+        var identityAccessor = new HumanAccessExternalRequestIdentityAccessor(
             contextAccessor,
             new FixedHumanAccessTokenValidator(EmployeeAlice),
             TimeProvider.System);
