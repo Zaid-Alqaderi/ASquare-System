@@ -1,7 +1,11 @@
 using System.Security.Cryptography;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Identity.Application;
+using A.Square.InternalSystem.Identity.Application.Mfa.BeginEnrollment;
 using A.Square.InternalSystem.Identity.Application.Mfa.Challenge;
+using A.Square.InternalSystem.Identity.Application.Mfa.ConfirmEnrollment;
+using A.Square.InternalSystem.Identity.Application.Mfa.DisableMfa;
+using A.Square.InternalSystem.Identity.Application.Mfa.RegenerateRecoveryCodes;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Application.Sessions.EndBrowserSession;
 using A.Square.InternalSystem.Identity.Application.Sessions.EstablishBrowserSession;
@@ -268,6 +272,70 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
         var ended = await scope.ServiceProvider.GetRequiredService<IEndBrowserSession>()
             .ExecuteAsync(new EndBrowserSessionCommand(null), cancellationToken);
         Assert.True(ended.Succeeded, ended.Error?.Message);
+    }
+
+    [Fact]
+    public async Task Recovery_code_regeneration_enrollment_and_disable_each_write_a_shared_audit_row()
+    {
+        var now = DateTimeOffset.Parse("2026-09-25T10:00:00Z");
+        var clock = new MutableTimeProvider(now);
+        await using var provider = CreateIdentityServices(clock).BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seeded = await SeedEnrolledEmployeeAsync(provider, "mfa-audit@a-square.org", now, cancellationToken);
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            var credential = await database.Set<EmployeeCredential>().SingleAsync(cancellationToken);
+            credential.PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher>().Hash("correct-horse-battery");
+            await database.SaveChangesAsync(cancellationToken);
+
+            var regenerated = await scope.ServiceProvider.GetRequiredService<IRegenerateRecoveryCodes>()
+                .ExecuteAsync(new RegenerateRecoveryCodesCommand(seeded.EmployeeId), cancellationToken);
+            Assert.True(regenerated.Succeeded, regenerated.Error?.Message);
+        }
+
+        // Re-enrol: begin, then confirm with a TOTP code computed from the stored (protected) enrollment secret.
+        Guid challengeId;
+        byte[] enrollmentSecret;
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var begun = await scope.ServiceProvider.GetRequiredService<IBeginMfaEnrollment>()
+                .ExecuteAsync(new BeginMfaEnrollmentCommand(seeded.EmployeeId), cancellationToken);
+            Assert.True(begun.Succeeded, begun.Error?.Message);
+            challengeId = begun.Value!.ChallengeId;
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            var enrollment = await database.Set<MfaEnrollment>().SingleAsync(item => item.Id == begun.Value.EnrollmentId, cancellationToken);
+            enrollmentSecret = scope.ServiceProvider.GetRequiredService<IMfaSecretProtector>().Unprotect(enrollment.ProtectedSecret);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var confirmed = await scope.ServiceProvider.GetRequiredService<IConfirmMfaEnrollment>()
+                .ExecuteAsync(new ConfirmMfaEnrollmentCommand(challengeId, ComputeTotp(enrollmentSecret, now)), cancellationToken);
+            Assert.True(confirmed.Succeeded, confirmed.Error?.Message);
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var disabled = await scope.ServiceProvider.GetRequiredService<IDisableMfa>()
+                .ExecuteAsync(new DisableMfaCommand(seeded.EmployeeId, "correct-horse-battery"), cancellationToken);
+            Assert.True(disabled.Succeeded, disabled.Error?.Message);
+        }
+
+        await using var verify = provider.CreateAsyncScope();
+        var audits = await verify.ServiceProvider.GetRequiredService<InternalSystemDbContext>().SharedAuditEvents
+            .Where(audit => audit.ModuleCode == IdentityAuditCodes.ModuleCode && audit.ActorEmployeeId == seeded.EmployeeId)
+            .Select(audit => audit.ActionCode)
+            .ToListAsync(cancellationToken);
+        Assert.Equal(
+            new[]
+            {
+                IdentityAuditCodes.MfaDisabled,
+                IdentityAuditCodes.MfaEnrolled,
+                IdentityAuditCodes.RecoveryCodesRegenerated,
+            },
+            audits.Order(StringComparer.Ordinal).ToArray());
     }
 
     private async Task<SeededChallengeEmployee> SeedEnrolledEmployeeAsync(

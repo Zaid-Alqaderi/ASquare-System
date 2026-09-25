@@ -119,6 +119,10 @@ public sealed class IdentityPasswordResetTests(PostgreSqlFixture fixture) : IAsy
         await using (var scope = provider.CreateAsyncScope())
         {
             var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            var resetAudit = await database.SharedAuditEvents.SingleAsync(
+                audit => audit.ActionCode == IdentityAuditCodes.PasswordReset,
+                cancellationToken);
+            Assert.Equal(employeeId, resetAudit.ActorEmployeeId);
             var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
             var credential = await database.Set<EmployeeCredential>()
                 .SingleAsync(candidate => candidate.EmployeeId == employeeId, cancellationToken);

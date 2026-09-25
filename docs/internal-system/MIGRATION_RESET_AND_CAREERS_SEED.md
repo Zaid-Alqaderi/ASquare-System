@@ -20,15 +20,25 @@ Announce in the team channel before running this. It destroys all data in the ta
 > shared dev data will be lost. Pull `integration/internal-system`, then re-run the reset below. Anyone with data they
 > need should export it now.
 
+Use the documented Bootstrap CLI flow (`docker/development/README.md`, "Reset"). Either reset only the dev database:
+
 ```bash
-docker compose -f docker/development/docker-compose.yml down -v      # drops the a_square_internal_dev_pgdata volume
-docker compose -f docker/development/docker-compose.yml up -d
-dotnet ef database update \
-  --project src/Infrastructure/A.Square.InternalSystem.Persistence \
-  --startup-project src/A.Square.InternalSystem.Host
+dotnet run --project src/Tools/A.Square.InternalSystem.Bootstrap.Cli -- \
+  reset --target-database a_square_internal_dev --confirm-reset --i-understand-destructive
+```
+
+or wipe the whole volume (`docker compose -f docker/development/docker-compose.yml --env-file docker/development/.env down -v`,
+then `up -d`). Then, in order:
+
+```bash
+dotnet run --project src/Tools/A.Square.InternalSystem.Bootstrap.Cli -- migrate --confirm-dev-migrate
+dotnet run --project src/Tools/A.Square.InternalSystem.Bootstrap.Cli -- \
+  company-workforce --manifest <company manifest> --apply --confirm-company-bootstrap
 psql "postgresql://a_square_dev@localhost:5433/a_square_internal_dev" -v ON_ERROR_STOP=1 \
   -f scripts/seed-careers-placeholder.sql
 ```
+
+`dev-sample-seed --i-understand-development-only` is optional. Never run the Careers script against Production.
 
 Check: `dotnet ef migrations list` shows 16 migrations, all applied, and
 `dotnet ef migrations has-pending-model-changes` reports none.
