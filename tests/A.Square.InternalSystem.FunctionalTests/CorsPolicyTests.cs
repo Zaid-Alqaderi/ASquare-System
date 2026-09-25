@@ -118,6 +118,38 @@ public sealed class CorsPolicyTests(InternalSystemWebApplicationFactory factory)
         Assert.NotEqual(HttpStatusCode.MethodNotAllowed, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("/api/v1/me")]
+    [InlineData("/api/v1/cms/home/draft")]
+    public async Task Cross_origin_response_exposes_the_activation_email_and_correlation_headers(string path)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add("Origin", AllowedOrigin);
+
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        Assert.Equal(AllowedOrigin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
+        var exposed = string.Join(',', response.Headers.GetValues("Access-Control-Expose-Headers"))
+            .Split(',', StringSplitOptions.TrimEntries);
+        Assert.Contains("X-Activation-Email", exposed);
+        Assert.Contains("X-Correlation-Id", exposed);
+    }
+
+    [Fact]
+    public async Task Response_from_an_unlisted_origin_exposes_no_headers()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/me");
+        request.Headers.Add("Origin", "http://evil.example");
+
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        Assert.False(response.Headers.Contains("Access-Control-Expose-Headers"));
+    }
+
     private static HttpRequestMessage Preflight(string origin, string method, string path)
     {
         var request = new HttpRequestMessage(HttpMethod.Options, path);

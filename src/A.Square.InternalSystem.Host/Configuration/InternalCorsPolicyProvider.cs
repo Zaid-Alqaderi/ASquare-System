@@ -10,6 +10,9 @@ internal sealed class InternalCorsPolicyProvider : ICorsPolicyProvider
 {
     private static readonly string[] Methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
+    // Response headers the browser app must be able to read cross-origin (X-Activation-Email is set on a hire).
+    private static readonly string[] ExposedHeaders = ["X-Activation-Email", "X-Correlation-Id"];
+
     private readonly CorsPolicy _internalPolicy;
     private readonly CorsPolicy _cmsPolicy;
 
@@ -32,6 +35,7 @@ internal sealed class InternalCorsPolicyProvider : ICorsPolicyProvider
             .WithOrigins([.. origins])
             .WithMethods(Methods)
             .AllowAnyHeader()
+            .WithExposedHeaders(ExposedHeaders)
             .AllowCredentials()
             .Build();
 }
