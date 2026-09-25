@@ -1,7 +1,7 @@
 import { SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const MFA_CHALLENGE_URL = 'http://localhost:8788/challenge';
+const MFA_CHALLENGE_URL = 'http://localhost:3001/challenge';
 const ME_PATH = '/api/v1/me';
 
 let meStatus = 401;

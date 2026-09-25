@@ -11,6 +11,8 @@ Machine-to-machine authentication for external callers (e.g. Main Website Expres
 | Express BFF (`apps/api`) | `4000` |
 | Next.js (`apps/web`) | `3000` |
 
+`apps/web` (public website, separate repo) and the Human Identity frontend both default to `3000`. Run only one of them at a time, or start one on another port.
+
 ## Express BFF handshake (current)
 
 ```text

@@ -16,7 +16,9 @@
 
 	// Local wrangler dev configuration only.
 	"dev": {
-		"port": 8788
+		"port": 8788,
+		// Distinct inspector port so the three workers can run side by side (wrangler defaults every worker to 9229).
+		"inspector_port": 9230
 	},
 
 	// Private Worker. Public hostname is owned by asquare-edge-gateway only.

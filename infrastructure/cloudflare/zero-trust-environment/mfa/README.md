@@ -18,7 +18,7 @@ Eventually responsible for:
 
 The browser then opens the MFA Frontend at `/challenge` (routed by the edge gateway). The Worker no longer proxies UI.
 
-The Worker verifies the MFA-pending JWT locally with the backend public key. ASP.NET is the final authority: it re-validates the proof, verifies the TOTP or recovery code, and creates the session.
+The MFA-pending proof is opaque: the Worker never parses it and holds no key. It asks ASP.NET to validate it (`POST /internal-api/v1/mfa/pending-proofs/validate`), and ASP.NET is the final authority: it re-validates the proof, verifies the TOTP or recovery code, and creates the session. See `docs/security/mfa-pending-proof.md`.
 
 Local origins:
 

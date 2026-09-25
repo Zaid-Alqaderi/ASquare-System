@@ -2,6 +2,15 @@ import type { NextConfig } from "next";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+// `.dev.vars` is the Wrangler-style local env file. It is loaded here instead of with `node --env-file`: Next forwards
+// node's flags to its dev workers through NODE_OPTIONS, and Node rejects --env-file there ("is not allowed in
+// NODE_OPTIONS"), so `npm run dev` exited immediately. Values already in the environment win, as with --env-file.
+try {
+  process.loadEnvFile(path.join(path.dirname(fileURLToPath(import.meta.url)), ".dev.vars"));
+} catch {
+  // No .dev.vars: the defaults below apply.
+}
+
 const workerOrigin = (
   process.env.NEXT_PUBLIC_MFA_API_URL?.trim() || "http://localhost:8788"
 ).replace(/\/$/, "");

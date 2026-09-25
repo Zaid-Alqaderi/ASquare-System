@@ -16,7 +16,9 @@ export function getForgotPasswordUrl(reason?: 'invalid'): string {
 	return reason ? `${base}?reason=${encodeURIComponent(reason)}` : base;
 }
 
+// The challenge page is served by the MFA frontend (the MFA worker has no /challenge route). In production both
+// share https://mfa.a-square.org through the edge gateway; locally the frontend is :3001 and the worker :8788.
 export function getMfaChallengeUrl(): string {
-	const origin = readEnv('MFA_WORKER_ORIGIN', 'http://localhost:8788').replace(/\/+$/, '');
+	const origin = readEnv('MFA_FRONTEND_ORIGIN', 'http://localhost:3001').replace(/\/+$/, '');
 	return `${origin}/challenge`;
 }
