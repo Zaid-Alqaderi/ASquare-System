@@ -54,6 +54,7 @@
     <ProjectReference Include="..\..\Modules\Services\A.Square.InternalSystem.Services.Persistence\A.Square.InternalSystem.Services.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Website\Cms\A.Square.InternalSystem.Website.Cms.Persistence\A.Square.InternalSystem.Website.Cms.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Persistence\A.Square.InternalSystem.Website.Content.Persistence.csproj" />
+    <ProjectReference Include="..\..\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Application\A.Square.InternalSystem.Website.Submissions.Application.csproj" />
     <ProjectReference Include="..\..\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Persistence\A.Square.InternalSystem.Website.Submissions.Persistence.csproj" />
   </ItemGroup>
 </Project>

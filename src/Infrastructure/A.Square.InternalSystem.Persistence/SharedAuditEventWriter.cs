@@ -9,6 +9,7 @@ using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.SharedAudit.Domain;
 using A.Square.InternalSystem.TaskManagement.Application;
 using A.Square.InternalSystem.VendorDirectory.Application;
+using A.Square.InternalSystem.Website.Submissions.Domain;
 
 namespace A.Square.InternalSystem.Persistence;
 
@@ -52,6 +53,10 @@ public sealed class SharedAuditEventWriter(InternalSystemDbContext database) : I
         else if (string.Equals(request.ModuleCode, IdentityAuditCodes.ModuleCode, StringComparison.Ordinal))
         {
             SharedAuditIdentitySnapshotValidator.Validate(request);
+        }
+        else if (string.Equals(request.ModuleCode, SubmissionsAuditCodes.ModuleCode, StringComparison.Ordinal))
+        {
+            SharedAuditSubmissionsSnapshotValidator.Validate(request);
         }
         else
         {

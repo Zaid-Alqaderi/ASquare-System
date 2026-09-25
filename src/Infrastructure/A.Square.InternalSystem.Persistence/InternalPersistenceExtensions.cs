@@ -17,6 +17,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using A.Square.InternalSystem.Website.Submissions.Application.Ports;
 
 namespace A.Square.InternalSystem.Persistence;
 
@@ -59,6 +60,7 @@ public static class InternalPersistenceExtensions
         services.AddScoped<IIdentityAuditWriter, DatabaseIdentityAuditWriter>();
         services.AddScoped<INotificationOutboxWriter, EfNotificationOutboxWriter>();
         services.AddScoped<ISharedAuditEventWriter, SharedAuditEventWriter>();
+        services.AddScoped<ISubmissionAuditWriter, DatabaseSubmissionAuditWriter>();
         services.AddScoped<IEmployeeProfileProvisioningService, DatabaseEmployeeProfileProvisioningService>();
         services.AddScoped<IProfileDirectoryService, DatabaseProfileDirectoryService>();
         services.AddScoped<IProfileUpdateService, DatabaseProfileUpdateService>();

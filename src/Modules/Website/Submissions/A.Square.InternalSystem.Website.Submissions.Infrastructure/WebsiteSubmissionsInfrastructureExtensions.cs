@@ -1,6 +1,7 @@
 using A.Square.InternalSystem.Website.Submissions.Application.CareerApplications.AcceptCareerApplication;
 using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.AcceptMeetingBooking;
 using A.Square.InternalSystem.Website.Submissions.Application.Ports;
+using A.Square.InternalSystem.Website.Submissions.Application.Review;
 using A.Square.InternalSystem.Website.Submissions.Application.ServiceManagement;
 using A.Square.InternalSystem.Website.Submissions.Application.ServiceRequests.AcceptServiceRequest;
 using A.Square.InternalSystem.Website.Submissions.Application.Settings.GetSubmissionSettings;
@@ -9,6 +10,7 @@ using A.Square.InternalSystem.Website.Submissions.Infrastructure.CareerApplicati
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBookings;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Queries;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.Review;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement.Seeding;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceRequests;
@@ -42,6 +44,8 @@ public static class WebsiteSubmissionsInfrastructureExtensions
         services.AddScoped<IAcceptCareerApplication, AcceptCareerApplicationHandler>();
         services.AddScoped<IServiceManagementCommands, ServiceManagementCommandHandler>();
         services.AddScoped<IServiceManagementQueries, ServiceManagementQueryHandler>();
+        services.AddScoped<ISubmissionReviewQueries, SubmissionReviewQueryHandler>();
+        services.AddScoped<ISubmissionReviewCommands, SubmissionReviewCommandHandler>();
         services.AddScoped<ServicesDevelopmentSeeder>();
         services.AddHostedService<NotificationOutboxBackgroundService>();
         services.AddHostedService<AttachmentScanBackgroundService>();
