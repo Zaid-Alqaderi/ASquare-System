@@ -9,6 +9,7 @@ import {
 } from "react";
 import { HUMAN_IDENTITY_LOGIN_URL } from "@/shared/config/auth.config";
 import { api, type CurrentEmployee } from "@/shared/lib/api";
+import { checkSession } from "./sessionCheck";
 
 const AuthContext = createContext<CurrentEmployee | null>(null);
 
@@ -28,18 +29,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     void (async () => {
-      try {
-        const current = await api.session.me();
-        if (!cancelled) {
-          setEmployee(current);
-          setReady(true);
-        }
-      } catch {
-        if (cancelled) {
-          return;
-        }
-        window.location.replace(HUMAN_IDENTITY_LOGIN_URL);
+      const session = await checkSession(() => api.session.me());
+      if (cancelled) {
+        return;
       }
+
+      if (session.kind === "active") {
+        setEmployee(session.employee);
+        setReady(true);
+        return;
+      }
+
+      // "unknown" (the session could not be verified) and "inactive" (verified, but the account is
+      // PendingOnboarding or Deactivated) both send the visitor to sign in, on purpose and for different reasons.
+      // Children are never rendered for either, so no app shell shows for a non-Active employee.
+      window.location.replace(HUMAN_IDENTITY_LOGIN_URL);
     })();
 
     return () => {

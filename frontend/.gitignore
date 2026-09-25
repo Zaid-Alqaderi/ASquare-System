@@ -16,3 +16,5 @@ yarn-error.log*
 # typescript
 next-env.d.ts
 *.tsbuildinfo
+# compiled unit tests (npm test)
+.test-out/

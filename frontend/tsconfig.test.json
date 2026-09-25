@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "target": "ES2020",
+    "noEmit": false,
+    "incremental": false,
+    "isolatedModules": false,
+    "plugins": [],
+    "types": ["node"],
+    "rootDir": "src",
+    "outDir": ".test-out"
+  },
+  "include": ["src/shared/providers/sessionCheck.test.ts"]
+}
