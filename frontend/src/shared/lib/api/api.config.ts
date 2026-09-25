@@ -5,6 +5,7 @@ export const ACTIVATION_RESEND_MS = 5 * 60 * 1000;
 export const API_PATHS = {
   session: {
     establish: "/api/v1/session/establish",
+    refresh: "/api/v1/session/refresh",
     logout: "/api/v1/session/logout",
     me: "/api/v1/me",
   },

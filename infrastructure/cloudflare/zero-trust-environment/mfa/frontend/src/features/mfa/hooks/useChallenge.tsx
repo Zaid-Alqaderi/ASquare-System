@@ -69,6 +69,9 @@ async function establishHostSession(
         headers: {
           Accept: "application/json",
           "Content-Type": "application/json",
+          // CSRF guard (D-037): the Host rejects state-changing requests without it (400). This is a direct Host call,
+          // not one of the MFA worker calls, so it does not go through the shared API client.
+          "X-Requested-With": "fetch",
         },
         body: JSON.stringify({ accessToken, refreshToken }),
       },

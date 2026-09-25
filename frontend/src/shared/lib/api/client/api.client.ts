@@ -1,13 +1,26 @@
+import { HUMAN_IDENTITY_LOGIN_URL } from "@/shared/config/auth.config";
+import { API_PATHS } from "@/shared/lib/api/api.config";
 import { InternalApiError } from "@/shared/lib/api/errors";
 import { joinInternalApiUrl } from "./api-client.helpers";
 import type { RequestOptions } from "@/shared/lib/api/types";
 
-async function requestInternalResponse(path: string, options: RequestOptions = {}) {
+// CSRF guard (D-037): forces a CORS preflight for cross-origin calls; the API rejects state-changing requests without it.
+const CSRF_HEADER = { "X-Requested-With": "fetch" } as const;
+
+// A 401 from these is not an expired access token, so a refresh cannot fix it (and refreshing would recurse).
+const SESSION_PATHS_WITHOUT_REFRESH: ReadonlySet<string> = new Set([
+  API_PATHS.session.establish,
+  API_PATHS.session.refresh,
+  API_PATHS.session.logout,
+]);
+
+const REFRESH_LOCK_NAME = "asquare-session-refresh";
+
+async function sendInternalRequest(path: string, options: RequestOptions = {}) {
   const method = options.method ?? "GET";
   const headers: Record<string, string> = {
     Accept: "application/json",
-    // CSRF guard (D-037): forces a CORS preflight for cross-origin calls; the API rejects state-changing requests without it.
-    "X-Requested-With": "fetch",
+    ...CSRF_HEADER,
   };
 
   if (options.body && !(options.body instanceof FormData)) {
@@ -39,6 +52,75 @@ async function requestInternalResponse(path: string, options: RequestOptions = {
   }
 
   return response;
+}
+
+/**
+ * Asks the Host for a new access token (D-037). The refresh token is an HttpOnly cookie that the browser sends only to
+ * this route, so there is no body. It rotates on every call: presenting one that was already rotated revokes the whole
+ * session family, which is why callers must never run two of these at once.
+ */
+async function postSessionRefresh(): Promise<boolean> {
+  try {
+    const response = await fetch(joinInternalApiUrl(API_PATHS.session.refresh), {
+      method: "POST",
+      credentials: "include",
+      headers: { Accept: "application/json", ...CSRF_HEADER },
+      cache: "no-store",
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+/**
+ * One refresh at a time. Concurrent 401s in this tab share a single call; the Web Locks lock (where supported) also
+ * queues refreshes from other tabs, which share the same cookie, so the second one presents the rotated cookie
+ * instead of replaying the old one.
+ */
+function refreshSession(): Promise<boolean> {
+  refreshInFlight ??= (async () => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.locks) {
+        return await navigator.locks.request(REFRESH_LOCK_NAME, postSessionRefresh);
+      }
+      return await postSessionRefresh();
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+}
+
+function redirectToLogin() {
+  if (typeof window !== "undefined") {
+    window.location.replace(HUMAN_IDENTITY_LOGIN_URL);
+  }
+}
+
+function isSessionPath(path: string) {
+  return SESSION_PATHS_WITHOUT_REFRESH.has(path.split("?")[0]);
+}
+
+/**
+ * Every internal API call goes through here. On a 401 it refreshes the session once and retries the original request
+ * once; if the refresh fails the user is sent to sign in. A 401 on the retry is returned as is (no second refresh,
+ * no redirect), so it can never loop. Request bodies are strings or FormData, both of which can be sent twice.
+ */
+async function requestInternalResponse(path: string, options: RequestOptions = {}) {
+  const response = await sendInternalRequest(path, options);
+  if (response.status !== 401 || isSessionPath(path)) {
+    return response;
+  }
+
+  if (!(await refreshSession())) {
+    redirectToLogin();
+    return response;
+  }
+
+  return sendInternalRequest(path, options);
 }
 
 async function readApiError(response: Response): Promise<InternalApiError> {
