@@ -17,6 +17,7 @@ internal sealed class EmployeeSessionConfiguration : IEntityTypeConfiguration<Em
         builder.Property(session => session.BoundAuthenticationVersion).HasColumnName("bound_authentication_version").IsRequired();
         builder.Property(session => session.RefreshHash).HasColumnName("refresh_hash").HasMaxLength(128).IsRequired();
         builder.Property(session => session.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").IsRequired();
+        builder.Property(session => session.FamilyStartedAt).HasColumnName("family_started_at").HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(session => session.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(session => session.LastActivityAt).HasColumnName("last_activity_at").HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(session => session.RevokedAt).HasColumnName("revoked_at").HasColumnType("timestamp with time zone");

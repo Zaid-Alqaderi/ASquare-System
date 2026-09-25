@@ -67,7 +67,9 @@ public sealed class RefreshSessionHandler(
             return await RevokeFamilyAsync(current.EmployeeId, current.ReplacedBySessionId.Value, now, cancellationToken);
         }
 
-        if (current.ExpiresAt <= now)
+        // The 14-day window rolls with every refresh, so the family also has an absolute lifetime that refreshing
+        // cannot extend: past it the employee has to sign in again.
+        if (current.ExpiresAt <= now || current.FamilyStartedAt.Add(IdentityDurations.AbsoluteSessionLifetime) <= now)
         {
             return IdentityResult<RefreshSessionResult>.Failure(
                 IdentityErrorCodes.Expired,
@@ -97,7 +99,12 @@ public sealed class RefreshSessionHandler(
         }
 
         var issued = sessionTokens.Create();
-        var replacement = SessionFactory.Create(current.EmployeeId, credential.AuthenticationVersion, issued.TokenHash, now);
+        var replacement = SessionFactory.Create(
+            current.EmployeeId,
+            credential.AuthenticationVersion,
+            issued.TokenHash,
+            now,
+            current.FamilyStartedAt);
         current.RevokedAt = now;
         current.ReplacedBySessionId = replacement.Id;
         await sessions.AddAsync(replacement, cancellationToken);

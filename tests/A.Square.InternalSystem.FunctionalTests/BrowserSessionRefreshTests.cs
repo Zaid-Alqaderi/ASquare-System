@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Application.Sessions.CreateSession;
@@ -146,6 +147,38 @@ public sealed class BrowserSessionRefreshTests(InternalSystemWebApplicationFacto
     }
 
     [Fact]
+    public async Task Refresh_past_the_absolute_session_lifetime_is_rejected_exactly_like_an_expired_session()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var employeeId = await SeedEmployeeAsync("refresh-cap@a-square.org", cancellationToken);
+        var expired = await StartSessionAsync(employeeId, cancellationToken);
+        var capped = await StartSessionAsync(employeeId, cancellationToken);
+        var young = await StartSessionAsync(employeeId, cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        // "expired" ran out of its own 14-day window; "capped" is well inside its window (a refresh just happened) but
+        // its family began before the absolute lifetime; "young" is a family a day short of the cap.
+        await RedateSessionAsync(expired.SessionId, now.AddDays(-15), now.AddMinutes(-1), cancellationToken);
+        await RedateSessionAsync(capped.SessionId, now.AddDays(-31), now.AddDays(13), cancellationToken);
+        await RedateSessionAsync(young.SessionId, now.AddDays(-29), now.AddDays(13), cancellationToken);
+
+        using var client = CreateCookielessClient();
+        var expiredResponse = await PostRefreshAsync(client, expired.RefreshToken, cancellationToken);
+        var cappedResponse = await PostRefreshAsync(client, capped.RefreshToken, cancellationToken);
+        var youngResponse = await PostRefreshAsync(client, young.RefreshToken, cancellationToken);
+
+        Assert.NotEqual(HttpStatusCode.NoContent, expiredResponse.StatusCode);
+        Assert.Equal(expiredResponse.StatusCode, cappedResponse.StatusCode);
+        Assert.Equal(
+            await BodyWithoutTraceIdAsync(expiredResponse, cancellationToken),
+            await BodyWithoutTraceIdAsync(cappedResponse, cancellationToken));
+        Assert.Equal(DeletedCookies(expiredResponse), DeletedCookies(cappedResponse));
+        Assert.Contains((HumanAccess.RefreshCookieName, RefreshPath), DeletedCookies(cappedResponse));
+
+        // The same family, still under the cap, keeps refreshing normally.
+        Assert.Equal(HttpStatusCode.NoContent, youngResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task Logout_still_ends_the_session_although_the_refresh_cookie_is_route_scoped()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -160,6 +193,36 @@ public sealed class BrowserSessionRefreshTests(InternalSystemWebApplicationFacto
 
         var refresh = await PostRefreshAsync(client, session.RefreshToken, cancellationToken);
         Assert.NotEqual(HttpStatusCode.NoContent, refresh.StatusCode);
+    }
+
+    // Problem details carry a per-request trace id; everything else in the body has to match.
+    private static async Task<string> BodyWithoutTraceIdAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken))!.AsObject();
+        body.Remove("traceId");
+        return body.ToJsonString();
+    }
+
+    private static (string Name, string? Path)[] DeletedCookies(HttpResponseMessage response) =>
+        response.Headers.GetValues("Set-Cookie")
+            .Where(header => header.Contains("expires=Thu, 01 Jan 1970", StringComparison.OrdinalIgnoreCase))
+            .Select(header => (Name: header.Split('=')[0], Path: CookiePath(header)))
+            .Order()
+            .ToArray();
+
+    private async Task RedateSessionAsync(
+        Guid sessionId,
+        DateTimeOffset familyStartedAt,
+        DateTimeOffset expiresAt,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+        var session = await database.Set<EmployeeSession>().SingleAsync(candidate => candidate.Id == sessionId, cancellationToken);
+        session.FamilyStartedAt = familyStartedAt;
+        session.CreatedAt = familyStartedAt;
+        session.ExpiresAt = expiresAt;
+        await database.SaveChangesAsync(cancellationToken);
     }
 
     private HttpClient CreateCookielessClient() =>

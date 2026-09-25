@@ -477,6 +477,7 @@ public sealed class CredentialAdministrationApiTests(InternalSystemWebApplicatio
             BoundAuthenticationVersion = 1,
             RefreshHash = "refresh-hash-" + Guid.NewGuid().ToString("N"),
             CreatedAt = now,
+            FamilyStartedAt = now,
             ExpiresAt = now.AddDays(1),
             LastActivityAt = now,
         };

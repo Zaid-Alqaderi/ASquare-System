@@ -217,6 +217,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260924232903_AddWebsiteSubmissions",
                 "20260924232909_AddChat",
                 "20260925122533_AddMfaPendingProofTokens",
+                "20260925144524_AddSessionFamilyStartedAt",
             ],
             migrationHistory);
 

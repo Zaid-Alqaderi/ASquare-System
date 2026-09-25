@@ -24,7 +24,8 @@ internal static class SessionFactory
         Guid employeeId,
         long authenticationVersion,
         string refreshHash,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        DateTimeOffset? familyStartedAt = null)
     {
         return new EmployeeSession
         {
@@ -33,6 +34,8 @@ internal static class SessionFactory
             BoundAuthenticationVersion = authenticationVersion,
             RefreshHash = refreshHash,
             CreatedAt = now,
+            // A login starts a new family; a refresh passes the family's original start so it is never reset.
+            FamilyStartedAt = familyStartedAt ?? now,
             ExpiresAt = now.Add(IdentityDurations.Session),
             LastActivityAt = now,
         };

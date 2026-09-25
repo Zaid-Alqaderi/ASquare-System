@@ -40,6 +40,7 @@ public sealed partial class FoundationArchitectureTests
         "20260924232903_AddWebsiteSubmissions",
         "20260924232909_AddChat",
         "20260925122533_AddMfaPendingProofTokens",
+        "20260925144524_AddSessionFamilyStartedAt",
     ];
 
     // Known-gap pins. B-02 / O-07 (the phantom StoredFileObjectEntity mapping) is fixed, so both lists are empty;

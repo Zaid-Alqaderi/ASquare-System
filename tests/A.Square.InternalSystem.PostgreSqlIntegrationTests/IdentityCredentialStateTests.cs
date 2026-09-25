@@ -109,6 +109,7 @@ public sealed class IdentityCredentialStateTests(PostgreSqlFixture fixture) : IA
                 BoundAuthenticationVersion = 1,
                 RefreshHash = "refresh-hash-" + sessionId.ToString("N"),
                 CreatedAt = now,
+                FamilyStartedAt = now,
                 ExpiresAt = now.AddDays(1),
                 LastActivityAt = now,
             });

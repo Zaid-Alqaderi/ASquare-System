@@ -1634,6 +1634,10 @@ partial class InternalSystemDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
 
+                b.Property<DateTimeOffset>("FamilyStartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("family_started_at");
+
                 b.Property<DateTimeOffset>("LastActivityAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("last_activity_at");
