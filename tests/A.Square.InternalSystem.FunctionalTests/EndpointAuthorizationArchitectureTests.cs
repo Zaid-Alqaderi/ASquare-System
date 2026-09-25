@@ -78,6 +78,7 @@ public sealed class EndpointAuthorizationArchitectureTests(InternalSystemWebAppl
         string[] moduleRoots =
         [
             "/api/v1/calendar", "/api/v1/vendors", "/api/v1/tasks", "/api/v1/files", "/api/v1/profiles", "/api/v1/employment",
+            "/api/v1/credentials",
         ];
         var offenders = MappedEndpoints()
             .Where(endpoint => moduleRoots.Any(root => Route(endpoint).StartsWith(root, StringComparison.Ordinal)))

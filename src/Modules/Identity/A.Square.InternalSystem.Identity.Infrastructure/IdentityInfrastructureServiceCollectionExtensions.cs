@@ -3,6 +3,7 @@ using A.Square.InternalSystem.Identity.Application.Activation.CompleteActivation
 using A.Square.InternalSystem.Identity.Application.Activation.CreateActivation;
 using A.Square.InternalSystem.Identity.Application.Activation.ValidateActivation;
 using A.Square.InternalSystem.Identity.Application.Authentication.Login;
+using A.Square.InternalSystem.Identity.Application.Credentials.AdministerCredential;
 using A.Square.InternalSystem.Identity.Application.Credentials.RestoreCredential;
 using A.Square.InternalSystem.Identity.Application.Credentials.SuspendCredential;
 using A.Square.InternalSystem.Identity.Application.Employees.GetCurrentEmployee;
@@ -93,6 +94,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<IGetCurrentEmployee, GetCurrentEmployeeHandler>();
         services.AddScoped<ISuspendCredential, SuspendCredentialHandler>();
         services.AddScoped<IRestoreCredential, RestoreCredentialHandler>();
+        services.AddScoped<IAdministerCredential, AdministerCredentialHandler>();
         services.AddScoped<IVerifyCredentials, VerifyCredentialsHandler>();
         services.AddScoped<ILogin, LoginHandler>();
         services.AddScoped<ILogout, LogoutHandler>();

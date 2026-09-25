@@ -44,6 +44,27 @@ public static class IdentityAuditCodes
     public static readonly IReadOnlyList<string> ServiceActions =
         [WorkerSecretRotated, MachineClientCredentialRotated, MachineClientCredentialRevoked];
 
-    /// <summary>The only keys an Identity audit snapshot may contain; secrets can never appear.</summary>
+    /// <summary>
+    /// Actions an administrator performs on another employee's credential. The actor is the administrator and the
+    /// resource is the employee acted on; with no acting administrator the employee is both. Every other employee
+    /// action has the employee as both actor and resource.
+    /// </summary>
+    public static readonly IReadOnlyList<string> AdministrativeActions = [CredentialSuspended, CredentialRestored];
+
+    /// <summary>Snapshot key on a refused administrative action: why it was refused.</summary>
+    public const string DenialReasonKey = "denial_reason";
+
+    public const string DenialNotAuthorized = "not_authorized";
+    public const string DenialSelfAction = "self_action";
+    public const string DenialProtectedRole = "protected_role";
+
+    /// <summary>The only values <see cref="DenialReasonKey"/> may carry: a fixed set, never free text.</summary>
+    public static readonly IReadOnlyList<string> DenialReasons =
+        [DenialNotAuthorized, DenialSelfAction, DenialProtectedRole];
+
+    /// <summary>
+    /// The only numeric keys an Identity audit snapshot may contain; secrets can never appear. The one other key,
+    /// <see cref="DenialReasonKey"/>, is allowed only on a refused administrative action.
+    /// </summary>
     public static readonly IReadOnlyList<string> SnapshotKeys = ["authentication_version", "lockout_level"];
 }

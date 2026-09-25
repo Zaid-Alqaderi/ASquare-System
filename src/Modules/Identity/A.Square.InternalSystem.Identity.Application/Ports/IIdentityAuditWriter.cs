@@ -10,8 +10,10 @@ public enum IdentityAuditActor
 
 /// <summary>
 /// One Identity security event. For an employee, <see cref="ActorId"/> is both actor and subject: the employee who
-/// signed in, failed to sign in, changed a password and so on. For a worker or machine client it is that
-/// service's id. Snapshots never carry secrets, only the non-sensitive credential state named here.
+/// signed in, failed to sign in, changed a password and so on. The exception is an administrator suspending or
+/// restoring another employee's credential, where <see cref="ActorId"/> is the administrator and
+/// <see cref="ResourceId"/> the employee acted on. For a worker or machine client it is that service's id.
+/// Snapshots never carry secrets, only the non-sensitive credential state named here.
 /// </summary>
 public sealed record IdentityAuditEvent(
     Guid ActorId,
@@ -20,7 +22,8 @@ public sealed record IdentityAuditEvent(
     long? AuthenticationVersion = null,
     int? LockoutLevel = null,
     IdentityAuditActor Actor = IdentityAuditActor.Employee,
-    Guid? ResourceId = null);
+    Guid? ResourceId = null,
+    string? DenialReason = null);
 
 /// <summary>Writes Identity audit events through the shared audit writer (D-028, D-034).</summary>
 public interface IIdentityAuditWriter

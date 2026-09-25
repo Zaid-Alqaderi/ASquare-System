@@ -21,9 +21,11 @@ public sealed class DatabaseIdentityAuditWriter(
         ArgumentNullException.ThrowIfNull(auditEvent);
 
         JsonDocument? after = null;
-        if (auditEvent.AuthenticationVersion is not null || auditEvent.LockoutLevel is not null)
+        if (auditEvent.AuthenticationVersion is not null
+            || auditEvent.LockoutLevel is not null
+            || auditEvent.DenialReason is not null)
         {
-            var snapshot = new Dictionary<string, long>();
+            var snapshot = new Dictionary<string, object>();
             if (auditEvent.AuthenticationVersion is { } version)
             {
                 snapshot["authentication_version"] = version;
@@ -32,6 +34,11 @@ public sealed class DatabaseIdentityAuditWriter(
             if (auditEvent.LockoutLevel is { } level)
             {
                 snapshot["lockout_level"] = level;
+            }
+
+            if (auditEvent.DenialReason is { } reason)
+            {
+                snapshot[IdentityAuditCodes.DenialReasonKey] = reason;
             }
 
             after = JsonSerializer.SerializeToDocument(snapshot);

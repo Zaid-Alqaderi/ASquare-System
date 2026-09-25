@@ -2,7 +2,12 @@ using A.Square.InternalSystem.Identity.Application.Ports;
 
 namespace A.Square.InternalSystem.Identity.Application.Credentials.SuspendCredential;
 
-public sealed record SuspendCredentialCommand(Guid EmployeeId);
+/// <param name="EmployeeId">The employee whose credential is suspended.</param>
+/// <param name="ActorEmployeeId">
+/// The administrator who asked for it, recorded as the audit actor with <paramref name="EmployeeId"/> as the resource.
+/// Null (no acting employee) keeps the employee as both actor and subject.
+/// </param>
+public sealed record SuspendCredentialCommand(Guid EmployeeId, Guid? ActorEmployeeId = null);
 
 public interface ISuspendCredential
 {
@@ -40,10 +45,11 @@ public sealed class SuspendCredentialHandler(
         await RevokeActiveSessions.ExecuteAsync(sessions, credential.EmployeeId, now, cancellationToken);
         await audit.RecordAsync(
             new IdentityAuditEvent(
-                credential.EmployeeId,
+                command.ActorEmployeeId ?? credential.EmployeeId,
                 IdentityAuditCodes.CredentialSuspended,
                 Denied: false,
-                AuthenticationVersion: credential.AuthenticationVersion),
+                AuthenticationVersion: credential.AuthenticationVersion,
+                ResourceId: credential.EmployeeId),
             cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return IdentityResult.Success();

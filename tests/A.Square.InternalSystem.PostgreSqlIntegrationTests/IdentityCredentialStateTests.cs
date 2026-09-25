@@ -161,6 +161,104 @@ public sealed class IdentityCredentialStateTests(PostgreSqlFixture fixture) : IA
         Assert.Contains(IdentityAuditCodes.CredentialRestored, actions);
     }
 
+    [Fact]
+    public async Task Suspension_and_automatic_lockout_are_separate_columns_and_restore_clears_both()
+    {
+        var now = DateTimeOffset.Parse("2026-09-25T09:00:00Z");
+        await using var provider = CreateServices(new MutableTimeProvider(now)).BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var employeeId = await SeedAsync(provider, "separate@a-square.org", EmploymentStatus.Active, cancellationToken);
+
+        for (var attempt = 0; attempt < IdentityLockoutPolicy.FailuresPerStage; attempt++)
+        {
+            await VerifyAsync(provider, "separate@a-square.org", "wrong-password", cancellationToken);
+        }
+
+        var lockedOut = await LoadCredentialAsync(provider, employeeId, cancellationToken);
+        Assert.Null(lockedOut.SuspendedAt);
+        Assert.Equal(1, lockedOut.LockoutLevel);
+        Assert.Equal(now.AddMinutes(10), lockedOut.LockoutUntil);
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var suspended = await scope.ServiceProvider.GetRequiredService<ISuspendCredential>()
+                .ExecuteAsync(new SuspendCredentialCommand(employeeId), cancellationToken);
+            Assert.True(suspended.Succeeded);
+        }
+
+        // Suspending writes suspended_at and the version bump only; the lockout columns stay as the policy left them.
+        var suspendedAndLockedOut = await LoadCredentialAsync(provider, employeeId, cancellationToken);
+        Assert.Equal(now, suspendedAndLockedOut.SuspendedAt);
+        Assert.Equal(1, suspendedAndLockedOut.LockoutLevel);
+        Assert.Equal(now.AddMinutes(10), suspendedAndLockedOut.LockoutUntil);
+        Assert.Equal(0, suspendedAndLockedOut.FailedLoginCount);
+        Assert.Equal(2, suspendedAndLockedOut.AuthenticationVersion);
+
+        // Suspended is refused before the password is checked, so wrong passwords are not counted toward a lockout.
+        for (var attempt = 0; attempt < IdentityLockoutPolicy.FailuresPerStage; attempt++)
+        {
+            var refused = await VerifyAsync(provider, "separate@a-square.org", "wrong-password", cancellationToken);
+            Assert.Equal(IdentityErrorCodes.Suspended, refused.Error!.Code);
+        }
+
+        var stillSuspended = await LoadCredentialAsync(provider, employeeId, cancellationToken);
+        Assert.Equal(1, stillSuspended.LockoutLevel);
+        Assert.Equal(0, stillSuspended.FailedLoginCount);
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var restored = await scope.ServiceProvider.GetRequiredService<IRestoreCredential>()
+                .ExecuteAsync(new RestoreCredentialCommand(employeeId), cancellationToken);
+            Assert.True(restored.Succeeded);
+        }
+
+        var restoredCredential = await LoadCredentialAsync(provider, employeeId, cancellationToken);
+        Assert.Null(restoredCredential.SuspendedAt);
+        Assert.Equal(0, restoredCredential.LockoutLevel);
+        Assert.Null(restoredCredential.LockoutUntil);
+        Assert.Equal(0, restoredCredential.FailedLoginCount);
+        Assert.Equal(3, restoredCredential.AuthenticationVersion);
+        Assert.True((await VerifyAsync(provider, "separate@a-square.org", Password, cancellationToken)).Succeeded);
+    }
+
+    [Fact]
+    public async Task An_administrator_who_suspends_and_restores_is_the_audit_actor_and_the_employee_the_resource()
+    {
+        await using var provider = CreateServices(new MutableTimeProvider(DateTimeOffset.UtcNow)).BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var administratorId = await SeedAsync(provider, "administrator@a-square.org", EmploymentStatus.Active, cancellationToken);
+        var employeeId = await SeedAsync(provider, "acted-on@a-square.org", EmploymentStatus.Active, cancellationToken);
+        var selfServiceId = await SeedAsync(provider, "no-actor@a-square.org", EmploymentStatus.Active, cancellationToken);
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var suspend = scope.ServiceProvider.GetRequiredService<ISuspendCredential>();
+            var restore = scope.ServiceProvider.GetRequiredService<IRestoreCredential>();
+            Assert.True((await suspend.ExecuteAsync(new SuspendCredentialCommand(employeeId, administratorId), cancellationToken)).Succeeded);
+            Assert.True((await restore.ExecuteAsync(new RestoreCredentialCommand(employeeId, administratorId), cancellationToken)).Succeeded);
+            Assert.True((await suspend.ExecuteAsync(new SuspendCredentialCommand(selfServiceId), cancellationToken)).Succeeded);
+        }
+
+        await using var verify = provider.CreateAsyncScope();
+        var audits = await verify.ServiceProvider.GetRequiredService<InternalSystemDbContext>().SharedAuditEvents
+            .Where(audit => audit.ModuleCode == IdentityAuditCodes.ModuleCode
+                && (audit.ResourceId == employeeId || audit.ResourceId == selfServiceId))
+            .ToListAsync(cancellationToken);
+
+        foreach (var code in new[] { IdentityAuditCodes.CredentialSuspended, IdentityAuditCodes.CredentialRestored })
+        {
+            var audit = Assert.Single(audits, candidate => candidate.ActionCode == code && candidate.ResourceId == employeeId);
+            Assert.Equal(administratorId, audit.ActorEmployeeId);
+            Assert.Equal(IdentityAuditCodes.ResourceType, audit.ResourceType);
+            Assert.Equal(SharedAuditOutcomes.Succeeded, audit.Outcome);
+        }
+
+        // With no acting employee the record is unchanged: the employee is both actor and subject.
+        var withoutActor = Assert.Single(audits, candidate => candidate.ResourceId == selfServiceId);
+        Assert.Equal(IdentityAuditCodes.CredentialSuspended, withoutActor.ActionCode);
+        Assert.Equal(selfServiceId, withoutActor.ActorEmployeeId);
+    }
+
     [Theory]
     [InlineData(EmploymentStatus.PendingOnboarding, IdentityErrorCodes.Pending)]
     [InlineData(EmploymentStatus.Deactivated, IdentityErrorCodes.Disabled)]
@@ -256,6 +354,122 @@ public sealed class IdentityCredentialStateTests(PostgreSqlFixture fixture) : IA
     }
 
     [Theory]
+    [InlineData(IdentityAuditCodes.CredentialSuspended, true, true)]
+    [InlineData(IdentityAuditCodes.CredentialRestored, true, true)]
+    [InlineData(IdentityAuditCodes.CredentialSuspended, false, true)]
+    [InlineData(IdentityAuditCodes.PasswordChanged, true, false)]
+    [InlineData(IdentityAuditCodes.MfaDisabled, true, false)]
+    [InlineData(IdentityAuditCodes.SignInFailed, true, false)]
+    public async Task The_audit_resource_differs_from_the_actor_only_for_administrative_credential_actions(
+        string action,
+        bool resourceIsAnotherEmployee,
+        bool accepted)
+    {
+        await using var provider = CreateServices(new MutableTimeProvider(DateTimeOffset.UtcNow)).BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var actorId = await SeedAsync(provider, $"actor-{Guid.NewGuid():N}@a-square.org", EmploymentStatus.Active, cancellationToken);
+        var otherId = await SeedAsync(provider, $"other-{Guid.NewGuid():N}@a-square.org", EmploymentStatus.Active, cancellationToken);
+        await using var scope = provider.CreateAsyncScope();
+        var writer = scope.ServiceProvider.GetRequiredService<ISharedAuditEventWriter>();
+        Task Append() => writer.AppendAsync(
+            new SharedAuditEventAppendRequest(
+                Guid.NewGuid(),
+                actorId,
+                IdentityAuditCodes.ModuleCode,
+                action,
+                IdentityAuditCodes.ResourceType,
+                resourceIsAnotherEmployee ? otherId : actorId,
+                SharedAuditOutcomes.Succeeded,
+                BeforeSnapshot: null,
+                null,
+                null,
+                DateTimeOffset.UtcNow),
+            cancellationToken);
+
+        if (accepted)
+        {
+            await Append();
+            return;
+        }
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(Append);
+        Assert.Contains("resource is the employee who is also its actor", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(IdentityAuditCodes.CredentialSuspended)]
+    [InlineData(IdentityAuditCodes.CredentialRestored)]
+    public async Task An_administrative_credential_action_must_name_the_employee_it_acted_on(string action)
+    {
+        await using var provider = CreateServices(new MutableTimeProvider(DateTimeOffset.UtcNow)).BuildServiceProvider();
+        var actorId = await SeedAsync(provider, $"actor-{Guid.NewGuid():N}@a-square.org", EmploymentStatus.Active, TestContext.Current.CancellationToken);
+        await using var scope = provider.CreateAsyncScope();
+        var writer = scope.ServiceProvider.GetRequiredService<ISharedAuditEventWriter>();
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => writer.AppendAsync(
+            new SharedAuditEventAppendRequest(
+                Guid.NewGuid(),
+                actorId,
+                IdentityAuditCodes.ModuleCode,
+                action,
+                IdentityAuditCodes.ResourceType,
+                null,
+                SharedAuditOutcomes.Succeeded,
+                BeforeSnapshot: null,
+                null,
+                null,
+                DateTimeOffset.UtcNow),
+            TestContext.Current.CancellationToken));
+
+        Assert.Contains("must name the employee it acted on", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(IdentityAuditCodes.CredentialSuspended, SharedAuditOutcomes.Denied, "not_authorized", null)]
+    [InlineData(IdentityAuditCodes.CredentialRestored, SharedAuditOutcomes.Denied, "self_action", null)]
+    [InlineData(IdentityAuditCodes.CredentialSuspended, SharedAuditOutcomes.Denied, "protected_role", null)]
+    [InlineData(IdentityAuditCodes.CredentialSuspended, SharedAuditOutcomes.Denied, "some free text", "'denial_reason' is not allowed")]
+    [InlineData(IdentityAuditCodes.CredentialSuspended, SharedAuditOutcomes.Succeeded, "not_authorized", "'denial_reason' is not allowed")]
+    [InlineData(IdentityAuditCodes.PasswordChanged, SharedAuditOutcomes.Denied, "not_authorized", "recorded as Denied")]
+    public async Task A_refusal_is_accepted_only_for_administrative_credential_actions_and_only_with_a_fixed_reason(
+        string action,
+        string outcome,
+        string reason,
+        string? expectedError)
+    {
+        await using var provider = CreateServices(new MutableTimeProvider(DateTimeOffset.UtcNow)).BuildServiceProvider();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var actorId = await SeedAsync(provider, $"refuser-{Guid.NewGuid():N}@a-square.org", EmploymentStatus.Active, cancellationToken);
+        var targetId = await SeedAsync(provider, $"refused-{Guid.NewGuid():N}@a-square.org", EmploymentStatus.Active, cancellationToken);
+        await using var scope = provider.CreateAsyncScope();
+        var writer = scope.ServiceProvider.GetRequiredService<ISharedAuditEventWriter>();
+        using var snapshot = JsonDocument.Parse($"{{\"{IdentityAuditCodes.DenialReasonKey}\": \"{reason}\"}}");
+        Task Append() => writer.AppendAsync(
+            new SharedAuditEventAppendRequest(
+                Guid.NewGuid(),
+                actorId,
+                IdentityAuditCodes.ModuleCode,
+                action,
+                IdentityAuditCodes.ResourceType,
+                action == IdentityAuditCodes.PasswordChanged ? actorId : targetId,
+                outcome,
+                BeforeSnapshot: null,
+                snapshot,
+                IdentityAuditCodes.SnapshotSchemaVersion,
+                DateTimeOffset.UtcNow),
+            cancellationToken);
+
+        if (expectedError is null)
+        {
+            await Append();
+            return;
+        }
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(Append);
+        Assert.Contains(expectedError, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("Worker", true, false, false)]
     [InlineData("Worker", false, false, false)]
     [InlineData("Employee", false, true, false)]
@@ -298,6 +512,18 @@ public sealed class IdentityCredentialStateTests(PostgreSqlFixture fixture) : IA
 
         var failure = await Assert.ThrowsAnyAsync<Exception>(Insert);
         Assert.Contains("ck_shared_audit_events_actor", failure.ToString(), StringComparison.Ordinal);
+    }
+
+    private static async Task<EmployeeCredential> LoadCredentialAsync(
+        ServiceProvider provider,
+        Guid employeeId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>()
+            .Set<EmployeeCredential>()
+            .AsNoTracking()
+            .SingleAsync(credential => credential.EmployeeId == employeeId, cancellationToken);
     }
 
     private static Task<IdentityResult<VerifyCredentialsResult>> VerifyAsync(

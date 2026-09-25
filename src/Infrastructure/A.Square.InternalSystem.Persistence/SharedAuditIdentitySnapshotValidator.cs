@@ -34,7 +34,15 @@ internal static class SharedAuditIdentitySnapshotValidator
                 throw new ArgumentException("Identity audit events must use the IdentityCredential resource type.", nameof(request));
             }
 
-            if (request.ResourceId != request.ActorEmployeeId)
+            if (IdentityAuditCodes.AdministrativeActions.Contains(request.ActionCode))
+            {
+                // An administrator acts on another employee: the actor is the administrator, the resource the employee.
+                if (request.ResourceId is null)
+                {
+                    throw new ArgumentException($"{request.ActionCode} must name the employee it acted on.", nameof(request));
+                }
+            }
+            else if (request.ResourceId != request.ActorEmployeeId)
             {
                 throw new ArgumentException("An Identity audit event's resource is the employee who is also its actor.", nameof(request));
             }
@@ -60,10 +68,14 @@ internal static class SharedAuditIdentitySnapshotValidator
             }
         }
 
+        var administrativeAction = IdentityAuditCodes.AdministrativeActions.Contains(request.ActionCode);
         if (request.Outcome == SharedAuditOutcomes.Denied
+            && !administrativeAction
             && !string.Equals(request.ActionCode, IdentityAuditCodes.SignInFailed, StringComparison.Ordinal))
         {
-            throw new ArgumentException("Only a failed sign-in is recorded as Denied.", nameof(request));
+            throw new ArgumentException(
+                "Only a failed sign-in or a refused administrative credential action is recorded as Denied.",
+                nameof(request));
         }
 
         if (request.BeforeSnapshot is not null)
@@ -81,8 +93,18 @@ internal static class SharedAuditIdentitySnapshotValidator
             throw new ArgumentException("Identity audit snapshot schema version is not supported.", nameof(request));
         }
 
+        var refusedAdministrativeAction = administrativeAction && request.Outcome == SharedAuditOutcomes.Denied;
         foreach (var property in request.AfterSnapshot.RootElement.EnumerateObject())
         {
+            // A refused administrative action may say why, from a fixed set of reasons (never free text).
+            if (refusedAdministrativeAction
+                && string.Equals(property.Name, IdentityAuditCodes.DenialReasonKey, StringComparison.Ordinal)
+                && property.Value.ValueKind == JsonValueKind.String
+                && IdentityAuditCodes.DenialReasons.Contains(property.Value.GetString()!))
+            {
+                continue;
+            }
+
             if (!AllowedKeys.Contains(property.Name) || property.Value.ValueKind != JsonValueKind.Number)
             {
                 throw new ArgumentException(

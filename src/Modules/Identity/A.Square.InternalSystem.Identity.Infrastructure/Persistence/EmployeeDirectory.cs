@@ -24,6 +24,23 @@ internal sealed class EmployeeDirectory(IInternalSystemDbSession dbContext) : IE
             .Select(ToView)
             .SingleOrDefaultAsync(cancellationToken);
 
+    public Task<bool> HoldsActiveRoleAsync(
+        Guid employeeId,
+        IReadOnlyCollection<string> roleCodes,
+        CancellationToken cancellationToken)
+    {
+        var codes = roleCodes.ToArray();
+        return dbContext.Set<EmployeeRoleAssignment>()
+            .AsNoTracking()
+            .Where(assignment => assignment.EmployeeId == employeeId && assignment.EndedAt == null)
+            .Join(
+                dbContext.Set<Role>().AsNoTracking(),
+                assignment => assignment.RoleId,
+                role => role.Id,
+                (_, role) => role.Code)
+            .AnyAsync(code => codes.Contains(code), cancellationToken);
+    }
+
     private static readonly System.Linq.Expressions.Expression<Func<Employee, EmployeeIdentityView?>> ToView =
         employee => new EmployeeIdentityView(
             employee.Id,
