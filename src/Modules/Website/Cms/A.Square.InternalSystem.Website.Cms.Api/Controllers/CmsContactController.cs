@@ -13,6 +13,7 @@ public sealed class CmsContactController(
     IGetOrCreateContactDraft getOrCreateContactDraft,
     IUpdateContactSectionField updateContactSectionField,
     IPublishContact publishContact,
+    IListContactChannels listContactChannels,
     IGetOrCreateContactChannelDraft getOrCreateContactChannelDraft,
     IUpdateContactChannelField updateContactChannelField,
     IPublishContactChannel publishContactChannel) : ControllerBase
@@ -44,6 +45,10 @@ public sealed class CmsContactController(
             await publishContact.ExecuteAsync(
                 new PublishContactCommand(request.DraftRevisionId, request.ExpectedRowVersion),
                 cancellationToken));
+
+    [HttpGet("channels")]
+    public async Task<IActionResult> ListChannelsAsync(CancellationToken cancellationToken) =>
+        CmsActionResults.From(await listContactChannels.ExecuteAsync(cancellationToken));
 
     [HttpGet("channels/{channelId:guid}/draft")]
     public async Task<IActionResult> GetOrCreateChannelDraftAsync(

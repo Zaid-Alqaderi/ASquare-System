@@ -58,6 +58,18 @@ public sealed record CmsContactChannelDraftDto(
     string? CanonicalChannelKey,
     int DisplayOrder);
 
+public sealed record CmsContactChannelListItemDto(
+    Guid Id,
+    string ChannelType,
+    string Label,
+    string Value,
+    string? Url,
+    string? CanonicalChannelKey,
+    int DisplayOrder,
+    bool IsPublished,
+    bool HasActiveDraft,
+    Guid RowVersion);
+
 public sealed record CmsDepartmentFeatureDraftDto(
     Guid Id,
     string Title,

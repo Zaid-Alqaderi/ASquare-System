@@ -33,6 +33,7 @@ public static class WebsiteCmsInfrastructureExtensions
         services.AddScoped<IGetOrCreateContactDraft, GetOrCreateContactDraftHandler>();
         services.AddScoped<IUpdateContactSectionField, UpdateContactSectionFieldHandler>();
         services.AddScoped<IPublishContact, PublishContactHandler>();
+        services.AddScoped<IListContactChannels, ListContactChannelsHandler>();
         services.AddScoped<IGetOrCreateContactChannelDraft, GetOrCreateContactChannelDraftHandler>();
         services.AddScoped<IUpdateContactChannelField, UpdateContactChannelFieldHandler>();
         services.AddScoped<IPublishContactChannel, PublishContactChannelHandler>();

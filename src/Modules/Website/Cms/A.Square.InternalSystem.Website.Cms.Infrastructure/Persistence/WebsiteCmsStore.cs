@@ -650,6 +650,29 @@ public sealed class WebsiteCmsStore(
         return CmsResult<CmsDraftEnvelope>.Success(new CmsDraftEnvelope(root.Id, revision.Id, root.RowVersion));
     }
 
+    public async Task<CmsResult<IReadOnlyList<CmsContactChannelListItemDto>>> ListContactChannelsAsync(
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<CmsContactChannelListItemDto> channels = await dbContext.Set<ContactChannel>()
+            .AsNoTracking()
+            .Where(channel => !channel.IsArchived)
+            .OrderBy(channel => channel.DisplayOrder)
+            .ThenBy(channel => channel.Id)
+            .Select(channel => new CmsContactChannelListItemDto(
+                channel.Id,
+                channel.ChannelType,
+                channel.Label,
+                channel.Value,
+                channel.Url,
+                channel.CanonicalChannelKey,
+                channel.DisplayOrder,
+                channel.IsPublished,
+                channel.ActiveDraftRevisionId != null,
+                channel.RowVersion))
+            .ToListAsync(cancellationToken);
+        return CmsResult<IReadOnlyList<CmsContactChannelListItemDto>>.Success(channels);
+    }
+
     public async Task<CmsResult<CmsContactChannelDraftDto>> GetOrCreateContactChannelDraftAsync(
         Guid channelId,
         CancellationToken cancellationToken)

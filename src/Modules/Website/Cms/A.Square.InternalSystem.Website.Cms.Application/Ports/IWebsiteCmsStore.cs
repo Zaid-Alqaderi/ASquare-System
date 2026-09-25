@@ -63,6 +63,9 @@ public interface IWebsiteCmsStore
         Guid expectedRowVersion,
         CancellationToken cancellationToken);
 
+    Task<CmsResult<IReadOnlyList<CmsContactChannelListItemDto>>> ListContactChannelsAsync(
+        CancellationToken cancellationToken);
+
     Task<CmsResult<CmsContactChannelDraftDto>> GetOrCreateContactChannelDraftAsync(
         Guid channelId,
         CancellationToken cancellationToken);

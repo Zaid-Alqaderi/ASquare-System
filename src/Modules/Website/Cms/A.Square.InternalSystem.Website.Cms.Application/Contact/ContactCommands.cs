@@ -41,6 +41,11 @@ public interface IPublishContact
     Task<CmsResult<CmsDraftEnvelope>> ExecuteAsync(PublishContactCommand command, CancellationToken cancellationToken);
 }
 
+public interface IListContactChannels
+{
+    Task<CmsResult<IReadOnlyList<CmsContactChannelListItemDto>>> ExecuteAsync(CancellationToken cancellationToken);
+}
+
 public interface IGetOrCreateContactChannelDraft
 {
     Task<CmsResult<CmsContactChannelDraftDto>> ExecuteAsync(Guid channelId, CancellationToken cancellationToken);
@@ -89,6 +94,13 @@ public sealed class PublishContactHandler(IWebsiteCmsStore store) : IPublishCont
             command.DraftRevisionId,
             command.ExpectedRowVersion,
             cancellationToken);
+}
+
+public sealed class ListContactChannelsHandler(IWebsiteCmsStore store) : IListContactChannels
+{
+    public Task<CmsResult<IReadOnlyList<CmsContactChannelListItemDto>>> ExecuteAsync(
+        CancellationToken cancellationToken) =>
+        store.ListContactChannelsAsync(cancellationToken);
 }
 
 public sealed class GetOrCreateContactChannelDraftHandler(IWebsiteCmsStore store) : IGetOrCreateContactChannelDraft
