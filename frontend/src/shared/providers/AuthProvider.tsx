@@ -9,7 +9,7 @@ import {
 } from "react";
 import { HUMAN_IDENTITY_LOGIN_URL } from "@/shared/config/auth.config";
 import { api, type CurrentEmployee } from "@/shared/lib/api";
-import { checkSession } from "./sessionCheck";
+import { checkSession, leaveApp } from "./sessionCheck";
 
 const AuthContext = createContext<CurrentEmployee | null>(null);
 
@@ -40,10 +40,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
         return;
       }
 
-      // "unknown" (the session could not be verified) and "inactive" (verified, but the account is
-      // PendingOnboarding or Deactivated) both send the visitor to sign in, on purpose and for different reasons.
-      // Children are never rendered for either, so no app shell shows for a non-Active employee.
-      window.location.replace(HUMAN_IDENTITY_LOGIN_URL);
+      // Not Active: never render children. "inactive" (verified, but PendingOnboarding or Deactivated) has its session
+      // ended first so the login page shows its form instead of bouncing them back here; "unknown" (could not verify)
+      // only ends the session when one may exist. See leaveApp.
+      await leaveApp(session, {
+        logout: (signal) => api.session.logout(signal),
+        redirectToLogin: () => window.location.replace(HUMAN_IDENTITY_LOGIN_URL),
+      });
     })();
 
     return () => {
