@@ -1,5 +1,5 @@
-import { Workspace } from '@/features/dashboard';
+import { Dashboard } from '@/features/dashboard';
 
 export function ServiceRequestPage() {
-  return <Workspace page="dashboard" />;
+  return <Dashboard />;
 }

@@ -10,8 +10,11 @@ internal sealed class InternalCorsPolicyProvider : ICorsPolicyProvider
 {
     private static readonly string[] Methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
-    // Response headers the browser app must be able to read cross-origin (X-Activation-Email is set on a hire).
-    private static readonly string[] ExposedHeaders = ["X-Activation-Email", "X-Correlation-Id"];
+    // Response headers the browser app must be able to read cross-origin: X-Activation-Email is set on a hire,
+    // Retry-After tells the client how long a 429 (chat send/upload windows) lasts, and Content-Disposition carries a
+    // download's file name. None of these are CORS-safelisted, so without this JS cannot see them.
+    private static readonly string[] ExposedHeaders =
+        ["X-Activation-Email", "X-Correlation-Id", "Retry-After", "Content-Disposition"];
 
     private readonly CorsPolicy _internalPolicy;
     private readonly CorsPolicy _cmsPolicy;

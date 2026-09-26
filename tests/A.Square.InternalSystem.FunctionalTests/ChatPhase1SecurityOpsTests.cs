@@ -45,6 +45,7 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
         using var client = CreateClient(host, "alice", TenantAlice, ObjectAlice);
 
         HttpStatusCode? last = null;
+        string? retryAfter = null;
         for (var i = 0; i < 31; i++)
         {
             using var response = await client.PostAsJsonAsync(
@@ -52,9 +53,13 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
                 new SendChatMessageCommand(Guid.NewGuid(), "m", []),
                 cancellationToken);
             last = response.StatusCode;
+            retryAfter = response.Headers.TryGetValues("Retry-After", out var values) ? values.FirstOrDefault() : null;
         }
 
         Assert.Equal(HttpStatusCode.TooManyRequests, last);
+        // The send limit is a 60-second fixed window, so Retry-After must say when it resets, not a flat 1 second.
+        Assert.True(int.TryParse(retryAfter, out var seconds) && seconds > 1 && seconds <= 60,
+            $"Retry-After was '{retryAfter}'.");
     }
 
     [Fact]
@@ -363,6 +368,8 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
         var groups = new RecordingGroupManager();
         var hub = new ChatHub(
             new FixedDisplayNameChatActorResolver(EmployeeAlice, "Alice"),
+            new UnavailableChatRealtimeMembership(),
+            new UnavailableChatRealtimeAudience(),
             LoggerFactory.Create(_ => { }).CreateLogger<ChatHub>())
         {
             Context = new TestHubCallerContext(EmployeeAlice),

@@ -4,9 +4,15 @@ import { MdMenu } from "react-icons/md";
 import { AccountMenu } from "./AccountMenu";
 import { DarkThemeButton } from "./DarkThemeButton";
 import { NotificationButton } from "./NotificationButton";
+import type { SearchItem } from "@/shared/types";
 import { SearchBar } from "./SearchBar";
 
-export function Topbar({ onClick }: { onClick: () => void }) {
+interface TopbarProps {
+  onClick: () => void;
+  searchCatalog: SearchItem[];
+}
+
+export function Topbar({ onClick, searchCatalog }: TopbarProps) {
   return (
     <header className="sticky top-0 z-20 border-b border-asquare-border bg-asquare-surface-elevated/90 shadow-card backdrop-blur-xl">
       <div
@@ -23,11 +29,11 @@ export function Topbar({ onClick }: { onClick: () => void }) {
           <MdMenu className="size-5" aria-hidden />
         </button>
 
-        <SearchBar />
+        <SearchBar catalog={searchCatalog} />
 
         <div className="ml-auto flex items-center gap-2">
           <DarkThemeButton />
-          <NotificationButton isThereNotifications={true} />
+          <NotificationButton />
           <div className="mx-1 hidden h-6 w-px bg-asquare-border sm:block" />
           <AccountMenu />
         </div>

@@ -73,7 +73,13 @@ public static class ChatRateLimitingServiceCollectionExtensions
             options.OnRejected = static async (context, cancellationToken) =>
             {
                 context.HttpContext.Response.ContentType = "application/problem+json";
-                context.HttpContext.Response.Headers.RetryAfter = "1";
+                // Fixed-window limiters (send, upload) know when the window resets; the concurrency limiter has no
+                // such metadata, and a slot frees as soon as any in-flight request ends, so 1 s is right there.
+                var retryAfterSeconds = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
+                    ? Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
+                    : 1;
+                context.HttpContext.Response.Headers.RetryAfter =
+                    retryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 await context.HttpContext.Response.WriteAsJsonAsync(
                     new
                     {

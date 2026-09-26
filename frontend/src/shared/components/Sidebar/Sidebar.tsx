@@ -1,8 +1,6 @@
-﻿"use client";
+"use client";
 import Link from "next/link";
-import { MdLogout } from "react-icons/md";
 import { Avatar } from "@/shared/components/ui";
-import { BackgroundAnimationButton } from "@/shared/components/ui/Buttons";
 import {
   PAGE_HREFS,
   PAGE_ICONS,
@@ -12,14 +10,12 @@ import {
   roleLabel,
 } from "@/shared/config";
 import { useNavigation } from "@/shared/hooks/useNavigation";
-import { useSignOut } from "@/shared/hooks/useSignOut";
 import ASquareTextLogo from "../ui/ASquareTextLogo";
 
 export { pageLabels };
 
 export function Sidebar() {
   const { handleNavLinkClick, isNavActive } = useNavigation();
-  const { signOut, pending } = useSignOut();
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-hidden border-r border-asquare-border bg-asquare-panel p-4 md:flex">
@@ -68,23 +64,10 @@ export function Sidebar() {
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold">Salsaabiel Derbas</p>
             <p className="truncate text-[10px] text-muted">
-              {roleLabel.ADMIN} ┬╖ Marketing
+              {roleLabel.ADMIN} · Marketing
             </p>
           </div>
         </div>
-        <BackgroundAnimationButton
-          type="button"
-          onClick={() => void signOut()}
-          disabled={pending}
-          fillOrigin="left"
-          className="mt-3 w-full cursor-pointer rounded-lg px-3 py-2.5 text-[13px] font-semibold text-on-primary transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring disabled:pointer-events-none disabled:opacity-60 disabled:hover:translate-y-0"
-          surfaceClassName="bg-asquare-primary"
-          fillClassName="bg-asquare-primary-800"
-          contentClassName="gap-2"
-        >
-          <MdLogout className="size-4" aria-hidden />
-          {pending ? "Signing outΓÇª" : "Sign out"}
-        </BackgroundAnimationButton>
       </div>
     </aside>
   );

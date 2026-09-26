@@ -45,6 +45,19 @@ services:
       - key: ConnectionStrings__InternalDatabase
         sync: false
 
+      # --- CEO account, provisioned from these secrets at startup (skipped unless Enabled is true) ---
+      # Enter the values in the Render dashboard; never commit them. Password >= 12 characters. Create the TOTP secret
+      # with scripts/ceo-totp.sh --generate <email> and scan its QR code into the CEO's authenticator app. Leave
+      # Resync unset: it overwrites the CEO's own password/authenticator on every start (use it only to rotate).
+      - key: Identity__CeoBootstrap__Enabled
+        value: "true"
+      - key: Identity__CeoBootstrap__Email
+        sync: false
+      - key: Identity__CeoBootstrap__Password
+        sync: false
+      - key: Identity__CeoBootstrap__TotpSecret
+        sync: false
+
       # --- Trusted proxy network: MANUAL FILL-IN, DO NOT GUESS ---
       # Must be Render's actual private-network CIDR, read from the Render dashboard AFTER the private network
       # exists (i.e. after the services in this Blueprint have been created). Nothing in this repository or in

@@ -12,5 +12,8 @@
     "rootDir": "src",
     "outDir": ".test-out"
   },
-  "include": ["src/shared/providers/sessionCheck.test.ts"]
+  "include": [
+    "src/shared/providers/sessionCheck.test.ts",
+    "src/features/chat/lib/chat-state.test.ts"
+  ]
 }

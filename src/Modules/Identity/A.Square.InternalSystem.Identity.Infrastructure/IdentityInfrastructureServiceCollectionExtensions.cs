@@ -106,7 +106,9 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<IMfaPendingProofValidator>(provider => provider.GetRequiredService<MfaPendingProofService>());
 
         services.AddScoped<IdentityEmployeeSeeder>();
+        services.AddScoped<MfaAccountProvisioner>();
         services.AddScoped<IdentityDevelopmentAdminSeeder>();
+        services.AddScoped<ICeoBootstrap, CeoBootstrap>();
         services.AddScoped<IdentityWorkerSeeder>();
         services.AddScoped<IdentityWebsiteBffMachineClientSeeder>();
         services.AddScoped<IEmployeeDirectory, EmployeeDirectory>();

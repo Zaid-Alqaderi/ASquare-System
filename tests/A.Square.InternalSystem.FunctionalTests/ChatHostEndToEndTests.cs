@@ -124,6 +124,94 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
         Assert.DoesNotContain(carolEvents, e => e.GetProperty("eventType").GetString() == "message.created");
     }
 
+    [Fact]
+    public async Task Own_messages_are_never_unread_for_the_sender_but_are_for_everyone_else()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var chatFactory = CreateChatFactory();
+        var (alice, bob, _, _, _) = await PrepareUsersAsync(chatFactory, ct);
+        using var http = chatFactory.CreateClient();
+
+        var direct = await CallAsync(http, alice, HttpMethod.Post, "direct-conversations",
+            new { otherParticipant = new { employeeId = bob.Id } }, ct);
+        var conversationId = direct.Body.GetProperty("id").GetGuid();
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal(HttpStatusCode.Created, (await CallAsync(http, alice, HttpMethod.Post, $"conversations/{conversationId}/messages",
+                new { clientMessageId = Guid.NewGuid(), body = $"m{i}", attachmentIds = Array.Empty<Guid>() }, ct)).Status);
+        }
+
+        async Task<long> UnreadAsync(ChatUser user) =>
+            (await CallAsync(http, user, HttpMethod.Get, "conversations", null, ct)).Body.EnumerateArray()
+                .Single(c => c.GetProperty("id").GetGuid() == conversationId).GetProperty("unreadCount").GetInt64();
+        Assert.Equal(0, await UnreadAsync(alice));
+        Assert.Equal(3, await UnreadAsync(bob));
+    }
+
+    [Fact]
+    public async Task Typing_is_ephemeral_reaches_only_other_active_members_and_read_positions_are_visible()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var chatFactory = CreateChatFactory();
+        var (alice, bob, carol, _, dave) = await PrepareUsersAsync(chatFactory, ct);
+        using var http = chatFactory.CreateClient();
+
+        var aliceEvents = new ConcurrentQueue<JsonElement>();
+        var bobEvents = new ConcurrentQueue<JsonElement>();
+        var daveEvents = new ConcurrentQueue<JsonElement>();
+        await using var aliceHub = BuildHub(chatFactory, alice.Token, aliceEvents);
+        await using var bobHub = BuildHub(chatFactory, bob.Token, bobEvents);
+        await using var daveHub = BuildHub(chatFactory, dave.Token, daveEvents);
+        await aliceHub.StartAsync(ct);
+        await bobHub.StartAsync(ct);
+        await daveHub.StartAsync(ct);
+
+        var group = await CallAsync(http, alice, HttpMethod.Post, "group-conversations",
+            new { title = "Typing", initialMembers = new[] { new { employeeId = bob.Id }, new { employeeId = carol.Id } } }, ct);
+        var groupId = group.Body.GetProperty("id").GetGuid();
+        static int TypingCount(ConcurrentQueue<JsonElement> q) =>
+            q.Count(e => e.GetProperty("eventType").GetString() == "chatTyping");
+
+        // Bob types: Alice is told; Bob is not told about himself; Dave (not a member) hears nothing.
+        await bobHub.InvokeAsync("SetTyping", groupId, true, ct);
+        var typing = await WaitForEventAsync(aliceEvents, "chatTyping", ct);
+        var payload = typing.GetProperty("payload");
+        Assert.Equal(groupId, payload.GetProperty("conversationId").GetGuid());
+        Assert.Equal(bob.Id, payload.GetProperty("employeeId").GetGuid());
+        Assert.True(payload.GetProperty("isTyping").GetBoolean());
+        Assert.False(string.IsNullOrWhiteSpace(payload.GetProperty("displayName").GetString()));
+
+        // A non-member calling SetTyping is ignored silently: no error, nothing delivered to the members.
+        await daveHub.InvokeAsync("SetTyping", groupId, true, ct);
+        // A burst from Bob is throttled to one "typing" push; "stopped" always goes through.
+        await bobHub.InvokeAsync("SetTyping", groupId, true, ct);
+        await bobHub.InvokeAsync("SetTyping", groupId, true, ct);
+        await bobHub.InvokeAsync("SetTyping", groupId, false, ct);
+        await Task.Delay(700, ct);
+        Assert.Equal(2, TypingCount(aliceEvents));
+        Assert.Equal(0, TypingCount(bobEvents));
+        Assert.Equal(0, TypingCount(daveEvents));
+        var stopped = aliceEvents.Last(e => e.GetProperty("eventType").GetString() == "chatTyping");
+        Assert.False(stopped.GetProperty("payload").GetProperty("isTyping").GetBoolean());
+
+        // Typing is never stored or replayed.
+        var replay = await CallAsync(http, alice, HttpMethod.Get, $"conversations/{groupId}/events?afterPosition=0&limit=100", null, ct);
+        Assert.DoesNotContain(replay.Body.GetProperty("events").EnumerateArray(),
+            e => e.GetProperty("eventType").GetString()!.Contains("typing", StringComparison.OrdinalIgnoreCase));
+
+        // Read positions: each participant carries their own read cursor.
+        var sent = await CallAsync(http, alice, HttpMethod.Post, $"conversations/{groupId}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = "seen?", attachmentIds = Array.Empty<Guid>() }, ct);
+        var sequence = sent.Body.GetProperty("sequence").GetInt64();
+        Assert.Equal(HttpStatusCode.NoContent, (await CallAsync(http, bob, HttpMethod.Put, $"conversations/{groupId}/read", new { sequence }, ct)).Status);
+        var aliceList = await CallAsync(http, alice, HttpMethod.Get, "conversations", null, ct);
+        var conversation = Assert.Single(aliceList.Body.EnumerateArray(), c => c.GetProperty("id").GetGuid() == groupId);
+        long ReadOf(Guid employeeId) => conversation.GetProperty("participants").EnumerateArray()
+            .Single(p => p.GetProperty("employeeId").GetGuid() == employeeId).GetProperty("lastReadSequence").GetInt64();
+        Assert.Equal(sequence, ReadOf(bob.Id));
+        Assert.Equal(0, ReadOf(carol.Id));
+    }
+
     [Theory]
     [InlineData(HttpTransportType.WebSockets)]
     [InlineData(HttpTransportType.ServerSentEvents)]
@@ -200,6 +288,18 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
             var live = await WaitForEventAsync(bobEvents, "message.created", ct);
             Assert.Contains(live.GetProperty("message").GetProperty("attachmentIds").EnumerateArray(),
                 id => id.GetGuid() == attachmentId);
+
+            // Recipients get name, type and size with the message (live and from history), so no download is needed
+            // just to render a chip; every attachment on a message is Clean.
+            var liveAttachment = Assert.Single(live.GetProperty("message").GetProperty("attachments").EnumerateArray());
+            Assert.Equal(attachmentId, liveAttachment.GetProperty("attachmentId").GetGuid());
+            Assert.Equal("hello.txt", liveAttachment.GetProperty("originalName").GetString());
+            Assert.Equal("text/plain", liveAttachment.GetProperty("contentType").GetString());
+            Assert.Equal(payload.Length, liveAttachment.GetProperty("sizeBytes").GetInt64());
+            var history = await CallAsync(http, bob, HttpMethod.Get, $"conversations/{groupId}/messages", null, ct);
+            var historyAttachment = Assert.Single(
+                Assert.Single(history.Body.EnumerateArray()).GetProperty("attachments").EnumerateArray());
+            Assert.Equal("hello.txt", historyAttachment.GetProperty("originalName").GetString());
 
             // Members download with hardened headers; non-members are denied.
             var bobDownload = await DownloadAsync(http, bob, groupId, attachmentId, ct);
@@ -348,6 +448,8 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
             })
             .Build();
         hub.On<JsonElement>("chatEvent", chatEvent => sink.Enqueue(chatEvent.Clone()));
+        hub.On<JsonElement>("chatTyping", typing => sink.Enqueue(
+            JsonSerializer.SerializeToElement(new { eventType = "chatTyping", payload = typing })));
         hub.Closed += error =>
         {
             sink.Enqueue(JsonSerializer.SerializeToElement(new { eventType = "hub.closed", error = error?.Message }));

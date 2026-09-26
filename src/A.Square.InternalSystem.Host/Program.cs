@@ -11,6 +11,8 @@ using A.Square.InternalSystem.Host;
 using A.Square.InternalSystem.Host.Configuration;
 using A.Square.InternalSystem.Identity.Api;
 using A.Square.InternalSystem.Identity.Infrastructure;
+using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
+using A.Square.InternalSystem.Identity.Infrastructure.Security;
 using A.Square.InternalSystem.MeetingDetails.Api;
 using A.Square.InternalSystem.Organization.Infrastructure;
 using A.Square.InternalSystem.Persistence;
@@ -37,6 +39,7 @@ builder.Services.AddTurnstileInfrastructure(builder.Configuration, builder.Envir
 builder.Services.AddOrganizationInfrastructure();
 builder.Services.AddScoped<ICurrentEmployeeAccessor, HttpCurrentEmployeeAccessor>();
 builder.Services.AddIdentityInfrastructure();
+builder.Services.Configure<CeoBootstrapOptions>(builder.Configuration.GetSection(CeoBootstrapOptions.SectionName));
 builder.Services.AddWebsiteContentInfrastructure();
 builder.Services.AddWebsiteCmsInfrastructure();
 builder.Services.AddScoped<CmsContentAuthorizationFilter>();
@@ -64,6 +67,12 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     await DevelopmentSeeding.SeedAsync(app);
+}
+
+// Every environment: provisions the CEO from secrets, and only when Identity:CeoBootstrap:Enabled is set.
+await using (var ceoScope = app.Services.CreateAsyncScope())
+{
+    await ceoScope.ServiceProvider.GetRequiredService<ICeoBootstrap>().RunAsync();
 }
 
 // Edge pipeline order matters: forwarded headers first (client IP + scheme for everything below),

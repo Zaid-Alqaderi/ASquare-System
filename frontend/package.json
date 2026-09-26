@@ -8,9 +8,10 @@
     "start": "next start",
     "lint": "next lint",
     "api:types": "openapi-typescript ../.openapi/openapi.json -o src/shared/lib/api/types/generated/schema.ts",
-    "test": "rm -rf .test-out && tsc -p tsconfig.test.json && node --test .test-out/shared/providers/sessionCheck.test.js"
+    "test": "rm -rf .test-out && tsc -p tsconfig.test.json && node --test .test-out/shared/providers/sessionCheck.test.js .test-out/features/chat/lib/chat-state.test.js"
   },
   "dependencies": {
+    "@microsoft/signalr": "^10.0.11",
     "@types/node": "20.14.10",
     "@types/react": "18.3.3",
     "@types/react-dom": "18.3.0",

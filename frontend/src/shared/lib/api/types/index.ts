@@ -3,3 +3,7 @@ export * from "./session.types";
 export * from "./profiles.types";
 export * from "./resource.types";
 export * from "./request.types";
+export * from "./calendar.types";
+export * from "./tasks.types";
+export * from "./files.types";
+export * from "./chat.types";

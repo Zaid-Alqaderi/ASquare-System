@@ -23,7 +23,12 @@ async function sendInternalRequest(path: string, options: RequestOptions = {}) {
     ...CSRF_HEADER,
   };
 
-  if (options.body && !(options.body instanceof FormData)) {
+  // FormData and Blob/File bodies carry their own Content-Type (multipart boundary / the file's media type).
+  if (
+    options.body &&
+    !(options.body instanceof FormData) &&
+    !(options.body instanceof Blob)
+  ) {
     headers["Content-Type"] = "application/json";
   }
 
@@ -44,7 +49,11 @@ async function sendInternalRequest(path: string, options: RequestOptions = {}) {
       signal: options.signal,
       cache: "no-store",
     });
-  } catch {
+  } catch (error) {
+    // A caller-initiated abort (effect cleanup, StrictMode remount) is not an outage; callers check for AbortError.
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw error;
+    }
     throw new InternalApiError(
       "Could not reach the internal API. Confirm the Host is running.",
       0,
@@ -124,6 +133,9 @@ async function requestInternalResponse(path: string, options: RequestOptions = {
 }
 
 async function readApiError(response: Response): Promise<InternalApiError> {
+  const retryAfterHeader = Number(response.headers.get("Retry-After"));
+  const retryAfter =
+    Number.isFinite(retryAfterHeader) && retryAfterHeader > 0 ? retryAfterHeader : null;
   try {
     const payload = (await response.json()) as {
       detail?: unknown;
@@ -134,9 +146,9 @@ async function readApiError(response: Response): Promise<InternalApiError> {
         ? payload.detail
         : "The request failed.";
     const title = typeof payload.title === "string" ? payload.title : null;
-    return new InternalApiError(detail, response.status, title);
+    return new InternalApiError(detail, response.status, title, retryAfter);
   } catch {
-    return new InternalApiError("The request failed.", response.status);
+    return new InternalApiError("The request failed.", response.status, null, retryAfter);
   }
 }
 
@@ -224,4 +236,18 @@ export async function requestInternalEmpty(
   options: RequestOptions = {},
 ): Promise<void> {
   await requestInternalJson(path, options);
+}
+
+/** Binary GET (file download). Same 401-refresh and error handling as the JSON helpers; returns the body as a Blob. */
+export async function requestInternalBlob(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ blob: Blob; headers: Headers }> {
+  const response = await requestInternalResponse(path, options);
+
+  if (!response.ok) {
+    throw await readApiError(response);
+  }
+
+  return { blob: await response.blob(), headers: response.headers };
 }

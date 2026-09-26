@@ -7,14 +7,7 @@ import {
   MdStorefront,
 } from "react-icons/md";
 
-import {
-  meetings,
-  projects,
-  tasks,
-  users,
-  vendors,
-} from "@/shared/data/mock-data";
-import type { PlatformKind, SearchItem, SearchKind } from "@/shared/types";
+import type { PlatformKind, SearchKind } from "@/shared/types";
 
 export const SEARCH_RECENT_LIMIT = 6;
 
@@ -50,36 +43,3 @@ export const SEARCH_META: Record<SearchKind, { Icon: IconType; chip: string }> =
       chip: "bg-asquare-secondary text-on-secondary",
     },
   };
-
-export const SEARCH_CATALOG: SearchItem[] = [
-  ...tasks.map((x) => ({
-    id: x.id,
-    type: "Task" as const,
-    name: x.title,
-    href: "/tasks",
-  })),
-  ...projects.map((x) => ({
-    id: x.id,
-    type: "Project" as const,
-    name: x.name,
-    href: "/projects",
-  })),
-  ...users.map((x) => ({
-    id: x.id,
-    type: "Employee" as const,
-    name: x.name,
-    href: "/employees",
-  })),
-  ...meetings.map((x) => ({
-    id: x.id,
-    type: "Meeting" as const,
-    name: x.title,
-    href: "/meetings",
-  })),
-  ...vendors.map((x) => ({
-    id: x.id,
-    type: "Vendor" as const,
-    name: x.name,
-    href: "/vendors",
-  })),
-];

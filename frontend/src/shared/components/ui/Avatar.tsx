@@ -1,16 +1,21 @@
+const SIZES = {
+  sm: "h-8 w-8 text-[11px]",
+  md: "h-10 w-10 text-xs",
+} as const;
+
 export function Avatar({
   name,
   initials,
-  className = "",
+  size = "sm",
 }: {
   name: string;
   initials?: string;
-  className?: string;
+  size?: keyof typeof SIZES;
 }) {
   return (
     <div
       title={name}
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-asquare-tertiary text-[11px] font-bold text-on-tertiary ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-full bg-asquare-tertiary font-bold text-on-tertiary ${SIZES[size]}`}
     >
       {initials ||
         name

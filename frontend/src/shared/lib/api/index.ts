@@ -1,4 +1,15 @@
 export { InternalApiError, InternalApiConfigurationError, InternalApiIntegrityError } from "./errors";
+export {
+  CONFLICT_MESSAGE,
+  describeApiError,
+  isConflictError,
+  isForbiddenError,
+  isNotFoundError,
+  isPayloadTooLargeError,
+  isServiceUnavailableError,
+  isStaleVersionError,
+  isUnprocessableError,
+} from "./errors";
 export { api } from "./api";
 export { apiBrowser } from "./api.browser";
 export { employmentApi, newEmploymentMutationIds } from "./employment.client";

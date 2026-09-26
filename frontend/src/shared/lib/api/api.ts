@@ -1,4 +1,8 @@
 import { API_PATHS } from "./api.config";
+import { calendarApi } from "./clients/calendar.client";
+import { chatApi } from "./clients/chat.client";
+import { filesApi } from "./clients/files.client";
+import { tasksApi } from "./clients/tasks.client";
 import { requestInternalJson } from "./client/api.client";
 import {
   createInternalEmptyMutation,
@@ -86,6 +90,10 @@ export const api = {
       parse: parseProfileDetail,
     }),
   },
+  calendar: calendarApi,
+  chat: chatApi,
+  tasks: tasksApi,
+  files: filesApi,
   /** Path map for modules whose typed clients will land with their UI work. */
   paths: API_PATHS,
 } as const;

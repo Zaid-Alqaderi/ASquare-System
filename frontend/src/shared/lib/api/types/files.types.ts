@@ -1,0 +1,73 @@
+// Mirrors A.Square.InternalSystem.FilesRepository (FilesRepositoryContracts.cs).
+
+export const FILE_SCAN_STATUSES = ["Pending", "Clean", "Malicious", "Failed"] as const;
+export type FileScanStatus = (typeof FILE_SCAN_STATUSES)[number];
+
+export interface RepositoryFileVersion {
+  id: string;
+  versionNumber: number;
+  originalFileName: string;
+  uploadedAt: string;
+  uploadedByEmployeeId: string;
+  /** MIME type */
+  contentType: string;
+  sizeBytes: number;
+  scanStatus: FileScanStatus;
+}
+
+export interface RepositoryFile {
+  id: string;
+  displayName: string;
+  description: string | null;
+  ownerEmployeeId: string;
+  currentVersionId: string;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt: string | null;
+  archivedByEmployeeId: string | null;
+  isArchived: boolean;
+  rowVersion: string;
+  currentVersion: RepositoryFileVersion;
+}
+
+export interface RepositoryFileListResult {
+  items: RepositoryFile[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export interface RepositoryFileListQuery {
+  page?: number;
+  pageSize?: number;
+  includeArchived?: boolean;
+}
+
+/** multipart/form-data; the backend rejects any field other than these three. */
+export interface RepositoryFileUploadInput {
+  file: File;
+  displayName?: string;
+  description?: string;
+}
+
+/** multipart/form-data; exactly `file` and `rowVersion`. */
+export interface RepositoryFileReplaceInput {
+  file: File;
+  rowVersion: string;
+}
+
+export interface RepositoryFileMetadataInput {
+  rowVersion: string;
+  displayName?: string;
+  description?: string | null;
+}
+
+export interface RepositoryFileLifecycleInput {
+  rowVersion: string;
+}
+
+export interface RepositoryFileDownload {
+  blob: Blob;
+  /** File name from Content-Disposition when the server sent one. */
+  fileName: string | null;
+}

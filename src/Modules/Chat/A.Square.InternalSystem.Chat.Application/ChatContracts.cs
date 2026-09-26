@@ -261,10 +261,25 @@ public sealed record ChangeChatMemberRoleCommand(ChatMembershipRole Role);
 
 public sealed record TransferChatOwnershipCommand(ChatParticipant NewOwner);
 
+/// <summary>
+/// <c>LastReadSequence</c> is that member's own read cursor, so a client can show "seen by" without replaying
+/// every <c>read.updated</c> event; live changes arrive as <c>read.updated</c>.
+/// </summary>
 public sealed record ChatConversationParticipantDto(
     Guid EmployeeId,
     string DisplayName,
-    ChatMembershipRole MembershipRole);
+    ChatMembershipRole MembershipRole,
+    long LastReadSequence = 0);
+
+/// <summary>
+/// What a recipient needs to render an attachment (name, type, size) without downloading it first. Every attachment
+/// on a message is Clean: only Clean uploads can be attached.
+/// </summary>
+public sealed record ChatAttachmentSummaryDto(
+    Guid AttachmentId,
+    string OriginalName,
+    string ContentType,
+    long SizeBytes);
 
 public sealed record ChatConversationLastMessageDto(
     Guid Id,
@@ -300,7 +315,18 @@ public sealed record ChatMessageDto(
     DateTimeOffset? EditedAt,
     DateTimeOffset? DeletedAt,
     Guid RowVersion,
-    IReadOnlyList<Guid> AttachmentIds);
+    IReadOnlyList<Guid> AttachmentIds,
+    IReadOnlyList<ChatAttachmentSummaryDto>? Attachments = null);
+
+/// <summary>
+/// Ephemeral hub push (<c>chatTyping</c>): never persisted, never replayed, sent only to the other active members.
+/// </summary>
+public sealed record ChatTypingEvent(
+    Guid ConversationId,
+    Guid EmployeeId,
+    string DisplayName,
+    bool IsTyping,
+    DateTimeOffset OccurredAt);
 
 public sealed record ChatRealtimeEvent(
     Guid ConversationId,

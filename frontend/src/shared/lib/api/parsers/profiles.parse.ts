@@ -86,13 +86,6 @@ export function parseProfileDetail(payload: unknown): ProfileDetail {
       "professionalBiography",
     ),
     workPhone: requireNullableString(payload.workPhone, "workPhone"),
-    rowVersion: requireString(
-      typeof payload.rowVersion === "string"
-        ? payload.rowVersion
-        : payload.rowVersion != null
-          ? String(payload.rowVersion)
-          : payload.rowVersion,
-      "rowVersion",
-    ),
+    rowVersion: requireGuid(payload.rowVersion, "rowVersion"),
   };
 }

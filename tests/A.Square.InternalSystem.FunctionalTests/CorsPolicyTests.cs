@@ -135,6 +135,9 @@ public sealed class CorsPolicyTests(InternalSystemWebApplicationFactory factory)
             .Split(',', StringSplitOptions.TrimEntries);
         Assert.Contains("X-Activation-Email", exposed);
         Assert.Contains("X-Correlation-Id", exposed);
+        // Chat needs both in the browser: Retry-After for the send/upload rate-limit windows, Content-Disposition for names.
+        Assert.Contains("Retry-After", exposed);
+        Assert.Contains("Content-Disposition", exposed);
     }
 
     [Fact]

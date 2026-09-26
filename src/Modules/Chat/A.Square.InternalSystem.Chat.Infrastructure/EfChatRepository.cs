@@ -108,6 +108,8 @@ internal sealed class EfChatRepository(
                     && message.Sequence > member.LastReadSequence
                     && message.Sequence >= member.VisibleFromSequence
                     && message.DeletedAt == null
+                    // Your own messages are never "unread" for you (they would otherwise badge every device you send from).
+                    && message.SenderEmployeeId != actor.EmployeeId
                 group message by message.ConversationId
                 into grouped
                 select new { ConversationId = grouped.Key, Count = grouped.LongCount() })
@@ -1284,7 +1286,8 @@ internal sealed class EfChatRepository(
                 message.ConversationId == entity.Id
                 && message.Sequence > membership.LastReadSequence
                 && message.Sequence >= membership.VisibleFromSequence
-                && message.DeletedAt == null,
+                && message.DeletedAt == null
+                && message.SenderEmployeeId != employeeId,
                 cancellationToken);
         return ToConversationDto(entity, membership, latest, unread, participants);
     }
@@ -1326,7 +1329,8 @@ internal sealed class EfChatRepository(
                 .Select(member => new ChatConversationParticipantDto(
                     member.EmployeeId,
                     member.DisplayNameSnapshot,
-                    member.MembershipRole))
+                    member.MembershipRole,
+                    member.LastReadSequence))
                 .ToArray(),
             membership?.ArchivedAt is not null);
 
@@ -1419,6 +1423,17 @@ internal sealed class EfChatRepository(
             message.RowVersion,
             message.DeletedAt is null
                 ? message.Attachments.Select(attachment => attachment.Id).ToArray()
+                : [],
+            message.DeletedAt is null
+                ? message.Attachments
+                    .OrderBy(attachment => attachment.CreatedAt)
+                    .ThenBy(attachment => attachment.Id)
+                    .Select(attachment => new ChatAttachmentSummaryDto(
+                        attachment.Id,
+                        attachment.OriginalNameSnapshot,
+                        attachment.ValidatedContentType,
+                        attachment.SizeBytes))
+                    .ToArray()
                 : []);
 
     private static ChatConversationLastMessageDto ToLastMessageDto(ChatMessageEntity message) =>

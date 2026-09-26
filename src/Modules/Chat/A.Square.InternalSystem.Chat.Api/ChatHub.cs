@@ -8,8 +8,85 @@ namespace A.Square.InternalSystem.Chat.Api;
 [Authorize(Policy = ChatAuthorization.Use)]
 public sealed class ChatHub(
     IChatActorResolver actorResolver,
+    IChatRealtimeMembership membership,
+    IChatRealtimeAudience audience,
     ILogger<ChatHub> logger) : Hub
 {
+    /// <summary>Client event name for the ephemeral typing indicator.</summary>
+    public const string TypingEventName = "chatTyping";
+
+    /// <summary>Minimum spacing of "is typing" pushes per connection and conversation; "stopped" is never throttled.</summary>
+    internal const int TypingMinIntervalMilliseconds = 1500;
+
+    /// <summary>
+    /// Typing indicator. Ephemeral by design: nothing is stored or replayed, and it goes only to the OTHER active
+    /// members of a conversation the caller belongs to. A caller who is not an active member is ignored silently
+    /// (no error), so the hub never confirms that a conversation exists.
+    /// </summary>
+    public async Task SetTyping(Guid conversationId, bool isTyping)
+    {
+        if (conversationId == Guid.Empty || Context.User is null)
+        {
+            return;
+        }
+
+        var actor = await actorResolver.ResolveAsync(Context.User, Context.ConnectionAborted);
+        if (actor is null)
+        {
+            Context.Abort();
+            return;
+        }
+
+        var throttleKey = $"typing:{conversationId:N}";
+        var nowTicks = Environment.TickCount64;
+        if (isTyping)
+        {
+            if (Context.Items.TryGetValue(throttleKey, out var last)
+                && last is long previous
+                && nowTicks - previous < TypingMinIntervalMilliseconds)
+            {
+                return;
+            }
+
+            Context.Items[throttleKey] = nowTicks;
+        }
+        else
+        {
+            Context.Items.Remove(throttleKey);
+        }
+
+        if (!await membership.IsActiveMemberAsync(actor, conversationId, Context.ConnectionAborted))
+        {
+            return;
+        }
+
+        var actorId = ChatUserIdentity.FromActor(actor);
+        var userIds = await audience.ListActiveUserIdsAsync(
+            conversationId,
+            cancellationToken: Context.ConnectionAborted);
+        var groups = userIds
+            .Where(id => !string.Equals(id, actorId, StringComparison.Ordinal)
+                && Guid.TryParse(id, out var employeeId)
+                && employeeId != Guid.Empty)
+            .Select(static id => ChatRequestIdentity.UserGroup(Guid.Parse(id)))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (groups.Length == 0)
+        {
+            return;
+        }
+
+        await Clients.Groups(groups).SendAsync(
+            TypingEventName,
+            new ChatTypingEvent(
+                conversationId,
+                actor.EmployeeId,
+                actor.DisplayName,
+                isTyping,
+                DateTimeOffset.UtcNow),
+            Context.ConnectionAborted);
+    }
+
     public override async Task OnConnectedAsync()
     {
         if (Context.User?.Identity?.IsAuthenticated is not true)
