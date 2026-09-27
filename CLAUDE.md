@@ -24,3 +24,12 @@ Any change touching auth, middleware, cookies or routing is not done until you h
 3. Confirmed cookies are cleared on logout and the Secure flag is enforced outside Development.
 4. Printed the raw Set-Cookie headers as evidence.
 Do not report a task in this category as done without this step.
+
+## Stale local backend (recurring failure mode)
+`dotnet run` rebuilds automatically, but two things in this workflow bypass that: (a) falling back to running the raw
+prebuilt DLL (`dotnet src/A.Square.InternalSystem.Host/bin/.../A.Square.InternalSystem.Host.dll`) to dodge a transient
+build error, which never rebuilds; (b) editing backend code without restarting an already-running `dotnet run`
+process, since it only builds once at startup. Both make a working fix look like it "isn't working" when it is
+actually being tested against old code. Before spending time debugging a "still broken" report against a local API
+that has been running for more than a few minutes, run `scripts/check-fresh-backend.sh [port]` — it warns when the
+built DLL is newer than the running process's start time, or newer than any `.cs` file was rebuilt from.
