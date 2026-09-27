@@ -90,6 +90,201 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task Pinning_is_shared_and_delete_for_me_hides_the_message_only_from_the_caller()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var ct = TestContext.Current.CancellationToken;
+
+        var group = await repository.CreateGroupAsync(
+            Actor(alice), new CreateGroupConversationCommand("Pins", [new ChatParticipant(bob.Id)]), ct);
+        var conversationId = group.Value!.Id;
+        var first = (await repository.SendAsync(Actor(alice), conversationId, new SendChatMessageCommand(Guid.NewGuid(), "one", []), ct)).Value!;
+        var second = (await repository.SendAsync(Actor(alice), conversationId, new SendChatMessageCommand(Guid.NewGuid(), "two", []), ct)).Value!;
+
+        // Either member can pin, both see it, pinning twice changes nothing, and a non-member cannot reach it.
+        var pinned = await repository.SetMessagePinnedAsync(Actor(bob), conversationId, first.Id, true, ct);
+        Assert.True(pinned.Succeeded);
+        Assert.NotNull(pinned.Value!.PinnedAt);
+        Assert.Equal(bob.Id, pinned.Value.PinnedByEmployeeId);
+        var again = await repository.SetMessagePinnedAsync(Actor(alice), conversationId, first.Id, true, ct);
+        Assert.Equal(pinned.Value.PinnedAt, again.Value!.PinnedAt);
+        Assert.Equal(ChatOperationStatus.NotFound, (await repository.SetMessagePinnedAsync(Actor(ceo), conversationId, first.Id, true, ct)).Status);
+
+        var aliceView = await repository.ListMessagesAsync(Actor(alice), conversationId, null, null, 50, ct);
+        Assert.NotNull(aliceView.Value!.Single(message => message.Id == first.Id).PinnedAt);
+        Assert.Equal([first.Id], (await repository.ListPinnedMessagesAsync(Actor(alice), conversationId, ct)).Value!.Select(message => message.Id));
+        Assert.Equal(ChatOperationStatus.NotFound, (await repository.ListPinnedMessagesAsync(Actor(ceo), conversationId, ct)).Status);
+        Assert.Null((await repository.SetMessagePinnedAsync(Actor(alice), conversationId, first.Id, false, ct)).Value!.PinnedAt);
+        Assert.Empty((await repository.ListPinnedMessagesAsync(Actor(bob), conversationId, ct)).Value!);
+
+        // Delete for me: gone for Bob (list, last message), untouched for Alice, idempotent, and never for a non-member.
+        Assert.True((await repository.HideMessageForMemberAsync(Actor(bob), conversationId, second.Id, ct)).Succeeded);
+        Assert.True((await repository.HideMessageForMemberAsync(Actor(bob), conversationId, second.Id, ct)).Succeeded);
+        Assert.Equal(ChatOperationStatus.NotFound, (await repository.HideMessageForMemberAsync(Actor(ceo), conversationId, second.Id, ct)).Status);
+
+        var bobMessages = (await repository.ListMessagesAsync(Actor(bob), conversationId, null, null, 50, ct)).Value!;
+        Assert.DoesNotContain(bobMessages, message => message.Id == second.Id);
+        var aliceMessages = (await repository.ListMessagesAsync(Actor(alice), conversationId, null, null, 50, ct)).Value!;
+        Assert.Contains(aliceMessages, message => message.Id == second.Id);
+
+        var bobConversation = (await repository.ListForMemberAsync(Actor(bob), false, ct)).Value!.Single();
+        Assert.Equal(first.Id, bobConversation.LastMessage!.Id);
+        var aliceConversation = (await repository.ListForMemberAsync(Actor(alice), false, ct)).Value!.Single();
+        Assert.Equal(second.Id, aliceConversation.LastMessage!.Id);
+
+        // A message deleted for everyone can no longer be pinned.
+        // (Pinning bumped the message's row version, so the delete must carry the current one.)
+        var currentVersion = (await repository.ListMessagesAsync(Actor(alice), conversationId, null, null, 50, ct)).Value!
+            .Single(message => message.Id == first.Id).RowVersion;
+        var deleted = await repository.DeleteAsync(Actor(alice), conversationId, first.Id, currentVersion, ct);
+        Assert.True(deleted.Succeeded);
+        Assert.Equal(ChatOperationStatus.Conflict, (await repository.SetMessagePinnedAsync(Actor(alice), conversationId, first.Id, true, ct)).Status);
+    }
+
+    [Fact]
+    public async Task Conversation_settings_cover_nicknames_mute_delivery_group_details_pictures_and_mutual_groups()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var ct = TestContext.Current.CancellationToken;
+
+        var direct = (await repository.CreateDirectAsync(Actor(alice), new ChatParticipant(bob.Id), ct)).Value!;
+        var group = (await repository.CreateGroupAsync(
+            Actor(alice),
+            new CreateGroupConversationCommand("Delivery", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)], "  Ship it.  "),
+            ct)).Value!;
+        Assert.Equal("Ship it.", group.Description);
+
+        // Direct nickname: private to the caller, about the other person only.
+        Assert.True((await repository.SetNicknameAsync(Actor(alice), direct.Id, bob.Id, new SetChatNicknameCommand("  Bobby "), ct)).Succeeded);
+        Assert.Equal(ChatOperationStatus.Validation, (await repository.SetNicknameAsync(Actor(alice), direct.Id, alice.Id, new SetChatNicknameCommand("Me"), ct)).Status);
+        var aliceDirect = (await repository.ListForMemberAsync(Actor(alice), false, ct)).Value!.Single(c => c.Id == direct.Id);
+        Assert.Equal("Bobby", aliceDirect.Participants.Single(p => p.EmployeeId == bob.Id).Nickname);
+        var bobDirect = (await repository.ListForMemberAsync(Actor(bob), false, ct)).Value!.Single(c => c.Id == direct.Id);
+        Assert.All(bobDirect.Participants, participant => Assert.Null(participant.Nickname));
+        Assert.Equal(alice.DisplayName, bobDirect.Participants.Single(p => p.EmployeeId == alice.Id).DisplayName);
+
+        // Group nickname: shared; a member names themself, the owner names anyone, another member cannot name others.
+        Assert.True((await repository.SetNicknameAsync(Actor(bob), group.Id, bob.Id, new SetChatNicknameCommand("Bo"), ct)).Succeeded);
+        Assert.Equal(ChatOperationStatus.Conflict, (await repository.SetNicknameAsync(Actor(bob), group.Id, ceo.Id, new SetChatNicknameCommand("Boss"), ct)).Status);
+        Assert.True((await repository.SetNicknameAsync(Actor(alice), group.Id, ceo.Id, new SetChatNicknameCommand("Chief"), ct)).Succeeded);
+        var ceoGroup = (await repository.ListForMemberAsync(Actor(ceo), false, ct)).Value!.Single(c => c.Id == group.Id);
+        Assert.Equal("Bo", ceoGroup.Participants.Single(p => p.EmployeeId == bob.Id).Nickname);
+        Assert.Equal("Chief", ceoGroup.Participants.Single(p => p.EmployeeId == ceo.Id).Nickname);
+        Assert.True((await repository.SetNicknameAsync(Actor(bob), group.Id, bob.Id, new SetChatNicknameCommand("  "), ct)).Succeeded);
+        Assert.Null((await repository.ListForMemberAsync(Actor(alice), false, ct)).Value!.Single(c => c.Id == group.Id).Participants.Single(p => p.EmployeeId == bob.Id).Nickname);
+
+        // Mute is personal.
+        Assert.True((await repository.SetMutedAsync(Actor(bob), direct.Id, true, ct)).Succeeded);
+        Assert.True((await repository.SetMutedAsync(Actor(bob), direct.Id, true, ct)).Succeeded);
+        Assert.True((await repository.ListForMemberAsync(Actor(bob), false, ct)).Value!.Single(c => c.Id == direct.Id).IsMuted);
+        Assert.False((await repository.ListForMemberAsync(Actor(alice), false, ct)).Value!.Single(c => c.Id == direct.Id).IsMuted);
+        Assert.True((await repository.SetMutedAsync(Actor(bob), direct.Id, false, ct)).Succeeded);
+        Assert.Equal(ChatOperationStatus.NotFound, (await repository.SetMutedAsync(Actor(ceo), direct.Id, true, ct)).Status);
+
+        // Delivery: monotonic, never beyond the latest message, and reading counts as delivered.
+        var sent = (await repository.SendAsync(Actor(alice), direct.Id, new SendChatMessageCommand(Guid.NewGuid(), "hi", []), ct)).Value!;
+        Assert.Equal(ChatOperationStatus.Validation, (await repository.MarkDeliveredAsync(Actor(bob), direct.Id, new MarkChatDeliveredCommand(sent.Sequence + 1), ct)).Status);
+        Assert.True((await repository.MarkDeliveredAsync(Actor(bob), direct.Id, new MarkChatDeliveredCommand(sent.Sequence), ct)).Succeeded);
+        var delivered = (await repository.ListForMemberAsync(Actor(alice), false, ct)).Value!.Single(c => c.Id == direct.Id);
+        var bobParticipant = delivered.Participants.Single(p => p.EmployeeId == bob.Id);
+        Assert.Equal(sent.Sequence, bobParticipant.LastDeliveredSequence);
+        Assert.Equal(0, bobParticipant.LastReadSequence);
+        Assert.True((await repository.MarkReadAsync(Actor(bob), direct.Id, new MarkChatReadCommand(sent.Sequence), ct)).Succeeded);
+        Assert.Equal(sent.Sequence, (await repository.ListForMemberAsync(Actor(alice), false, ct)).Value!.Single(c => c.Id == direct.Id).Participants.Single(p => p.EmployeeId == bob.Id).LastReadSequence);
+
+        // Group details and picture: owner or administrator only, groups only.
+        Assert.Equal(ChatOperationStatus.Conflict, (await repository.UpdateGroupDetailsAsync(Actor(bob), group.Id, new UpdateChatGroupDetailsCommand("Hijack", null), ct)).Status);
+        Assert.Equal(ChatOperationStatus.Conflict, (await repository.UpdateGroupDetailsAsync(Actor(alice), direct.Id, new UpdateChatGroupDetailsCommand("Nope", null), ct)).Status);
+        Assert.Equal(ChatOperationStatus.Validation, (await repository.UpdateGroupDetailsAsync(Actor(alice), group.Id, new UpdateChatGroupDetailsCommand("   ", null), ct)).Status);
+        Assert.True((await repository.UpdateGroupDetailsAsync(Actor(alice), group.Id, new UpdateChatGroupDetailsCommand("Delivery crew", null), ct)).Succeeded);
+        var renamed = (await repository.ListForMemberAsync(Actor(bob), false, ct)).Value!.Single(c => c.Id == group.Id);
+        Assert.Equal("Delivery crew", renamed.Title);
+        Assert.Null(renamed.Description);
+
+        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3 };
+        Assert.Equal(ChatOperationStatus.Validation, (await repository.SetGroupPictureAsync(Actor(alice), group.Id, [1, 2, 3, 4], ct)).Status);
+        Assert.Equal(ChatOperationStatus.Conflict, (await repository.SetGroupPictureAsync(Actor(bob), group.Id, png, ct)).Status);
+        Assert.Equal(ChatOperationStatus.NotFound, (await repository.OpenGroupPictureAsync(Actor(bob), group.Id, ct)).Status);
+        Assert.True((await repository.SetGroupPictureAsync(Actor(alice), group.Id, png, ct)).Succeeded);
+        var picture = (await repository.OpenGroupPictureAsync(Actor(bob), group.Id, ct)).Value!;
+        Assert.Equal("image/png", picture.ContentType);
+        Assert.Equal(png, picture.Content);
+        Assert.NotNull((await repository.ListForMemberAsync(Actor(bob), false, ct)).Value!.Single(c => c.Id == group.Id).PictureUpdatedAt);
+        Assert.True((await repository.RemoveGroupPictureAsync(Actor(alice), group.Id, ct)).Succeeded);
+        Assert.Equal(ChatOperationStatus.NotFound, (await repository.OpenGroupPictureAsync(Actor(bob), group.Id, ct)).Status);
+        Assert.Null((await repository.ListForMemberAsync(Actor(bob), false, ct)).Value!.Single(c => c.Id == group.Id).PictureUpdatedAt);
+
+        // Mutual groups: the shared group shows for the pair; nothing for a pair with no shared group.
+        var mutual = (await repository.ListMutualGroupsAsync(Actor(alice), direct.Id, ct)).Value!;
+        Assert.Equal([group.Id], mutual.Select(g => g.Id));
+        Assert.Equal(3, mutual.Single().MemberCount);
+        Assert.Equal(ChatOperationStatus.NotFound, (await repository.ListMutualGroupsAsync(Actor(ceo), direct.Id, ct)).Status);
+    }
+
+    [Fact]
+    public async Task Reactions_accept_any_single_emoji_and_the_original_names()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, _) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var reactions = scope.ServiceProvider.GetRequiredService<IChatReactionService>();
+        var ct = TestContext.Current.CancellationToken;
+
+        var group = (await repository.CreateGroupAsync(Actor(alice), new CreateGroupConversationCommand("Emoji", [new ChatParticipant(bob.Id)]), ct)).Value!;
+        var message = (await repository.SendAsync(Actor(alice), group.Id, new SendChatMessageCommand(Guid.NewGuid(), "hello", []), ct)).Value!;
+
+        var fire = await reactions.SetAsync(Actor(alice), group.Id, message.Id, "🔥", ct);
+        Assert.True(fire.Succeeded);
+        Assert.Equal("🔥", Assert.Single(fire.Value!).Reaction);
+
+        // Someone else picks a family emoji and an older client's name: each is one reaction, per person.
+        Assert.True((await reactions.SetAsync(Actor(bob), group.Id, message.Id, "👨‍👩‍👧‍👦", ct)).Succeeded);
+        var legacy = await reactions.SetAsync(Actor(bob), group.Id, message.Id, "love", ct);
+        Assert.Equal(["love", "🔥"], legacy.Value!.Select(r => r.Reaction).Order(StringComparer.Ordinal));
+
+        Assert.Equal(ChatOperationStatus.Validation, (await reactions.SetAsync(Actor(bob), group.Id, message.Id, "smile", ct)).Status);
+        Assert.Equal(ChatOperationStatus.Validation, (await reactions.SetAsync(Actor(bob), group.Id, message.Id, "👍👍", ct)).Status);
+    }
+
+    [Fact]
+    public async Task Participants_with_a_deactivated_account_are_marked_in_conversations()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var ct = TestContext.Current.CancellationToken;
+
+        var direct = (await repository.CreateDirectAsync(Actor(alice), new ChatParticipant(bob.Id), ct)).Value!;
+        var group = (await repository.CreateGroupAsync(Actor(alice), new CreateGroupConversationCommand("Team", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)]), ct)).Value!;
+        Assert.All(direct.Participants, participant => Assert.False(participant.IsDeactivated));
+
+        bob.EmploymentStatus = EmploymentStatus.Deactivated;
+        bob.DeactivatedAt = DateTimeOffset.UtcNow;
+        await database.SaveChangesAsync(ct);
+
+        var list = (await repository.ListForMemberAsync(Actor(alice), false, ct)).Value!;
+        foreach (var conversation in list.Where(c => c.Id == direct.Id || c.Id == group.Id))
+        {
+            Assert.True(conversation.Participants.Single(p => p.EmployeeId == bob.Id).IsDeactivated);
+            Assert.False(conversation.Participants.Single(p => p.EmployeeId == alice.Id).IsDeactivated);
+        }
+
+        Assert.False(list.Single(c => c.Id == group.Id).Participants.Single(p => p.EmployeeId == ceo.Id).IsDeactivated);
+    }
+
+    [Fact]
     public async Task Group_owner_and_administrator_rules_preserve_membership_history_and_private_visibility()
     {
         await using var database = _testDatabase.CreateDbContext();
@@ -180,7 +375,9 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
 
         Assert.True(conversations.Succeeded);
         Assert.Equal(2, conversations.Value!.Count);
-        Assert.Equal(5, commands.ReaderCount);
+        // One more query than before the deactivated-account flag: a single batched lookup of which of the returned
+        // participants have a deactivated account, not one query per conversation, so this stays constant.
+        Assert.Equal(6, commands.ReaderCount);
     }
 
     [Fact]

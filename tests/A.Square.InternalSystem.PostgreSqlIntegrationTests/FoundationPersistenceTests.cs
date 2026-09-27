@@ -192,7 +192,9 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         Assert.DoesNotContain("ix_repository_files_id_current_version_id", names);
         // D-028: five Identity tables dropped (identity_employees, roles, employee_roles, permissions, role_permissions)
         // and shared_audit_events gained ck_shared_audit_events_actor (actor kind: employee, worker or machine client).
-        Assert.Equal(742, names.Count);
+        // Chat additions after the regenerated migrations: reactions, Phase 1 enhancements (reply reference, unread flag),
+        // pins / per-member hidden messages, and conversation settings (group picture and emoji reactions).
+        Assert.Equal(759, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -218,6 +220,11 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260924232909_AddChat",
                 "20260925122533_AddMfaPendingProofTokens",
                 "20260925144524_AddSessionFamilyStartedAt",
+                "20260926110619_AddChatReactions",
+                "20260926190017_AddChatPhase1Enhancements",
+                "20260926193032_AddChatPinAndHiddenMessages",
+                "20260926200557_AddChatConversationSettings",
+                "20260926235444_AddChatEmojiReactions",
             ],
             migrationHistory);
 

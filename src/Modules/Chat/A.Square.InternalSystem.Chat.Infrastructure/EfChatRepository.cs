@@ -63,6 +63,8 @@ internal sealed class EfChatRepository(
             .AsNoTracking()
             .Where(member => member.EmployeeId == actor.EmployeeId
                 && member.LeftAt == null
+                // "Delete chat from me" hides the conversation until a new message (or a direct re-open) clears it.
+                && member.DeletedAt == null
                 && (includeArchived || member.ArchivedAt == null))
             .OrderByDescending(member => member.Conversation.CreatedAt)
             .ThenBy(member => member.Conversation.Id)
@@ -88,14 +90,19 @@ internal sealed class EfChatRepository(
                     && member.EmployeeId == actor.EmployeeId
                     && member.LeftAt == null
                     && message.Sequence >= member.VisibleFromSequence)
+                && !db.Set<ChatMessageHiddenEntity>().Any(hidden =>
+                    hidden.MessageId == message.Id && hidden.EmployeeId == actor.EmployeeId)
                 && !db.Set<ChatMessageEntity>().Any(newer =>
                     newer.ConversationId == message.ConversationId
-                    && newer.Sequence > message.Sequence))
+                    && newer.Sequence > message.Sequence
+                    && !db.Set<ChatMessageHiddenEntity>().Any(hidden =>
+                        hidden.MessageId == newer.Id && hidden.EmployeeId == actor.EmployeeId)))
             .Select(message => message.Id)
             .ToListAsync(cancellationToken);
         var latestMessages = await db.Set<ChatMessageEntity>()
             .AsNoTracking()
             .Include(message => message.Attachments)
+            .Include(message => message.Reactions)
             .Where(message => latestMessageIds.Contains(message.Id))
             .ToListAsync(cancellationToken);
         var unreadCounts = await (
@@ -110,6 +117,8 @@ internal sealed class EfChatRepository(
                     && message.DeletedAt == null
                     // Your own messages are never "unread" for you (they would otherwise badge every device you send from).
                     && message.SenderEmployeeId != actor.EmployeeId
+                    && !db.Set<ChatMessageHiddenEntity>().Any(hidden =>
+                        hidden.MessageId == message.Id && hidden.EmployeeId == actor.EmployeeId)
                 group message by message.ConversationId
                 into grouped
                 select new { ConversationId = grouped.Key, Count = grouped.LongCount() })
@@ -119,12 +128,14 @@ internal sealed class EfChatRepository(
             .GroupBy(member => member.ConversationId)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<ChatConversationMemberEntity>)group.ToArray());
         var latestByConversation = latestMessages.ToDictionary(message => message.ConversationId);
+        var deactivated = await DeactivatedAmongAsync(participants.Select(member => member.EmployeeId), cancellationToken);
         var result = memberships.Select(membership => ToConversationDto(
                 membership.Conversation,
                 membership,
                 latestByConversation.GetValueOrDefault(membership.ConversationId),
                 unreadCounts.GetValueOrDefault(membership.ConversationId),
-                participantsByConversation.GetValueOrDefault(membership.ConversationId) ?? []))
+                participantsByConversation.GetValueOrDefault(membership.ConversationId) ?? [],
+                deactivated))
             .ToArray();
         return ChatOperationResult<IReadOnlyList<ChatConversationDto>>.Success(result);
     }
@@ -209,11 +220,13 @@ internal sealed class EfChatRepository(
             if (existing is not null)
             {
                 // D4/D5: reopening reuses the conversation and unarchives it for the caller only.
+                // It also brings back a chat the caller had deleted for themselves (history stays cleared).
                 var callerMembership = existing.Members.SingleOrDefault(member =>
                     member.EmployeeId == actor.EmployeeId && member.LeftAt == null);
-                if (callerMembership?.ArchivedAt is not null)
+                if (callerMembership is { ArchivedAt: not null } or { DeletedAt: not null })
                 {
                     callerMembership.ArchivedAt = null;
+                    callerMembership.DeletedAt = null;
                     await db.SaveChangesAsync(cancellationToken);
                 }
 
@@ -303,6 +316,7 @@ internal sealed class EfChatRepository(
         try
         {
             var title = ChatConversationRules.NormalizeGroupTitle(command.Title);
+            var description = ChatConversationRules.NormalizeDescription(command.Description);
             var actorParticipant = new ChatParticipant(actor.EmployeeId);
             var participants = ChatConversationRules.DistinctMembers(
                 (command.InitialMembers ?? []).Append(actorParticipant));
@@ -337,6 +351,7 @@ internal sealed class EfChatRepository(
                 Id = Guid.NewGuid(),
                 ConversationType = ChatConversationType.Group,
                 Title = title,
+                Description = description,
                 CreatedByEmployeeId = actor.EmployeeId,
                 CreatedAt = now,
             };
@@ -404,6 +419,11 @@ internal sealed class EfChatRepository(
                 return Validation<ChatMessageDto>("ASQ-CHAT-INVALID-ATTACHMENT");
             }
 
+            if (command.ReplyToMessageId == Guid.Empty)
+            {
+                return Validation<ChatMessageDto>(ChatReplyRules.InvalidTargetErrorCode);
+            }
+
             if (attachmentIds.Length > 0)
             {
                 var resolved = await attachmentResolver.ResolveUsableAsync(
@@ -437,6 +457,7 @@ internal sealed class EfChatRepository(
 
             var existing = await db.Set<ChatMessageEntity>()
                 .Include(message => message.Attachments)
+            .Include(message => message.Reactions)
                 .SingleOrDefaultAsync(message =>
                     message.ConversationId == conversationId
                     && message.SenderEmployeeId == actor.EmployeeId
@@ -445,7 +466,21 @@ internal sealed class EfChatRepository(
             if (existing is not null)
             {
                 await transaction.CommitAsync(cancellationToken);
-                return ChatOperationResult<ChatMessageDto>.Success(ToMessageDto(existing));
+                return ChatOperationResult<ChatMessageDto>.Success(ToMessageDto(
+                    existing,
+                    await ResolveRepliesAsync([existing], membership.VisibleFromSequence, cancellationToken)));
+            }
+
+            // A reply must quote a message of this same conversation that the sender can see. A missing,
+            // foreign or invisible target all fail the same way, so the check reveals nothing about other chats.
+            if (command.ReplyToMessageId is { } replyTargetId
+                && !await db.Set<ChatMessageEntity>().AnyAsync(
+                    target => target.Id == replyTargetId
+                        && target.ConversationId == conversationId
+                        && target.Sequence >= membership.VisibleFromSequence,
+                    cancellationToken))
+            {
+                return Validation<ChatMessageDto>(ChatReplyRules.InvalidTargetErrorCode);
             }
 
             var latest = await LatestSequenceAsync(conversationId, cancellationToken);
@@ -458,6 +493,7 @@ internal sealed class EfChatRepository(
                 SenderEmployeeId = actor.EmployeeId,
                 SenderDisplayNameSnapshot = actor.DisplayName,
                 ClientMessageId = command.ClientMessageId,
+                ReplyToMessageId = command.ReplyToMessageId,
                 Body = body,
                 CreatedAt = now,
             };
@@ -488,11 +524,13 @@ internal sealed class EfChatRepository(
             db.TouchRowVersion(conversation);
 
             // D5: a new message unarchives the conversation for every active member (sender
-            // included), in the same transaction as the message insert.
-            foreach (var archivedMember in conversation.Members.Where(member =>
-                         member.LeftAt == null && member.ArchivedAt is not null))
+            // included), in the same transaction as the message insert. The same message also brings back a
+            // chat a member had deleted for themselves (their cleared history stays cleared).
+            foreach (var resurfacedMember in conversation.Members.Where(member =>
+                         member.LeftAt == null && (member.ArchivedAt is not null || member.DeletedAt is not null)))
             {
-                archivedMember.ArchivedAt = null;
+                resurfacedMember.ArchivedAt = null;
+                resurfacedMember.DeletedAt = null;
             }
 
             // Notify the other participant of a direct message (best-effort: skip if email
@@ -501,7 +539,7 @@ internal sealed class EfChatRepository(
             {
                 var otherMember = conversation.Members.FirstOrDefault(m =>
                     m.EmployeeId != actor.EmployeeId && m.LeftAt == null);
-                if (otherMember is not null)
+                if (otherMember is not null && otherMember.MutedAt is null)
                 {
                     var recipientEmail = await FindWorkEmailAsync(otherMember.EmployeeId, cancellationToken);
                     if (!string.IsNullOrWhiteSpace(recipientEmail))
@@ -525,7 +563,8 @@ internal sealed class EfChatRepository(
 
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            var dto = ToMessageDto(message);
+            var replies = await ResolveRepliesAsync([message], membership.VisibleFromSequence, cancellationToken);
+            var dto = ToMessageDto(message, replies);
             await eventPublisher.PublishAsync(
                 new ChatRealtimeEvent(
                     conversationId,
@@ -533,7 +572,8 @@ internal sealed class EfChatRepository(
                     message.Sequence,
                     dto,
                     actor.EmployeeId,
-                    now),
+                    now,
+                    ReplyRedaction: RedactionFor(dto, replies)),
                 CancellationToken.None);
             return ChatOperationResult<ChatMessageDto>.Success(dto);
         }
@@ -550,15 +590,21 @@ internal sealed class EfChatRepository(
             db.ChangeTracker.Clear();
             var replay = await db.Set<ChatMessageEntity>()
                 .Include(message => message.Attachments)
+            .Include(message => message.Reactions)
                 .AsNoTracking()
                 .SingleOrDefaultAsync(message =>
                     message.ConversationId == conversationId
                     && message.SenderEmployeeId == actor.EmployeeId
                     && message.ClientMessageId == command.ClientMessageId,
                     cancellationToken);
-            return replay is null
+            var replayViewer = replay is null
+                ? null
+                : await ActiveMembershipAsync(actor, conversationId, cancellationToken);
+            return replay is null || replayViewer is null
                 ? Conflict<ChatMessageDto>("ASQ-CHAT-MESSAGE-RACE")
-                : ChatOperationResult<ChatMessageDto>.Success(ToMessageDto(replay));
+                : ChatOperationResult<ChatMessageDto>.Success(ToMessageDto(
+                    replay,
+                    await ResolveRepliesAsync([replay], replayViewer.VisibleFromSequence, cancellationToken)));
         }
         catch (Exception exception) when (IsRetryableTransactionFailure(exception))
         {
@@ -599,9 +645,12 @@ internal sealed class EfChatRepository(
 
         var query = db.Set<ChatMessageEntity>()
             .Include(message => message.Attachments)
+            .Include(message => message.Reactions)
             .AsNoTracking()
             .Where(message => message.ConversationId == conversationId
-                && message.Sequence >= member.VisibleFromSequence);
+                && message.Sequence >= member.VisibleFromSequence
+                && !db.Set<ChatMessageHiddenEntity>().Any(hidden =>
+                    hidden.MessageId == message.Id && hidden.EmployeeId == actor.EmployeeId));
         if (beforeSequence is not null)
         {
             query = query.Where(message => message.Sequence < beforeSequence.Value);
@@ -617,8 +666,10 @@ internal sealed class EfChatRepository(
                 : query.OrderBy(message => message.Sequence))
             .Take(limit)
             .ToListAsync(cancellationToken);
+        // One batched lookup for every quoted message on the page.
+        var replies = await ResolveRepliesAsync(messages, member.VisibleFromSequence, cancellationToken);
         return ChatOperationResult<IReadOnlyList<ChatMessageDto>>.Success(
-            messages.Select(ToMessageDto).ToArray());
+            messages.Select(message => ToMessageDto(message, replies)).ToArray());
     }
 
     public async Task<ChatOperationResult<ChatEventPageDto>> ListEventsAsync(
@@ -646,15 +697,24 @@ internal sealed class EfChatRepository(
             .AsNoTracking()
             .Include(eventEntity => eventEntity.Message)
                 .ThenInclude(message => message!.Attachments)
+            .Include(eventEntity => eventEntity.Message)
+                .ThenInclude(message => message!.Reactions)
             .Where(eventEntity => eventEntity.ConversationId == conversationId
                 && eventEntity.Position > afterPosition
                 && eventEntity.Position >= member.VisibleFromEventPosition
                 && (eventEntity.EventType == "conversation.membershipChanged"
-                    || eventEntity.Sequence >= member.VisibleFromSequence))
+                    || eventEntity.Sequence >= member.VisibleFromSequence)
+                && (eventEntity.MessageId == null
+                    || !db.Set<ChatMessageHiddenEntity>().Any(hidden =>
+                        hidden.MessageId == eventEntity.MessageId && hidden.EmployeeId == actor.EmployeeId)))
             .OrderBy(eventEntity => eventEntity.Position)
             .Take(limit)
             .ToListAsync(cancellationToken);
-        var items = events.Select(ToEventDto).ToArray();
+        var replies = await ResolveRepliesAsync(
+            events.Where(eventEntity => eventEntity.Message is not null).Select(eventEntity => eventEntity.Message!),
+            member.VisibleFromSequence,
+            cancellationToken);
+        var items = events.Select(eventEntity => ToEventDto(eventEntity, replies)).ToArray();
         return ChatOperationResult<ChatEventPageDto>.Success(
             new ChatEventPageDto(
                 items,
@@ -1034,13 +1094,15 @@ internal sealed class EfChatRepository(
             return Validation<ChatMessageDto>("ASQ-CHAT-INVALID-EDIT");
         }
 
-        if (await ActiveMembershipAsync(actor, conversationId, cancellationToken) is null)
+        var editor = await ActiveMembershipAsync(actor, conversationId, cancellationToken);
+        if (editor is null)
         {
             return NotFound<ChatMessageDto>();
         }
 
         var message = await db.Set<ChatMessageEntity>()
             .Include(entity => entity.Attachments)
+            .Include(entity => entity.Reactions)
             .SingleOrDefaultAsync(entity => entity.Id == messageId && entity.ConversationId == conversationId, cancellationToken);
         if (message is null)
         {
@@ -1091,7 +1153,8 @@ internal sealed class EfChatRepository(
             return Conflict<ChatMessageDto>("ASQ-CHAT-RETRY");
         }
 
-        var dto = ToMessageDto(message);
+        var replies = await ResolveRepliesAsync([message], editor.VisibleFromSequence, cancellationToken);
+        var dto = ToMessageDto(message, replies);
         await eventPublisher.PublishAsync(
             new ChatRealtimeEvent(
                 conversationId,
@@ -1099,7 +1162,8 @@ internal sealed class EfChatRepository(
                 message.Sequence,
                 dto,
                 actor.EmployeeId,
-                now),
+                now,
+                ReplyRedaction: RedactionFor(dto, replies)),
             CancellationToken.None);
         return ChatOperationResult<ChatMessageDto>.Success(dto);
     }
@@ -1122,6 +1186,7 @@ internal sealed class EfChatRepository(
         }
 
         var message = await db.Set<ChatMessageEntity>()
+            .Include(entity => entity.Attachments)
             .SingleOrDefaultAsync(entity => entity.Id == messageId && entity.ConversationId == conversationId, cancellationToken);
         if (message is null)
         {
@@ -1150,6 +1215,13 @@ internal sealed class EfChatRepository(
 
         message.DeletedAt = now;
         message.Body = null;
+        // Retire the attachments in the same SaveChanges (one transaction) so the reconciler, which only purges
+        // attachments that carry a deleted_at, removes their bytes instead of leaving them on disk forever.
+        foreach (var attachment in message.Attachments.Where(attachment => attachment.DeletedAt is null))
+        {
+            attachment.DeletedAt = now;
+        }
+
         db.Add(MessageEvent(conversationId, message.Id, "message.deleted", message.Sequence, actor.EmployeeId, now));
         try
         {
@@ -1176,6 +1248,583 @@ internal sealed class EfChatRepository(
         return ChatOperationResult<bool>.Success(true);
     }
 
+    public async Task<ChatOperationResult<ChatMessageDto>> SetMessagePinnedAsync(
+        ChatActor actor,
+        Guid conversationId,
+        Guid messageId,
+        bool pinned,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty || messageId == Guid.Empty)
+        {
+            return Validation<ChatMessageDto>("ASQ-CHAT-INVALID-PIN");
+        }
+
+        var member = await ActiveMembershipAsync(actor, conversationId, cancellationToken);
+        if (member is null)
+        {
+            return NotFound<ChatMessageDto>();
+        }
+
+        var message = await db.Set<ChatMessageEntity>()
+            .Include(entity => entity.Attachments)
+            .Include(entity => entity.Reactions)
+            .SingleOrDefaultAsync(entity => entity.Id == messageId && entity.ConversationId == conversationId, cancellationToken);
+        if (message is null || message.Sequence < member.VisibleFromSequence)
+        {
+            return NotFound<ChatMessageDto>();
+        }
+
+        if (await db.Set<ChatMessageHiddenEntity>().AnyAsync(
+                hidden => hidden.MessageId == messageId && hidden.EmployeeId == actor.EmployeeId,
+                cancellationToken))
+        {
+            return NotFound<ChatMessageDto>();
+        }
+
+        if (message.DeletedAt is not null)
+        {
+            return Conflict<ChatMessageDto>("ASQ-CHAT-MESSAGE-DELETED");
+        }
+
+        var replies = await ResolveRepliesAsync([message], member.VisibleFromSequence, cancellationToken);
+        if ((message.PinnedAt is not null) == pinned)
+        {
+            return ChatOperationResult<ChatMessageDto>.Success(ToMessageDto(message, replies));
+        }
+
+        var now = timeProvider.GetUtcNow();
+        message.PinnedAt = pinned ? now : null;
+        message.PinnedByEmployeeId = pinned ? actor.EmployeeId : null;
+        db.Add(MessageEvent(conversationId, message.Id, "message.updated", message.Sequence, actor.EmployeeId, now));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict<ChatMessageDto>("ASQ-CHAT-STALE-MESSAGE");
+        }
+        catch (Exception exception) when (IsRetryableTransactionFailure(exception))
+        {
+            return Conflict<ChatMessageDto>("ASQ-CHAT-RETRY");
+        }
+
+        var dto = ToMessageDto(message, replies);
+        await eventPublisher.PublishAsync(
+            new ChatRealtimeEvent(
+                conversationId,
+                "message.updated",
+                message.Sequence,
+                dto,
+                actor.EmployeeId,
+                now,
+                ReplyRedaction: RedactionFor(dto, replies)),
+            CancellationToken.None);
+        return ChatOperationResult<ChatMessageDto>.Success(dto);
+    }
+
+    /// <summary>Loads a group with its members and checks the caller may manage it (Owner or Administrator).</summary>
+    private async Task<(ChatConversationEntity? Conversation, ChatConversationMemberEntity? Actor, ChatOperationResult<bool>? Failure)> LoadManagedGroupAsync(
+        ChatActor actor,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty)
+        {
+            return (null, null, Validation<bool>("ASQ-CHAT-INVALID-GROUP"));
+        }
+
+        var conversation = await db.Set<ChatConversationEntity>()
+            .Include(entity => entity.Members)
+            .SingleOrDefaultAsync(entity => entity.Id == conversationId, cancellationToken);
+        var actorMember = conversation?.Members.SingleOrDefault(current =>
+            current.EmployeeId == actor.EmployeeId && current.LeftAt == null);
+        if (conversation is null || actorMember is null)
+        {
+            return (null, null, NotFound<bool>());
+        }
+
+        if (conversation.ConversationType != ChatConversationType.Group)
+        {
+            return (null, null, Conflict<bool>("ASQ-CHAT-DIRECT-IMMUTABLE"));
+        }
+
+        if (actorMember.MembershipRole is not (ChatMembershipRole.Owner or ChatMembershipRole.Administrator))
+        {
+            return (null, null, Conflict<bool>("ASQ-CHAT-MEMBERSHIP-MANAGEMENT-FORBIDDEN"));
+        }
+
+        return (conversation, actorMember, null);
+    }
+
+    /// <summary>Saves a group-wide change and tells every member's client to re-read the conversation.</summary>
+    private async Task<ChatOperationResult<bool>> SaveGroupChangeAsync(
+        ChatConversationEntity conversation,
+        ChatActor actor,
+        CancellationToken cancellationToken)
+    {
+        db.TouchRowVersion(conversation);
+        var now = timeProvider.GetUtcNow();
+        db.Add(MembershipEvent(conversation.Id, actor.EmployeeId, now));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict<bool>("ASQ-CHAT-STALE-CONVERSATION");
+        }
+        catch (Exception exception) when (IsRetryableTransactionFailure(exception))
+        {
+            return Conflict<bool>("ASQ-CHAT-RETRY");
+        }
+
+        await PublishMembershipChangedAsync(conversation.Id, actor.EmployeeId, now);
+        return ChatOperationResult<bool>.Success(true);
+    }
+
+    public async Task<ChatOperationResult<bool>> UpdateGroupDetailsAsync(
+        ChatActor actor,
+        Guid conversationId,
+        UpdateChatGroupDetailsCommand command,
+        CancellationToken cancellationToken)
+    {
+        string title;
+        string? description;
+        try
+        {
+            title = ChatConversationRules.NormalizeGroupTitle(command.Title);
+            description = ChatConversationRules.NormalizeDescription(command.Description);
+        }
+        catch (ArgumentException)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-GROUP");
+        }
+
+        var (conversation, _, failure) = await LoadManagedGroupAsync(actor, conversationId, cancellationToken);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        if (conversation!.Title == title && conversation.Description == description)
+        {
+            return ChatOperationResult<bool>.Success(true);
+        }
+
+        conversation.Title = title;
+        conversation.Description = description;
+        return await SaveGroupChangeAsync(conversation, actor, cancellationToken);
+    }
+
+    public async Task<ChatOperationResult<bool>> SetGroupPictureAsync(
+        ChatActor actor,
+        Guid conversationId,
+        byte[] content,
+        CancellationToken cancellationToken)
+    {
+        if (content is null || content.Length == 0 || content.Length > ChatPicturePolicy.MaxBytes)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-PICTURE");
+        }
+
+        var contentType = ChatPicturePolicy.DetectContentType(content);
+        if (contentType is null)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-PICTURE");
+        }
+
+        var (conversation, _, failure) = await LoadManagedGroupAsync(actor, conversationId, cancellationToken);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var picture = await db.Set<ChatConversationPictureEntity>()
+            .SingleOrDefaultAsync(entity => entity.ConversationId == conversationId, cancellationToken);
+        if (picture is null)
+        {
+            picture = new ChatConversationPictureEntity { ConversationId = conversationId };
+            db.Add(picture);
+        }
+
+        picture.ContentType = contentType;
+        picture.Content = content;
+        picture.UpdatedAt = now;
+        picture.UpdatedByEmployeeId = actor.EmployeeId;
+        picture.RemovedAt = null;
+        conversation!.PictureUpdatedAt = now;
+        return await SaveGroupChangeAsync(conversation, actor, cancellationToken);
+    }
+
+    public async Task<ChatOperationResult<bool>> RemoveGroupPictureAsync(
+        ChatActor actor,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var (conversation, _, failure) = await LoadManagedGroupAsync(actor, conversationId, cancellationToken);
+        if (failure is not null)
+        {
+            return failure;
+        }
+
+        var picture = await db.Set<ChatConversationPictureEntity>()
+            .SingleOrDefaultAsync(entity => entity.ConversationId == conversationId, cancellationToken);
+        if (conversation!.PictureUpdatedAt is null)
+        {
+            return ChatOperationResult<bool>.Success(true);
+        }
+
+        if (picture is not null)
+        {
+            // Business records are never hard-deleted: keep the row, drop the image.
+            picture.Content = [];
+            picture.RemovedAt = timeProvider.GetUtcNow();
+        }
+
+        conversation!.PictureUpdatedAt = null;
+        return await SaveGroupChangeAsync(conversation, actor, cancellationToken);
+    }
+
+    public async Task<ChatOperationResult<ChatPictureDto>> OpenGroupPictureAsync(
+        ChatActor actor,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty)
+        {
+            return Validation<ChatPictureDto>("ASQ-CHAT-INVALID-GROUP");
+        }
+
+        if (await ActiveMembershipAsync(actor, conversationId, cancellationToken) is null)
+        {
+            return NotFound<ChatPictureDto>();
+        }
+
+        var picture = await db.Set<ChatConversationPictureEntity>()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(entity => entity.ConversationId == conversationId, cancellationToken);
+        return picture is null || picture.RemovedAt is not null
+            ? NotFound<ChatPictureDto>()
+            : ChatOperationResult<ChatPictureDto>.Success(new ChatPictureDto(picture.ContentType, picture.Content, picture.UpdatedAt));
+    }
+
+    public async Task<ChatOperationResult<bool>> SetNicknameAsync(
+        ChatActor actor,
+        Guid conversationId,
+        Guid targetEmployeeId,
+        SetChatNicknameCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty || targetEmployeeId == Guid.Empty)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-NICKNAME");
+        }
+
+        string? nickname;
+        try
+        {
+            nickname = ChatConversationRules.NormalizeNickname(command.Nickname);
+        }
+        catch (ArgumentException)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-NICKNAME");
+        }
+
+        var conversation = await db.Set<ChatConversationEntity>()
+            .Include(entity => entity.Members)
+            .SingleOrDefaultAsync(entity => entity.Id == conversationId, cancellationToken);
+        var actorMember = conversation?.Members.SingleOrDefault(current =>
+            current.EmployeeId == actor.EmployeeId && current.LeftAt == null);
+        var target = conversation?.Members.SingleOrDefault(current =>
+            current.EmployeeId == targetEmployeeId && current.LeftAt == null);
+        if (conversation is null || actorMember is null || target is null)
+        {
+            return NotFound<bool>();
+        }
+
+        if (conversation.ConversationType == ChatConversationType.Direct)
+        {
+            // Private to the caller, and only about the other person.
+            if (target.EmployeeId == actor.EmployeeId)
+            {
+                return Validation<bool>("ASQ-CHAT-INVALID-NICKNAME");
+            }
+
+            if (actorMember.PartnerNickname == nickname)
+            {
+                return ChatOperationResult<bool>.Success(true);
+            }
+
+            actorMember.PartnerNickname = nickname;
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (Exception exception) when (IsRetryableTransactionFailure(exception))
+            {
+                return Conflict<bool>("ASQ-CHAT-RETRY");
+            }
+
+            return ChatOperationResult<bool>.Success(true);
+        }
+
+        // Groups: shared by everyone in the group. A member names themself; owners and administrators name anyone.
+        var mayName = target.EmployeeId == actor.EmployeeId
+            || actorMember.MembershipRole is ChatMembershipRole.Owner or ChatMembershipRole.Administrator;
+        if (!mayName)
+        {
+            return Conflict<bool>("ASQ-CHAT-MEMBERSHIP-MANAGEMENT-FORBIDDEN");
+        }
+
+        if (target.GroupNickname == nickname)
+        {
+            return ChatOperationResult<bool>.Success(true);
+        }
+
+        target.GroupNickname = nickname;
+        return await SaveGroupChangeAsync(conversation, actor, cancellationToken);
+    }
+
+    public async Task<ChatOperationResult<bool>> SetMutedAsync(
+        ChatActor actor,
+        Guid conversationId,
+        bool muted,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-MUTE");
+        }
+
+        var member = await ActiveMembershipAsync(actor, conversationId, cancellationToken);
+        if (member is null)
+        {
+            return NotFound<bool>();
+        }
+
+        if ((member.MutedAt is not null) == muted)
+        {
+            return ChatOperationResult<bool>.Success(true);
+        }
+
+        member.MutedAt = muted ? timeProvider.GetUtcNow() : null;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception exception) when (IsRetryableTransactionFailure(exception))
+        {
+            return Conflict<bool>("ASQ-CHAT-RETRY");
+        }
+
+        return ChatOperationResult<bool>.Success(true);
+    }
+
+    public async Task<ChatOperationResult<bool>> MarkDeliveredAsync(
+        ChatActor actor,
+        Guid conversationId,
+        MarkChatDeliveredCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty || command.Sequence < 0)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-DELIVERY");
+        }
+
+        var member = await ActiveMembershipAsync(actor, conversationId, cancellationToken);
+        if (member is null)
+        {
+            return NotFound<bool>();
+        }
+
+        var latest = await LatestSequenceAsync(conversationId, cancellationToken);
+        if (command.Sequence > latest)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-DELIVERY");
+        }
+
+        if (command.Sequence <= member.LastDeliveredSequence)
+        {
+            return ChatOperationResult<bool>.Success(true);
+        }
+
+        try
+        {
+            var updated = await db.Set<ChatConversationMemberEntity>()
+                .Where(candidate => candidate.Id == member.Id
+                    && candidate.LeftAt == null
+                    && candidate.LastDeliveredSequence < command.Sequence)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(candidate => candidate.LastDeliveredSequence, command.Sequence),
+                    cancellationToken);
+            if (updated == 0)
+            {
+                return ChatOperationResult<bool>.Success(true);
+            }
+        }
+        catch (Exception exception) when (IsRetryableTransactionFailure(exception))
+        {
+            return Conflict<bool>("ASQ-CHAT-RETRY");
+        }
+
+        // Not persisted (like typing): a client that misses it reads the cursor again with the conversation list.
+        await eventPublisher.PublishAsync(
+            new ChatRealtimeEvent(
+                conversationId,
+                "delivery.updated",
+                command.Sequence,
+                null,
+                actor.EmployeeId,
+                timeProvider.GetUtcNow()),
+            CancellationToken.None);
+        return ChatOperationResult<bool>.Success(true);
+    }
+
+    public async Task<ChatOperationResult<IReadOnlyList<ChatMutualGroupDto>>> ListMutualGroupsAsync(
+        ChatActor actor,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty)
+        {
+            return Validation<IReadOnlyList<ChatMutualGroupDto>>("ASQ-CHAT-INVALID-GROUP");
+        }
+
+        var conversation = await db.Set<ChatConversationEntity>()
+            .AsNoTracking()
+            .Include(entity => entity.Members)
+            .SingleOrDefaultAsync(entity => entity.Id == conversationId, cancellationToken);
+        if (conversation is null
+            || !conversation.Members.Any(member => member.EmployeeId == actor.EmployeeId && member.LeftAt == null))
+        {
+            return NotFound<IReadOnlyList<ChatMutualGroupDto>>();
+        }
+
+        if (conversation.ConversationType != ChatConversationType.Direct)
+        {
+            return ChatOperationResult<IReadOnlyList<ChatMutualGroupDto>>.Success([]);
+        }
+
+        var otherId = conversation.Members
+            .Where(member => member.EmployeeId != actor.EmployeeId && member.LeftAt == null)
+            .Select(member => member.EmployeeId)
+            .SingleOrDefault();
+        if (otherId == Guid.Empty)
+        {
+            return ChatOperationResult<IReadOnlyList<ChatMutualGroupDto>>.Success([]);
+        }
+
+        var groups = await db.Set<ChatConversationEntity>()
+            .AsNoTracking()
+            .Where(candidate => candidate.ConversationType == ChatConversationType.Group
+                && candidate.Members.Any(member => member.EmployeeId == actor.EmployeeId && member.LeftAt == null)
+                && candidate.Members.Any(member => member.EmployeeId == otherId && member.LeftAt == null))
+            .OrderBy(candidate => candidate.Title)
+            .Select(candidate => new ChatMutualGroupDto(
+                candidate.Id,
+                candidate.Title,
+                candidate.PictureUpdatedAt,
+                candidate.Members.Count(member => member.LeftAt == null)))
+            .ToListAsync(cancellationToken);
+        return ChatOperationResult<IReadOnlyList<ChatMutualGroupDto>>.Success(groups);
+    }
+
+    public async Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListPinnedMessagesAsync(
+        ChatActor actor,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty)
+        {
+            return Validation<IReadOnlyList<ChatMessageDto>>("ASQ-CHAT-INVALID-PIN");
+        }
+
+        var member = await ActiveMembershipAsync(actor, conversationId, cancellationToken);
+        if (member is null)
+        {
+            return NotFound<IReadOnlyList<ChatMessageDto>>();
+        }
+
+        var messages = await db.Set<ChatMessageEntity>()
+            .Include(message => message.Attachments)
+            .Include(message => message.Reactions)
+            .AsNoTracking()
+            .Where(message => message.ConversationId == conversationId
+                && message.PinnedAt != null
+                && message.DeletedAt == null
+                && message.Sequence >= member.VisibleFromSequence
+                && !db.Set<ChatMessageHiddenEntity>().Any(hidden =>
+                    hidden.MessageId == message.Id && hidden.EmployeeId == actor.EmployeeId))
+            .OrderByDescending(message => message.PinnedAt)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+        var replies = await ResolveRepliesAsync(messages, member.VisibleFromSequence, cancellationToken);
+        return ChatOperationResult<IReadOnlyList<ChatMessageDto>>.Success(
+            messages.Select(message => ToMessageDto(message, replies)).ToArray());
+    }
+
+    public async Task<ChatOperationResult<bool>> HideMessageForMemberAsync(
+        ChatActor actor,
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty || messageId == Guid.Empty)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-DELETE");
+        }
+
+        var member = await ActiveMembershipAsync(actor, conversationId, cancellationToken);
+        if (member is null)
+        {
+            return NotFound<bool>();
+        }
+
+        var visible = await db.Set<ChatMessageEntity>()
+            .AsNoTracking()
+            .AnyAsync(
+                entity => entity.Id == messageId
+                    && entity.ConversationId == conversationId
+                    && entity.Sequence >= member.VisibleFromSequence,
+                cancellationToken);
+        if (!visible)
+        {
+            return NotFound<bool>();
+        }
+
+        var alreadyHidden = await db.Set<ChatMessageHiddenEntity>().AnyAsync(
+            hidden => hidden.MessageId == messageId && hidden.EmployeeId == actor.EmployeeId,
+            cancellationToken);
+        if (alreadyHidden)
+        {
+            return ChatOperationResult<bool>.Success(true);
+        }
+
+        db.Add(new ChatMessageHiddenEntity
+        {
+            MessageId = messageId,
+            EmployeeId = actor.EmployeeId,
+            HiddenAt = timeProvider.GetUtcNow(),
+        });
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is DbUpdateException || IsRetryableTransactionFailure(exception))
+        {
+            // A concurrent request may have hidden it first: the end state is then the same.
+            var nowHidden = await db.Set<ChatMessageHiddenEntity>().AsNoTracking().AnyAsync(
+                hidden => hidden.MessageId == messageId && hidden.EmployeeId == actor.EmployeeId,
+                CancellationToken.None);
+            return nowHidden ? ChatOperationResult<bool>.Success(true) : Conflict<bool>("ASQ-CHAT-RETRY");
+        }
+
+        return ChatOperationResult<bool>.Success(true);
+    }
+
     public async Task<ChatOperationResult<bool>> MarkReadAsync(
         ChatActor actor,
         Guid conversationId,
@@ -1199,22 +1848,41 @@ internal sealed class EfChatRepository(
             return Validation<bool>("ASQ-CHAT-READ-CURSOR-AHEAD");
         }
 
+        var wasMarkedUnread = member.MarkedUnreadAt is not null;
         if (command.Sequence <= member.LastReadSequence)
         {
+            // Re-acknowledging the current cursor (opening a chat that was already fully read) is how a
+            // "mark as unread" flag on such a chat gets dismissed, since the cursor itself cannot advance.
+            if (wasMarkedUnread && command.Sequence == member.LastReadSequence)
+            {
+                try
+                {
+                    await ClearMarkedUnreadAsync(member.Id, actor, conversationId, cancellationToken);
+                }
+                catch (Exception exception) when (IsRetryableTransactionFailure(exception))
+                {
+                    return Conflict<bool>("ASQ-CHAT-RETRY");
+                }
+            }
+
             return ChatOperationResult<bool>.Success(true);
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            // Advancing the cursor also dismisses the member's "mark as unread" flag, atomically.
             var updated = await db.Set<ChatConversationMemberEntity>()
                 .Where(candidate => candidate.Id == member.Id
                     && candidate.LeftAt == null
                     && candidate.LastReadSequence < command.Sequence)
                 .ExecuteUpdateAsync(
-                    setters => setters.SetProperty(
-                        candidate => candidate.LastReadSequence,
-                        command.Sequence),
+                    setters => setters
+                        .SetProperty(candidate => candidate.LastReadSequence, command.Sequence)
+                        .SetProperty(
+                            candidate => candidate.LastDeliveredSequence,
+                            candidate => Math.Max(candidate.LastDeliveredSequence, command.Sequence))
+                        .SetProperty(candidate => candidate.MarkedUnreadAt, (DateTimeOffset?)null),
                     cancellationToken);
             if (updated == 0)
             {
@@ -1235,6 +1903,10 @@ internal sealed class EfChatRepository(
                     actor.EmployeeId,
                     now),
                 CancellationToken.None);
+            if (wasMarkedUnread)
+            {
+                await PublishUnreadChangedAsync(conversationId, actor.EmployeeId, isMarkedUnread: false, now);
+            }
         }
         catch (Exception exception) when (IsRetryableTransactionFailure(exception))
         {
@@ -1243,6 +1915,154 @@ internal sealed class EfChatRepository(
 
         return ChatOperationResult<bool>.Success(true);
     }
+
+    /// <summary>
+    /// Sets the member's own "unread" flag (a display flag, not a cursor rewind: <c>last_read_sequence</c> is never
+    /// touched, because other members see that cursor as the read receipt). Idempotent.
+    /// </summary>
+    public async Task<ChatOperationResult<bool>> MarkUnreadAsync(
+        ChatActor actor,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-UNREAD");
+        }
+
+        var member = await ActiveMembershipAsync(actor, conversationId, cancellationToken);
+        // A chat the member deleted for themselves is not in their list, so there is nothing to mark.
+        if (member is null || member.DeletedAt is not null)
+        {
+            return NotFound<bool>();
+        }
+
+        if (member.MarkedUnreadAt is not null)
+        {
+            return ChatOperationResult<bool>.Success(true);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        try
+        {
+            var updated = await db.Set<ChatConversationMemberEntity>()
+                .Where(candidate => candidate.Id == member.Id
+                    && candidate.LeftAt == null
+                    && candidate.MarkedUnreadAt == null)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(candidate => candidate.MarkedUnreadAt, (DateTimeOffset?)now),
+                    cancellationToken);
+            if (updated == 0)
+            {
+                return ChatOperationResult<bool>.Success(true);
+            }
+        }
+        catch (Exception exception) when (IsRetryableTransactionFailure(exception))
+        {
+            return Conflict<bool>("ASQ-CHAT-RETRY");
+        }
+
+        await PublishUnreadChangedAsync(conversationId, actor.EmployeeId, isMarkedUnread: true, now);
+        return ChatOperationResult<bool>.Success(true);
+    }
+
+    /// <summary>
+    /// "Delete chat from me": hides the conversation and clears its history for this member only, who stays a member
+    /// (leaving a group is a separate operation). History is cleared with the same <c>visible_from_*</c> gates that
+    /// already hide history from late joiners, so a cleared chat behaves like "joined just now". Every value only ever
+    /// moves up (<c>GREATEST</c>). Idempotent.
+    /// </summary>
+    public async Task<ChatOperationResult<bool>> DeleteConversationForMemberAsync(
+        ChatActor actor,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || conversationId == Guid.Empty)
+        {
+            return Validation<bool>("ASQ-CHAT-INVALID-DELETE-CHAT");
+        }
+
+        try
+        {
+            // Serializable, like SendAsync: a message committing while this runs either lands before the
+            // boundary read below (and is cleared) or forces one side to retry.
+            await using var transaction = await db.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
+            var member = await ActiveMembershipAsync(actor, conversationId, cancellationToken);
+            if (member is null)
+            {
+                return NotFound<bool>();
+            }
+
+            if (member.DeletedAt is not null)
+            {
+                return ChatOperationResult<bool>.Success(true);
+            }
+
+            var latestSequence = await LatestSequenceAsync(conversationId, cancellationToken);
+            var latestEventPosition = await db.Set<ChatMessageEventEntity>()
+                .Where(eventEntity => eventEntity.ConversationId == conversationId)
+                .Select(eventEntity => (long?)eventEntity.Position)
+                .MaxAsync(cancellationToken) ?? 0;
+            var visibleFromSequence = latestSequence + 1;
+            var visibleFromEventPosition = latestEventPosition + 1;
+            var now = timeProvider.GetUtcNow();
+            await db.Set<ChatConversationMemberEntity>()
+                .Where(candidate => candidate.Id == member.Id && candidate.LeftAt == null)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(candidate => candidate.DeletedAt, (DateTimeOffset?)now)
+                        .SetProperty(candidate => candidate.MarkedUnreadAt, (DateTimeOffset?)null)
+                        .SetProperty(
+                            candidate => candidate.VisibleFromSequence,
+                            candidate => Math.Max(candidate.VisibleFromSequence, visibleFromSequence))
+                        .SetProperty(
+                            candidate => candidate.VisibleFromEventPosition,
+                            candidate => Math.Max(candidate.VisibleFromEventPosition, visibleFromEventPosition))
+                        .SetProperty(
+                            candidate => candidate.LastReadSequence,
+                            candidate => Math.Max(candidate.LastReadSequence, latestSequence)),
+                    cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (Exception exception) when (IsRetryableTransactionFailure(exception))
+        {
+            return Conflict<bool>("ASQ-CHAT-RETRY");
+        }
+
+        return ChatOperationResult<bool>.Success(true);
+    }
+
+    private async Task ClearMarkedUnreadAsync(
+        Guid memberId,
+        ChatActor actor,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var cleared = await db.Set<ChatConversationMemberEntity>()
+            .Where(candidate => candidate.Id == memberId && candidate.MarkedUnreadAt != null)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(candidate => candidate.MarkedUnreadAt, (DateTimeOffset?)null),
+                cancellationToken);
+        if (cleared > 0)
+        {
+            await PublishUnreadChangedAsync(
+                conversationId,
+                actor.EmployeeId,
+                isMarkedUnread: false,
+                timeProvider.GetUtcNow());
+        }
+    }
+
+    private ValueTask PublishUnreadChangedAsync(
+        Guid conversationId,
+        Guid employeeId,
+        bool isMarkedUnread,
+        DateTimeOffset occurredAt) =>
+        eventPublisher.PublishUnreadChangedAsync(
+            new ChatUnreadChanged(conversationId, employeeId, isMarkedUnread, occurredAt),
+            CancellationToken.None);
 
     private IQueryable<ChatConversationEntity> DirectQuery(ChatParticipant first, ChatParticipant second) =>
         db.Set<ChatConversationEntity>().Where(entity =>
@@ -1289,8 +2109,29 @@ internal sealed class EfChatRepository(
                 && message.DeletedAt == null
                 && message.SenderEmployeeId != employeeId,
                 cancellationToken);
-        return ToConversationDto(entity, membership, latest, unread, participants);
+        var deactivated = await DeactivatedAmongAsync(participants.Select(member => member.EmployeeId), cancellationToken);
+        return ToConversationDto(entity, membership, latest, unread, participants, deactivated);
     }
+
+    /// <summary>Which of these people have a deactivated account (they stay in their chats; clients mark them).</summary>
+    private async Task<IReadOnlySet<Guid>> DeactivatedAmongAsync(
+        IEnumerable<Guid> employeeIds,
+        CancellationToken cancellationToken)
+    {
+        var ids = employeeIds.Distinct().ToArray();
+        if (ids.Length == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var found = await db.Set<Employee>()
+            .AsNoTracking()
+            .Where(employee => ids.Contains(employee.Id) && employee.EmploymentStatus == EmploymentStatus.Deactivated)
+            .Select(employee => employee.Id)
+            .ToListAsync(cancellationToken);
+        return found.ToHashSet();
+    }
+
 
     private async Task<ChatMessageEntity?> LatestMessageAsync(
         Guid conversationId,
@@ -1299,6 +2140,7 @@ internal sealed class EfChatRepository(
         await db.Set<ChatMessageEntity>()
             .AsNoTracking()
             .Include(message => message.Attachments)
+            .Include(message => message.Reactions)
             .Where(message => message.ConversationId == conversationId
                 && message.Sequence >= visibleFromSequence)
             .OrderByDescending(message => message.Sequence)
@@ -1315,7 +2157,8 @@ internal sealed class EfChatRepository(
         ChatConversationMemberEntity? membership,
         ChatMessageEntity? latestMessage,
         long unreadCount,
-        IReadOnlyList<ChatConversationMemberEntity> participantMembers) =>
+        IReadOnlyList<ChatConversationMemberEntity> participantMembers,
+        IReadOnlySet<Guid>? deactivated = null) =>
         new(
             entity.Id,
             entity.ConversationType,
@@ -1330,9 +2173,29 @@ internal sealed class EfChatRepository(
                     member.EmployeeId,
                     member.DisplayNameSnapshot,
                     member.MembershipRole,
-                    member.LastReadSequence))
+                    member.LastReadSequence,
+                    member.LastDeliveredSequence,
+                    NicknameFor(entity, membership, member),
+                    deactivated?.Contains(member.EmployeeId) == true))
                 .ToArray(),
-            membership?.ArchivedAt is not null);
+            membership?.ArchivedAt is not null,
+            membership?.MarkedUnreadAt is not null,
+            unreadCount > 0 || membership?.MarkedUnreadAt is not null,
+            entity.ConversationType == ChatConversationType.Group ? entity.Description : null,
+            entity.ConversationType == ChatConversationType.Group ? entity.PictureUpdatedAt : null,
+            membership?.MutedAt is not null);
+
+    /// <summary>
+    /// The nickname the viewer should see for a participant: a group's shared nickname, or, in a direct chat, the viewer's
+    /// own private nickname for the other person (never the other person's nickname for the viewer).
+    /// </summary>
+    private static string? NicknameFor(
+        ChatConversationEntity conversation,
+        ChatConversationMemberEntity? viewer,
+        ChatConversationMemberEntity participant) =>
+        conversation.ConversationType == ChatConversationType.Group
+            ? participant.GroupNickname
+            : viewer is not null && participant.EmployeeId != viewer.EmployeeId ? viewer.PartnerNickname : null;
 
     private static ChatConversationMemberEntity Member(
         Guid conversationId,
@@ -1398,18 +2261,105 @@ internal sealed class EfChatRepository(
                 alsoIncludeEmployeeId),
             CancellationToken.None);
 
-    private static ChatEventDto ToEventDto(ChatMessageEventEntity eventEntity) =>
+    private static ChatEventDto ToEventDto(
+        ChatMessageEventEntity eventEntity,
+        IReadOnlyDictionary<Guid, ResolvedReply> replies) =>
         new(
             eventEntity.Position,
             eventEntity.Id,
             eventEntity.ConversationId,
             eventEntity.EventType,
             eventEntity.Sequence,
-            eventEntity.Message is null ? null : ToMessageDto(eventEntity.Message),
+            eventEntity.Message is null ? null : ToMessageDto(eventEntity.Message, replies),
             eventEntity.ActorEmployeeId,
             eventEntity.CreatedAt);
 
-    private static ChatMessageDto ToMessageDto(ChatMessageEntity message) =>
+    /// <summary>A reply's quote as one reader sees it, plus where the quoted message sits (for live-push redaction).</summary>
+    private sealed record ResolvedReply(ChatReplyToDto Quote, long TargetSequence);
+
+    private static ChatReplyToDto RedactedReply(Guid messageId) =>
+        new(messageId, null, null, null, HasAttachments: false, IsDeleted: false, IsRedacted: true);
+
+    /// <summary>
+    /// Resolves the quotes of every reply in <paramref name="messages"/> for ONE reader with a single query (never one
+    /// per message). Quotes are read live, so a deleted original shows as deleted, and an original the reader cannot see
+    /// (they joined after it) becomes a redacted stub that leaks no sender, name, body or attachment information.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, ResolvedReply>> ResolveRepliesAsync(
+        IEnumerable<ChatMessageEntity> messages,
+        long viewerVisibleFromSequence,
+        CancellationToken cancellationToken)
+    {
+        var replies = messages
+            .Where(message => message.ReplyToMessageId is not null && message.DeletedAt is null)
+            .ToArray();
+        if (replies.Length == 0)
+        {
+            return new Dictionary<Guid, ResolvedReply>();
+        }
+
+        var targetIds = replies.Select(message => message.ReplyToMessageId!.Value).Distinct().ToArray();
+        var targets = await db.Set<ChatMessageEntity>()
+            .AsNoTracking()
+            .Where(target => targetIds.Contains(target.Id))
+            .Select(target => new
+            {
+                target.Id,
+                target.ConversationId,
+                target.Sequence,
+                target.SenderEmployeeId,
+                target.SenderDisplayNameSnapshot,
+                IsDeleted = target.DeletedAt != null,
+                Preview = target.DeletedAt != null || target.Body == null
+                    ? null
+                    : target.Body.Substring(0, ChatReplyRules.PreviewLength),
+                HasAttachments = target.DeletedAt == null && target.Attachments.Any(attachment => attachment.DeletedAt == null),
+            })
+            .ToDictionaryAsync(target => target.Id, cancellationToken);
+
+        var resolved = new Dictionary<Guid, ResolvedReply>(replies.Length);
+        foreach (var reply in replies)
+        {
+            var targetId = reply.ReplyToMessageId!.Value;
+            if (!targets.TryGetValue(targetId, out var target)
+                || target.ConversationId != reply.ConversationId
+                || target.Sequence < viewerVisibleFromSequence)
+            {
+                // Fail closed: anything that is not clearly visible to this reader is a stub.
+                resolved[reply.Id] = new ResolvedReply(
+                    RedactedReply(targetId),
+                    target is not null && target.ConversationId == reply.ConversationId ? target.Sequence : long.MaxValue);
+                continue;
+            }
+
+            resolved[reply.Id] = new ResolvedReply(
+                new ChatReplyToDto(
+                    target.Id,
+                    new ChatParticipant(target.SenderEmployeeId),
+                    target.SenderDisplayNameSnapshot,
+                    target.Preview,
+                    target.HasAttachments,
+                    target.IsDeleted),
+                target.Sequence);
+        }
+
+        return resolved;
+    }
+
+    /// <summary>
+    /// A live event goes to every member with one payload, but a quote is per reader. When the quoted message is not
+    /// visible to some of the recipients, the publisher sends them this variant with the quote redacted.
+    /// </summary>
+    private static ChatReplyRedaction? RedactionFor(ChatMessageDto dto, IReadOnlyDictionary<Guid, ResolvedReply> replies) =>
+        replies.TryGetValue(dto.Id, out var resolved)
+            ? new ChatReplyRedaction(
+                resolved.TargetSequence,
+                dto with { ReplyTo = RedactedReply(resolved.Quote.MessageId) })
+            : null;
+
+    private static ChatMessageDto ToMessageDto(
+        ChatMessageEntity message,
+        IReadOnlyDictionary<Guid, ResolvedReply>? replies = null) =>
         new(
             message.Id,
             message.ConversationId,
@@ -1434,7 +2384,16 @@ internal sealed class EfChatRepository(
                         attachment.ValidatedContentType,
                         attachment.SizeBytes))
                     .ToArray()
-                : []);
+                : [],
+            message.DeletedAt is null ? ChatReactionSummaries.From(message.Reactions) : [],
+            // A deleted message shows no quote. If a reply was not resolved, it is redacted rather than omitted.
+            message.DeletedAt is not null || message.ReplyToMessageId is null
+                ? null
+                : replies is not null && replies.TryGetValue(message.Id, out var resolved)
+                    ? resolved.Quote
+                    : RedactedReply(message.ReplyToMessageId.Value),
+            message.DeletedAt is null ? message.PinnedAt : null,
+            message.DeletedAt is null ? message.PinnedByEmployeeId : null);
 
     private static ChatConversationLastMessageDto ToLastMessageDto(ChatMessageEntity message) =>
         new(

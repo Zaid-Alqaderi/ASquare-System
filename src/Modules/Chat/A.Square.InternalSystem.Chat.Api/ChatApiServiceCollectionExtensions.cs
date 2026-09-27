@@ -11,6 +11,8 @@ public static class ChatApiServiceCollectionExtensions
         mvc.Services.AddSignalR();
         mvc.Services.AddSingleton<IUserIdProvider, ChatUserIdProvider>();
         mvc.Services.AddScoped<IChatEventPublisher, SignalRChatEventPublisher>();
+        mvc.Services.AddSingleton<ChatPresenceTracker>();
+        mvc.Services.AddScoped<ChatPresenceService>();
         return mvc;
     }
 }

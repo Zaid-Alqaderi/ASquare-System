@@ -17,6 +17,39 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         ConfigureMessages(modelBuilder.Entity<ChatMessageEntity>());
         ConfigureEvents(modelBuilder.Entity<ChatMessageEventEntity>());
         ConfigureAttachments(modelBuilder.Entity<ChatAttachmentEntity>());
+        ConfigureReactions(modelBuilder.Entity<ChatMessageReactionEntity>());
+        ConfigureHiddenMessages(modelBuilder.Entity<ChatMessageHiddenEntity>());
+        ConfigurePictures(modelBuilder.Entity<ChatConversationPictureEntity>());
+    }
+
+    private static void ConfigurePictures(EntityTypeBuilder<ChatConversationPictureEntity> builder)
+    {
+        builder.ToTable("chat_conversation_pictures");
+        builder.HasKey(entity => entity.ConversationId).HasName("pk_chat_conversation_pictures");
+        builder.Property(entity => entity.ConversationId).HasColumnName("conversation_id");
+        builder.Property(entity => entity.ContentType).HasColumnName("content_type").HasMaxLength(32).IsRequired();
+        builder.Property(entity => entity.Content).HasColumnName("content").IsRequired();
+        builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at").IsRequired();
+        builder.Property(entity => entity.UpdatedByEmployeeId).HasColumnName("updated_by_employee_id").IsRequired();
+        builder.Property(entity => entity.RemovedAt).HasColumnName("removed_at");
+        builder.HasOne<ChatConversationEntity>().WithOne().HasForeignKey<ChatConversationPictureEntity>(entity => entity.ConversationId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_conversation_pictures_conversation");
+        builder.HasOne<Employee>().WithMany().HasForeignKey(entity => entity.UpdatedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_conversation_pictures_employee");
+    }
+
+    private static void ConfigureHiddenMessages(EntityTypeBuilder<ChatMessageHiddenEntity> builder)
+    {
+        builder.ToTable("chat_message_hidden");
+        builder.HasKey(entity => new { entity.MessageId, entity.EmployeeId }).HasName("pk_chat_message_hidden");
+        builder.Property(entity => entity.MessageId).HasColumnName("message_id");
+        builder.Property(entity => entity.EmployeeId).HasColumnName("employee_id");
+        builder.Property(entity => entity.HiddenAt).HasColumnName("hidden_at").IsRequired();
+        builder.HasIndex(entity => entity.EmployeeId).HasDatabaseName("ix_chat_message_hidden_employee");
+        builder.HasOne<ChatMessageEntity>().WithMany().HasForeignKey(entity => entity.MessageId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_message_hidden_message");
+        builder.HasOne<Employee>().WithMany().HasForeignKey(entity => entity.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_message_hidden_employee");
     }
 
     private static void ConfigureConversations(EntityTypeBuilder<ChatConversationEntity> builder)
@@ -55,6 +88,8 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
             .HasMaxLength(16)
             .IsRequired();
         builder.Property(entity => entity.Title).HasColumnName("title").HasMaxLength(ChatConversationRules.MaxTitleLength);
+        builder.Property(entity => entity.Description).HasColumnName("description").HasMaxLength(ChatConversationRules.MaxDescriptionLength);
+        builder.Property(entity => entity.PictureUpdatedAt).HasColumnName("picture_updated_at");
         builder.Property(entity => entity.CreatedByEmployeeId).HasColumnName("created_by_employee_id").IsRequired();
         builder.Property(entity => entity.DirectFirstEmployeeId).HasColumnName("direct_first_employee_id");
         builder.Property(entity => entity.DirectSecondEmployeeId).HasColumnName("direct_second_employee_id");
@@ -121,9 +156,15 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         builder.Property(entity => entity.JoinedAt).HasColumnName("joined_at").IsRequired();
         builder.Property(entity => entity.LeftAt).HasColumnName("left_at");
         builder.Property(entity => entity.ArchivedAt).HasColumnName("archived_at");
+        builder.Property(entity => entity.MarkedUnreadAt).HasColumnName("marked_unread_at");
+        builder.Property(entity => entity.DeletedAt).HasColumnName("deleted_at");
         builder.Property(entity => entity.VisibleFromSequence).HasColumnName("visible_from_sequence").HasDefaultValue(0L).IsRequired();
         builder.Property(entity => entity.VisibleFromEventPosition).HasColumnName("visible_from_event_position").HasDefaultValue(0L).IsRequired();
         builder.Property(entity => entity.LastReadSequence).HasColumnName("last_read_sequence").HasDefaultValue(0L).IsRequired();
+        builder.Property(entity => entity.LastDeliveredSequence).HasColumnName("last_delivered_sequence").HasDefaultValue(0L).IsRequired();
+        builder.Property(entity => entity.GroupNickname).HasColumnName("group_nickname").HasMaxLength(ChatConversationRules.MaxNicknameLength);
+        builder.Property(entity => entity.PartnerNickname).HasColumnName("partner_nickname").HasMaxLength(ChatConversationRules.MaxNicknameLength);
+        builder.Property(entity => entity.MutedAt).HasColumnName("muted_at");
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").IsRequired();
 
         builder.HasIndex(entity => new { entity.ConversationId, entity.EmployeeId })
@@ -155,15 +196,21 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         builder.Property(entity => entity.SenderEmployeeId).HasColumnName("sender_employee_id").IsRequired();
         builder.Property(entity => entity.SenderDisplayNameSnapshot).HasColumnName("sender_display_name_snapshot").HasMaxLength(200).IsRequired();
         builder.Property(entity => entity.ClientMessageId).HasColumnName("client_message_id").IsRequired();
+        builder.Property(entity => entity.ReplyToMessageId).HasColumnName("reply_to_message_id");
         builder.Property(entity => entity.Body).HasColumnName("body").HasMaxLength(ChatMessageRules.MaxBodyLength);
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(entity => entity.EditedAt).HasColumnName("edited_at");
         builder.Property(entity => entity.DeletedAt).HasColumnName("deleted_at");
+        builder.Property(entity => entity.PinnedAt).HasColumnName("pinned_at");
+        builder.Property(entity => entity.PinnedByEmployeeId).HasColumnName("pinned_by_employee_id");
         builder.Property(entity => entity.RowVersion).HasColumnName("row_version").IsConcurrencyToken().IsRequired();
         builder.HasIndex(entity => new { entity.ConversationId, entity.Sequence }).HasDatabaseName("ux_chat_messages_conversation_sequence").IsUnique();
         builder.HasIndex(entity => new { entity.ConversationId, entity.SenderEmployeeId, entity.ClientMessageId }).HasDatabaseName("ux_chat_messages_client_id").IsUnique();
+        builder.HasIndex(entity => entity.ReplyToMessageId).HasDatabaseName("ix_chat_messages_reply_to_message");
         builder.HasOne<Employee>().WithMany().HasForeignKey(entity => entity.SenderEmployeeId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_messages_sender_employee");
+        builder.HasOne<ChatMessageEntity>().WithMany().HasForeignKey(entity => entity.ReplyToMessageId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_messages_reply_to_message");
         builder.HasMany(entity => entity.Attachments)
             .WithOne(attachment => attachment.Message)
             .HasForeignKey(attachment => attachment.MessageId)
@@ -195,6 +242,35 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_message_events_actor_employee");
         builder.HasOne(entity => entity.Message).WithMany().HasForeignKey(entity => entity.MessageId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_message_events_message");
+    }
+
+    private static void ConfigureReactions(EntityTypeBuilder<ChatMessageReactionEntity> builder)
+    {
+        builder.ToTable(
+            "chat_message_reactions",
+            table => table.HasCheckConstraint(
+                "ck_chat_message_reactions_reaction",
+                "char_length(btrim(\"reaction\")) > 0"));
+        builder.HasKey(entity => entity.Id).HasName("pk_chat_message_reactions");
+        builder.Property(entity => entity.Id).HasColumnName("id");
+        builder.Property(entity => entity.MessageId).HasColumnName("message_id").IsRequired();
+        builder.Property(entity => entity.ConversationId).HasColumnName("conversation_id").IsRequired();
+        builder.Property(entity => entity.EmployeeId).HasColumnName("employee_id").IsRequired();
+        builder.Property(entity => entity.Reaction).HasColumnName("reaction").HasMaxLength(16).IsRequired();
+        builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").IsRequired();
+        builder.Property(entity => entity.RemovedAt).HasColumnName("removed_at");
+        // One reaction per person per message: reacting again replaces it.
+        builder.HasIndex(entity => new { entity.MessageId, entity.EmployeeId })
+            .HasDatabaseName("ux_chat_message_reactions_message_employee")
+            .IsUnique();
+        builder.HasIndex(entity => entity.ConversationId).HasDatabaseName("ix_chat_message_reactions_conversation");
+        builder.HasOne(entity => entity.Message)
+            .WithMany(message => message.Reactions)
+            .HasForeignKey(entity => entity.MessageId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_chat_message_reactions_message");
+        builder.HasOne<Employee>().WithMany().HasForeignKey(entity => entity.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_message_reactions_employee");
     }
 
     private static void ConfigureAttachments(EntityTypeBuilder<ChatAttachmentEntity> builder)

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using A.Square.InternalSystem.Chat.Domain;
 
 namespace A.Square.InternalSystem.Chat.Application;
@@ -167,6 +168,27 @@ public interface IChatRealtimeAudience
         CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// Who may see whose presence: the employees who share at least one active conversation with the given employee.
+/// Presence is never shown to anyone else.
+/// </summary>
+public interface IChatPresencePeers
+{
+    Task<IReadOnlyList<Guid>> ListPeerEmployeeIdsAsync(
+        Guid employeeId,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class UnavailableChatPresencePeers : IChatPresencePeers
+{
+    public Task<IReadOnlyList<Guid>> ListPeerEmployeeIdsAsync(
+        Guid employeeId,
+        CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Guid>>([]);
+}
+
+/// <summary>Ephemeral hub push (<c>chatPresence</c>): never stored; sent to the people who share a chat with the employee.</summary>
+public sealed record ChatPresenceEvent(Guid EmployeeId, bool IsOnline, DateTimeOffset OccurredAt);
+
 public sealed class UnavailableChatRealtimeAudience : IChatRealtimeAudience
 {
     public Task<IReadOnlyList<string>> ListActiveUserIdsAsync(
@@ -244,12 +266,26 @@ public sealed record CreateDirectConversationCommand(ChatParticipant OtherPartic
 
 public sealed record CreateGroupConversationCommand(
     string Title,
-    IReadOnlyList<ChatParticipant> InitialMembers);
+    IReadOnlyList<ChatParticipant> InitialMembers,
+    string? Description = null);
 
+/// <summary>Group name and optional description (blank clears the description).</summary>
+public sealed record UpdateChatGroupDetailsCommand(string Title, string? Description);
+
+/// <summary>A nickname for a member; blank or null clears it.</summary>
+public sealed record SetChatNicknameCommand(string? Nickname);
+
+public sealed record MarkChatDeliveredCommand(long Sequence);
+
+/// <summary>
+/// <c>ReplyToMessageId</c> optionally quotes an earlier message of the SAME conversation (validated on send; the quote
+/// is resolved when messages are read, never stored).
+/// </summary>
 public sealed record SendChatMessageCommand(
     Guid ClientMessageId,
     string? Body,
-    IReadOnlyList<Guid> AttachmentIds);
+    IReadOnlyList<Guid> AttachmentIds,
+    Guid? ReplyToMessageId = null);
 
 public sealed record EditChatMessageCommand(string Body, Guid ExpectedVersion);
 
@@ -269,7 +305,10 @@ public sealed record ChatConversationParticipantDto(
     Guid EmployeeId,
     string DisplayName,
     ChatMembershipRole MembershipRole,
-    long LastReadSequence = 0);
+    long LastReadSequence = 0,
+    long LastDeliveredSequence = 0,
+    string? Nickname = null,
+    bool IsDeactivated = false);
 
 /// <summary>
 /// What a recipient needs to render an attachment (name, type, size) without downloading it first. Every attachment
@@ -292,6 +331,10 @@ public sealed record ChatConversationLastMessageDto(
     DateTimeOffset? DeletedAt,
     IReadOnlyList<Guid> AttachmentIds);
 
+/// <summary>
+/// <c>UnreadCount</c> stays the real number of unread messages. <c>IsMarkedUnread</c> is the member's own "mark as unread"
+/// flag, and <c>IsUnread</c> is what a badge should show: <c>UnreadCount &gt; 0 || IsMarkedUnread</c>.
+/// </summary>
 public sealed record ChatConversationDto(
     Guid Id,
     ChatConversationType Type,
@@ -302,7 +345,63 @@ public sealed record ChatConversationDto(
     long UnreadCount,
     ChatConversationLastMessageDto? LastMessage,
     IReadOnlyList<ChatConversationParticipantDto> Participants,
-    bool IsArchived);
+    bool IsArchived,
+    bool IsMarkedUnread = false,
+    bool IsUnread = false,
+    string? Description = null,
+    DateTimeOffset? PictureUpdatedAt = null,
+    bool IsMuted = false);
+
+/// <summary>A group the caller and the other person of a direct chat both belong to.</summary>
+public sealed record ChatMutualGroupDto(Guid Id, string? Title, DateTimeOffset? PictureUpdatedAt, int MemberCount);
+
+/// <summary>A group picture as stored: the validated image bytes and when they last changed.</summary>
+public sealed record ChatPictureDto(string ContentType, byte[] Content, DateTimeOffset UpdatedAt);
+
+/// <summary>Group pictures: PNG, JPEG or WebP, up to 2 MB, recognised by their leading bytes (not the declared type).</summary>
+public static class ChatPicturePolicy
+{
+    public const int MaxBytes = 2 * 1024 * 1024;
+
+    public static string? DetectContentType(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length >= 8 && bytes[..8].SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }))
+        {
+            return "image/png";
+        }
+
+        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+        {
+            return "image/jpeg";
+        }
+
+        if (bytes.Length >= 12
+            && bytes[..4].SequenceEqual("RIFF"u8)
+            && bytes.Slice(8, 4).SequenceEqual("WEBP"u8))
+        {
+            return "image/webp";
+        }
+
+        return null;
+    }
+}
+
+/// <summary>How many people reacted with <c>Reaction</c> to a message, and who (so a client can highlight its own).</summary>
+public sealed record ChatReactionSummaryDto(string Reaction, int Count, IReadOnlyList<Guid> EmployeeIds);
+
+/// <summary>
+/// The quoted message of a reply, resolved when the reply is read. A deleted original has <c>IsDeleted</c> and no body.
+/// If the reader joined after the original was sent, they get a redacted stub instead: <c>IsRedacted</c>, and no sender,
+/// name, body or attachment information.
+/// </summary>
+public sealed record ChatReplyToDto(
+    Guid MessageId,
+    ChatParticipant? Sender,
+    string? SenderDisplayName,
+    string? BodyPreview,
+    bool HasAttachments,
+    bool IsDeleted,
+    bool IsRedacted = false);
 
 public sealed record ChatMessageDto(
     Guid Id,
@@ -316,7 +415,54 @@ public sealed record ChatMessageDto(
     DateTimeOffset? DeletedAt,
     Guid RowVersion,
     IReadOnlyList<Guid> AttachmentIds,
-    IReadOnlyList<ChatAttachmentSummaryDto>? Attachments = null);
+    IReadOnlyList<ChatAttachmentSummaryDto>? Attachments = null,
+    IReadOnlyList<ChatReactionSummaryDto>? Reactions = null,
+    ChatReplyToDto? ReplyTo = null,
+    DateTimeOffset? PinnedAt = null,
+    Guid? PinnedByEmployeeId = null);
+
+public sealed record SetChatReactionCommand(string Reaction);
+
+/// <summary>
+/// Hub push <c>chatReaction</c>: the full, current reaction summary of one message (so a missed push cannot drift).
+/// Not persisted: REST returns the same summary with every message.
+/// </summary>
+public sealed record ChatReactionsChanged(
+    Guid ConversationId,
+    Guid MessageId,
+    long MessageSequence,
+    IReadOnlyList<ChatReactionSummaryDto> Reactions,
+    Guid ActorEmployeeId,
+    DateTimeOffset OccurredAt);
+
+public interface IChatReactionService
+{
+    Task<ChatOperationResult<IReadOnlyList<ChatReactionSummaryDto>>> SetAsync(
+        ChatActor actor,
+        Guid conversationId,
+        Guid messageId,
+        string reaction,
+        CancellationToken cancellationToken);
+
+    Task<ChatOperationResult<IReadOnlyList<ChatReactionSummaryDto>>> RemoveAsync(
+        ChatActor actor,
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken);
+}
+
+public sealed class UnavailableChatReactionService : IChatReactionService
+{
+    public Task<ChatOperationResult<IReadOnlyList<ChatReactionSummaryDto>>> SetAsync(
+        ChatActor actor, Guid conversationId, Guid messageId, string reaction, CancellationToken cancellationToken) =>
+        Task.FromResult(ChatOperationResult<IReadOnlyList<ChatReactionSummaryDto>>.Failure(
+            ChatOperationStatus.DependencyUnavailable, "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
+
+    public Task<ChatOperationResult<IReadOnlyList<ChatReactionSummaryDto>>> RemoveAsync(
+        ChatActor actor, Guid conversationId, Guid messageId, CancellationToken cancellationToken) =>
+        Task.FromResult(ChatOperationResult<IReadOnlyList<ChatReactionSummaryDto>>.Failure(
+            ChatOperationStatus.DependencyUnavailable, "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
+}
 
 /// <summary>
 /// Ephemeral hub push (<c>chatTyping</c>): never persisted, never replayed, sent only to the other active members.
@@ -328,6 +474,12 @@ public sealed record ChatTypingEvent(
     bool IsTyping,
     DateTimeOffset OccurredAt);
 
+/// <summary>
+/// One event payload goes to every member, but a reply's quote depends on each reader's visibility. When a reply quotes a
+/// message that some recipients cannot see, the publisher sends them <c>Message</c> replaced by <c>RedactedMessage</c>.
+/// </summary>
+public sealed record ChatReplyRedaction(long TargetSequence, ChatMessageDto RedactedMessage);
+
 public sealed record ChatRealtimeEvent(
     Guid ConversationId,
     string EventType,
@@ -335,7 +487,18 @@ public sealed record ChatRealtimeEvent(
     ChatMessageDto? Message,
     Guid ActorEmployeeId,
     DateTimeOffset OccurredAt,
-    Guid? AlsoIncludeEmployeeId = null);
+    Guid? AlsoIncludeEmployeeId = null,
+    [property: JsonIgnore] ChatReplyRedaction? ReplyRedaction = null);
+
+/// <summary>
+/// Hub push <c>chatUnread</c>, sent only to the actor's own <c>user:{id}</c> group so their other devices stay in sync.
+/// Not persisted: REST (<c>isMarkedUnread</c> on the conversation) is the source of truth.
+/// </summary>
+public sealed record ChatUnreadChanged(
+    Guid ConversationId,
+    Guid EmployeeId,
+    bool IsMarkedUnread,
+    DateTimeOffset OccurredAt);
 
 public sealed record ChatEventDto(
     long Position,
@@ -354,6 +517,14 @@ public sealed record ChatEventPageDto(
 public interface IChatEventPublisher
 {
     ValueTask PublishAsync(ChatRealtimeEvent realtimeEvent, CancellationToken cancellationToken = default);
+
+    /// <summary>Live push of a message's reactions. Default: nothing (publishers that only record events ignore it).</summary>
+    ValueTask PublishReactionsAsync(ChatReactionsChanged change, CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
+
+    /// <summary>Live push of a "mark as unread" change to the actor's own devices only. Default: nothing.</summary>
+    ValueTask PublishUnreadChangedAsync(ChatUnreadChanged change, CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
 }
 
 public sealed class NoopChatEventPublisher : IChatEventPublisher
@@ -435,7 +606,51 @@ public interface IChatRepository
 
     Task<ChatOperationResult<bool>> DeleteAsync(ChatActor actor, Guid conversationId, Guid messageId, Guid expectedVersion, CancellationToken cancellationToken);
 
+    /// <summary>Pins or unpins a message for everyone in the conversation. Idempotent; a deleted message cannot be pinned.</summary>
+    Task<ChatOperationResult<ChatMessageDto>> SetMessagePinnedAsync(ChatActor actor, Guid conversationId, Guid messageId, bool pinned, CancellationToken cancellationToken);
+
+    /// <summary>Every currently pinned message of the conversation that this member can see, newest pin first.</summary>
+    Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListPinnedMessagesAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken);
+
+    /// <summary>Renames a group and sets or clears its description. Groups only; Owner or Administrator.</summary>
+    Task<ChatOperationResult<bool>> UpdateGroupDetailsAsync(ChatActor actor, Guid conversationId, UpdateChatGroupDetailsCommand command, CancellationToken cancellationToken);
+
+    /// <summary>Sets or replaces the group picture (the bytes are validated here). Groups only; Owner or Administrator.</summary>
+    Task<ChatOperationResult<bool>> SetGroupPictureAsync(ChatActor actor, Guid conversationId, byte[] content, CancellationToken cancellationToken);
+
+    Task<ChatOperationResult<bool>> RemoveGroupPictureAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken);
+
+    /// <summary>The group's picture for any active member; NotFound when there is none.</summary>
+    Task<ChatOperationResult<ChatPictureDto>> OpenGroupPictureAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Direct chats: the caller's private nickname for the other person. Groups: the target's group-wide nickname, set by
+    /// the target themself or by an Owner or Administrator.
+    /// </summary>
+    Task<ChatOperationResult<bool>> SetNicknameAsync(ChatActor actor, Guid conversationId, Guid targetEmployeeId, SetChatNicknameCommand command, CancellationToken cancellationToken);
+
+    /// <summary>The caller's own mute flag for a conversation. Idempotent.</summary>
+    Task<ChatOperationResult<bool>> SetMutedAsync(ChatActor actor, Guid conversationId, bool muted, CancellationToken cancellationToken);
+
+    /// <summary>Records that the caller's client has received messages up to <c>Sequence</c> (monotonic). Drives "Delivered".</summary>
+    Task<ChatOperationResult<bool>> MarkDeliveredAsync(ChatActor actor, Guid conversationId, MarkChatDeliveredCommand command, CancellationToken cancellationToken);
+
+    /// <summary>Direct chats: the groups the caller and the other person are both in.</summary>
+    Task<ChatOperationResult<IReadOnlyList<ChatMutualGroupDto>>> ListMutualGroupsAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken);
+
+    /// <summary>"Delete for me": hides one message from this member only. Idempotent; nobody else is affected.</summary>
+    Task<ChatOperationResult<bool>> HideMessageForMemberAsync(ChatActor actor, Guid conversationId, Guid messageId, CancellationToken cancellationToken);
+
     Task<ChatOperationResult<bool>> MarkReadAsync(ChatActor actor, Guid conversationId, MarkChatReadCommand command, CancellationToken cancellationToken);
+
+    /// <summary>Sets the member's display-only "unread" flag. Idempotent; never moves the read cursor.</summary>
+    Task<ChatOperationResult<bool>> MarkUnreadAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// "Delete chat from me": hides the conversation and clears its history for this member, who stays a member.
+    /// Idempotent. Leaving a group remains a separate operation.
+    /// </summary>
+    Task<ChatOperationResult<bool>> DeleteConversationForMemberAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -528,7 +743,53 @@ public sealed class UnavailableChatRepository : IChatRepository
             ChatOperationStatus.DependencyUnavailable,
             "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
 
+    public Task<ChatOperationResult<ChatMessageDto>> SetMessagePinnedAsync(ChatActor actor, Guid conversationId, Guid messageId, bool pinned, CancellationToken cancellationToken) =>
+        Task.FromResult(ChatOperationResult<ChatMessageDto>.Failure(
+            ChatOperationStatus.DependencyUnavailable,
+            "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
+
+    public Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListPinnedMessagesAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) =>
+        Task.FromResult(ChatOperationResult<IReadOnlyList<ChatMessageDto>>.Failure(
+            ChatOperationStatus.DependencyUnavailable,
+            "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
+
+    public Task<ChatOperationResult<bool>> UpdateGroupDetailsAsync(ChatActor actor, Guid conversationId, UpdateChatGroupDetailsCommand command, CancellationToken cancellationToken) => Unavailable<bool>();
+
+    public Task<ChatOperationResult<bool>> SetGroupPictureAsync(ChatActor actor, Guid conversationId, byte[] content, CancellationToken cancellationToken) => Unavailable<bool>();
+
+    public Task<ChatOperationResult<bool>> RemoveGroupPictureAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => Unavailable<bool>();
+
+    public Task<ChatOperationResult<ChatPictureDto>> OpenGroupPictureAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => Unavailable<ChatPictureDto>();
+
+    public Task<ChatOperationResult<bool>> SetNicknameAsync(ChatActor actor, Guid conversationId, Guid targetEmployeeId, SetChatNicknameCommand command, CancellationToken cancellationToken) => Unavailable<bool>();
+
+    public Task<ChatOperationResult<bool>> SetMutedAsync(ChatActor actor, Guid conversationId, bool muted, CancellationToken cancellationToken) => Unavailable<bool>();
+
+    public Task<ChatOperationResult<bool>> MarkDeliveredAsync(ChatActor actor, Guid conversationId, MarkChatDeliveredCommand command, CancellationToken cancellationToken) => Unavailable<bool>();
+
+    public Task<ChatOperationResult<IReadOnlyList<ChatMutualGroupDto>>> ListMutualGroupsAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => Unavailable<IReadOnlyList<ChatMutualGroupDto>>();
+
+    private static Task<ChatOperationResult<T>> Unavailable<T>() =>
+        Task.FromResult(ChatOperationResult<T>.Failure(
+            ChatOperationStatus.DependencyUnavailable,
+            "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
+
+    public Task<ChatOperationResult<bool>> HideMessageForMemberAsync(ChatActor actor, Guid conversationId, Guid messageId, CancellationToken cancellationToken) =>
+        Task.FromResult(ChatOperationResult<bool>.Failure(
+            ChatOperationStatus.DependencyUnavailable,
+            "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
+
     public Task<ChatOperationResult<bool>> MarkReadAsync(ChatActor actor, Guid conversationId, MarkChatReadCommand command, CancellationToken cancellationToken) =>
+        Task.FromResult(ChatOperationResult<bool>.Failure(
+            ChatOperationStatus.DependencyUnavailable,
+            "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
+
+    public Task<ChatOperationResult<bool>> MarkUnreadAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) =>
+        Task.FromResult(ChatOperationResult<bool>.Failure(
+            ChatOperationStatus.DependencyUnavailable,
+            "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
+
+    public Task<ChatOperationResult<bool>> DeleteConversationForMemberAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) =>
         Task.FromResult(ChatOperationResult<bool>.Failure(
             ChatOperationStatus.DependencyUnavailable,
             "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));

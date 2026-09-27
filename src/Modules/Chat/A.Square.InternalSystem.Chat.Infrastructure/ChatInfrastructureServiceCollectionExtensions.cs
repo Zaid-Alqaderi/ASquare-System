@@ -64,13 +64,17 @@ public static class ChatInfrastructureServiceCollectionExtensions
         {
             services.AddScoped<IChatRealtimeMembership, EfChatRealtimeMembership>();
             services.AddScoped<IChatRealtimeAudience, EfChatRealtimeAudience>();
+            services.AddScoped<IChatPresencePeers, EfChatPresencePeers>();
             services.AddScoped<IChatRepository, EfChatRepository>();
+            services.AddScoped<IChatReactionService, EfChatReactionService>();
         }
         else
         {
             services.TryAddSingleton<IChatRealtimeMembership, UnavailableChatRealtimeMembership>();
             services.TryAddSingleton<IChatRealtimeAudience, UnavailableChatRealtimeAudience>();
+            services.TryAddSingleton<IChatPresencePeers, UnavailableChatPresencePeers>();
             services.TryAddSingleton<IChatRepository, UnavailableChatRepository>();
+            services.TryAddSingleton<IChatReactionService, UnavailableChatReactionService>();
         }
         return services;
     }

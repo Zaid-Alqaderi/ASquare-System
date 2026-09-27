@@ -10,6 +10,7 @@ public sealed class ChatHub(
     IChatActorResolver actorResolver,
     IChatRealtimeMembership membership,
     IChatRealtimeAudience audience,
+    ChatPresenceService presence,
     ILogger<ChatHub> logger) : Hub
 {
     /// <summary>Client event name for the ephemeral typing indicator.</summary>
@@ -87,6 +88,41 @@ public sealed class ChatHub(
             Context.ConnectionAborted);
     }
 
+    /// <summary>
+    /// Which of the caller's chat partners are online right now. Only people who share an active conversation with the
+    /// caller are ever reported; changes after this arrive as <c>chatPresence</c> pushes.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>> GetOnlinePeers()
+    {
+        if (Context.User is null)
+        {
+            return [];
+        }
+
+        var actor = await actorResolver.ResolveAsync(Context.User, Context.ConnectionAborted);
+        if (actor is null)
+        {
+            Context.Abort();
+            return [];
+        }
+
+        return await presence.OnlinePeersAsync(actor.EmployeeId, Context.ConnectionAborted);
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        // Only connections that completed OnConnectedAsync were counted.
+        if (Context.Items.TryGetValue(PresenceTrackedKey, out _) && Context.Items[PresenceEmployeeKey] is Guid employeeId)
+        {
+            await presence.DisconnectedAsync(employeeId);
+        }
+
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    private const string PresenceTrackedKey = "presence:tracked";
+    private const string PresenceEmployeeKey = "presence:employee";
+
     public override async Task OnConnectedAsync()
     {
         if (Context.User?.Identity?.IsAuthenticated is not true)
@@ -108,6 +144,10 @@ public sealed class ChatHub(
             Context.ConnectionAborted);
 
         await base.OnConnectedAsync();
+
+        Context.Items[PresenceTrackedKey] = true;
+        Context.Items[PresenceEmployeeKey] = actor.EmployeeId;
+        await presence.ConnectedAsync(actor.EmployeeId);
 
         var expiration = Context.User?.FindFirst("exp")?.Value;
         if (long.TryParse(expiration, out var unixSeconds))

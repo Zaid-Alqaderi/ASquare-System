@@ -14,6 +14,7 @@ namespace A.Square.InternalSystem.Chat.Api;
 public sealed class ChatController(
     IChatRepository repository,
     IChatAttachmentService attachmentService,
+    IChatReactionService reactionService,
     IChatActorResolver actorResolver) : ControllerBase
 {
     [HttpGet("conversations")]
@@ -260,6 +261,242 @@ public sealed class ChatController(
             : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
     }
 
+    /// <summary>Sets (or replaces) my reaction to a message. Returns the message's current reaction summary.</summary>
+    /// <summary>Renames a group and sets or clears its description. Owner or Administrator.</summary>
+    [HttpPut("conversations/{conversationId:guid}/details")]
+    public async Task<IActionResult> UpdateGroupDetails(
+        Guid conversationId,
+        [FromBody] UpdateChatGroupDetailsCommand command,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.UpdateGroupDetailsAsync(actor, conversationId, command, cancellationToken);
+        return result.Succeeded
+            ? NoContent()
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    /// <summary>Sets or replaces the group picture: the raw image (PNG, JPEG or WebP, up to 2 MB) is the request body.</summary>
+    [HttpPut("conversations/{conversationId:guid}/picture")]
+    [RequestSizeLimit(ChatPicturePolicy.MaxBytes + 4096)]
+    public async Task<IActionResult> SetGroupPicture(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+
+        using var buffer = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        int read;
+        while ((read = await Request.Body.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            if (buffer.Length + read > ChatPicturePolicy.MaxBytes)
+            {
+                return Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: "ASQ-CHAT-PAYLOAD-TOO-LARGE");
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        var result = await repository.SetGroupPictureAsync(actor, conversationId, buffer.ToArray(), cancellationToken);
+        return result.Succeeded
+            ? NoContent()
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    [HttpDelete("conversations/{conversationId:guid}/picture")]
+    public async Task<IActionResult> RemoveGroupPicture(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.RemoveGroupPictureAsync(actor, conversationId, cancellationToken);
+        return result.Succeeded
+            ? NoContent()
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    [HttpGet("conversations/{conversationId:guid}/picture")]
+    public async Task<IActionResult> GetGroupPicture(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.OpenGroupPictureAsync(actor, conversationId, cancellationToken);
+        if (!result.Succeeded)
+        {
+            return Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+        }
+
+        var picture = result.Value!;
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers.CacheControl = "private, max-age=3600";
+        return File(picture.Content, picture.ContentType, picture.UpdatedAt, new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{picture.UpdatedAt.UtcTicks:x}\""));
+    }
+
+    /// <summary>A nickname for a member (blank clears it). Direct: private to the caller. Group: shared by the group.</summary>
+    [HttpPut("conversations/{conversationId:guid}/members/{employeeId:guid}/nickname")]
+    public async Task<IActionResult> SetNickname(
+        Guid conversationId,
+        Guid employeeId,
+        [FromBody] SetChatNicknameCommand command,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.SetNicknameAsync(actor, conversationId, employeeId, command, cancellationToken);
+        return result.Succeeded
+            ? NoContent()
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    [HttpPut("conversations/{conversationId:guid}/mute")]
+    public async Task<IActionResult> MuteConversation(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.SetMutedAsync(actor, conversationId, true, cancellationToken);
+        return result.Succeeded
+            ? NoContent()
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    [HttpDelete("conversations/{conversationId:guid}/mute")]
+    public async Task<IActionResult> UnmuteConversation(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.SetMutedAsync(actor, conversationId, false, cancellationToken);
+        return result.Succeeded
+            ? NoContent()
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    /// <summary>Monotonic delivery cursor: the caller's client has received messages up to <c>sequence</c>.</summary>
+    [HttpPut("conversations/{conversationId:guid}/delivered")]
+    public async Task<IActionResult> MarkDelivered(
+        Guid conversationId,
+        [FromBody] MarkChatDeliveredCommand command,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.MarkDeliveredAsync(actor, conversationId, command, cancellationToken);
+        return result.Succeeded
+            ? NoContent()
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    /// <summary>Direct chats: the groups the caller shares with the other person.</summary>
+    [HttpGet("conversations/{conversationId:guid}/mutual-groups")]
+    public async Task<ActionResult<IReadOnlyList<ChatMutualGroupDto>>> ListMutualGroups(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.ListMutualGroupsAsync(actor, conversationId, cancellationToken);
+        return result.Succeeded
+            ? Ok(result.Value)
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    /// <summary>The conversation's currently pinned messages (newest pin first).</summary>
+    [HttpGet("conversations/{conversationId:guid}/pinned-messages")]
+    public async Task<ActionResult<IReadOnlyList<ChatMessageDto>>> ListPinnedMessages(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.ListPinnedMessagesAsync(actor, conversationId, cancellationToken);
+        return result.Succeeded
+            ? Ok(result.Value)
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    /// <summary>Pins a message for everyone in the conversation. Idempotent.</summary>
+    [HttpPut("conversations/{conversationId:guid}/messages/{messageId:guid}/pin")]
+    public async Task<ActionResult<ChatMessageDto>> PinMessage(
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.SetMessagePinnedAsync(actor, conversationId, messageId, true, cancellationToken);
+        return result.Succeeded
+            ? Ok(result.Value)
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    [HttpDelete("conversations/{conversationId:guid}/messages/{messageId:guid}/pin")]
+    public async Task<ActionResult<ChatMessageDto>> UnpinMessage(
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.SetMessagePinnedAsync(actor, conversationId, messageId, false, cancellationToken);
+        return result.Succeeded
+            ? Ok(result.Value)
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    /// <summary>"Delete for me": hides this message from the caller only. Idempotent.</summary>
+    [HttpDelete("conversations/{conversationId:guid}/messages/{messageId:guid}/me")]
+    public async Task<IActionResult> HideMessageForMe(
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.HideMessageForMemberAsync(actor, conversationId, messageId, cancellationToken);
+        return result.Succeeded
+            ? NoContent()
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    [HttpPut("conversations/{conversationId:guid}/messages/{messageId:guid}/reaction")]
+    public async Task<ActionResult<IReadOnlyList<ChatReactionSummaryDto>>> SetReaction(
+        Guid conversationId,
+        Guid messageId,
+        [FromBody] SetChatReactionCommand command,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await reactionService.SetAsync(actor, conversationId, messageId, command.Reaction, cancellationToken);
+        return result.Succeeded
+            ? Ok(result.Value)
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    /// <summary>Clears my reaction to a message (idempotent). Returns the current reaction summary.</summary>
+    [HttpDelete("conversations/{conversationId:guid}/messages/{messageId:guid}/reaction")]
+    public async Task<ActionResult<IReadOnlyList<ChatReactionSummaryDto>>> RemoveReaction(
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await reactionService.RemoveAsync(actor, conversationId, messageId, cancellationToken);
+        return result.Succeeded
+            ? Ok(result.Value)
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
     [HttpPut("conversations/{conversationId:guid}/read")]
     public async Task<IActionResult> MarkRead(
         Guid conversationId,
@@ -269,6 +506,40 @@ public sealed class ChatController(
         var actor = await ActorAsync(cancellationToken);
         if (actor is null) return Unauthorized();
         var result = await repository.MarkReadAsync(actor, conversationId, command, cancellationToken);
+        return result.Succeeded
+            ? NoContent()
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    /// <summary>
+    /// Marks the conversation unread for me (a display flag; the read cursor is not touched). Idempotent. It clears
+    /// by itself the next time my read cursor advances.
+    /// </summary>
+    [HttpPut("conversations/{conversationId:guid}/unread")]
+    public async Task<IActionResult> MarkUnread(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.MarkUnreadAsync(actor, conversationId, cancellationToken);
+        return result.Succeeded
+            ? NoContent()
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    /// <summary>
+    /// Deletes the chat from my list and clears its history for me only; I stay a member and a new message brings it
+    /// back. Idempotent. Separate from <c>leave</c>, which remains the only way to exit a group.
+    /// </summary>
+    [HttpDelete("conversations/{conversationId:guid}/me")]
+    public async Task<IActionResult> DeleteConversationForMe(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.DeleteConversationForMemberAsync(actor, conversationId, cancellationToken);
         return result.Succeeded
             ? NoContent()
             : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);

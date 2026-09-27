@@ -370,6 +370,7 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
             new FixedDisplayNameChatActorResolver(EmployeeAlice, "Alice"),
             new UnavailableChatRealtimeMembership(),
             new UnavailableChatRealtimeAudience(),
+            NewPresence(new ChatPresenceTracker(), new UnavailableChatPresencePeers(), new RecordingHubClients()),
             LoggerFactory.Create(_ => { }).CreateLogger<ChatHub>())
         {
             Context = new TestHubCallerContext(EmployeeAlice),
@@ -378,6 +379,56 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
 
         await hub.OnConnectedAsync();
         Assert.Equal([ChatRequestIdentity.UserGroup(EmployeeAlice)], groups.AddedGroups);
+    }
+
+    [Fact]
+    public void Presence_tracker_reports_online_until_the_last_connection_closes()
+    {
+        var tracker = new ChatPresenceTracker();
+
+        Assert.True(tracker.Connected(EmployeeAlice));
+        Assert.False(tracker.Connected(EmployeeAlice));
+        Assert.True(tracker.IsOnline(EmployeeAlice));
+
+        Assert.False(tracker.Disconnected(EmployeeAlice));
+        Assert.True(tracker.IsOnline(EmployeeAlice));
+        Assert.True(tracker.Disconnected(EmployeeAlice));
+        Assert.False(tracker.IsOnline(EmployeeAlice));
+        Assert.False(tracker.Disconnected(EmployeeAlice));
+    }
+
+    [Fact]
+    public async Task Presence_is_pushed_only_to_chat_partners_and_only_on_the_first_and_last_connection()
+    {
+        var tracker = new ChatPresenceTracker();
+        var clients = new RecordingHubClients();
+        var presence = NewPresence(tracker, new FakePresencePeers(EmployeeBob), clients);
+
+        await presence.ConnectedAsync(EmployeeAlice, TestContext.Current.CancellationToken);
+        await presence.ConnectedAsync(EmployeeAlice, TestContext.Current.CancellationToken);
+        Assert.Equal([ChatRequestIdentity.UserGroup(EmployeeBob)], clients.GroupSends);
+
+        await presence.DisconnectedAsync(EmployeeAlice, TestContext.Current.CancellationToken);
+        Assert.Single(clients.GroupSends);
+        await presence.DisconnectedAsync(EmployeeAlice, TestContext.Current.CancellationToken);
+        Assert.Equal(2, clients.GroupSends.Count);
+
+        await presence.ConnectedAsync(EmployeeBob, TestContext.Current.CancellationToken);
+        Assert.Equal([EmployeeBob], await presence.OnlinePeersAsync(EmployeeAlice, TestContext.Current.CancellationToken));
+        Assert.Empty(await presence.OnlinePeersAsync(EmployeeBob, TestContext.Current.CancellationToken));
+    }
+
+    private static ChatPresenceService NewPresence(
+        ChatPresenceTracker tracker,
+        IChatPresencePeers peers,
+        RecordingHubClients clients) =>
+        new(tracker, peers, new FakeHubContext(clients), LoggerFactory.Create(_ => { }).CreateLogger<ChatPresenceService>());
+
+    /// <summary>Everyone in <paramref name="peers"/> shares a chat with whoever asks (and nobody is their own peer).</summary>
+    private sealed class FakePresencePeers(params Guid[] peers) : IChatPresencePeers
+    {
+        public Task<IReadOnlyList<Guid>> ListPeerEmployeeIdsAsync(Guid employeeId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Guid>>(peers.Where(peer => peer != employeeId).ToArray());
     }
 
     [Fact]
@@ -596,7 +647,20 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
         public Task<ChatOperationResult<bool>> TransferOwnershipAsync(ChatActor actor, Guid conversationId, TransferChatOwnershipCommand command, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<ChatMessageDto>> EditAsync(ChatActor actor, Guid conversationId, Guid messageId, EditChatMessageCommand command, CancellationToken cancellationToken) => Unavailable<ChatMessageDto>();
         public Task<ChatOperationResult<bool>> DeleteAsync(ChatActor actor, Guid conversationId, Guid messageId, Guid expectedVersion, CancellationToken cancellationToken) => UnavailableBool();
+        public Task<ChatOperationResult<ChatMessageDto>> SetMessagePinnedAsync(ChatActor actor, Guid conversationId, Guid messageId, bool pinned, CancellationToken cancellationToken) => Unavailable<ChatMessageDto>();
+        public Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListPinnedMessagesAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => Unavailable<IReadOnlyList<ChatMessageDto>>();
+        public Task<ChatOperationResult<bool>> UpdateGroupDetailsAsync(ChatActor actor, Guid conversationId, UpdateChatGroupDetailsCommand command, CancellationToken cancellationToken) => UnavailableBool();
+        public Task<ChatOperationResult<bool>> SetGroupPictureAsync(ChatActor actor, Guid conversationId, byte[] content, CancellationToken cancellationToken) => UnavailableBool();
+        public Task<ChatOperationResult<bool>> RemoveGroupPictureAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => UnavailableBool();
+        public Task<ChatOperationResult<ChatPictureDto>> OpenGroupPictureAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => Unavailable<ChatPictureDto>();
+        public Task<ChatOperationResult<bool>> SetNicknameAsync(ChatActor actor, Guid conversationId, Guid targetEmployeeId, SetChatNicknameCommand command, CancellationToken cancellationToken) => UnavailableBool();
+        public Task<ChatOperationResult<bool>> SetMutedAsync(ChatActor actor, Guid conversationId, bool muted, CancellationToken cancellationToken) => UnavailableBool();
+        public Task<ChatOperationResult<bool>> MarkDeliveredAsync(ChatActor actor, Guid conversationId, MarkChatDeliveredCommand command, CancellationToken cancellationToken) => UnavailableBool();
+        public Task<ChatOperationResult<IReadOnlyList<ChatMutualGroupDto>>> ListMutualGroupsAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => Unavailable<IReadOnlyList<ChatMutualGroupDto>>();
+        public Task<ChatOperationResult<bool>> HideMessageForMemberAsync(ChatActor actor, Guid conversationId, Guid messageId, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<bool>> MarkReadAsync(ChatActor actor, Guid conversationId, MarkChatReadCommand command, CancellationToken cancellationToken) => UnavailableBool();
+        public Task<ChatOperationResult<bool>> MarkUnreadAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => UnavailableBool();
+        public Task<ChatOperationResult<bool>> DeleteConversationForMemberAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => UnavailableBool();
 
         private static Task<ChatOperationResult<T>> Unavailable<T>() =>
             Task.FromResult(ChatOperationResult<T>.Failure(ChatOperationStatus.DependencyUnavailable, "ASQ-CHAT-TEST"));

@@ -125,6 +125,69 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
     }
 
     [Fact]
+    public async Task Reactions_are_one_per_person_replaceable_removable_live_and_only_for_members()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var chatFactory = CreateChatFactory();
+        var (alice, bob, carol, _, dave) = await PrepareUsersAsync(chatFactory, ct);
+        using var http = chatFactory.CreateClient();
+        var aliceEvents = new ConcurrentQueue<JsonElement>();
+        var daveEvents = new ConcurrentQueue<JsonElement>();
+        await using var aliceHub = BuildHub(chatFactory, alice.Token, aliceEvents);
+        await using var daveHub = BuildHub(chatFactory, dave.Token, daveEvents);
+        await aliceHub.StartAsync(ct);
+        await daveHub.StartAsync(ct);
+
+        var group = await CallAsync(http, alice, HttpMethod.Post, "group-conversations",
+            new { title = "Reactions", initialMembers = new[] { new { employeeId = bob.Id }, new { employeeId = carol.Id } } }, ct);
+        var groupId = group.Body.GetProperty("id").GetGuid();
+        var sent = await CallAsync(http, alice, HttpMethod.Post, $"conversations/{groupId}/messages",
+            new { clientMessageId = Guid.NewGuid(), body = "react to me", attachmentIds = Array.Empty<Guid>() }, ct);
+        var messageId = sent.Body.GetProperty("id").GetGuid();
+        var path = $"conversations/{groupId}/messages/{messageId}/reaction";
+
+        // Bob likes it: the summary comes back, and Alice (another member) is told live; Dave (not a member) is not.
+        var like = await CallAsync(http, bob, HttpMethod.Put, path, new { reaction = "like" }, ct);
+        Assert.Equal(HttpStatusCode.OK, like.Status);
+        var summary = Assert.Single(like.Body.EnumerateArray());
+        Assert.Equal("like", summary.GetProperty("reaction").GetString());
+        Assert.Equal(1, summary.GetProperty("count").GetInt32());
+        var live = await WaitForEventAsync(aliceEvents, "chatReaction", ct);
+        Assert.Equal(messageId, live.GetProperty("payload").GetProperty("messageId").GetGuid());
+        Assert.Equal("like", Assert.Single(live.GetProperty("payload").GetProperty("reactions").EnumerateArray()).GetProperty("reaction").GetString());
+
+        // Reacting again replaces (one per person); carol adds a different one; counts are per type.
+        Assert.Equal("love", Assert.Single((await CallAsync(http, bob, HttpMethod.Put, path, new { reaction = "love" }, ct)).Body.EnumerateArray()).GetProperty("reaction").GetString());
+        var both = await CallAsync(http, carol, HttpMethod.Put, path, new { reaction = "haha" }, ct);
+        Assert.Equal(2, both.Body.GetArrayLength());
+
+        // History carries the reactions with who reacted.
+        var history = await CallAsync(http, alice, HttpMethod.Get, $"conversations/{groupId}/messages", null, ct);
+        var reactions = Assert.Single(history.Body.EnumerateArray()).GetProperty("reactions");
+        Assert.Contains(reactions.EnumerateArray(), r => r.GetProperty("reaction").GetString() == "love"
+            && r.GetProperty("employeeIds").EnumerateArray().Any(id => id.GetGuid() == bob.Id));
+
+        // Removing clears only mine, and is idempotent.
+        var removed = await CallAsync(http, bob, HttpMethod.Delete, path, null, ct);
+        Assert.True(removed.Status == HttpStatusCode.OK, $"DELETE reaction -> {removed.Status} {removed.Body}");
+        Assert.Equal("haha", Assert.Single(removed.Body.EnumerateArray()).GetProperty("reaction").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await CallAsync(http, bob, HttpMethod.Delete, path, null, ct)).Status);
+
+        // Rules: unknown reaction 400, non-member 404 (and no push), deleted message 409.
+        var invalid = await CallAsync(http, bob, HttpMethod.Put, path, new { reaction = "poop" }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.Status);
+        Assert.Equal("ASQ-CHAT-INVALID-REACTION", invalid.Body.GetProperty("title").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await CallAsync(http, dave, HttpMethod.Put, path, new { reaction = "like" }, ct)).Status);
+        await Task.Delay(400, ct);
+        Assert.DoesNotContain(daveEvents, e => e.GetProperty("eventType").GetString() == "chatReaction");
+        Assert.Equal(HttpStatusCode.NoContent, (await CallAsync(http, alice, HttpMethod.Delete,
+            $"conversations/{groupId}/messages/{messageId}?expectedVersion={sent.Body.GetProperty("rowVersion").GetGuid()}", null, ct)).Status);
+        var afterDelete = await CallAsync(http, bob, HttpMethod.Put, path, new { reaction = "like" }, ct);
+        Assert.Equal(HttpStatusCode.Conflict, afterDelete.Status);
+        Assert.Equal("ASQ-CHAT-MESSAGE-DELETED", afterDelete.Body.GetProperty("title").GetString());
+    }
+
+    [Fact]
     public async Task Own_messages_are_never_unread_for_the_sender_but_are_for_everyone_else()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -448,6 +511,8 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
             })
             .Build();
         hub.On<JsonElement>("chatEvent", chatEvent => sink.Enqueue(chatEvent.Clone()));
+        hub.On<JsonElement>("chatReaction", change => sink.Enqueue(
+            JsonSerializer.SerializeToElement(new { eventType = "chatReaction", payload = change })));
         hub.On<JsonElement>("chatTyping", typing => sink.Enqueue(
             JsonSerializer.SerializeToElement(new { eventType = "chatTyping", payload = typing })));
         hub.Closed += error =>
