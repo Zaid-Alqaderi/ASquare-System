@@ -42,13 +42,30 @@ export function AttachmentView({
 }) {
   const name = displayFileName(attachment.originalName);
   return isImageType(attachment.contentType) ? (
-    <ImageAttachment conversationId={conversationId} attachment={attachment} name={name} />
+    <ImageAttachment
+      conversationId={conversationId}
+      attachment={attachment}
+      name={name}
+    />
   ) : (
-    <FileChip conversationId={conversationId} attachment={attachment} name={name} mine={mine} />
+    <FileChip
+      conversationId={conversationId}
+      attachment={attachment}
+      name={name}
+      mine={mine}
+    />
   );
 }
 
-function ImageAttachment({ conversationId, attachment, name }: { conversationId: string; attachment: ChatAttachment; name: string }) {
+function ImageAttachment({
+  conversationId,
+  attachment,
+  name,
+}: {
+  conversationId: string;
+  attachment: ChatAttachment;
+  name: string;
+}) {
   const { actions } = useChat();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -65,7 +82,15 @@ function ImageAttachment({ conversationId, attachment, name }: { conversationId:
     };
   }, [actions, conversationId, attachment.attachmentId]);
 
-  if (failed) return <FileChip conversationId={conversationId} attachment={attachment} name={name} mine={false} />;
+  if (failed)
+    return (
+      <FileChip
+        conversationId={conversationId}
+        attachment={attachment}
+        name={name}
+        mine={false}
+      />
+    );
 
   return (
     <>
@@ -77,19 +102,39 @@ function ImageAttachment({ conversationId, attachment, name }: { conversationId:
       >
         {url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt={name} className="max-h-64 max-w-full object-cover" />
+          <img
+            src={url}
+            alt={name}
+            className="max-h-64 max-w-full object-cover"
+          />
         ) : (
-          <span className="flex h-32 w-48 items-center justify-center text-muted"><Spinner /></span>
+          <span className="flex h-32 w-48 items-center justify-center text-muted">
+            <Spinner />
+          </span>
         )}
       </button>
       {open && url && (
-        <ChatDialog title={name} onClose={() => setOpen(false)} widthClass="max-w-4xl">
+        <ChatDialog
+          title={name}
+          onClose={() => setOpen(false)}
+          widthClass="max-w-4xl"
+        >
           <div className="space-y-3 p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={url} alt={name} className="mx-auto max-h-[70vh] max-w-full rounded-lg" />
+            <img
+              src={url}
+              alt={name}
+              className="mx-auto max-h-[70vh] max-w-full rounded-lg"
+            />
             <div className="flex items-center justify-between text-xs text-muted">
-              <span>{name} · {formatBytes(attachment.sizeBytes)}</span>
-              <a href={url} download={name} className="inline-flex items-center gap-1 font-semibold text-asquare-primary hover:underline">
+              <span>
+                {name} · {formatBytes(attachment.sizeBytes)}
+              </span>
+              <a
+                href={url}
+                download={name}
+                className="inline-flex items-center gap-1 font-semibold text-asquare-primary hover:underline"
+              >
                 <FiDownload aria-hidden /> Download
               </a>
             </div>
@@ -100,7 +145,17 @@ function ImageAttachment({ conversationId, attachment, name }: { conversationId:
   );
 }
 
-function FileChip({ conversationId, attachment, name, mine }: { conversationId: string; attachment: ChatAttachment; name: string; mine: boolean }) {
+function FileChip({
+  conversationId,
+  attachment,
+  name,
+  mine,
+}: {
+  conversationId: string;
+  attachment: ChatAttachment;
+  name: string;
+  mine: boolean;
+}) {
   const { actions } = useChat();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +165,10 @@ function FileChip({ conversationId, attachment, name, mine }: { conversationId: 
     setBusy(true);
     setError(null);
     try {
-      const url = await actions.attachmentUrl(conversationId, attachment.attachmentId);
+      const url = await actions.attachmentUrl(
+        conversationId,
+        attachment.attachmentId,
+      );
       const anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = name;
@@ -132,23 +190,35 @@ function FileChip({ conversationId, attachment, name, mine }: { conversationId: 
         disabled={busy}
         aria-label={`Download ${name}`}
         className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition hover:opacity-90 ${
-          mine ? "border-white/30 bg-white/10 text-on-primary" : "border-asquare-border bg-asquare-bg text-primary"
+          mine
+            ? "border-white/30 bg-white/10 text-on-primary"
+            : "border-asquare-border bg-asquare-bg text-primary"
         }`}
       >
-        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${mine ? "bg-white/20" : "bg-asquare-muted"}`}>
+        <span
+          className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${mine ? "bg-white/20" : "bg-asquare-muted"}`}
+        >
           <Icon aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{name}</span>
-          <span className={`flex items-center gap-1 text-[11px] ${mine ? "text-on-primary/80" : "text-muted"}`}>
-            {attachment.sizeBytes > 0 ? formatBytes(attachment.sizeBytes) : "File"}
+          <span
+            className={`flex items-center gap-1 text-[11px] ${mine ? "text-on-primary/80" : "text-muted"}`}
+          >
+            {attachment.sizeBytes > 0
+              ? formatBytes(attachment.sizeBytes)
+              : "File"}
             <span aria-hidden>·</span>
             <FiShield aria-hidden className="h-3 w-3" /> Scanned
           </span>
         </span>
         {busy ? <Spinner /> : <FiDownload aria-hidden />}
       </button>
-      {error && <p role="alert" className="mt-1 text-[11px] text-asquare-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-1 text-[11px] text-asquare-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

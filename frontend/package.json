@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "api:types": "openapi-typescript ../.openapi/openapi.json -o src/shared/lib/api/types/generated/schema.ts",
-    "test": "rm -rf .test-out && tsc -p tsconfig.test.json && node --test .test-out/shared/providers/sessionCheck.test.js .test-out/features/chat/lib/chat-state.test.js"
+    "test": "rm -rf .test-out && tsc -p tsconfig.test.json && node --test .test-out/shared/helpers/relative-time.helpers.test.js .test-out/shared/providers/sessionCheck.test.js .test-out/features/chat/lib/chat-state.test.js .test-out/shared/lib/api/parsers/chat.parse.test.js"
   },
   "dependencies": {
     "@microsoft/signalr": "^10.0.11",

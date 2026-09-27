@@ -111,6 +111,28 @@ export const API_PATHS = {
       `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/archive`,
     unarchive: (conversationId: string) =>
       `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/unarchive`,
+    markUnread: (conversationId: string) =>
+      `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/unread`,
+    groupDetails: (conversationId: string) =>
+      `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/details`,
+    groupPicture: (conversationId: string) =>
+      `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/picture`,
+    memberNickname: (conversationId: string, employeeId: string) =>
+      `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(employeeId)}/nickname`,
+    mute: (conversationId: string) =>
+      `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/mute`,
+    delivered: (conversationId: string) =>
+      `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/delivered`,
+    mutualGroups: (conversationId: string) =>
+      `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/mutual-groups`,
+    pinnedMessages: (conversationId: string) =>
+      `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/pinned-messages`,
+    messagePin: (conversationId: string, messageId: string) =>
+      `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/pin`,
+    messageHideForMe: (conversationId: string, messageId: string) =>
+      `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/me`,
+    deleteForMe: (conversationId: string) =>
+      `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/me`,
     directConversations: "/api/internal/v1/chat/direct-conversations",
     groupConversations: "/api/internal/v1/chat/group-conversations",
     messages: (conversationId: string) =>

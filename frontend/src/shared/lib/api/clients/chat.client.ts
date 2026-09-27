@@ -1,11 +1,14 @@
 import { API_PATHS } from "../api.config";
 import { requestInternalBlob, requestInternalJson } from "../client/api.client";
+import { InternalApiError } from "../errors/api.errors";
 import {
   parseChatAttachment,
   parseChatConversation,
   parseChatConversationList,
   parseChatMessage,
   parseChatMessageList,
+  parseMutualGroups,
+  parseReactionSummaries,
   parseStaffPage,
 } from "../parsers/chat.parse";
 import type {
@@ -14,6 +17,7 @@ import type {
   ChatCreateGroupInput,
   ChatMembershipRole,
   ChatMessagePageQuery,
+  ChatReactionType,
   ChatSendInput,
   StaffSearchQuery,
 } from "../types/chat.types";
@@ -25,9 +29,11 @@ const CHAT_CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".pdf": "application/pdf",
   ".zip": "application/zip",
   ".doc": "application/msword",
-  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ".pptx":
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -49,14 +55,18 @@ export const CHAT_ATTACHMENT_ACCEPT = Object.keys(CHAT_CONTENT_TYPES).join(",");
  */
 export function chatContentTypeFor(file: File): string {
   const dot = file.name.lastIndexOf(".");
-  const byExtension = dot < 0 ? undefined : CHAT_CONTENT_TYPES[file.name.slice(dot).toLowerCase()];
+  const byExtension =
+    dot < 0
+      ? undefined
+      : CHAT_CONTENT_TYPES[file.name.slice(dot).toLowerCase()];
   return byExtension ?? "application/octet-stream";
 }
 
 /** A user-facing reason the file cannot be sent, or null when it looks acceptable. */
 export function validateChatAttachment(file: File): string | null {
   if (file.size === 0) return "That file is empty.";
-  if (file.size > CHAT_ATTACHMENT_MAX_BYTES) return "That file is too large. The limit is 25 MB.";
+  if (file.size > CHAT_ATTACHMENT_MAX_BYTES)
+    return "That file is too large. The limit is 25 MB.";
   if (file.name.length > 255) return "That file name is too long.";
   return null;
 }
@@ -69,8 +79,10 @@ function conversationsPath(includeArchived: boolean) {
 
 function messagesPath(conversationId: string, query: ChatMessagePageQuery) {
   const params = new URLSearchParams();
-  if (query.beforeSequence != null) params.set("beforeSequence", String(query.beforeSequence));
-  if (query.afterSequence != null) params.set("afterSequence", String(query.afterSequence));
+  if (query.beforeSequence != null)
+    params.set("beforeSequence", String(query.beforeSequence));
+  if (query.afterSequence != null)
+    params.set("afterSequence", String(query.afterSequence));
   if (query.limit != null) params.set("limit", String(query.limit));
   const qs = params.toString();
   const base = API_PATHS.chat.messages(conversationId);
@@ -97,7 +109,9 @@ export const chatApi = {
   conversations: {
     list: async (includeArchived = false, signal?: AbortSignal) =>
       parseChatConversationList(
-        await requestInternalJson(conversationsPath(includeArchived), { signal }),
+        await requestInternalJson(conversationsPath(includeArchived), {
+          signal,
+        }),
       ),
     /** Find-or-create: an existing direct conversation with this person is returned (and unarchived for you). */
     createDirect: async (employeeId: string, signal?: AbortSignal) =>
@@ -114,8 +128,99 @@ export const chatApi = {
           method: "POST",
           body: jsonBody({
             title: input.title.trim(),
-            initialMembers: input.memberEmployeeIds.map((employeeId) => ({ employeeId })),
+            initialMembers: input.memberEmployeeIds.map((employeeId) => ({
+              employeeId,
+            })),
+            ...(input.description?.trim()
+              ? { description: input.description.trim() }
+              : {}),
           }),
+          signal,
+        }),
+      ),
+    /** Renames a group and sets or clears (blank) its description. Owner or Administrator. */
+    updateDetails: (
+      conversationId: string,
+      input: { title: string; description: string },
+      signal?: AbortSignal,
+    ) =>
+      put(
+        API_PATHS.chat.groupDetails(conversationId),
+        {
+          title: input.title.trim(),
+          description: input.description.trim() || null,
+        },
+        signal,
+      ),
+    /** Sets or replaces the group picture (PNG, JPEG or WebP, up to 2 MB). Owner or Administrator. */
+    setPicture: async (
+      conversationId: string,
+      file: File,
+      signal?: AbortSignal,
+    ) => {
+      await requestInternalJson(API_PATHS.chat.groupPicture(conversationId), {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        signal,
+      });
+    },
+    removePicture: async (conversationId: string, signal?: AbortSignal) => {
+      await requestInternalJson(API_PATHS.chat.groupPicture(conversationId), {
+        method: "DELETE",
+        signal,
+      });
+    },
+    /** The group picture bytes, or null when there is none (404). */
+    picture: async (
+      conversationId: string,
+      signal?: AbortSignal,
+    ): Promise<Blob | null> => {
+      try {
+        return (
+          await requestInternalBlob(
+            API_PATHS.chat.groupPicture(conversationId),
+            { signal },
+          )
+        ).blob;
+      } catch (error) {
+        if (error instanceof InternalApiError && error.status === 404)
+          return null;
+        throw error;
+      }
+    },
+    /** Direct: my private nickname for the other person. Group: the member's shared nickname. Blank clears it. */
+    setNickname: (
+      conversationId: string,
+      employeeId: string,
+      nickname: string,
+      signal?: AbortSignal,
+    ) =>
+      put(
+        API_PATHS.chat.memberNickname(conversationId, employeeId),
+        { nickname: nickname.trim() || null },
+        signal,
+      ),
+    /** My own mute flag (idempotent). */
+    setMuted: async (
+      conversationId: string,
+      muted: boolean,
+      signal?: AbortSignal,
+    ) => {
+      await requestInternalJson(API_PATHS.chat.mute(conversationId), {
+        method: muted ? "PUT" : "DELETE",
+        signal,
+      });
+    },
+    /** Tells the sender's side "delivered" up to this sequence (monotonic). */
+    markDelivered: (
+      conversationId: string,
+      sequence: number,
+      signal?: AbortSignal,
+    ) => put(API_PATHS.chat.delivered(conversationId), { sequence }, signal),
+    mutualGroups: async (conversationId: string, signal?: AbortSignal) =>
+      parseMutualGroups(
+        await requestInternalJson(API_PATHS.chat.mutualGroups(conversationId), {
           signal,
         }),
       ),
@@ -126,15 +231,38 @@ export const chatApi = {
       put(API_PATHS.chat.unarchive(conversationId), undefined, signal),
     leave: (conversationId: string, signal?: AbortSignal) =>
       post(API_PATHS.chat.leave(conversationId), undefined, signal),
+    /** Display-only flag for me (the read cursor is not touched); idempotent. Clears when I next read the chat. */
+    markUnread: (conversationId: string, signal?: AbortSignal) =>
+      put(API_PATHS.chat.markUnread(conversationId), undefined, signal),
+    /**
+     * "Delete chat from me": hides it and clears its history for me only. I stay a member, and a new message brings the
+     * conversation back (with the cleared history still cleared). Idempotent; `leave` is still how you exit a group.
+     */
+    deleteForMe: async (conversationId: string, signal?: AbortSignal) => {
+      await requestInternalJson(API_PATHS.chat.deleteForMe(conversationId), {
+        method: "DELETE",
+        signal,
+      });
+    },
   },
 
   messages: {
     /** Newest first by default and with `beforeSequence`; ascending with `afterSequence`. */
-    list: async (conversationId: string, query: ChatMessagePageQuery = {}, signal?: AbortSignal) =>
+    list: async (
+      conversationId: string,
+      query: ChatMessagePageQuery = {},
+      signal?: AbortSignal,
+    ) =>
       parseChatMessageList(
-        await requestInternalJson(messagesPath(conversationId, query), { signal }),
+        await requestInternalJson(messagesPath(conversationId, query), {
+          signal,
+        }),
       ),
-    send: async (conversationId: string, input: ChatSendInput, signal?: AbortSignal) =>
+    send: async (
+      conversationId: string,
+      input: ChatSendInput,
+      signal?: AbortSignal,
+    ) =>
       parseChatMessage(
         await requestInternalJson(API_PATHS.chat.messages(conversationId), {
           method: "POST",
@@ -142,6 +270,9 @@ export const chatApi = {
             clientMessageId: input.clientMessageId,
             body: input.body,
             attachmentIds: input.attachmentIds,
+            ...(input.replyToMessageId
+              ? { replyToMessageId: input.replyToMessageId }
+              : {}),
           }),
           signal,
         }),
@@ -154,11 +285,17 @@ export const chatApi = {
       signal?: AbortSignal,
     ) =>
       parseChatMessage(
-        await requestInternalJson(API_PATHS.chat.message(conversationId, messageId), {
-          method: "PUT",
-          body: jsonBody({ body: input.body, expectedVersion: input.expectedVersion }),
-          signal,
-        }),
+        await requestInternalJson(
+          API_PATHS.chat.message(conversationId, messageId),
+          {
+            method: "PUT",
+            body: jsonBody({
+              body: input.body,
+              expectedVersion: input.expectedVersion,
+            }),
+            signal,
+          },
+        ),
       ),
     delete: async (
       conversationId: string,
@@ -171,20 +308,108 @@ export const chatApi = {
         { method: "DELETE", signal },
       );
     },
+    /** Every message currently pinned in the conversation (newest pin first). */
+    listPinned: async (conversationId: string, signal?: AbortSignal) =>
+      parseChatMessageList(
+        await requestInternalJson(
+          API_PATHS.chat.pinnedMessages(conversationId),
+          { signal },
+        ),
+      ),
+    /** Pins the message for everyone in the conversation (idempotent); returns the updated message. */
+    pin: async (
+      conversationId: string,
+      messageId: string,
+      signal?: AbortSignal,
+    ) =>
+      parseChatMessage(
+        await requestInternalJson(
+          API_PATHS.chat.messagePin(conversationId, messageId),
+          { method: "PUT", signal },
+        ),
+      ),
+    unpin: async (
+      conversationId: string,
+      messageId: string,
+      signal?: AbortSignal,
+    ) =>
+      parseChatMessage(
+        await requestInternalJson(
+          API_PATHS.chat.messagePin(conversationId, messageId),
+          { method: "DELETE", signal },
+        ),
+      ),
+    /** "Delete for me": hides the message from my view only (idempotent). */
+    hideForMe: async (
+      conversationId: string,
+      messageId: string,
+      signal?: AbortSignal,
+    ) => {
+      await requestInternalJson(
+        API_PATHS.chat.messageHideForMe(conversationId, messageId),
+        { method: "DELETE", signal },
+      );
+    },
+    /** Sets (or replaces) my one reaction to a message; returns the message's current reaction summary. */
+    react: async (
+      conversationId: string,
+      messageId: string,
+      reaction: ChatReactionType,
+      signal?: AbortSignal,
+    ) =>
+      parseReactionSummaries(
+        await requestInternalJson(
+          `${API_PATHS.chat.message(conversationId, messageId)}/reaction`,
+          {
+            method: "PUT",
+            body: jsonBody({ reaction }),
+            signal,
+          },
+        ),
+      ),
+    /** Clears my reaction (idempotent); returns the current summary. */
+    unreact: async (
+      conversationId: string,
+      messageId: string,
+      signal?: AbortSignal,
+    ) =>
+      parseReactionSummaries(
+        await requestInternalJson(
+          `${API_PATHS.chat.message(conversationId, messageId)}/reaction`,
+          {
+            method: "DELETE",
+            signal,
+          },
+        ),
+      ),
     /** Monotonic read cursor: send the highest sequence you have shown. */
-    markRead: (conversationId: string, sequence: number, signal?: AbortSignal) =>
-      put(API_PATHS.chat.read(conversationId), { sequence }, signal),
+    markRead: (
+      conversationId: string,
+      sequence: number,
+      signal?: AbortSignal,
+    ) => put(API_PATHS.chat.read(conversationId), { sequence }, signal),
   },
 
   members: {
     /** Groups only; Owner or Administrator. */
     add: (conversationId: string, employeeId: string, signal?: AbortSignal) =>
-      post(API_PATHS.chat.members(conversationId), { member: { employeeId } }, signal),
-    remove: async (conversationId: string, employeeId: string, signal?: AbortSignal) => {
-      await requestInternalJson(API_PATHS.chat.member(conversationId, employeeId), {
-        method: "DELETE",
+      post(
+        API_PATHS.chat.members(conversationId),
+        { member: { employeeId } },
         signal,
-      });
+      ),
+    remove: async (
+      conversationId: string,
+      employeeId: string,
+      signal?: AbortSignal,
+    ) => {
+      await requestInternalJson(
+        API_PATHS.chat.member(conversationId, employeeId),
+        {
+          method: "DELETE",
+          signal,
+        },
+      );
     },
     /** Owner only; the Owner's own role cannot be changed. */
     setRole: (
@@ -192,10 +417,23 @@ export const chatApi = {
       employeeId: string,
       role: Exclude<ChatMembershipRole, "Owner">,
       signal?: AbortSignal,
-    ) => put(API_PATHS.chat.memberRole(conversationId, employeeId), { role }, signal),
+    ) =>
+      put(
+        API_PATHS.chat.memberRole(conversationId, employeeId),
+        { role },
+        signal,
+      ),
     /** Owner only; the previous owner becomes Administrator. */
-    transferOwnership: (conversationId: string, newOwnerEmployeeId: string, signal?: AbortSignal) =>
-      post(API_PATHS.chat.ownership(conversationId), { newOwner: { employeeId: newOwnerEmployeeId } }, signal),
+    transferOwnership: (
+      conversationId: string,
+      newOwnerEmployeeId: string,
+      signal?: AbortSignal,
+    ) =>
+      post(
+        API_PATHS.chat.ownership(conversationId),
+        { newOwner: { employeeId: newOwnerEmployeeId } },
+        signal,
+      ),
   },
 
   attachments: {
@@ -205,15 +443,18 @@ export const chatApi = {
      */
     upload: async (input: ChatAttachmentUploadInput, signal?: AbortSignal) =>
       parseChatAttachment(
-        await requestInternalJson(API_PATHS.chat.attachments(input.conversationId), {
-          method: "POST",
-          body: input.file,
-          headers: {
-            "Content-Type": chatContentTypeFor(input.file),
-            "X-ASQ-File-Name": encodeAttachmentName(input.file.name),
+        await requestInternalJson(
+          API_PATHS.chat.attachments(input.conversationId),
+          {
+            method: "POST",
+            body: input.file,
+            headers: {
+              "Content-Type": chatContentTypeFor(input.file),
+              "X-ASQ-File-Name": encodeAttachmentName(input.file.name),
+            },
+            signal,
           },
-          signal,
-        }),
+        ),
       ),
     download: async (
       conversationId: string,
@@ -234,10 +475,14 @@ export const chatApi = {
       const params = new URLSearchParams();
       if (query.search?.trim()) params.set("search", query.search.trim());
       if (query.page != null) params.set("page", String(query.page));
-      if (query.pageSize != null) params.set("pageSize", String(query.pageSize));
+      if (query.pageSize != null)
+        params.set("pageSize", String(query.pageSize));
       const qs = params.toString();
       return parseStaffPage(
-        await requestInternalJson(qs ? `${API_PATHS.staff.directory}?${qs}` : API_PATHS.staff.directory, { signal }),
+        await requestInternalJson(
+          qs ? `${API_PATHS.staff.directory}?${qs}` : API_PATHS.staff.directory,
+          { signal },
+        ),
       );
     },
   },

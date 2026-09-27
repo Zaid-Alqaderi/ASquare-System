@@ -1,14 +1,22 @@
 "use client";
 
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { FiUsers } from "react-icons/fi";
 import type { ChatConnectionStatus } from "../../lib/chat-connection";
 import { initialsOf } from "../../lib/chat-format";
+import { useEmployeeAvatar, useGroupPicture } from "../../hooks/useAvatarImage";
 
 /** A stable colour per person so a thread is easy to scan. Works on both themes (white text on a mid-tone). */
 function hueFor(seed: string): number {
   let hash = 0;
-  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  for (let i = 0; i < seed.length; i += 1)
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
   return hash % 360;
 }
 
@@ -25,35 +33,74 @@ export function ChatAvatar({
   group = false,
   size = "md",
   className = "",
+  online,
+  employeeId,
+  groupPicture,
 }: {
   name: string;
   seed?: string;
   group?: boolean;
   size?: keyof typeof SIZES;
   className?: string;
+  /** Shows the presence dot: green when true, nothing when false or omitted. */
+  online?: boolean;
+  /** Shows this employee's real profile picture when they have one (initials otherwise). */
+  employeeId?: string;
+  /** Shows a group's custom picture when it has one (a generated group icon otherwise). */
+  groupPicture?: { conversationId: string; updatedAt: string | null };
 }) {
   const hue = hueFor(seed ?? name);
+  const personImage = useEmployeeAvatar(group ? undefined : employeeId);
+  const groupImage = useGroupPicture(
+    groupPicture?.conversationId,
+    groupPicture?.updatedAt,
+  );
+  const image = group ? groupImage : personImage;
+  const [failed, setFailed] = useState<string | null>(null);
+  const showImage = image !== null && failed !== image;
   return (
-    <span
-      role="img"
-      aria-label={name}
-      title={name}
-      className={`inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold text-white ${SIZES[size]} ${className}`}
-      style={{ background: `hsl(${hue} 52% 40%)` }}
-    >
-      {group ? <FiUsers aria-hidden className="h-[45%] w-[45%]" /> : initialsOf(name)}
+    <span className="relative inline-flex shrink-0">
+      <span
+        role="img"
+        aria-label={online ? `${name}, online` : name}
+        title={name}
+        className={`relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold text-white ${SIZES[size]} ${className}`}
+        style={{ background: `hsl(${hue} 52% 40%)` }}
+      >
+        <span aria-hidden className="flex items-center justify-center">
+          {group ? <FiUsers className="h-[45%] w-[45%]" /> : initialsOf(name)}
+        </span>
+        {showImage && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={image}
+            alt=""
+            className="absolute inset-0 size-full object-cover object-top"
+            onError={() => setFailed(image)}
+          />
+        )}
+      </span>
+      {online && (
+        <span
+          aria-hidden
+          data-testid="chat-avatar-online"
+          className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--asquare-panel)] bg-asquare-success"
+        />
+      )}
     </span>
   );
 }
 
-export function IconButton({
-  label,
-  children,
-  className = "",
-  ...rest
-}: { label: string; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
+export const IconButton = forwardRef<
+  HTMLButtonElement,
+  {
+    label: string;
+    children: ReactNode;
+  } & ButtonHTMLAttributes<HTMLButtonElement>
+>(function IconButton({ label, children, className = "", ...rest }, ref) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-label={label}
       title={label}
@@ -63,7 +110,7 @@ export function IconButton({
       {children}
     </button>
   );
-}
+});
 
 export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -75,12 +122,18 @@ export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-export function RoleBadge({ role }: { role: "Owner" | "Administrator" | "Member" }) {
+export function RoleBadge({
+  role,
+}: {
+  role: "Owner" | "Administrator" | "Member";
+}) {
   if (role === "Member") return null;
   return (
     <span
       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-        role === "Owner" ? "bg-asquare-primary text-on-primary" : "bg-asquare-muted text-primary"
+        role === "Owner"
+          ? "bg-asquare-primary text-on-primary"
+          : "bg-asquare-muted text-primary"
       }`}
     >
       {role === "Administrator" ? "Admin" : role}
@@ -88,19 +141,51 @@ export function RoleBadge({ role }: { role: "Owner" | "Administrator" | "Member"
   );
 }
 
-const STATUS_COPY: Record<ChatConnectionStatus, { label: string; dot: string; text: string }> = {
+const STATUS_COPY: Record<
+  ChatConnectionStatus,
+  { label: string; dot: string; text: string }
+> = {
   idle: { label: "Not connected", dot: "bg-subtle", text: "text-muted" },
-  connecting: { label: "Connecting…", dot: "bg-asquare-warning animate-pulse", text: "text-asquare-warning" },
-  connected: { label: "Live", dot: "bg-asquare-success", text: "text-muted" },
-  reconnecting: { label: "Reconnecting…", dot: "bg-asquare-warning animate-pulse", text: "text-asquare-warning" },
-  offline: { label: "Offline: messages will send when you are back", dot: "bg-asquare-destructive", text: "text-asquare-destructive" },
-  unauthorized: { label: "Signed out", dot: "bg-asquare-destructive", text: "text-asquare-destructive" },
+  connecting: {
+    label: "Connecting…",
+    dot: "bg-asquare-warning animate-pulse",
+    text: "text-asquare-warning",
+  },
+  connected: { label: "Online", dot: "bg-asquare-success", text: "text-muted" },
+  reconnecting: {
+    label: "Reconnecting…",
+    dot: "bg-asquare-warning animate-pulse",
+    text: "text-asquare-warning",
+  },
+  offline: {
+    label: "Offline: messages will send when you are back",
+    dot: "bg-asquare-destructive",
+    text: "text-asquare-destructive",
+  },
+  unauthorized: {
+    label: "Signed out",
+    dot: "bg-asquare-destructive",
+    text: "text-asquare-destructive",
+  },
 };
 
-/**
- * Connection indicator. A brief drop (for example the routine reconnect when the session token rotates) is not worth
- * flashing a warning for, so anything other than "Live" only shows after it has lasted a moment.
- */
+/** A person's presence: "Online" with a green dot, or "Offline". */
+export function PresenceLabel({ online }: { online: boolean }) {
+  return (
+    <span
+      data-testid="chat-presence"
+      data-online={online}
+      className={`inline-flex items-center gap-1.5 ${online ? "text-asquare-success" : "text-muted"}`}
+    >
+      <span
+        aria-hidden
+        className={`h-2 w-2 rounded-full ${online ? "bg-asquare-success" : "bg-subtle"}`}
+      />
+      {online ? "Online" : "Offline"}
+    </span>
+  );
+}
+
 export function ConnectionBadge({ status }: { status: ChatConnectionStatus }) {
   const [shown, setShown] = useState(status);
   useEffect(() => {
@@ -155,11 +240,15 @@ export function ChatDialog({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className={`flex max-h-[88vh] w-full flex-col rounded-2xl border border-asquare-border bg-asquare-panel text-primary shadow-card ${widthClass}`}>
+      <div
+        className={`flex max-h-[88vh] w-full flex-col rounded-2xl border border-asquare-border bg-asquare-panel text-primary shadow-card ${widthClass}`}
+      >
         <div className="flex items-center justify-between border-b border-asquare-border px-5 py-4">
           <h3 className="text-base font-semibold">{title}</h3>
           <IconButton label="Close" onClick={onClose}>
-            <span aria-hidden className="text-lg leading-none">×</span>
+            <span aria-hidden className="text-lg leading-none">
+              ×
+            </span>
           </IconButton>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>

@@ -1,9 +1,23 @@
-import { HubConnection, HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
+import {
+  HubConnection,
+  HubConnectionBuilder,
+  LogLevel,
+} from "@microsoft/signalr";
 import { api, getInternalApiBaseUrl, InternalApiError } from "@/shared/lib/api";
-import type { ChatRealtimeEvent, ChatTypingEvent } from "@/shared/lib/api";
+import type {
+  ChatPresenceEvent,
+  ChatReactionsChanged,
+  ChatRealtimeEvent,
+  ChatTypingEvent,
+  ChatUnreadChanged,
+} from "@/shared/lib/api";
 import {
   parseChatRealtimeEvent,
   parseChatTypingEvent,
+  parseOnlinePeers,
+  parsePresenceEvent,
+  parseReactionsChanged,
+  parseUnreadChanged,
 } from "@/shared/lib/api/parsers/chat.parse";
 
 export type ChatConnectionStatus =
@@ -17,6 +31,13 @@ export type ChatConnectionStatus =
 export interface ChatConnectionHandlers {
   onEvent: (event: ChatRealtimeEvent) => void;
   onTyping: (event: ChatTypingEvent) => void;
+  onReaction: (event: ChatReactionsChanged) => void;
+  /** My own "mark as unread" flag changed (on this or another of my devices). */
+  onUnread: (event: ChatUnreadChanged) => void;
+  /** A person who shares a chat with me came online or went offline. */
+  onPresence: (event: ChatPresenceEvent) => void;
+  /** Who among my chat partners is online right now (sent on every (re)connect and foreground). */
+  onOnlinePeers: (employeeIds: string[]) => void;
   onStatus: (status: ChatConnectionStatus) => void;
   /**
    * Live delivery is best-effort, so whenever it may have been interrupted the app re-reads the authoritative state
@@ -28,7 +49,8 @@ export interface ChatConnectionHandlers {
 const HUB_PATH = "/hubs/chat";
 const MAX_BACKOFF_MS = 30_000;
 
-const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
+const isAbort = (error: unknown) =>
+  error instanceof DOMException && error.name === "AbortError";
 
 /**
  * The SignalR connection to `/hubs/chat`.
@@ -79,6 +101,19 @@ export class ChatConnection {
     this.hub.send("SetTyping", conversationId, isTyping).catch(() => undefined);
   }
 
+  /** Asks the server who is online among my chat partners; a failure just leaves the last known answer. */
+  private async refreshPresence() {
+    const hub = this.hub;
+    if (this.status !== "connected" || !hub) return;
+    try {
+      this.handlers.onOnlinePeers(
+        parseOnlinePeers(await hub.invoke("GetOnlinePeers")),
+      );
+    } catch {
+      /* presence is cosmetic; the next push or reconnect corrects it */
+    }
+  }
+
   private setStatus(status: ChatConnectionStatus) {
     if (this.status === status) return;
     this.status = status;
@@ -90,6 +125,7 @@ export class ChatConnection {
     if (this.status === "connected") {
       // A hidden tab may have had its socket frozen or its events dropped.
       this.handlers.onResync("foreground");
+      void this.refreshPresence();
     } else {
       this.wake?.();
       void this.connectLoop();
@@ -99,8 +135,10 @@ export class ChatConnection {
   private readonly onOnline = () => {
     if (this.stopped) return;
     this.wake?.();
-    if (this.status === "connected") this.handlers.onResync("online");
-    else void this.connectLoop();
+    if (this.status === "connected") {
+      this.handlers.onResync("online");
+      void this.refreshPresence();
+    } else void this.connectLoop();
   };
 
   private readonly onOffline = () => {
@@ -139,9 +177,18 @@ export class ChatConnection {
             this.setStatus("unauthorized");
             return;
           }
-          this.setStatus(navigator.onLine === false ? "offline" : this.everConnected ? "reconnecting" : "connecting");
+          this.setStatus(
+            navigator.onLine === false
+              ? "offline"
+              : this.everConnected
+                ? "reconnecting"
+                : "connecting",
+          );
           attempt += 1;
-          const backoff = Math.min(MAX_BACKOFF_MS, 1000 * 2 ** Math.min(attempt, 5));
+          const backoff = Math.min(
+            MAX_BACKOFF_MS,
+            1000 * 2 ** Math.min(attempt, 5),
+          );
           await this.sleep(backoff / 2 + Math.random() * (backoff / 2));
         }
       }
@@ -152,7 +199,9 @@ export class ChatConnection {
 
   private async openHub() {
     const hub = new HubConnectionBuilder()
-      .withUrl(`${getInternalApiBaseUrl()}${HUB_PATH}`, { withCredentials: true })
+      .withUrl(`${getInternalApiBaseUrl()}${HUB_PATH}`, {
+        withCredentials: true,
+      })
       .configureLogging(LogLevel.Warning)
       .build();
 
@@ -169,6 +218,27 @@ export class ChatConnection {
         this.handlers.onTyping(parseChatTypingEvent(raw));
       } catch {
         /* ignore malformed typing pushes */
+      }
+    });
+    hub.on("chatPresence", (raw: unknown) => {
+      try {
+        this.handlers.onPresence(parsePresenceEvent(raw));
+      } catch {
+        /* ignore malformed presence pushes */
+      }
+    });
+    hub.on("chatReaction", (raw: unknown) => {
+      try {
+        this.handlers.onReaction(parseReactionsChanged(raw));
+      } catch {
+        /* a reaction push this client cannot read is healed by the next REST read */
+      }
+    });
+    hub.on("chatUnread", (raw: unknown) => {
+      try {
+        this.handlers.onUnread(parseUnreadChanged(raw));
+      } catch {
+        /* the flag is part of the conversation list, so the next REST read heals a missed push */
       }
     });
     hub.onclose(() => {
@@ -190,5 +260,6 @@ export class ChatConnection {
     this.everConnected = true;
     this.setStatus("connected");
     if (reconnected) this.handlers.onResync("reconnected");
+    void this.refreshPresence();
   }
 }

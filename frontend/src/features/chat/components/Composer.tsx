@@ -1,7 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
-import { FiAlertCircle, FiPaperclip, FiSend, FiX } from "react-icons/fi";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+} from "react";
+import {
+  FiAlertCircle,
+  FiPaperclip,
+  FiSend,
+  FiSmile,
+  FiX,
+} from "react-icons/fi";
+import { LuSticker } from "react-icons/lu";
 import { formatBytes } from "@/shared/components/data-panels/format";
 import type { ChatAttachment } from "@/shared/lib/api";
 import {
@@ -10,7 +25,11 @@ import {
   validateChatAttachment,
 } from "@/shared/lib/api/clients/chat.client";
 import { useChat } from "../hooks/ChatProvider";
-import { Spinner } from "./shared/chat-ui";
+import { stickerBody } from "../lib/chat-expressions";
+import { replyRefFrom } from "../lib/chat-format";
+import { EmojiPicker, StickerPicker } from "./shared/Expressions";
+import { ReplyQuote } from "./shared/ReplyQuote";
+import { IconButton, Spinner } from "./shared/chat-ui";
 
 interface Staged {
   localId: string;
@@ -29,12 +48,20 @@ const TYPING_IDLE_MS = 4000;
 const MAX_STAGED = 10;
 
 export function Composer({ conversationId }: { conversationId: string }) {
-  const { state, actions } = useChat();
+  const { state, myEmployeeId, actions } = useChat();
   const [text, setText] = useState(() => drafts.get(conversationId) ?? "");
   const [staged, setStaged] = useState<Staged[]>([]);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  // The message being replied to, as the thread shows it now (it may have been deleted since the reply was started).
+  const replyDraft = state.replyingTo[conversationId];
+  const liveReply = replyDraft
+    ? (state.threads[conversationId]?.messages.find(
+        (m) => m.id === replyDraft.id,
+      ) ?? replyDraft)
+    : null;
+  const replyTarget = liveReply && !liveReply.deletedAt ? liveReply : null;
   const fileInput = useRef<HTMLInputElement>(null);
   const lastTypingSent = useRef(0);
   const idleTimer = useRef<number | null>(null);
@@ -59,6 +86,18 @@ export function Composer({ conversationId }: { conversationId: string }) {
       stopTyping();
     };
   }, [conversationId, stopTyping]);
+
+  // Starting a reply puts the cursor in the composer; a reply whose original was deleted meanwhile is dropped.
+  const replyId = replyDraft?.id;
+  useEffect(() => {
+    if (replyId) areaRef.current?.focus();
+  }, [replyId]);
+  const originalDeleted = Boolean(liveReply?.deletedAt);
+  useEffect(() => {
+    if (!originalDeleted) return;
+    actions.cancelReply(conversationId);
+    setNotice("The message you were replying to was deleted.");
+  }, [originalDeleted, actions, conversationId]);
 
   // Grow with the content, up to a limit.
   useEffect(() => {
@@ -98,10 +137,22 @@ export function Composer({ conversationId }: { conversationId: string }) {
         const localId = crypto.randomUUID();
         const problem = validateChatAttachment(file);
         if (problem) {
-          setStaged((current) => [...current, { localId, name: file.name, size: file.size, status: "error", error: problem }]);
+          setStaged((current) => [
+            ...current,
+            {
+              localId,
+              name: file.name,
+              size: file.size,
+              status: "error",
+              error: problem,
+            },
+          ]);
           continue;
         }
-        setStaged((current) => [...current, { localId, name: file.name, size: file.size, status: "uploading" }]);
+        setStaged((current) => [
+          ...current,
+          { localId, name: file.name, size: file.size, status: "uploading" },
+        ]);
         // Uploaded right away: the reply only comes back after the malware scan, so "ready" means scanned Clean.
         void actions.uploadAttachment(conversationId, file).then((result) =>
           setStaged((current) =>
@@ -109,13 +160,20 @@ export function Composer({ conversationId }: { conversationId: string }) {
               item.localId !== localId
                 ? item
                 : result.ok
-                  ? { ...item, status: "ready", attachment: result.attachment }
+                  ? {
+                      ...item,
+                      status: "ready",
+                      attachment: result.attachment,
+                    }
                   : { ...item, status: "error", error: result.message },
             ),
           ),
         );
       }
-      if (files.length > room) setNotice(`Only ${MAX_STAGED} files can be attached to one message.`);
+      if (files.length > room)
+        setNotice(`Only ${MAX_STAGED} files can be attached to one message.`);
+      // Back to the message box, so Enter sends as soon as the files are scanned (not the attach button that was clicked).
+      requestAnimationFrame(() => areaRef.current?.focus());
     },
     [actions, conversationId, staged.length],
   );
@@ -124,12 +182,18 @@ export function Composer({ conversationId }: { conversationId: string }) {
   const uploading = staged.some((s) => s.status === "uploading");
   const trimmed = text.trim();
   const tooLong = text.length > CHAT_MESSAGE_MAX_LENGTH;
-  const canSend = (trimmed.length > 0 || ready.length > 0) && !uploading && !tooLong;
+  const canSend =
+    (trimmed.length > 0 || ready.length > 0) && !uploading && !tooLong;
 
   const send = () => {
     if (!canSend) return;
     stopTyping();
-    actions.send(conversationId, trimmed.length > 0 ? text : null, ready.map((s) => s.attachment!));
+    actions.send(
+      conversationId,
+      trimmed.length > 0 ? text : null,
+      ready.map((s) => s.attachment!),
+      replyTarget,
+    );
     drafts.delete(conversationId);
     setText("");
     setStaged((current) => current.filter((s) => s.status === "error"));
@@ -137,8 +201,30 @@ export function Composer({ conversationId }: { conversationId: string }) {
     areaRef.current?.focus();
   };
 
+  /** Puts an emoji where the cursor is (or at the end). */
+  const insertEmoji = (emoji: string) => {
+    const el = areaRef.current;
+    const start = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? text.length;
+    const next = text.slice(0, start) + emoji + text.slice(end);
+    onChange(next);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + emoji.length, start + emoji.length);
+    });
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (event.key === "Escape" && replyTarget) {
+      event.preventDefault();
+      actions.cancelReply(conversationId);
+      return;
+    }
+    if (
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
       event.preventDefault();
       send();
     }
@@ -162,13 +248,45 @@ export function Composer({ conversationId }: { conversationId: string }) {
 
   return (
     <div
-      onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
-      onDragLeave={(event) => { if (event.currentTarget === event.target) setDragging(false); }}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) setDragging(false);
+      }}
       onDrop={onDrop}
       className={`border-t border-asquare-border p-3 transition ${dragging ? "bg-asquare-muted" : ""}`}
     >
+      {replyTarget && (
+        <div
+          data-testid="chat-replying"
+          className="mb-2 flex items-start gap-2"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="mb-1 text-[11px] font-medium text-subtle">
+              Replying to
+            </p>
+            <ReplyQuote
+              reply={replyRefFrom(replyTarget)}
+              myEmployeeId={myEmployeeId}
+              compact
+            />
+          </div>
+          <IconButton
+            label="Cancel reply"
+            data-testid="reply-cancel"
+            onClick={() => actions.cancelReply(conversationId)}
+          >
+            <FiX aria-hidden />
+          </IconButton>
+        </div>
+      )}
       {staged.length > 0 && (
-        <ul className="mb-2 flex flex-wrap gap-2" aria-label="Attachments to send">
+        <ul
+          className="mb-2 flex flex-wrap gap-2"
+          aria-label="Attachments to send"
+        >
           {staged.map((item) => (
             <li
               key={item.localId}
@@ -176,17 +294,31 @@ export function Composer({ conversationId }: { conversationId: string }) {
               data-status={item.status}
               className={`flex max-w-[16rem] items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${item.status === "error" ? "border-asquare-destructive text-asquare-destructive" : "border-asquare-border text-primary"}`}
             >
-              {item.status === "uploading" ? <Spinner className="h-3.5 w-3.5" /> : item.status === "error" ? <FiAlertCircle aria-hidden /> : <FiPaperclip aria-hidden />}
+              {item.status === "uploading" ? (
+                <Spinner className="h-3.5 w-3.5" />
+              ) : item.status === "error" ? (
+                <FiAlertCircle aria-hidden />
+              ) : (
+                <FiPaperclip aria-hidden />
+              )}
               <span className="min-w-0">
                 <span className="block truncate font-medium">{item.name}</span>
                 <span className="block truncate text-[10px] text-muted">
-                  {item.status === "uploading" ? "Uploading and scanning…" : item.status === "error" ? item.error : `${formatBytes(item.size)} · scanned`}
+                  {item.status === "uploading"
+                    ? "Uploading and scanning…"
+                    : item.status === "error"
+                      ? item.error
+                      : `${formatBytes(item.size)} · scanned`}
                 </span>
               </span>
               <button
                 type="button"
                 aria-label={`Remove ${item.name}`}
-                onClick={() => setStaged((current) => current.filter((s) => s.localId !== item.localId))}
+                onClick={() =>
+                  setStaged((current) =>
+                    current.filter((s) => s.localId !== item.localId),
+                  )
+                }
                 className="text-muted hover:text-primary"
               >
                 <FiX aria-hidden />
@@ -195,7 +327,11 @@ export function Composer({ conversationId }: { conversationId: string }) {
           ))}
         </ul>
       )}
-      {notice && <p role="alert" className="mb-2 text-xs text-asquare-destructive">{notice}</p>}
+      {notice && (
+        <p role="alert" className="mb-2 text-xs text-asquare-destructive">
+          {notice}
+        </p>
+      )}
 
       <div className="flex items-end gap-2">
         <input
@@ -219,6 +355,40 @@ export function Composer({ conversationId }: { conversationId: string }) {
         >
           <FiPaperclip aria-hidden />
         </button>
+        <EmojiPicker onPick={insertEmoji}>
+          {(toggle, open) => (
+            <button
+              type="button"
+              aria-label="Insert emoji"
+              title="Emoji"
+              aria-expanded={open}
+              onClick={toggle}
+              data-testid="emoji-button"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-asquare-muted hover:text-primary"
+            >
+              <FiSmile aria-hidden />
+            </button>
+          )}
+        </EmojiPicker>
+        <StickerPicker
+          onPick={(id) =>
+            actions.send(conversationId, stickerBody(id), [], replyTarget)
+          }
+        >
+          {(toggle, open) => (
+            <button
+              type="button"
+              aria-label="Send a sticker"
+              title="Stickers"
+              aria-expanded={open}
+              onClick={toggle}
+              data-testid="sticker-button"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-asquare-muted hover:text-primary"
+            >
+              <LuSticker aria-hidden />
+            </button>
+          )}
+        </StickerPicker>
         <div className="min-w-0 flex-1">
           <textarea
             ref={areaRef}
@@ -226,16 +396,23 @@ export function Composer({ conversationId }: { conversationId: string }) {
             rows={1}
             aria-label="Message"
             data-testid="chat-composer"
-            placeholder={offline ? "You are offline: messages will fail until you are back" : "Write a message… (Enter to send, Shift+Enter for a new line)"}
+            placeholder={
+              offline
+                ? "You are offline: messages will fail until you are back"
+                : ""
+            }
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             onBlur={stopTyping}
-            className="block max-h-44 w-full resize-none rounded-xl border border-asquare-input bg-asquare-bg px-3 py-2.5 text-sm text-primary outline-none placeholder:text-subtle focus:border-asquare-primary focus:ring-1 focus:ring-asquare-primary"
+            className="block max-h-44 w-full resize-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-xl border border-asquare-input bg-asquare-bg px-3 py-2.5 text-sm text-primary outline-none placeholder:text-subtle focus:border-asquare-primary focus:ring-1 focus:ring-asquare-primary"
           />
           {(tooLong || text.length > CHAT_MESSAGE_MAX_LENGTH - 400) && (
-            <p className={`mt-1 text-right text-[10px] ${tooLong ? "text-asquare-destructive" : "text-subtle"}`}>
-              {text.length.toLocaleString()} / {CHAT_MESSAGE_MAX_LENGTH.toLocaleString()}
+            <p
+              className={`mt-1 text-right text-[10px] ${tooLong ? "text-asquare-destructive" : "text-subtle"}`}
+            >
+              {text.length.toLocaleString()} /{" "}
+              {CHAT_MESSAGE_MAX_LENGTH.toLocaleString()}
             </p>
           )}
         </div>

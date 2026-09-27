@@ -13,7 +13,9 @@
     "outDir": ".test-out"
   },
   "include": [
+    "src/shared/helpers/relative-time.helpers.test.ts",
     "src/shared/providers/sessionCheck.test.ts",
-    "src/features/chat/lib/chat-state.test.ts"
+    "src/features/chat/lib/chat-state.test.ts",
+    "src/shared/lib/api/parsers/chat.parse.test.ts"
   ]
 }
