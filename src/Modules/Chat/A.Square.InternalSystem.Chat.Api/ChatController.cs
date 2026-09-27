@@ -17,6 +17,33 @@ public sealed class ChatController(
     IChatReactionService reactionService,
     IChatActorResolver actorResolver) : ControllerBase
 {
+    /// <summary>
+    /// Text search over the caller's own visible messages: pass <c>conversationId</c> to search within one
+    /// conversation, or leave it out to search every conversation the caller is currently a member of.
+    /// </summary>
+    [HttpGet("messages/search")]
+    public async Task<ActionResult<ChatMessageSearchResultDto>> SearchMessages(
+        [FromQuery] string text,
+        [FromQuery] Guid? conversationId,
+        [FromQuery] Guid? senderEmployeeId,
+        [FromQuery] DateTimeOffset? sentFrom,
+        [FromQuery] DateTimeOffset? sentTo,
+        [FromQuery] bool? hasAttachment,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 25,
+        CancellationToken cancellationToken = default)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.SearchMessagesAsync(
+            actor,
+            new SearchChatMessagesQuery(text, conversationId, senderEmployeeId, sentFrom, sentTo, hasAttachment, page, pageSize),
+            cancellationToken);
+        return result.Succeeded
+            ? Ok(result.Value)
+            : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
     [HttpGet("conversations")]
     public async Task<ActionResult<IReadOnlyList<ChatConversationDto>>> ListConversations(
         [FromQuery] bool includeArchived = false,

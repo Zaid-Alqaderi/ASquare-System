@@ -458,6 +458,7 @@ internal sealed class EfChatRepository(
             var existing = await db.Set<ChatMessageEntity>()
                 .Include(message => message.Attachments)
             .Include(message => message.Reactions)
+            .Include(message => message.Mentions)
                 .SingleOrDefaultAsync(message =>
                     message.ConversationId == conversationId
                     && message.SenderEmployeeId == actor.EmployeeId
@@ -481,6 +482,29 @@ internal sealed class EfChatRepository(
                     cancellationToken))
             {
                 return Validation<ChatMessageDto>(ChatReplyRules.InvalidTargetErrorCode);
+            }
+
+            // @mentions: each must be a distinct, currently-active member of this conversation, and never the
+            // sender (mentioning yourself is meaningless, not an error - it is silently dropped).
+            var mentionIds = (command.MentionedEmployeeIds ?? [])
+                .Distinct()
+                .Where(id => id != actor.EmployeeId)
+                .ToArray();
+            if (mentionIds.Length > ChatMessageRules.MaxMentions)
+            {
+                return Validation<ChatMessageDto>("ASQ-CHAT-INVALID-MENTION");
+            }
+
+            if (mentionIds.Length > 0)
+            {
+                var activeMemberIds = conversation.Members
+                    .Where(member => member.LeftAt == null)
+                    .Select(member => member.EmployeeId)
+                    .ToHashSet();
+                if (mentionIds.Any(id => id == Guid.Empty || !activeMemberIds.Contains(id)))
+                {
+                    return Validation<ChatMessageDto>("ASQ-CHAT-INVALID-MENTION");
+                }
             }
 
             var latest = await LatestSequenceAsync(conversationId, cancellationToken);
@@ -520,6 +544,11 @@ internal sealed class EfChatRepository(
             }
 
             db.Add(message);
+            foreach (var mentionedId in mentionIds)
+            {
+                db.Add(new ChatMessageMentionEntity { MessageId = message.Id, EmployeeId = mentionedId });
+            }
+
             db.Add(MessageEvent(conversationId, message.Id, "message.created", message.Sequence, actor.EmployeeId, now));
             db.TouchRowVersion(conversation);
 
@@ -561,6 +590,31 @@ internal sealed class EfChatRepository(
                 }
             }
 
+            // A mention is a deliberate, addressed notice, so it goes out even if the recipient muted the
+            // conversation - a mention in a muted channel is exactly the case a person still wants to hear about.
+            foreach (var mentionedId in mentionIds)
+            {
+                var mentionedEmail = await FindWorkEmailAsync(mentionedId, cancellationToken);
+                if (string.IsNullOrWhiteSpace(mentionedEmail))
+                {
+                    continue;
+                }
+
+                notificationWriter.Enqueue(
+                    ChatNotificationTypes.Mentioned,
+                    mentionedEmail,
+                    ChatNotificationAggregateTypes.ChatMessage,
+                    message.Id,
+                    JsonSerializer.Serialize(new
+                    {
+                        conversationId,
+                        messageId = message.Id,
+                        senderName = actor.DisplayName,
+                        preview = PreviewBody(body),
+                    }),
+                    now);
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             var replies = await ResolveRepliesAsync([message], membership.VisibleFromSequence, cancellationToken);
@@ -591,6 +645,7 @@ internal sealed class EfChatRepository(
             var replay = await db.Set<ChatMessageEntity>()
                 .Include(message => message.Attachments)
             .Include(message => message.Reactions)
+            .Include(message => message.Mentions)
                 .AsNoTracking()
                 .SingleOrDefaultAsync(message =>
                     message.ConversationId == conversationId
@@ -646,6 +701,7 @@ internal sealed class EfChatRepository(
         var query = db.Set<ChatMessageEntity>()
             .Include(message => message.Attachments)
             .Include(message => message.Reactions)
+            .Include(message => message.Mentions)
             .AsNoTracking()
             .Where(message => message.ConversationId == conversationId
                 && message.Sequence >= member.VisibleFromSequence
@@ -699,6 +755,8 @@ internal sealed class EfChatRepository(
                 .ThenInclude(message => message!.Attachments)
             .Include(eventEntity => eventEntity.Message)
                 .ThenInclude(message => message!.Reactions)
+            .Include(eventEntity => eventEntity.Message)
+                .ThenInclude(message => message!.Mentions)
             .Where(eventEntity => eventEntity.ConversationId == conversationId
                 && eventEntity.Position > afterPosition
                 && eventEntity.Position >= member.VisibleFromEventPosition
@@ -1103,6 +1161,7 @@ internal sealed class EfChatRepository(
         var message = await db.Set<ChatMessageEntity>()
             .Include(entity => entity.Attachments)
             .Include(entity => entity.Reactions)
+            .Include(entity => entity.Mentions)
             .SingleOrDefaultAsync(entity => entity.Id == messageId && entity.ConversationId == conversationId, cancellationToken);
         if (message is null)
         {
@@ -1269,6 +1328,7 @@ internal sealed class EfChatRepository(
         var message = await db.Set<ChatMessageEntity>()
             .Include(entity => entity.Attachments)
             .Include(entity => entity.Reactions)
+            .Include(entity => entity.Mentions)
             .SingleOrDefaultAsync(entity => entity.Id == messageId && entity.ConversationId == conversationId, cancellationToken);
         if (message is null || message.Sequence < member.VisibleFromSequence)
         {
@@ -1732,6 +1792,119 @@ internal sealed class EfChatRepository(
         return ChatOperationResult<IReadOnlyList<ChatMutualGroupDto>>.Success(groups);
     }
 
+    public async Task<ChatOperationResult<ChatMessageSearchResultDto>> SearchMessagesAsync(
+        ChatActor actor,
+        SearchChatMessagesQuery query,
+        CancellationToken cancellationToken)
+    {
+        var text = query.Text?.Trim() ?? string.Empty;
+        if (!ValidActor(actor)
+            || text.Length is < 1 or > 200
+            || query.Page < 1
+            || query.PageSize is < 1 or > 100
+            || (query.SentFrom is not null && query.SentTo is not null && query.SentFrom > query.SentTo))
+        {
+            return Validation<ChatMessageSearchResultDto>("ASQ-CHAT-INVALID-SEARCH");
+        }
+
+        // Which of the caller's own memberships to search: one conversation (must be an active member of it) or
+        // every conversation they are currently an active member of.
+        var myMemberships = db.Set<ChatConversationMemberEntity>()
+            .AsNoTracking()
+            .Where(member => member.EmployeeId == actor.EmployeeId && member.LeftAt == null);
+        if (query.ConversationId is { } conversationId)
+        {
+            if (!await myMemberships.AnyAsync(member => member.ConversationId == conversationId, cancellationToken))
+            {
+                return NotFound<ChatMessageSearchResultDto>();
+            }
+
+            myMemberships = myMemberships.Where(member => member.ConversationId == conversationId);
+        }
+
+        var pattern = $"%{EscapeLikePattern(text)}%";
+        // An EXISTS subquery, not a join: a join against the caller's memberships can multiply a message's rows if
+        // EF's translation does not collapse it to the expected one-row-per-conversation shape.
+        var matches = db.Set<ChatMessageEntity>()
+            .AsNoTracking()
+            .Where(message => myMemberships.Any(member =>
+                    member.ConversationId == message.ConversationId
+                    && message.Sequence >= member.VisibleFromSequence)
+                && message.DeletedAt == null
+                && message.Body != null
+                && EF.Functions.ILike(message.Body, pattern, "\\")
+                && !db.Set<ChatMessageHiddenEntity>().Any(hidden =>
+                    hidden.MessageId == message.Id && hidden.EmployeeId == actor.EmployeeId)
+                && (query.SenderEmployeeId == null || message.SenderEmployeeId == query.SenderEmployeeId)
+                && (query.SentFrom == null || message.CreatedAt >= query.SentFrom)
+                && (query.SentTo == null || message.CreatedAt <= query.SentTo)
+                && (query.HasAttachment != true || message.Attachments.Any(attachment => attachment.DeletedAt == null)));
+
+        var totalCount = await matches.CountAsync(cancellationToken);
+        var pageIds = await matches
+            .OrderByDescending(message => message.CreatedAt)
+            .ThenByDescending(message => message.Id)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .Select(message => message.Id)
+            .ToListAsync(cancellationToken);
+
+        var pageMessages = await db.Set<ChatMessageEntity>()
+            .AsNoTracking()
+            .Include(message => message.Attachments)
+            .Include(message => message.Reactions)
+            .Include(message => message.Mentions)
+            .Where(message => pageIds.Contains(message.Id))
+            .ToListAsync(cancellationToken);
+        var byId = pageMessages.ToDictionary(message => message.Id);
+        var ordered = pageIds.Select(id => byId[id]).ToList();
+
+        var conversationIds = ordered.Select(message => message.ConversationId).Distinct().ToArray();
+        var conversationSummaries = await db.Set<ChatConversationEntity>()
+            .AsNoTracking()
+            .Include(entity => entity.Members)
+            .Where(entity => conversationIds.Contains(entity.Id))
+            .ToDictionaryAsync(entity => entity.Id, cancellationToken);
+
+        // Only the participants who are visible to the caller from the same visibility point as the search itself.
+        var myVisibility = await myMemberships
+            .Select(member => new { member.ConversationId, member.VisibleFromSequence })
+            .ToDictionaryAsync(member => member.ConversationId, cancellationToken);
+
+        var replies = await ResolveRepliesAsync(
+            ordered,
+            ordered.Count == 0 ? 0 : ordered.Min(message => myVisibility.GetValueOrDefault(message.ConversationId)?.VisibleFromSequence ?? 0),
+            cancellationToken);
+
+        var items = ordered
+            .Select(message =>
+            {
+                var conversation = conversationSummaries[message.ConversationId];
+                var viewer = conversation.Members.SingleOrDefault(
+                    member => member.EmployeeId == actor.EmployeeId && member.LeftAt == null);
+                var participants = conversation.Members
+                    .Where(member => member.LeftAt == null)
+                    .OrderBy(member => member.DisplayNameSnapshot)
+                    .ThenBy(member => member.EmployeeId)
+                    .Select(member => new ChatConversationParticipantDto(
+                        member.EmployeeId,
+                        member.DisplayNameSnapshot,
+                        member.MembershipRole,
+                        member.LastReadSequence,
+                        member.LastDeliveredSequence,
+                        NicknameFor(conversation, viewer, member)))
+                    .ToArray();
+                return new ChatMessageSearchHitDto(
+                    new ChatSearchConversationDto(conversation.Id, conversation.ConversationType, conversation.Title, participants),
+                    ToMessageDto(message, replies));
+            })
+            .ToArray();
+
+        var totalPages = totalCount == 0 ? 0 : (totalCount + query.PageSize - 1) / query.PageSize;
+        return ChatOperationResult<ChatMessageSearchResultDto>.Success(
+            new ChatMessageSearchResultDto(items, query.Page, query.PageSize, totalCount, totalPages));
+    }
+
     public async Task<ChatOperationResult<IReadOnlyList<ChatMessageDto>>> ListPinnedMessagesAsync(
         ChatActor actor,
         Guid conversationId,
@@ -1751,6 +1924,7 @@ internal sealed class EfChatRepository(
         var messages = await db.Set<ChatMessageEntity>()
             .Include(message => message.Attachments)
             .Include(message => message.Reactions)
+            .Include(message => message.Mentions)
             .AsNoTracking()
             .Where(message => message.ConversationId == conversationId
                 && message.PinnedAt != null
@@ -2189,6 +2363,11 @@ internal sealed class EfChatRepository(
     /// The nickname the viewer should see for a participant: a group's shared nickname, or, in a direct chat, the viewer's
     /// own private nickname for the other person (never the other person's nickname for the viewer).
     /// </summary>
+    private static string EscapeLikePattern(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
+
     private static string? NicknameFor(
         ChatConversationEntity conversation,
         ChatConversationMemberEntity? viewer,
@@ -2393,7 +2572,10 @@ internal sealed class EfChatRepository(
                     ? resolved.Quote
                     : RedactedReply(message.ReplyToMessageId.Value),
             message.DeletedAt is null ? message.PinnedAt : null,
-            message.DeletedAt is null ? message.PinnedByEmployeeId : null);
+            message.DeletedAt is null ? message.PinnedByEmployeeId : null,
+            message.DeletedAt is null
+                ? message.Mentions.Select(mention => mention.EmployeeId).ToArray()
+                : []);
 
     private static ChatConversationLastMessageDto ToLastMessageDto(ChatMessageEntity message) =>
         new(

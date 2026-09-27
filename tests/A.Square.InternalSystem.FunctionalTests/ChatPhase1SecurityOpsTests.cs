@@ -657,6 +657,7 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
         public Task<ChatOperationResult<bool>> SetMutedAsync(ChatActor actor, Guid conversationId, bool muted, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<bool>> MarkDeliveredAsync(ChatActor actor, Guid conversationId, MarkChatDeliveredCommand command, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<IReadOnlyList<ChatMutualGroupDto>>> ListMutualGroupsAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => Unavailable<IReadOnlyList<ChatMutualGroupDto>>();
+        public Task<ChatOperationResult<ChatMessageSearchResultDto>> SearchMessagesAsync(ChatActor actor, SearchChatMessagesQuery query, CancellationToken cancellationToken) => Unavailable<ChatMessageSearchResultDto>();
         public Task<ChatOperationResult<bool>> HideMessageForMemberAsync(ChatActor actor, Guid conversationId, Guid messageId, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<bool>> MarkReadAsync(ChatActor actor, Guid conversationId, MarkChatReadCommand command, CancellationToken cancellationToken) => UnavailableBool();
         public Task<ChatOperationResult<bool>> MarkUnreadAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => UnavailableBool();

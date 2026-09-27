@@ -285,6 +285,118 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task Mentions_are_validated_persisted_and_notify_even_when_muted()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        var outsider = NewEmployee("Outsider", DateTimeOffset.UtcNow);
+        database.Employees.Add(outsider);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var writer = new RecordingNotificationOutboxWriter();
+        await using var services = CreateChatServices(database, TimeProvider.System, notificationWriter: writer);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var ct = TestContext.Current.CancellationToken;
+
+        var group = (await repository.CreateGroupAsync(
+            Actor(alice),
+            new CreateGroupConversationCommand("Mentions", [new ChatParticipant(bob.Id), new ChatParticipant(ceo.Id)]),
+            ct)).Value!;
+
+        // Bob mutes the group; a mention still reaches him (unlike an ordinary new-message notice).
+        Assert.True((await repository.SetMutedAsync(Actor(bob), group.Id, true, ct)).Succeeded);
+
+        // A non-member cannot be mentioned; mentioning yourself is silently dropped, not an error.
+        var invalid = await repository.SendAsync(
+            Actor(alice), group.Id,
+            new SendChatMessageCommand(Guid.NewGuid(), "hi", [], MentionedEmployeeIds: [outsider.Id]),
+            ct);
+        Assert.Equal(ChatOperationStatus.Validation, invalid.Status);
+
+        var sent = await repository.SendAsync(
+            Actor(alice), group.Id,
+            new SendChatMessageCommand(Guid.NewGuid(), "hi @Bob and @Chief", [], MentionedEmployeeIds: [bob.Id, ceo.Id, alice.Id]),
+            ct);
+        Assert.True(sent.Succeeded);
+        Assert.Equal(new[] { bob.Id, ceo.Id }.Order(), sent.Value!.MentionedEmployeeIds!.Order());
+
+        // The mentions round-trip through a normal list read, not just the send response.
+        var listed = (await repository.ListMessagesAsync(Actor(bob), group.Id, null, null, 50, ct)).Value!;
+        Assert.Equal(new[] { bob.Id, ceo.Id }.Order(), Assert.Single(listed).MentionedEmployeeIds!.Order());
+
+        Assert.Equal(2, writer.Calls.Count);
+        Assert.All(writer.Calls, call => Assert.Equal("ChatMentioned", call.NotificationType));
+        Assert.Contains(writer.Calls, call => call.RecipientEmail == bob.WorkEmail);
+        Assert.Contains(writer.Calls, call => call.RecipientEmail == ceo.WorkEmail);
+    }
+
+    [Fact]
+    public async Task Message_search_respects_visibility_filters_and_pagination()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, ceo) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+        var ct = TestContext.Current.CancellationToken;
+
+        var group = (await repository.CreateGroupAsync(
+            Actor(alice), new CreateGroupConversationCommand("Search", [new ChatParticipant(bob.Id)]), ct)).Value!;
+        var direct = (await repository.CreateDirectAsync(Actor(alice), new ChatParticipant(ceo.Id), ct)).Value!;
+
+        var findMe = (await repository.SendAsync(Actor(alice), group.Id, new SendChatMessageCommand(Guid.NewGuid(), "the quarterly roadmap is ready", []), ct)).Value!;
+        var noise = (await repository.SendAsync(Actor(bob), group.Id, new SendChatMessageCommand(Guid.NewGuid(), "unrelated chatter", []), ct)).Value!;
+        var toHide = (await repository.SendAsync(Actor(alice), group.Id, new SendChatMessageCommand(Guid.NewGuid(), "roadmap draft two", []), ct)).Value!;
+        var toDelete = (await repository.SendAsync(Actor(alice), group.Id, new SendChatMessageCommand(Guid.NewGuid(), "roadmap draft three", []), ct)).Value!;
+        var inDirect = (await repository.SendAsync(Actor(alice), direct.Id, new SendChatMessageCommand(Guid.NewGuid(), "roadmap for the CEO", []), ct)).Value!;
+
+        Assert.True((await repository.HideMessageForMemberAsync(Actor(alice), group.Id, toHide.Id, ct)).Succeeded);
+        Assert.True((await repository.DeleteAsync(Actor(alice), group.Id, toDelete.Id, toDelete.RowVersion, ct)).Succeeded);
+
+        // Global search (no conversationId): both conversations, but not the hidden-for-me or deleted hit, and not
+        // a non-matching message even in a searched conversation.
+        var global = await repository.SearchMessagesAsync(Actor(alice), new SearchChatMessagesQuery("roadmap"), ct);
+        Assert.True(global.Succeeded);
+        Assert.Equal(2, global.Value!.TotalCount);
+        Assert.Equal([inDirect.Id, findMe.Id], global.Value.Items.Select(item => item.Message.Id));
+        Assert.DoesNotContain(global.Value.Items, item => item.Message.Id == noise.Id);
+        Assert.Equal(group.Id, global.Value.Items.Single(item => item.Message.Id == findMe.Id).Conversation.Id);
+        Assert.Equal(ChatConversationType.Direct, global.Value.Items.Single(item => item.Message.Id == inDirect.Id).Conversation.Type);
+
+        // Scoped to one conversation: only that conversation's hit.
+        var scoped = await repository.SearchMessagesAsync(
+            Actor(alice), new SearchChatMessagesQuery("roadmap", ConversationId: group.Id), ct);
+        Assert.Equal([findMe.Id], scoped.Value!.Items.Select(item => item.Message.Id));
+
+        // A non-member cannot scope a search to a conversation they cannot see.
+        var forbidden = await repository.SearchMessagesAsync(
+            Actor(ceo), new SearchChatMessagesQuery("roadmap", ConversationId: group.Id), ct);
+        Assert.Equal(ChatOperationStatus.NotFound, forbidden.Status);
+
+        // "Hide for me" only hides toHide from Alice; Bob is still an active member and never hid it himself, so his
+        // own search still finds it (newest first) alongside findMe - but never the deleted toDelete or the other
+        // conversation's inDirect.
+        var bobSearch = await repository.SearchMessagesAsync(Actor(bob), new SearchChatMessagesQuery("roadmap"), ct);
+        Assert.Equal([toHide.Id, findMe.Id], bobSearch.Value!.Items.Select(item => item.Message.Id));
+
+        // Sender filter.
+        var bySender = await repository.SearchMessagesAsync(
+            Actor(alice), new SearchChatMessagesQuery("roadmap", SenderEmployeeId: bob.Id), ct);
+        Assert.Empty(bySender.Value!.Items);
+
+        // Pagination: page size 1 over the 2 global hits.
+        var page1 = await repository.SearchMessagesAsync(Actor(alice), new SearchChatMessagesQuery("roadmap", PageSize: 1), ct);
+        Assert.Equal(2, page1.Value!.TotalCount);
+        Assert.Equal(2, page1.Value.TotalPages);
+        Assert.Single(page1.Value.Items);
+        var page2 = await repository.SearchMessagesAsync(Actor(alice), new SearchChatMessagesQuery("roadmap", PageSize: 1, Page: 2), ct);
+        Assert.Single(page2.Value!.Items);
+        Assert.NotEqual(page1.Value.Items[0].Message.Id, page2.Value.Items[0].Message.Id);
+
+        Assert.Equal(ChatOperationStatus.Validation, (await repository.SearchMessagesAsync(Actor(alice), new SearchChatMessagesQuery(""), ct)).Status);
+    }
+
+    [Fact]
     public async Task Group_owner_and_administrator_rules_preserve_membership_history_and_private_visibility()
     {
         await using var database = _testDatabase.CreateDbContext();

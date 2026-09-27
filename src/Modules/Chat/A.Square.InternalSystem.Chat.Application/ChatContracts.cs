@@ -285,7 +285,9 @@ public sealed record SendChatMessageCommand(
     Guid ClientMessageId,
     string? Body,
     IReadOnlyList<Guid> AttachmentIds,
-    Guid? ReplyToMessageId = null);
+    Guid? ReplyToMessageId = null,
+    /// <summary>@mentions: must each be an active member of the conversation. Never includes the sender.</summary>
+    IReadOnlyList<Guid>? MentionedEmployeeIds = null);
 
 public sealed record EditChatMessageCommand(string Body, Guid ExpectedVersion);
 
@@ -419,7 +421,35 @@ public sealed record ChatMessageDto(
     IReadOnlyList<ChatReactionSummaryDto>? Reactions = null,
     ChatReplyToDto? ReplyTo = null,
     DateTimeOffset? PinnedAt = null,
-    Guid? PinnedByEmployeeId = null);
+    Guid? PinnedByEmployeeId = null,
+    IReadOnlyList<Guid>? MentionedEmployeeIds = null);
+
+/// <summary>Search over the caller's own visible messages, across one conversation or all of them.</summary>
+public sealed record SearchChatMessagesQuery(
+    string Text,
+    Guid? ConversationId = null,
+    Guid? SenderEmployeeId = null,
+    DateTimeOffset? SentFrom = null,
+    DateTimeOffset? SentTo = null,
+    bool? HasAttachment = null,
+    int Page = 1,
+    int PageSize = 25);
+
+/// <summary>Enough about a hit's conversation to show and open it, without the rest of <see cref="ChatConversationDto"/>.</summary>
+public sealed record ChatSearchConversationDto(
+    Guid Id,
+    ChatConversationType Type,
+    string? Title,
+    IReadOnlyList<ChatConversationParticipantDto> Participants);
+
+public sealed record ChatMessageSearchHitDto(ChatSearchConversationDto Conversation, ChatMessageDto Message);
+
+public sealed record ChatMessageSearchResultDto(
+    IReadOnlyList<ChatMessageSearchHitDto> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    int TotalPages);
 
 public sealed record SetChatReactionCommand(string Reaction);
 
@@ -638,6 +668,13 @@ public interface IChatRepository
     /// <summary>Direct chats: the groups the caller and the other person are both in.</summary>
     Task<ChatOperationResult<IReadOnlyList<ChatMutualGroupDto>>> ListMutualGroupsAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Text search over messages the caller can currently see: one conversation (must be an active member) or, when
+    /// <see cref="SearchChatMessagesQuery.ConversationId"/> is null, every conversation the caller is an active
+    /// member of. Never returns a message hidden-for-me, deleted, or from before the caller's visibility point.
+    /// </summary>
+    Task<ChatOperationResult<ChatMessageSearchResultDto>> SearchMessagesAsync(ChatActor actor, SearchChatMessagesQuery query, CancellationToken cancellationToken);
+
     /// <summary>"Delete for me": hides one message from this member only. Idempotent; nobody else is affected.</summary>
     Task<ChatOperationResult<bool>> HideMessageForMemberAsync(ChatActor actor, Guid conversationId, Guid messageId, CancellationToken cancellationToken);
 
@@ -768,6 +805,8 @@ public sealed class UnavailableChatRepository : IChatRepository
     public Task<ChatOperationResult<bool>> MarkDeliveredAsync(ChatActor actor, Guid conversationId, MarkChatDeliveredCommand command, CancellationToken cancellationToken) => Unavailable<bool>();
 
     public Task<ChatOperationResult<IReadOnlyList<ChatMutualGroupDto>>> ListMutualGroupsAsync(ChatActor actor, Guid conversationId, CancellationToken cancellationToken) => Unavailable<IReadOnlyList<ChatMutualGroupDto>>();
+
+    public Task<ChatOperationResult<ChatMessageSearchResultDto>> SearchMessagesAsync(ChatActor actor, SearchChatMessagesQuery query, CancellationToken cancellationToken) => Unavailable<ChatMessageSearchResultDto>();
 
     private static Task<ChatOperationResult<T>> Unavailable<T>() =>
         Task.FromResult(ChatOperationResult<T>.Failure(

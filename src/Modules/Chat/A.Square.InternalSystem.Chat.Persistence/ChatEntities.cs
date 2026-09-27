@@ -172,6 +172,18 @@ internal sealed class ChatMessageEntity : IOptimisticallyConcurrent
     public ICollection<ChatAttachmentEntity> Attachments { get; set; } = [];
 
     public ICollection<ChatMessageReactionEntity> Reactions { get; set; } = [];
+
+    public ICollection<ChatMessageMentionEntity> Mentions { get; set; } = [];
+}
+
+/// <summary>An @mention of one employee in one message; a structural reference validated against active membership at send time.</summary>
+internal sealed class ChatMessageMentionEntity
+{
+    public Guid MessageId { get; set; }
+
+    public Guid EmployeeId { get; set; }
+
+    public ChatMessageEntity Message { get; set; } = null!;
 }
 
 /// <summary>"Delete for me": the message stays for everyone else and is only hidden from this member.</summary>

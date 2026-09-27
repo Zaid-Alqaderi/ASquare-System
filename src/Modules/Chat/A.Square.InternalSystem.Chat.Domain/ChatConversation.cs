@@ -46,6 +46,8 @@ public static class ChatPairKey
 public static class ChatMessageRules
 {
     public const int MaxBodyLength = 4_000;
+    /// <summary>Most distinct people one message can @mention (excluding the sender).</summary>
+    public const int MaxMentions = 50;
     public static readonly TimeSpan EditDeleteWindow = TimeSpan.FromMinutes(15);
 
     public static string? NormalizeBody(string? body, bool hasAttachment)

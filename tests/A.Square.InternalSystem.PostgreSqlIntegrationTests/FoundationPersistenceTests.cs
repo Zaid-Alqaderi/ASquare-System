@@ -194,7 +194,8 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         // and shared_audit_events gained ck_shared_audit_events_actor (actor kind: employee, worker or machine client).
         // Chat additions after the regenerated migrations: reactions, Phase 1 enhancements (reply reference, unread flag),
         // pins / per-member hidden messages, and conversation settings (group picture and emoji reactions).
-        Assert.Equal(759, names.Count);
+        // chat_message_mentions (pk, 2 fks, 1 index).
+        Assert.Equal(763, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -225,6 +226,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260926193032_AddChatPinAndHiddenMessages",
                 "20260926200557_AddChatConversationSettings",
                 "20260926235444_AddChatEmojiReactions",
+                "20260927145330_AddChatMentions",
             ],
             migrationHistory);
 

@@ -77,19 +77,28 @@ internal sealed partial class CsrfProtectionMiddleware(RequestDelegate next)
         IsRawUploadRoute(path) || UploadRoutes().IsMatch(path.Value ?? string.Empty);
 
     /// <summary>
-    /// Chat attachments are raw-body uploads: the body is the file itself (with its own media type) and the name
-    /// travels in <c>X-ASQ-File-Name</c>, so no JSON/multipart content-type rule applies. The CSRF header still does.
+    /// Chat attachments and group pictures are raw-body uploads: the body is the file itself (with its own media
+    /// type), so no JSON/multipart content-type rule applies. The CSRF header still does. (Attachments carry their
+    /// name in <c>X-ASQ-File-Name</c>; a group picture needs no separate name.)
     /// </summary>
-    internal static bool IsRawUploadRoute(PathString path) => ChatAttachmentRoute().IsMatch(path.Value ?? string.Empty);
+    internal static bool IsRawUploadRoute(PathString path) =>
+        ChatAttachmentRoute().IsMatch(path.Value ?? string.Empty)
+        || ChatGroupPictureRoute().IsMatch(path.Value ?? string.Empty);
 
     [GeneratedRegex(
         "^/api/internal/v1/chat/conversations/[0-9a-f-]{36}/attachments/?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ChatAttachmentRoute();
 
-    // Files repository upload/replace and the public submission forms with file parts (multipart).
+    [GeneratedRegex(
+        "^/api/internal/v1/chat/conversations/[0-9a-f-]{36}/picture/?$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ChatGroupPictureRoute();
+
+    // Files repository upload/replace, the caller's own avatar and the public submission forms with file parts (multipart).
     [GeneratedRegex(
         "^/api/(?:v1/files(?:/[0-9a-f-]{36}/replace)?"
+        + "|v1/profiles/me/avatar"
         + "|v1/service-requests"
         + "|v1/career-opportunities/[^/]+/applications)/?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

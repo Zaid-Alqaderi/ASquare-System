@@ -21,6 +21,9 @@ internal static class ChatNotificationTypes
 
     /// <summary>An employee was removed from a group conversation.</summary>
     public const string MemberRemoved = "ChatMemberRemoved";
+
+    /// <summary>Someone @mentioned this employee in a message.</summary>
+    public const string Mentioned = "ChatMentioned";
 }
 
 internal static class ChatNotificationAggregateTypes

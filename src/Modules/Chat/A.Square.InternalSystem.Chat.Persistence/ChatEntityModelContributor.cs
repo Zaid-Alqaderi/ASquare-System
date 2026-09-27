@@ -20,6 +20,23 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         ConfigureReactions(modelBuilder.Entity<ChatMessageReactionEntity>());
         ConfigureHiddenMessages(modelBuilder.Entity<ChatMessageHiddenEntity>());
         ConfigurePictures(modelBuilder.Entity<ChatConversationPictureEntity>());
+        ConfigureMentions(modelBuilder.Entity<ChatMessageMentionEntity>());
+    }
+
+    private static void ConfigureMentions(EntityTypeBuilder<ChatMessageMentionEntity> builder)
+    {
+        builder.ToTable("chat_message_mentions");
+        builder.HasKey(entity => new { entity.MessageId, entity.EmployeeId }).HasName("pk_chat_message_mentions");
+        builder.Property(entity => entity.MessageId).HasColumnName("message_id");
+        builder.Property(entity => entity.EmployeeId).HasColumnName("employee_id");
+        builder.HasIndex(entity => entity.EmployeeId).HasDatabaseName("ix_chat_message_mentions_employee");
+        builder.HasOne(entity => entity.Message)
+            .WithMany(message => message.Mentions)
+            .HasForeignKey(entity => entity.MessageId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_chat_message_mentions_message");
+        builder.HasOne<Employee>().WithMany().HasForeignKey(entity => entity.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_message_mentions_employee");
     }
 
     private static void ConfigurePictures(EntityTypeBuilder<ChatConversationPictureEntity> builder)
