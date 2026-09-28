@@ -10,7 +10,8 @@ import type {
 import { CALENDAR_PARTICIPANT_ROLES } from "@/shared/lib/api/types/calendar.types";
 import { Notice } from "@/shared/components/data-panels/Notice";
 
-const inputClass = "rounded border p-2 outline-none focus:border-brand-500";
+const inputClass =
+  "rounded border p-2 outline-none focus:border-asquare-primary";
 
 interface InternalRow {
   employeeId: string;
@@ -101,13 +102,15 @@ export function ParticipantsEditor({
   };
 
   return (
-    <div className="space-y-3 rounded-lg border border-slate-200 p-3 text-xs">
+    <div className="space-y-3 rounded-lg border border-asquare-border p-3 text-xs">
       {error && <Notice tone="error">{error}</Notice>}
 
       <ul className="space-y-1.5">
         {internal.map((row) => (
           <li key={row.employeeId} className="flex items-center gap-2">
-            <span className="flex-1 font-medium text-slate-800">{row.displayName}</span>
+            <span className="flex-1 font-medium text-primary">
+              {row.displayName}
+            </span>
             <select
               aria-label={`Role for ${row.displayName}`}
               value={row.role}
@@ -115,7 +118,10 @@ export function ParticipantsEditor({
                 setInternal((current) =>
                   current.map((item) =>
                     item.employeeId === row.employeeId
-                      ? { ...item, role: event.target.value as CalendarParticipantRole }
+                      ? {
+                          ...item,
+                          role: event.target.value as CalendarParticipantRole,
+                        }
                       : item,
                   ),
                 )
@@ -130,9 +136,11 @@ export function ParticipantsEditor({
               type="button"
               aria-label={`Remove ${row.displayName}`}
               onClick={() =>
-                setInternal((current) => current.filter((item) => item.employeeId !== row.employeeId))
+                setInternal((current) =>
+                  current.filter((item) => item.employeeId !== row.employeeId),
+                )
               }
-              className="text-slate-400 hover:text-slate-600"
+              className="text-subtle hover:text-muted"
             >
               x
             </button>
@@ -161,11 +169,15 @@ export function ParticipantsEditor({
             if (!person) return;
             setInternal((current) => [
               ...current,
-              { employeeId: person.employeeId, displayName: person.displayName, role: "Attendee" },
+              {
+                employeeId: person.employeeId,
+                displayName: person.displayName,
+                role: "Attendee",
+              },
             ]);
             setAddId("");
           }}
-          className="rounded border px-3 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className="rounded border border-asquare-input px-3 font-semibold text-primary hover:bg-asquare-primary/10 disabled:opacity-50"
         >
           Add
         </button>
@@ -173,15 +185,22 @@ export function ParticipantsEditor({
 
       {entry.entryType === "ClientMeeting" && (
         <div className="space-y-2 border-t pt-3">
-          <p className="font-medium text-slate-700">Client-side participants</p>
+          <p className="font-medium text-primary">Client-side participants</p>
           {external.map((row, index) => (
-            <div key={row.externalParticipantId ?? `new-${index}`} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2">
+            <div
+              key={row.externalParticipantId ?? `new-${index}`}
+              className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2"
+            >
               <input
                 placeholder="Name"
                 value={row.displayName}
                 onChange={(event) =>
                   setExternal((current) =>
-                    current.map((item, i) => (i === index ? { ...item, displayName: event.target.value } : item)),
+                    current.map((item, i) =>
+                      i === index
+                        ? { ...item, displayName: event.target.value }
+                        : item,
+                    ),
                   )
                 }
                 className={inputClass}
@@ -191,7 +210,11 @@ export function ParticipantsEditor({
                 value={row.organizationName}
                 onChange={(event) =>
                   setExternal((current) =>
-                    current.map((item, i) => (i === index ? { ...item, organizationName: event.target.value } : item)),
+                    current.map((item, i) =>
+                      i === index
+                        ? { ...item, organizationName: event.target.value }
+                        : item,
+                    ),
                   )
                 }
                 className={inputClass}
@@ -202,7 +225,11 @@ export function ParticipantsEditor({
                 value={row.email}
                 onChange={(event) =>
                   setExternal((current) =>
-                    current.map((item, i) => (i === index ? { ...item, email: event.target.value } : item)),
+                    current.map((item, i) =>
+                      i === index
+                        ? { ...item, email: event.target.value }
+                        : item,
+                    ),
                   )
                 }
                 className={inputClass}
@@ -210,8 +237,12 @@ export function ParticipantsEditor({
               <button
                 type="button"
                 aria-label="Remove participant"
-                onClick={() => setExternal((current) => current.filter((_, i) => i !== index))}
-                className="text-slate-400 hover:text-slate-600"
+                onClick={() =>
+                  setExternal((current) =>
+                    current.filter((_, i) => i !== index),
+                  )
+                }
+                className="text-subtle hover:text-muted"
               >
                 x
               </button>
@@ -222,10 +253,15 @@ export function ParticipantsEditor({
             onClick={() =>
               setExternal((current) => [
                 ...current,
-                { externalParticipantId: null, displayName: "", organizationName: "", email: "" },
+                {
+                  externalParticipantId: null,
+                  displayName: "",
+                  organizationName: "",
+                  email: "",
+                },
               ])
             }
-            className="font-semibold text-brand-600"
+            className="font-semibold text-asquare-accent"
           >
             + Add participant
           </button>
@@ -233,14 +269,18 @@ export function ParticipantsEditor({
       )}
 
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="rounded border px-3 py-1.5 font-semibold text-slate-600 hover:bg-slate-50">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded border border-asquare-input px-3 py-1.5 font-semibold text-muted hover:bg-asquare-primary/10"
+        >
           Cancel
         </button>
         <button
           type="button"
           onClick={save}
           disabled={saving}
-          className="rounded bg-brand-700 px-3 py-1.5 font-semibold text-white hover:bg-brand-600 disabled:opacity-60"
+          className="rounded bg-asquare-primary px-3 py-1.5 font-semibold text-on-primary hover:bg-asquare-primary-600 disabled:opacity-60"
         >
           {saving ? "Saving..." : "Save participants"}
         </button>

@@ -15,7 +15,9 @@ const guidField = z.string().uuid();
 export const reasonSchema = required("Reason", 1000);
 export const jobTitleSchema = required("Job title", 255);
 export const displayNameSchema = required("Display name", 200);
-export const workEmailSchema = required("Work email", 320).email("Work email is invalid.");
+export const workEmailSchema = required("Work email", 320).email(
+  "Work email is invalid.",
+);
 
 export const assignableRoleCodes = ROLE_CODES.filter((code) => code !== "CEO");
 
@@ -64,8 +66,12 @@ export const createEmployeeSchema = z.object({
 export const committeeIdSchema = guidField;
 
 /** First failing message of a schema parse, or null. */
-export function firstIssue<T>(result: z.SafeParseReturnType<unknown, T>): string | null {
-  return result.success ? null : (result.error.issues[0]?.message ?? "Check the fields.");
+export function firstIssue<T>(
+  result: z.SafeParseReturnType<unknown, T>,
+): string | null {
+  return result.success
+    ? null
+    : (result.error.issues[0]?.message ?? "Check the fields.");
 }
 
 /** `datetime-local` value → ISO-8601 instant, or null when it does not parse. */

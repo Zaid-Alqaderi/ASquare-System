@@ -31,10 +31,7 @@ export function createInternalJsonMutation<TBody, TResult = void>({
   ): Promise<TResult> {
     const payload = await requestInternalJson(path, {
       method,
-      body:
-        body === undefined
-          ? undefined
-          : JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     });
 
@@ -58,10 +55,7 @@ export function createInternalJsonMutationById<TBody, TResult = void>({
   ): Promise<TResult> {
     const payload = await requestInternalJson(pathForId(id), {
       method,
-      body:
-        body === undefined
-          ? undefined
-          : JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     });
 
@@ -80,7 +74,10 @@ export function createInternalEmptyMutationById({
   pathForId: (id: string) => string;
   method?: "POST" | "PUT" | "PATCH" | "DELETE";
 }) {
-  return async function mutate(id: string, signal?: AbortSignal): Promise<void> {
+  return async function mutate(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
     await requestInternalEmpty(pathForId(id), { method, signal });
   };
 }

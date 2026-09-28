@@ -3,14 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Panel } from "@/shared/components/ui";
 import { api, describeApiError } from "@/shared/lib/api";
-import type { RepositoryFile, RepositoryFileListResult } from "@/shared/lib/api";
+import type {
+  RepositoryFile,
+  RepositoryFileListResult,
+} from "@/shared/lib/api";
 import {
   FILE_ACCEPT,
   FILE_MAX_SIZE_BYTES,
   validateUploadFile,
 } from "@/shared/lib/api/clients/files.client";
 import { Notice } from "@/shared/components/data-panels/Notice";
-import { formatBytes, formatInstant } from "@/shared/components/data-panels/format";
+import {
+  formatBytes,
+  formatInstant,
+} from "@/shared/components/data-panels/format";
 import { useEmployeeDirectory } from "@/shared/components/data-panels/useEmployeeDirectory";
 import { FileDetailModal } from "./FileDetailModal";
 import {
@@ -56,7 +62,8 @@ export default function Repository() {
         setError(null);
       })
       .catch((caught) => {
-        if (!isAbort(caught)) setError(describeApiError(caught, "Files could not be loaded."));
+        if (!isAbort(caught))
+          setError(describeApiError(caught, "Files could not be loaded."));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -69,7 +76,12 @@ export default function Repository() {
   const patchRow = useCallback((updated: RepositoryFile) => {
     setResult((current) =>
       current
-        ? { ...current, items: current.items.map((item) => (item.id === updated.id ? updated : item)) }
+        ? {
+            ...current,
+            items: current.items.map((item) =>
+              item.id === updated.id ? updated : item,
+            ),
+          }
         : current,
     );
   }, []);
@@ -124,7 +136,10 @@ export default function Repository() {
     try {
       const version = file.currentVersion;
       const downloaded = await api.files.download(file.id, version.id);
-      saveBlob(downloaded.blob, downloaded.fileName ?? version.originalFileName);
+      saveBlob(
+        downloaded.blob,
+        downloaded.fileName ?? version.originalFileName,
+      );
     } catch (caught) {
       setError(describeFileError(caught, "download"));
       reload(); // the scan status may have changed since this row was loaded
@@ -133,8 +148,12 @@ export default function Repository() {
     }
   };
 
-  const totalPages = result ? Math.max(1, Math.ceil(result.totalCount / result.pageSize)) : 1;
-  const hasPending = result?.items.some((item) => item.currentVersion.scanStatus === "Pending");
+  const totalPages = result
+    ? Math.max(1, Math.ceil(result.totalCount / result.pageSize))
+    : 1;
+  const hasPending = result?.items.some(
+    (item) => item.currentVersion.scanStatus === "Pending",
+  );
 
   return (
     <div className="space-y-6">
@@ -145,12 +164,14 @@ export default function Repository() {
         <div className="p-6">
           <form
             onSubmit={upload}
-            className="mb-6 rounded-xl border border-slate-200 bg-slate-50/50 p-5"
+            className="mb-6 rounded-xl border border-asquare-border bg-asquare-muted p-5"
           >
-            <h3 className="mb-3 text-sm font-semibold text-slate-800">Upload New File</h3>
+            <h3 className="mb-3 text-sm font-semibold text-primary">
+              Upload New File
+            </h3>
             <div className="grid items-end gap-4 md:grid-cols-[1fr_1fr_auto]">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                <label className="mb-1.5 block text-xs font-medium text-primary">
                   File Title
                 </label>
                 <input
@@ -159,11 +180,11 @@ export default function Repository() {
                   placeholder="Defaults to the file name"
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900 outline-none focus:border-brand-500"
+                  className="w-full rounded-lg border border-asquare-border-strong bg-asquare-panel p-2.5 text-xs text-primary outline-none focus:border-asquare-primary"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                <label className="mb-1.5 block text-xs font-medium text-primary">
                   Choose File
                 </label>
                 <input
@@ -171,30 +192,32 @@ export default function Repository() {
                   type="file"
                   required
                   accept={FILE_ACCEPT}
-                  onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
-                  className="w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
+                  onChange={(event) =>
+                    pickFile(event.target.files?.[0] ?? null)
+                  }
+                  className="w-full text-xs text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-asquare-primary/10 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-asquare-accent hover:file:bg-asquare-primary/15"
                 />
               </div>
               <button
                 type="submit"
                 disabled={!picked || uploading}
-                className="rounded-lg bg-brand-700 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-600 disabled:opacity-50"
+                className="rounded-lg bg-asquare-primary px-5 py-2.5 text-xs font-semibold text-on-primary transition hover:bg-asquare-primary-600 disabled:opacity-50"
               >
                 {uploading ? "Uploading and scanning..." : "Upload File"}
               </button>
             </div>
-            <label className="mt-3 block text-xs font-medium text-slate-700">
+            <label className="mt-3 block text-xs font-medium text-primary">
               Description (optional)
               <input
                 type="text"
                 maxLength={4000}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900 outline-none focus:border-brand-500"
+                className="mt-1.5 w-full rounded-lg border border-asquare-border-strong bg-asquare-panel p-2.5 text-xs text-primary outline-none focus:border-asquare-primary"
               />
             </label>
             {picked && (
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-muted">
                 {picked.name} - {formatBytes(picked.size)}
               </p>
             )}
@@ -206,7 +229,7 @@ export default function Repository() {
           </form>
 
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <label className="flex items-center gap-1.5 text-xs text-slate-600">
+            <label className="flex items-center gap-1.5 text-xs text-muted">
               <input
                 type="checkbox"
                 checked={includeArchived}
@@ -220,7 +243,7 @@ export default function Repository() {
             <button
               type="button"
               onClick={reload}
-              className="text-xs font-semibold text-brand-600 hover:underline"
+              className="text-xs font-semibold text-asquare-accent hover:underline"
             >
               Refresh
             </button>
@@ -232,7 +255,11 @@ export default function Repository() {
               <Notice
                 tone="error"
                 action={
-                  <button type="button" onClick={reload} className="font-semibold underline">
+                  <button
+                    type="button"
+                    onClick={reload}
+                    className="font-semibold underline"
+                  >
                     Retry
                   </button>
                 }
@@ -262,14 +289,20 @@ export default function Repository() {
               <tbody>
                 {loading && !result && (
                   <tr>
-                    <td colSpan={6} className="px-5 py-8 text-center text-xs text-slate-400">
+                    <td
+                      colSpan={6}
+                      className="px-5 py-8 text-center text-xs text-subtle"
+                    >
                       Loading files...
                     </td>
                   </tr>
                 )}
                 {result && result.items.length === 0 && !loading && (
                   <tr>
-                    <td colSpan={6} className="px-5 py-8 text-center text-xs text-slate-400">
+                    <td
+                      colSpan={6}
+                      className="px-5 py-8 text-center text-xs text-subtle"
+                    >
                       No files yet.
                     </td>
                   </tr>
@@ -278,8 +311,11 @@ export default function Repository() {
                   const version = file.currentVersion;
                   const blocked = downloadBlockedReason(version);
                   return (
-                    <tr key={file.id} className="border-b border-slate-100">
-                      <td className="px-5 py-4 font-semibold text-slate-900">
+                    <tr
+                      key={file.id}
+                      className="border-b border-asquare-border"
+                    >
+                      <td className="px-5 py-4 font-semibold text-primary">
                         {file.displayName}
                         {file.isArchived && (
                           <span className="ml-2">
@@ -287,13 +323,17 @@ export default function Repository() {
                           </span>
                         )}
                         {version.versionNumber > 1 && (
-                          <span className="ml-2 text-xs font-normal text-slate-400">
+                          <span className="ml-2 text-xs font-normal text-subtle">
                             v{version.versionNumber}
                           </span>
                         )}
                       </td>
-                      <td className="font-mono text-xs text-slate-600">{version.originalFileName}</td>
-                      <td className="text-xs text-slate-500">{formatBytes(version.sizeBytes)}</td>
+                      <td className="font-mono text-xs text-muted">
+                        {version.originalFileName}
+                      </td>
+                      <td className="text-xs text-muted">
+                        {formatBytes(version.sizeBytes)}
+                      </td>
                       <td>
                         <span title={blocked ?? undefined}>
                           <Badge tone={scanTone[version.scanStatus]}>
@@ -301,22 +341,28 @@ export default function Repository() {
                           </Badge>
                         </span>
                       </td>
-                      <td className="text-xs text-slate-400">{formatInstant(version.uploadedAt)}</td>
+                      <td className="text-xs text-subtle">
+                        {formatInstant(version.uploadedAt)}
+                      </td>
                       <td>
                         <div className="flex gap-3 text-xs font-semibold">
                           <button
                             type="button"
-                            disabled={!canDownload(version) || downloading !== null}
+                            disabled={
+                              !canDownload(version) || downloading !== null
+                            }
                             title={blocked ?? "Download"}
                             onClick={() => download(file)}
-                            className="text-brand-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-300 disabled:no-underline"
+                            className="text-asquare-accent hover:underline disabled:cursor-not-allowed disabled:text-subtle disabled:no-underline"
                           >
-                            {downloading === file.id ? "Downloading..." : "Download"}
+                            {downloading === file.id
+                              ? "Downloading..."
+                              : "Download"}
                           </button>
                           <button
                             type="button"
                             onClick={() => setSelected(file)}
-                            className="text-slate-600 hover:underline"
+                            className="text-muted hover:underline"
                           >
                             Details
                           </button>
@@ -330,10 +376,10 @@ export default function Repository() {
           </div>
 
           {result && result.totalCount > 0 && (
-            <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+            <div className="mt-3 flex items-center justify-between text-xs text-muted">
               <span>
-                {result.totalCount} file{result.totalCount === 1 ? "" : "s"} - page {result.page} of{" "}
-                {totalPages}
+                {result.totalCount} file{result.totalCount === 1 ? "" : "s"} -
+                page {result.page} of {totalPages}
               </span>
               <div className="flex gap-2">
                 <button

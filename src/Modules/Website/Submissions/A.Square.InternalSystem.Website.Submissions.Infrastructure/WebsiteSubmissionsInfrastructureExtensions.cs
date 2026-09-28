@@ -1,5 +1,7 @@
 using A.Square.InternalSystem.Website.Submissions.Application.CareerApplications.AcceptCareerApplication;
 using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.AcceptMeetingBooking;
+using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.GetMeetingAvailability;
+using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.GetMeetingAvailableDates;
 using A.Square.InternalSystem.Website.Submissions.Application.Ports;
 using A.Square.InternalSystem.Website.Submissions.Application.Review;
 using A.Square.InternalSystem.Website.Submissions.Application.ServiceManagement;
@@ -14,6 +16,7 @@ using A.Square.InternalSystem.Website.Submissions.Infrastructure.Review;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement.Seeding;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceRequests;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.Settings;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.Workers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,14 +33,15 @@ public static class WebsiteSubmissionsInfrastructureExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        services.AddOptions<SubmissionsOptions>()
-            .Bind(configuration.GetSection(SubmissionsOptions.SectionName));
         services.AddOptions<SubmissionsWorkerOptions>()
             .Bind(configuration.GetSection(SubmissionsWorkerOptions.SectionName));
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<SubmissionReferenceCodeGenerator>();
+        services.AddScoped<IWebsiteIntakeGate, WebsiteIntakeGate>();
         services.AddScoped<ISubmissionSettingsQueries, SubmissionSettingsQueries>();
+        services.AddScoped<IGetMeetingAvailability, GetMeetingAvailabilityHandler>();
+        services.AddScoped<IGetMeetingAvailableDates, GetMeetingAvailableDatesHandler>();
         services.AddScoped<IGetSubmissionSettings, GetSubmissionSettingsHandler>();
         services.AddScoped<IAcceptMeetingBooking, AcceptMeetingBookingHandler>();
         services.AddScoped<IAcceptServiceRequest, AcceptServiceRequestHandler>();

@@ -26,9 +26,11 @@ export const FILE_MAX_DESCRIPTION = 4_000;
 /** Allowed extensions and the ONE content type the backend accepts for each ("extension and content type must agree"). */
 export const FILE_EXTENSION_CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".pdf": "application/pdf",
-  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ".pptx":
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   ".txt": "text/plain",
   ".csv": "text/csv",
   ".jpg": "image/jpeg",
@@ -66,7 +68,10 @@ export function validateUploadFile(file: File): string | null {
 function withBackendContentType(file: File): File {
   const expected = FILE_EXTENSION_CONTENT_TYPES[extensionOf(file.name)];
   return expected && file.type !== expected
-    ? new File([file], file.name, { type: expected, lastModified: file.lastModified })
+    ? new File([file], file.name, {
+        type: expected,
+        lastModified: file.lastModified,
+      })
     : file;
 }
 
@@ -77,6 +82,7 @@ function buildFilesListPath(query: RepositoryFileListQuery = {}) {
   if (query.includeArchived != null) {
     params.set("includeArchived", String(query.includeArchived));
   }
+  if (query.projectId) params.set("projectId", query.projectId);
 
   const qs = params.toString();
   return qs ? `${API_PATHS.files.list}?${qs}` : API_PATHS.files.list;

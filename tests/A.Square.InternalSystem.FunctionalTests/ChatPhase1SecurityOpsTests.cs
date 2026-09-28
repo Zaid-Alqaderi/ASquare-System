@@ -454,6 +454,7 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
         var identityAccessor = new HumanAccessExternalRequestIdentityAccessor(
             contextAccessor,
             new FixedHumanAccessTokenValidator(EmployeeAlice),
+            new RejectingCmsAccessTokenValidator(),
             TimeProvider.System);
 
         var identity = await identityAccessor.ReadAsync(TestContext.Current.CancellationToken);
@@ -742,6 +743,12 @@ public sealed class ChatPhase1SecurityOpsTests(InternalSystemWebApplicationFacto
             return IdentityResult<HumanAccessPayload>.Success(
                 new HumanAccessPayload(employeeId, "jwt-id", now.AddMinutes(15)));
         }
+    }
+
+    private sealed class RejectingCmsAccessTokenValidator : ICmsAccessTokenValidator
+    {
+        public IdentityResult<HumanAccessPayload> Validate(string token, DateTimeOffset now) =>
+            IdentityResult<HumanAccessPayload>.Failure(IdentityErrorCodes.Unauthorized, "Not a CMS token.");
     }
 
     private sealed class NullChatActorResolver : IChatActorResolver

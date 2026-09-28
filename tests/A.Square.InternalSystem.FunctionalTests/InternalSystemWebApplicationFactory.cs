@@ -7,6 +7,7 @@ using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceManagement.Seeding;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.Settings;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -227,6 +228,9 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
         {
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Emails);
+            // Runtime intake gate: tests open channels per host through TestIntake:* (see IntakeTestSupport).
+            services.RemoveAll<IWebsiteIntakeGate>();
+            services.AddScoped<IWebsiteIntakeGate, ConfigurationIntakeGate>();
         });
         builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -239,10 +243,12 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
                 ["Resend:ApiKey"] = "functional-test-resend-api-key",
                 ["Resend:FromEmail"] = "noreply@a-square.org",
                 ["Resend:FromName"] = "A Square Tests",
-                ["Submissions:Careers:Enabled"] = "false",
-                ["Submissions:ServiceRequests:Enabled"] = "false",
-                ["Submissions:MeetingBookings:Enabled"] = "false",
+                ["TestIntake:Careers"] = "false",
+                ["TestIntake:ServiceRequests"] = "false",
+                ["TestIntake:MeetingBookings"] = "false",
                 ["Submissions:Workers:Enabled"] = "false",
+                // Tests post several submissions per host from one (unknown) address: keep the public limit out of the way.
+                ["Submissions:RateLimiting:PermitLimit"] = "1000",
                 ["FileStorage:ContainerName"] = "internal-files",
                 ["FileStorage:RootPath"] = FileStorageRootPath,
             }));

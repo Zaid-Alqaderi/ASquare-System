@@ -484,7 +484,19 @@ public static class FilesRepositoryModuleExtensions
             return false;
         }
 
-        query = new RepositoryFileListQuery(page, pageSize, includeArchived);
+        Guid? projectId = null;
+        if (request.Query.TryGetValue("projectId", out var projectIdValue))
+        {
+            if (!Guid.TryParse(projectIdValue, out var parsed) || parsed == Guid.Empty)
+            {
+                error = "projectId must be a UUID.";
+                return false;
+            }
+
+            projectId = parsed;
+        }
+
+        query = new RepositoryFileListQuery(page, pageSize, includeArchived, projectId);
         return true;
     }
 

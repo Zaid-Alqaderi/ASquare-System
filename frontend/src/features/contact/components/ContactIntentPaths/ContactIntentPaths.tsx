@@ -1,1 +1,1 @@
-export { ContactHero as ContactIntentPaths } from '../ContactHero';
+export { ContactHero as ContactIntentPaths } from "../ContactHero";

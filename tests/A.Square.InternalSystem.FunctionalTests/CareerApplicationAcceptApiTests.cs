@@ -44,7 +44,7 @@ public sealed class CareerApplicationAcceptApiTests(InternalSystemWebApplication
                 builder.ConfigureAppConfiguration((_, configuration) =>
                     configuration.AddInMemoryCollection(new Dictionary<string, string?>
                     {
-                        ["Submissions:Careers:Enabled"] = "true",
+                        ["TestIntake:Careers"] = "true",
                         ["FileStorage:RootPath"] = storageRoot,
                     })));
 
@@ -139,7 +139,7 @@ public sealed class CareerApplicationAcceptApiTests(InternalSystemWebApplication
                 builder.ConfigureAppConfiguration((_, configuration) =>
                     configuration.AddInMemoryCollection(new Dictionary<string, string?>
                     {
-                        ["Submissions:Careers:Enabled"] = "true",
+                        ["TestIntake:Careers"] = "true",
                         ["FileStorage:RootPath"] = storageRoot,
                     })));
 
@@ -172,7 +172,7 @@ public sealed class CareerApplicationAcceptApiTests(InternalSystemWebApplication
                 builder.ConfigureAppConfiguration((_, configuration) =>
                     configuration.AddInMemoryCollection(new Dictionary<string, string?>
                     {
-                        ["Submissions:Careers:Enabled"] = "true",
+                        ["TestIntake:Careers"] = "true",
                         ["FileStorage:RootPath"] = storageRoot,
                     })));
 

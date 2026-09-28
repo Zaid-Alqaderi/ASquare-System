@@ -38,7 +38,7 @@ public sealed class ServiceRequestAcceptApiTests(InternalSystemWebApplicationFac
                 builder.ConfigureAppConfiguration((_, configuration) =>
                     configuration.AddInMemoryCollection(new Dictionary<string, string?>
                     {
-                        ["Submissions:ServiceRequests:Enabled"] = "true",
+                        ["TestIntake:ServiceRequests"] = "true",
                         ["FileStorage:RootPath"] = storageRoot,
                     })));
 
@@ -98,7 +98,7 @@ public sealed class ServiceRequestAcceptApiTests(InternalSystemWebApplicationFac
                 builder.ConfigureAppConfiguration((_, configuration) =>
                     configuration.AddInMemoryCollection(new Dictionary<string, string?>
                     {
-                        ["Submissions:ServiceRequests:Enabled"] = "true",
+                        ["TestIntake:ServiceRequests"] = "true",
                         ["FileStorage:RootPath"] = storageRoot,
                     })));
 

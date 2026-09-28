@@ -24,13 +24,15 @@ function buildTaskListPath(query: TaskListQuery = {}) {
   }
   if (query.priority) params.set("priority", query.priority);
   if (query.timelineStatus) params.set("timelineStatus", query.timelineStatus);
-  if (query.assignmentStatus) params.set("assignmentStatus", query.assignmentStatus);
+  if (query.assignmentStatus)
+    params.set("assignmentStatus", query.assignmentStatus);
   if (query.assigneeEmployeeId) {
     params.set("assigneeEmployeeId", query.assigneeEmployeeId);
   }
   if (query.departmentId) params.set("departmentId", query.departmentId);
   if (query.deadlineFrom) params.set("deadlineFrom", query.deadlineFrom);
   if (query.deadlineTo) params.set("deadlineTo", query.deadlineTo);
+  if (query.projectId) params.set("projectId", query.projectId);
 
   const qs = params.toString();
   return qs ? `${API_PATHS.tasks.list}?${qs}` : API_PATHS.tasks.list;
@@ -106,13 +108,19 @@ export const tasksApi = {
           deadlineAt: input.deadlineAt,
           timeZoneId: input.timeZoneId,
           assigneeEmployeeIds: input.assigneeEmployeeIds,
+          ...(input.projectId ? { projectId: input.projectId, columnId: input.columnId } : {}),
+          ...(input.position != null ? { position: input.position } : {}),
         }),
         signal,
       }),
     ),
 
   /** Uses the TASK's rowVersion. The whole editable set is required (title, priority, deadlineAt, timeZoneId). */
-  update: async (taskId: string, input: TaskUpdateInput, signal?: AbortSignal) =>
+  update: async (
+    taskId: string,
+    input: TaskUpdateInput,
+    signal?: AbortSignal,
+  ) =>
     parseTaskDetail(
       await requestInternalJson(API_PATHS.tasks.byId(taskId), {
         method: "PATCH",

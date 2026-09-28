@@ -17,6 +17,7 @@ using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Persistence;
+using A.Square.InternalSystem.Projects.Persistence;
 using A.Square.InternalSystem.Services.Persistence;
 using A.Square.InternalSystem.SharedAudit.Persistence;
 using A.Square.InternalSystem.TaskManagement.Persistence;
@@ -202,7 +203,7 @@ public sealed partial class FoundationArchitectureTests
     public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
     {
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
-        Assert.Equal(16, approved.Length);
+        Assert.Equal(17, approved.Length);
         Assert.Collection(
             approved,
             contributor => Assert.IsType<CareersModelConfigurationContributor>(contributor),
@@ -220,7 +221,8 @@ public sealed partial class FoundationArchitectureTests
             contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<VendorDirectoryModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor),
-            contributor => Assert.IsType<FilesRepositoryModelConfigurationContributor>(contributor));
+            contributor => Assert.IsType<FilesRepositoryModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ProjectsModelConfigurationContributor>(contributor));
         Assert.Equal(
             approved.Length,
             approved.Select(contributor => contributor.GetType().FullName).Distinct(StringComparer.Ordinal).Count());
@@ -237,6 +239,7 @@ public sealed partial class FoundationArchitectureTests
             contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ProjectsModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ServicesModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor),
@@ -247,8 +250,8 @@ public sealed partial class FoundationArchitectureTests
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        // 108 tables before D-028 dropped five Identity tables (employees, roles, employee roles, permissions, role permissions); +1 for identity_mfa_pending_proof_tokens; +1 for chat_message_mentions.
-        Assert.Equal(105, productionModel.Model.GetEntityTypes().Count());
+        // 108 tables before D-028 dropped five Identity tables (employees, roles, employee roles, permissions, role permissions); +1 for identity_mfa_pending_proof_tokens; +5 for the Projects module (projects, project_members, project_boards, project_board_columns, project_docs); +1 for website_settings (Main Website panel); +2 for the CMS access flow (identity_cms_opening_tokens, identity_cms_access_audit_log); +1 for chat_message_mentions.
+        Assert.Equal(116, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
@@ -565,6 +568,10 @@ public sealed partial class FoundationArchitectureTests
         "A.Square.InternalSystem.Identity.Application.Mfa.Challenge",
         "A.Square.InternalSystem.Identity.Application.Mfa.DisableMfa",
         "A.Square.InternalSystem.Identity.Application.Ports",
+        // CMS access: hash-only opening tokens and the CMS-scoped access token handed to the BFF
+        "A.Square.InternalSystem.Identity.Domain.CmsAccess",
+        "A.Square.InternalSystem.Identity.Application.CmsAccess",
+        "A.Square.InternalSystem.Identity.Infrastructure.CmsAccess",
         // HTTP contracts and the browser-session cookie handler
         "A.Square.InternalSystem.Identity.Api.Controllers",
         "A.Square.InternalSystem.Identity.Api.Requests",
@@ -611,6 +618,7 @@ public sealed partial class FoundationArchitectureTests
         "A.Square.InternalSystem.Identity.Infrastructure/Security/",
         "A.Square.InternalSystem.Identity.Domain/Credentials/",
         "A.Square.InternalSystem.Identity.Domain/Activation/",
+        "A.Square.InternalSystem.Identity.Domain/CmsAccess/",
         "A.Square.InternalSystem.Identity.Domain/MachineClients/",
         "A.Square.InternalSystem.Identity.Domain/Mfa/",
         "A.Square.InternalSystem.Identity.Domain/PasswordReset/",

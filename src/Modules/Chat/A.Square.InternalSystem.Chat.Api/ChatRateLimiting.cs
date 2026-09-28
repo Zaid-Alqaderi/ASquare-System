@@ -240,9 +240,12 @@ internal sealed class ChatOperationalLimitsMiddleware(
             return null;
         }
 
-        return path.EndsWith("/attachments", StringComparison.OrdinalIgnoreCase)
-            ? RequestKind.Attachment
-            : RequestKind.Command;
+        // Both are binary payloads, not small JSON commands: MaxMessagePayloadBytes (256 KB by default) is
+        // far smaller than a real attachment or photo, so either route being misclassified as a Command
+        // would 413 a legitimate upload before it ever reaches the controller's own validation.
+        var isBinaryUpload = path.EndsWith("/attachments", StringComparison.OrdinalIgnoreCase)
+            || (HttpMethods.IsPut(context.Request.Method) && path.EndsWith("/picture", StringComparison.OrdinalIgnoreCase));
+        return isBinaryUpload ? RequestKind.Attachment : RequestKind.Command;
     }
 
     private enum RequestKind

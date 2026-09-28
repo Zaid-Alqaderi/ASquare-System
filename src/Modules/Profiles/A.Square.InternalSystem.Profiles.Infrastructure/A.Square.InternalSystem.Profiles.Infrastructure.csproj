@@ -1,9 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
+    <ProjectReference Include="..\..\FileStorage\A.Square.InternalSystem.FileStorage.Application\A.Square.InternalSystem.FileStorage.Application.csproj" />
     <ProjectReference Include="..\A.Square.InternalSystem.Profiles.Application\A.Square.InternalSystem.Profiles.Application.csproj" />
     <ProjectReference Include="..\A.Square.InternalSystem.Profiles.Domain\A.Square.InternalSystem.Profiles.Domain.csproj" />
   </ItemGroup>

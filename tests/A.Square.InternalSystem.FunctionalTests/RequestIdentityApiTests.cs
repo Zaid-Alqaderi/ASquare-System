@@ -94,6 +94,7 @@ public sealed class RequestIdentityApiTests(InternalSystemWebApplicationFactory 
         new(
             new HttpContextAccessor { HttpContext = context },
             factory.Services.GetRequiredService<IHumanAccessTokenValidator>(),
+            factory.Services.GetRequiredService<ICmsAccessTokenValidator>(),
             TimeProvider.System);
 
     private string IssueToken(Guid employeeId, DateTimeOffset now) =>

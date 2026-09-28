@@ -17,6 +17,7 @@ internal static class DevelopmentSeeding
             .SeedAsync(DevelopmentWorkerEnvironment.LoadWorkers(app.Environment.ContentRootPath));
         await services.GetRequiredService<IdentityWebsiteBffMachineClientSeeder>().SeedAsync();
         await services.GetRequiredService<WebsitePublishedContentDevelopmentSeeder>().SeedAsync();
+        await services.GetRequiredService<WebsiteSettingsDevelopmentSeeder>().SeedAsync();
         await services.GetRequiredService<ServicesDevelopmentSeeder>().SeedAsync();
         await services.GetRequiredService<CareersDevelopmentSeeder>().SeedAsync();
     }

@@ -209,14 +209,19 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         Assert.Equal("Delivery crew", renamed.Title);
         Assert.Null(renamed.Description);
 
-        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3 };
+        // A real, decodable PNG: the server now re-decodes and re-encodes every picture as WebP, so a fixture
+        // that only looks like an image by its leading bytes (the old fixture here) is correctly rejected.
+        var png = EncodeTestPng(900, 600);
         Assert.Equal(ChatOperationStatus.Validation, (await repository.SetGroupPictureAsync(Actor(alice), group.Id, [1, 2, 3, 4], ct)).Status);
         Assert.Equal(ChatOperationStatus.Conflict, (await repository.SetGroupPictureAsync(Actor(bob), group.Id, png, ct)).Status);
         Assert.Equal(ChatOperationStatus.NotFound, (await repository.OpenGroupPictureAsync(Actor(bob), group.Id, ct)).Status);
         Assert.True((await repository.SetGroupPictureAsync(Actor(alice), group.Id, png, ct)).Succeeded);
         var picture = (await repository.OpenGroupPictureAsync(Actor(bob), group.Id, ct)).Value!;
-        Assert.Equal("image/png", picture.ContentType);
-        Assert.Equal(png, picture.Content);
+        Assert.Equal("image/webp", picture.ContentType);
+        Assert.NotEqual(png, picture.Content);
+        var storedInfo = SixLabors.ImageSharp.Image.Identify(picture.Content);
+        Assert.Equal(512, storedInfo.Width);
+        Assert.Equal(512, storedInfo.Height);
         Assert.NotNull((await repository.ListForMemberAsync(Actor(bob), false, ct)).Value!.Single(c => c.Id == group.Id).PictureUpdatedAt);
         Assert.True((await repository.RemoveGroupPictureAsync(Actor(alice), group.Id, ct)).Succeeded);
         Assert.Equal(ChatOperationStatus.NotFound, (await repository.OpenGroupPictureAsync(Actor(bob), group.Id, ct)).Status);
@@ -1887,6 +1892,14 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         services.AddScoped<IStoredFileObjectService, DatabaseStoredFileObjectService>();
         services.AddInternalChatInfrastructure(configuration);
         return services.BuildServiceProvider(validateScopes: true);
+    }
+
+    private static byte[] EncodeTestPng(int width, int height)
+    {
+        using var image = new SixLabors.ImageSharp.Image<SixLabors.ImageSharp.PixelFormats.Rgba32>(width, height);
+        using var stream = new MemoryStream();
+        image.Save(stream, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
+        return stream.ToArray();
     }
 
     private static async Task<(Employee Alice, Employee Bob, Employee Ceo)> SeedEmployeesAsync(InternalSystemDbContext database)

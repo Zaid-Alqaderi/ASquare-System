@@ -4,17 +4,21 @@ export const DASHBOARD_CONTENT = {
     action: "View all",
     href: "/work/tasks",
     columns: ["Task", "Owner", "Due", "Status"],
+    empty: "No open tasks need attention.",
+    unassigned: "Unassigned",
   },
   meetings: {
     title: "Upcoming meetings",
     action: "Calendar",
     href: "/overview/calendar",
-    month: "SEP",
     attendees: "attendees",
+    allDay: "All day",
+    empty: "No upcoming meetings.",
   },
-  departments: {
-    title: "Department overview",
-    view: "View",
-    labels: { tasks: "Tasks", projects: "Projects", meetings: "Meetings" },
+  status: {
+    loading: "Loading…",
+    tasksError: "Tasks could not be loaded.",
+    calendarError: "Calendar entries could not be loaded.",
+    retry: "Retry",
   },
 } as const;

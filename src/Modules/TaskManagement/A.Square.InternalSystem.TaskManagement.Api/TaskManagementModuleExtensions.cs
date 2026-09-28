@@ -557,6 +557,7 @@ public static class TaskManagementModuleExtensions
             null,
             null,
             null,
+            null,
             null);
         error = string.Empty;
 
@@ -569,7 +570,8 @@ public static class TaskManagementModuleExtensions
             !TryReadSingle(request, "assigneeEmployeeId", out var assigneeRaw, out error) ||
             !TryReadSingle(request, "departmentId", out var departmentRaw, out error) ||
             !TryReadSingle(request, "deadlineFrom", out var deadlineFromRaw, out error) ||
-            !TryReadSingle(request, "deadlineTo", out var deadlineToRaw, out error))
+            !TryReadSingle(request, "deadlineTo", out var deadlineToRaw, out error) ||
+            !TryReadSingle(request, "projectId", out var projectRaw, out error))
         {
             return false;
         }
@@ -695,6 +697,18 @@ public static class TaskManagementModuleExtensions
             return false;
         }
 
+        Guid? projectId = null;
+        if (projectRaw is not null)
+        {
+            if (!Guid.TryParse(projectRaw, out var parsed) || parsed == Guid.Empty)
+            {
+                error = "projectId must be a UUID.";
+                return false;
+            }
+
+            projectId = parsed;
+        }
+
         query = new TaskListQuery(
             page,
             pageSize,
@@ -705,7 +719,8 @@ public static class TaskManagementModuleExtensions
             assigneeEmployeeId,
             departmentId,
             deadlineFrom,
-            deadlineTo);
+            deadlineTo,
+            projectId);
         return true;
     }
 

@@ -14,6 +14,8 @@ namespace A.Square.InternalSystem.Identity.Infrastructure.Security;
 internal sealed class RsaSignedProofService :
     IHumanAccessTokenIssuer,
     IHumanAccessTokenValidator,
+    ICmsAccessTokenIssuer,
+    ICmsAccessTokenValidator,
     ISignedProofIssuer,
     ISignedProofValidator,
     IDisposable
@@ -107,6 +109,39 @@ internal sealed class RsaSignedProofService :
             requirePasswordResetId: false,
             "The access token is invalid.",
             "The access token has expired.");
+        if (!result.Succeeded)
+        {
+            return IdentityResult<HumanAccessPayload>.Failure(result.Error!.Code, result.Error.Message);
+        }
+
+        var jwt = new JsonWebToken(token);
+        return IdentityResult<HumanAccessPayload>.Success(
+            new HumanAccessPayload(
+                result.Value!.EmployeeId,
+                result.Value.JwtId,
+                new DateTimeOffset(jwt.ValidTo, TimeSpan.Zero)));
+    }
+
+    string ICmsAccessTokenIssuer.IssueCmsAccess(Guid employeeId, DateTimeOffset now, TimeSpan lifetime) =>
+        IssueCore(
+            employeeId,
+            now,
+            IdentityProofs.CmsAccessPurpose,
+            IdentityProofs.CmsAccessAudience,
+            lifetime);
+
+    IdentityResult<HumanAccessPayload> ICmsAccessTokenValidator.Validate(string token, DateTimeOffset now)
+    {
+        // A different purpose and audience than the human access token: a CMS token cannot pass as one, and vice versa.
+        var result = ValidateCore(
+            token,
+            now,
+            IdentityProofs.CmsAccessPurpose,
+            IdentityProofs.CmsAccessAudience,
+            requireActivationId: false,
+            requirePasswordResetId: false,
+            "The CMS access token is invalid.",
+            "The CMS access token has expired.");
         if (!result.Succeeded)
         {
             return IdentityResult<HumanAccessPayload>.Failure(result.Error!.Code, result.Error.Message);

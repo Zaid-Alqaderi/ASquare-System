@@ -77,15 +77,25 @@ function parseExternalParticipant(value: unknown): CalendarExternalParticipant {
   };
 }
 
-function parseListItemFields(record: Record<string, unknown>): CalendarEntryListItem {
+function parseListItemFields(
+  record: Record<string, unknown>,
+): CalendarEntryListItem {
   return {
     id: requireGuid(record.id, "id"),
-    entryType: requireOneOf(record.entryType, CALENDAR_ENTRY_TYPES, "entryType"),
+    entryType: requireOneOf(
+      record.entryType,
+      CALENDAR_ENTRY_TYPES,
+      "entryType",
+    ),
     title: requireString(record.title, "title"),
     projectScope:
       record.projectScope === null || record.projectScope === undefined
         ? null
-        : requireOneOf(record.projectScope, CALENDAR_PROJECT_SCOPES, "projectScope"),
+        : requireOneOf(
+            record.projectScope,
+            CALENDAR_PROJECT_SCOPES,
+            "projectScope",
+          ),
     department: parseNullable(record.department, parseDepartmentRef),
     clientNameSnapshot: requireNullableString(
       record.clientNameSnapshot,
@@ -106,7 +116,9 @@ function parseListItemFields(record: Record<string, unknown>): CalendarEntryList
   };
 }
 
-export function parseCalendarEntryListItem(value: unknown): CalendarEntryListItem {
+export function parseCalendarEntryListItem(
+  value: unknown,
+): CalendarEntryListItem {
   return parseListItemFields(requireObject(value, "Calendar list item"));
 }
 
@@ -120,7 +132,9 @@ export function parseCalendarListResult(payload: unknown): CalendarListResult {
   };
 }
 
-export function parseCalendarEntryDetail(payload: unknown): CalendarEntryDetail {
+export function parseCalendarEntryDetail(
+  payload: unknown,
+): CalendarEntryDetail {
   const record = requireObject(payload, "Calendar entry payload");
   return {
     ...parseListItemFields(record),
@@ -156,7 +170,10 @@ function parseDiscussionPoint(value: unknown): MeetingDiscussionPoint {
   return {
     id: requireGuid(record.id, "discussionPoints.id"),
     content: requireString(record.content, "discussionPoints.content"),
-    displayOrder: requireNumber(record.displayOrder, "discussionPoints.displayOrder"),
+    displayOrder: requireNumber(
+      record.displayOrder,
+      "discussionPoints.displayOrder",
+    ),
   };
 }
 
@@ -179,7 +196,10 @@ function parseActionItem(value: unknown): MeetingActionItem {
       "actionItems.ownerEmployeeId",
     ),
     dueDate: requireNullableString(record.dueDate, "actionItems.dueDate"),
-    displayOrder: requireNumber(record.displayOrder, "actionItems.displayOrder"),
+    displayOrder: requireNumber(
+      record.displayOrder,
+      "actionItems.displayOrder",
+    ),
   };
 }
 
@@ -187,7 +207,11 @@ function parseMeetingParent(value: unknown): MeetingDetailsParent {
   const record = requireObject(value, "Meeting details parent");
   return {
     title: requireString(record.title, "parent.title"),
-    entryType: requireOneOf(record.entryType, CALENDAR_ENTRY_TYPES, "parent.entryType"),
+    entryType: requireOneOf(
+      record.entryType,
+      CALENDAR_ENTRY_TYPES,
+      "parent.entryType",
+    ),
     status: requireOneOf(record.status, CALENDAR_STATUSES, "parent.status"),
     isAllDay: requireBoolean(record.isAllDay, "parent.isAllDay"),
     startDate: requireNullableString(record.startDate, "parent.startDate"),
@@ -211,7 +235,10 @@ export function parseMeetingDetails(payload: unknown): MeetingDetails {
     calendarEntryId: requireGuid(record.calendarEntryId, "calendarEntryId"),
     id: requireGuid(record.id, "id"),
     summary: requireNullableString(record.summary, "summary"),
-    additionalNotes: requireNullableString(record.additionalNotes, "additionalNotes"),
+    additionalNotes: requireNullableString(
+      record.additionalNotes,
+      "additionalNotes",
+    ),
     discussionPoints: sortByOrder(
       requireArray(record.discussionPoints, "discussionPoints").map(
         parseDiscussionPoint,

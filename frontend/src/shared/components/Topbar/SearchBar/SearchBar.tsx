@@ -48,11 +48,13 @@ export function SearchBar({ catalog }: SearchBarProps) {
   const results = useMemo(() => {
     if (deferredSearch.length < 2) return [];
     const q = deferredSearch.toLowerCase();
-    return catalog.filter(
-      (item) =>
-        item.name.toLowerCase().includes(q) &&
-        !recentMatches.some((recent) => recent.id === item.id),
-    ).slice(0, 6);
+    return catalog
+      .filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) &&
+          !recentMatches.some((recent) => recent.id === item.id),
+      )
+      .slice(0, 6);
   }, [catalog, deferredSearch, recentMatches]);
 
   const panelItems = useMemo(

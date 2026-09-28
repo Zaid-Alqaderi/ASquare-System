@@ -34,8 +34,8 @@ Use these in Cloudflare dashboard / CI Worker vars and frontend `NEXT_PUBLIC_*` 
 | `NEXT_PUBLIC_MAIN_FRONTEND_URL` | `https://app.a-square.org` |
 | `HUMAN_IDENTITY_FRONTEND_ORIGIN` | `https://human-identity.a-square.org` |
 | `HUMAN_IDENTITY_LOGIN_URL` | `https://human-identity.a-square.org/login` |
-| `MFA_FRONTEND_ORIGIN` | `https://mfa.a-square.org` (Human Identity API: base of the `/challenge` continue URL. MFA API: HTTP fallback; it uses the `MFA_FRONTEND` Service Binding in production) |
-| `MAIN_FRONTEND_URL` | `https://app.a-square.org` |
+| `MFA_FRONTEND_ORIGIN` | `https://mfa.a-square.org` (MFA API: HTTP fallback; it uses the `MFA_FRONTEND` Service Binding in production) |
+| `MAIN_FRONTEND_URL` | `https://app.a-square.org` (Human Identity API: where a visitor with a valid session is sent from login, skipping login and MFA) |
 | Host `Identity__InternalFrontendOrigin` | `https://app.a-square.org` |
 | Host `Identity__MfaFrontendOrigin` | `https://mfa.a-square.org` |
 | Workers `BACKEND_BASE_URL` | `https://api.a-square.org` |

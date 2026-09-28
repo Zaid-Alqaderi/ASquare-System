@@ -1,37 +1,64 @@
-import type { Task } from "@/features/work";
+import { workflowTone } from "@/features/work";
 import { Avatar, Badge, DepartmentDot } from "@/shared/components/ui";
-import { statusTone } from "@/shared/helpers/status-tone.helpers";
+import {
+  formatInstant,
+  humanize,
+} from "@/shared/components/data-panels/format";
+import { seededDepartmentLabel } from "@/shared/components/data-panels/departments";
+import type { TaskDetail } from "@/shared/lib/api";
+import { DASHBOARD_CONTENT } from "@/features/dashboard/content";
+import {
+  activeAssignments,
+  taskDepartmentKeys,
+} from "@/features/dashboard/utils";
 
 interface DashboardTaskRowProps {
-  task: Task;
+  task: TaskDetail;
+  nameOf: (employeeId: string) => string;
 }
 
-export default function DashboardTaskRow({ task }: DashboardTaskRowProps) {
-  const urgent = task.status === "Delayed" || task.deadline.startsWith("Today");
+export default function DashboardTaskRow({
+  task,
+  nameOf,
+}: DashboardTaskRowProps) {
+  const urgent = task.timelineStatus === "Overdue";
+  const assignments = activeAssignments(task);
+  const owner = assignments[0]
+    ? nameOf(assignments[0].assigneeEmployeeId)
+    : null;
+  const extraOwners = assignments.length - 1;
+  const departmentKey = taskDepartmentKeys(task)[0];
+  const departmentId = assignments.find(
+    (assignment) => assignment.assigneeDepartmentIdSnapshot,
+  )?.assigneeDepartmentIdSnapshot;
 
   return (
     <tr className="border-b border-asquare-border transition-colors duration-200 last:border-0 hover:bg-asquare-muted/40">
       <td className="px-5 py-3.5">
         <p className="font-medium">{task.title}</p>
         <p className="mt-1 flex items-center text-xs text-muted">
-          <DepartmentDot id={task.department} />
-          {task.project}
+          {departmentKey && <DepartmentDot id={departmentKey} />}
+          {departmentKey && `${seededDepartmentLabel(departmentId)} · `}
+          {task.priority} priority
         </p>
       </td>
       <td className="px-3 py-3.5">
         <div className="flex items-center gap-2 text-muted">
-          <Avatar name={task.assignee} />
-          <span className="whitespace-nowrap text-xs">{task.assignee}</span>
+          <Avatar name={owner ?? DASHBOARD_CONTENT.tasks.unassigned} />
+          <span className="whitespace-nowrap text-xs">
+            {owner ?? DASHBOARD_CONTENT.tasks.unassigned}
+            {extraOwners > 0 && ` +${extraOwners}`}
+          </span>
         </div>
       </td>
       <td
         className={`px-3 py-3.5 text-xs tabular-nums ${urgent ? "font-semibold text-primary" : "text-muted"}`}
       >
-        {task.deadline}
+        {formatInstant(task.deadlineAt, task.timeZoneId)}
       </td>
       <td className="px-5 py-3.5">
-        <Badge tone={statusTone(task.status)} dot>
-          {task.status}
+        <Badge tone={urgent ? "red" : workflowTone[task.workflowStatus]} dot>
+          {urgent ? "Overdue" : humanize(task.workflowStatus)}
         </Badge>
       </td>
     </tr>

@@ -37,7 +37,10 @@ export function ActionDialog({
   destructive?: boolean;
   children?: ReactNode;
   validate?: () => string | null;
-  run: (reason: string, ids: EmploymentMutationIds) => Promise<EmploymentDetail>;
+  run: (
+    reason: string,
+    ids: EmploymentMutationIds,
+  ) => Promise<EmploymentDetail>;
   onSuccess: (employee: EmploymentDetail) => void;
   onConflict: () => void;
   onClose: () => void;
@@ -69,7 +72,9 @@ export function ActionDialog({
       }
       if (isConflict(cause)) {
         onConflict();
-        setError(`${describeError(cause, "The request conflicted.")} The latest version was reloaded — review it and try again.`);
+        setError(
+          `${describeError(cause, "The request conflicted.")} The latest version was reloaded — review it and try again.`,
+        );
       } else {
         setError(describeError(cause, "The request failed."));
       }
@@ -82,7 +87,10 @@ export function ActionDialog({
     <Modal title={title} description={description} onClose={onClose}>
       <form className="grid gap-4" onSubmit={onSubmit}>
         {children}
-        <Field label="Reason *" hint="Recorded in the employee's audit history.">
+        <Field
+          label="Reason *"
+          hint="Recorded in the employee's audit history."
+        >
           <textarea
             className={inputClass}
             rows={3}
@@ -97,7 +105,12 @@ export function ActionDialog({
           </p>
         ) : null}
         <div className="flex justify-end gap-2">
-          <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={submitting}>
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            onClick={onClose}
+            disabled={submitting}
+          >
             Cancel
           </button>
           <button

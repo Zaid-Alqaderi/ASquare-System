@@ -8,18 +8,26 @@ import type {
   ProfileListItem,
 } from "@/shared/lib/api";
 import { Notice } from "@/shared/components/data-panels/Notice";
-import { formatDateOnly, formatInstant } from "@/shared/components/data-panels/format";
+import {
+  formatDateOnly,
+  formatInstant,
+} from "@/shared/components/data-panels/format";
 
-const inputClass = "mt-1 w-full rounded border p-2 outline-none focus:border-brand-500";
+const inputClass =
+  "mt-1 w-full rounded border p-2 outline-none focus:border-asquare-primary";
 const buttonClass =
-  "rounded border px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
+  "rounded border border-asquare-input px-3 py-1.5 text-xs font-semibold text-primary hover:bg-asquare-primary/10 disabled:opacity-50";
 
 interface Draft {
   summary: string;
   additionalNotes: string;
   discussionPoints: string[];
   decisions: string[];
-  actionItems: { description: string; ownerEmployeeId: string; dueDate: string }[];
+  actionItems: {
+    description: string;
+    ownerEmployeeId: string;
+    dueDate: string;
+  }[];
 }
 
 const emptyDraft = (): Draft => ({
@@ -64,16 +72,21 @@ export function MeetingDetailsSection({
   const [notice, setNotice] = useState<string | null>(null);
 
   /** `keepMessage`: a reload after a 409 must not wipe the conflict message that triggered it. */
-  const load = useCallback(async (keepMessage = false) => {
-    try {
-      setDetails(await api.calendar.details.get(entry.id));
-      if (!keepMessage) setError(null);
-    } catch (caught) {
-      setError(describeApiError(caught, "Meeting details could not be loaded."));
-    } finally {
-      setLoaded(true);
-    }
-  }, [entry.id]);
+  const load = useCallback(
+    async (keepMessage = false) => {
+      try {
+        setDetails(await api.calendar.details.get(entry.id));
+        if (!keepMessage) setError(null);
+      } catch (caught) {
+        setError(
+          describeApiError(caught, "Meeting details could not be loaded."),
+        );
+      } finally {
+        setLoaded(true);
+      }
+    },
+    [entry.id],
+  );
 
   useEffect(() => {
     void load();
@@ -86,8 +99,12 @@ export function MeetingDetailsSection({
     setError(null);
     setNotice(null);
 
-    const points = draft.discussionPoints.map((value) => value.trim()).filter(Boolean);
-    const decisions = draft.decisions.map((value) => value.trim()).filter(Boolean);
+    const points = draft.discussionPoints
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const decisions = draft.decisions
+      .map((value) => value.trim())
+      .filter(Boolean);
     const actionItems = draft.actionItems
       .filter((item) => item.description.trim())
       .map((item) => ({
@@ -98,8 +115,16 @@ export function MeetingDetailsSection({
     const summary = draft.summary.trim();
     const notes = draft.additionalNotes.trim();
 
-    if (!summary && !notes && !points.length && !decisions.length && !actionItems.length) {
-      return setError("Add a summary, notes, or at least one discussion point, decision or action item.");
+    if (
+      !summary &&
+      !notes &&
+      !points.length &&
+      !decisions.length &&
+      !actionItems.length
+    ) {
+      return setError(
+        "Add a summary, notes, or at least one discussion point, decision or action item.",
+      );
     }
 
     setSaving(true);
@@ -116,8 +141,12 @@ export function MeetingDetailsSection({
         : await api.calendar.details.create(entry.id, {
             ...(summary ? { summary } : {}),
             ...(notes ? { additionalNotes: notes } : {}),
-            ...(points.length ? { discussionPoints: points.map((content) => ({ content })) } : {}),
-            ...(decisions.length ? { decisions: decisions.map((content) => ({ content })) } : {}),
+            ...(points.length
+              ? { discussionPoints: points.map((content) => ({ content })) }
+              : {}),
+            ...(decisions.length
+              ? { decisions: decisions.map((content) => ({ content })) }
+              : {}),
             ...(actionItems.length ? { actionItems } : {}),
           });
       setDetails(saved);
@@ -141,7 +170,7 @@ export function MeetingDetailsSection({
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-slate-800">Meeting details</h4>
+        <h4 className="text-sm font-semibold text-primary">Meeting details</h4>
         {canEdit && !draft && loaded && (
           <button
             type="button"
@@ -158,12 +187,13 @@ export function MeetingDetailsSection({
 
       {error && <Notice tone="error">{error}</Notice>}
       {notice && <Notice tone="info">{notice}</Notice>}
-      {!loaded && <p className="text-xs text-slate-400">Loading...</p>}
+      {!loaded && <p className="text-xs text-subtle">Loading...</p>}
 
       {loaded && !details && !draft && (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-subtle">
           No discussion points, decisions or action items recorded yet.
-          {!canEdit && " Details can only be added while the meeting is Scheduled."}
+          {!canEdit &&
+            " Details can only be added while the meeting is Scheduled."}
         </p>
       )}
 
@@ -198,8 +228,10 @@ export function MeetingDetailsSection({
                 {details.actionItems.map((item) => (
                   <li key={item.id}>
                     {item.description}
-                    <span className="block text-slate-400">
-                      {item.ownerEmployeeId ? `Owner ${nameOf(item.ownerEmployeeId)}` : "No owner"}
+                    <span className="block text-subtle">
+                      {item.ownerEmployeeId
+                        ? `Owner ${nameOf(item.ownerEmployeeId)}`
+                        : "No owner"}
                       {item.dueDate && ` - due ${formatDateOnly(item.dueDate)}`}
                     </span>
                   </li>
@@ -212,21 +244,24 @@ export function MeetingDetailsSection({
               <p className="whitespace-pre-wrap">{details.additionalNotes}</p>
             </Block>
           )}
-          <p className="text-slate-400">
-            Recorded by {nameOf(details.recordedByEmployeeId)} - updated {formatInstant(details.updatedAt)}
+          <p className="text-subtle">
+            Recorded by {nameOf(details.recordedByEmployeeId)} - updated{" "}
+            {formatInstant(details.updatedAt)}
           </p>
         </div>
       )}
 
       {draft && (
-        <div className="space-y-3 rounded-lg border border-slate-200 p-3 text-xs">
-          <label className="block font-medium text-slate-700">
+        <div className="space-y-3 rounded-lg border border-asquare-border p-3 text-xs">
+          <label className="block font-medium text-primary">
             Summary
             <textarea
               rows={2}
               maxLength={4000}
               value={draft.summary}
-              onChange={(event) => setDraft({ ...draft, summary: event.target.value })}
+              onChange={(event) =>
+                setDraft({ ...draft, summary: event.target.value })
+              }
               className={inputClass}
             />
           </label>
@@ -243,9 +278,12 @@ export function MeetingDetailsSection({
           />
 
           <div className="space-y-2">
-            <p className="font-medium text-slate-700">Action items</p>
+            <p className="font-medium text-primary">Action items</p>
             {draft.actionItems.map((item, index) => (
-              <div key={index} className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
+              <div
+                key={index}
+                className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]"
+              >
                 <input
                   placeholder="What needs to happen"
                   maxLength={2000}
@@ -254,11 +292,13 @@ export function MeetingDetailsSection({
                     setDraft({
                       ...draft,
                       actionItems: draft.actionItems.map((row, i) =>
-                        i === index ? { ...row, description: event.target.value } : row,
+                        i === index
+                          ? { ...row, description: event.target.value }
+                          : row,
                       ),
                     })
                   }
-                  className="rounded border p-2 outline-none focus:border-brand-500"
+                  className="rounded border p-2 outline-none focus:border-asquare-primary"
                 />
                 <select
                   aria-label="Owner"
@@ -267,11 +307,13 @@ export function MeetingDetailsSection({
                     setDraft({
                       ...draft,
                       actionItems: draft.actionItems.map((row, i) =>
-                        i === index ? { ...row, ownerEmployeeId: event.target.value } : row,
+                        i === index
+                          ? { ...row, ownerEmployeeId: event.target.value }
+                          : row,
                       ),
                     })
                   }
-                  className="rounded border p-2 outline-none focus:border-brand-500"
+                  className="rounded border p-2 outline-none focus:border-asquare-primary"
                 >
                   <option value="">No owner</option>
                   {people.map((person) => (
@@ -288,19 +330,26 @@ export function MeetingDetailsSection({
                     setDraft({
                       ...draft,
                       actionItems: draft.actionItems.map((row, i) =>
-                        i === index ? { ...row, dueDate: event.target.value } : row,
+                        i === index
+                          ? { ...row, dueDate: event.target.value }
+                          : row,
                       ),
                     })
                   }
-                  className="rounded border p-2 outline-none focus:border-brand-500"
+                  className="rounded border p-2 outline-none focus:border-asquare-primary"
                 />
                 <button
                   type="button"
                   aria-label="Remove action item"
                   onClick={() =>
-                    setDraft({ ...draft, actionItems: draft.actionItems.filter((_, i) => i !== index) })
+                    setDraft({
+                      ...draft,
+                      actionItems: draft.actionItems.filter(
+                        (_, i) => i !== index,
+                      ),
+                    })
                   }
-                  className="text-slate-400 hover:text-slate-600"
+                  className="text-subtle hover:text-muted"
                 >
                   x
                 </button>
@@ -311,35 +360,44 @@ export function MeetingDetailsSection({
               onClick={() =>
                 setDraft({
                   ...draft,
-                  actionItems: [...draft.actionItems, { description: "", ownerEmployeeId: "", dueDate: "" }],
+                  actionItems: [
+                    ...draft.actionItems,
+                    { description: "", ownerEmployeeId: "", dueDate: "" },
+                  ],
                 })
               }
-              className="font-semibold text-brand-600"
+              className="font-semibold text-asquare-accent"
             >
               + Add action item
             </button>
           </div>
 
-          <label className="block font-medium text-slate-700">
+          <label className="block font-medium text-primary">
             Additional notes
             <textarea
               rows={2}
               maxLength={4000}
               value={draft.additionalNotes}
-              onChange={(event) => setDraft({ ...draft, additionalNotes: event.target.value })}
+              onChange={(event) =>
+                setDraft({ ...draft, additionalNotes: event.target.value })
+              }
               className={inputClass}
             />
           </label>
 
           <div className="flex justify-end gap-2">
-            <button type="button" className={buttonClass} onClick={() => setDraft(null)}>
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => setDraft(null)}
+            >
               Cancel
             </button>
             <button
               type="button"
               onClick={save}
               disabled={saving}
-              className="rounded bg-brand-700 px-3 py-1.5 font-semibold text-white hover:bg-brand-600 disabled:opacity-60"
+              className="rounded bg-asquare-primary px-3 py-1.5 font-semibold text-on-primary hover:bg-asquare-primary-600 disabled:opacity-60"
             >
               {saving ? "Saving..." : "Save details"}
             </button>
@@ -350,11 +408,17 @@ export function MeetingDetailsSection({
   );
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+function Block({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="rounded-md bg-slate-50 p-3">
-      <p className="mb-1 font-semibold text-slate-500">{title}</p>
-      <div className="text-slate-700">{children}</div>
+    <div className="rounded-md bg-asquare-muted p-3">
+      <p className="mb-1 font-semibold text-muted">{title}</p>
+      <div className="text-primary">{children}</div>
     </div>
   );
 }
@@ -370,28 +434,36 @@ function StringList({
 }) {
   return (
     <div className="space-y-2">
-      <p className="font-medium text-slate-700">{label}</p>
+      <p className="font-medium text-primary">{label}</p>
       {values.map((value, index) => (
         <div key={index} className="flex gap-2">
           <input
             maxLength={2000}
             value={value}
             onChange={(event) =>
-              onChange(values.map((item, i) => (i === index ? event.target.value : item)))
+              onChange(
+                values.map((item, i) =>
+                  i === index ? event.target.value : item,
+                ),
+              )
             }
-            className="flex-1 rounded border p-2 outline-none focus:border-brand-500"
+            className="flex-1 rounded border p-2 outline-none focus:border-asquare-primary"
           />
           <button
             type="button"
             aria-label={`Remove ${label.toLowerCase()} item`}
             onClick={() => onChange(values.filter((_, i) => i !== index))}
-            className="text-slate-400 hover:text-slate-600"
+            className="text-subtle hover:text-muted"
           >
             x
           </button>
         </div>
       ))}
-      <button type="button" onClick={() => onChange([...values, ""])} className="font-semibold text-brand-600">
+      <button
+        type="button"
+        onClick={() => onChange([...values, ""])}
+        className="font-semibold text-asquare-accent"
+      >
         + Add
       </button>
     </div>

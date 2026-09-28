@@ -13,6 +13,7 @@ import {
 } from "react";
 import { api, InternalApiError } from "@/shared/lib/api";
 import { useChatUnreadStore } from "@/shared/stores/chat-unread.store";
+import { useChatSearchStore } from "@/shared/stores/chat-search.store";
 import type {
   ChatAttachment,
   ChatConversation,
@@ -21,8 +22,10 @@ import type {
   ChatRealtimeEvent,
 } from "@/shared/lib/api";
 import { ChatConnection } from "../lib/chat-connection";
+import { notifyNewMessage } from "../lib/desktop-notifications";
 import {
   conversationTitle,
+  lastMessageFrom,
   previewText,
   replyRefFrom,
 } from "../lib/chat-format";
@@ -65,12 +68,14 @@ export interface ChatActions {
     sequence: number,
   ) => Promise<boolean>;
   reloadThread: (conversationId: string) => Promise<void>;
-  /** `replyTo` quotes that message (it must belong to `conversationId`). */
+  /** `replyTo` quotes that message (it must belong to `conversationId`); `mentionedEmployeeIds` go on the message
+   * carrying the body, i.e. only the first part when multiple attachments split into several messages. */
   send: (
     conversationId: string,
     body: string | null,
     attachments: ChatAttachment[],
     replyTo?: ChatMessage | null,
+    mentionedEmployeeIds?: string[],
   ) => void;
   /** Makes the composer of that message's conversation reply to it. */
   startReply: (message: ChatMessage) => void;
@@ -324,6 +329,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           fromEvent: true,
           myEmployeeId: me,
         });
+        if (event.eventType === "message.created" && event.message.senderEmployeeId !== me) {
+          const conversation = stateRef.current.conversations[event.conversationId];
+          const isOpen =
+            document.visibilityState === "visible" && stateRef.current.selectedId === event.conversationId;
+          notifyNewMessage({
+            conversationId: event.conversationId,
+            title: conversation ? conversationTitle(conversation, me) : event.message.senderDisplayName,
+            body: previewText(event.message ? lastMessageFrom(event.message) : null, me, conversation?.type === "Group"),
+            isCurrentlyOpenAndVisible: isOpen,
+          });
+        }
         // The server's unread number replaces the local guess.
         scheduleListRefresh(
           event.eventType === "message.created"
@@ -441,6 +457,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           body: pending.body,
           attachmentIds: pending.attachments.map((a) => a.attachmentId),
           replyToMessageId: pending.replyTo?.messageId ?? null,
+          mentionedEmployeeIds: pending.mentionedEmployeeIds,
         });
         dispatch({
           type: "messageConfirmed",
@@ -516,7 +533,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       },
       reloadThread: (conversationId) => loadThread(conversationId, true),
 
-      send: (conversationId, body, attachments, replyTo = null) => {
+      send: (
+        conversationId,
+        body,
+        attachments,
+        replyTo = null,
+        mentionedEmployeeIds = [],
+      ) => {
         const quoted =
           replyTo &&
           !replyTo.deletedAt &&
@@ -544,12 +567,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 replyTo: index === 0 ? quoted : null,
               }));
 
-        for (const part of parts) {
+        for (const [index, part] of parts.entries()) {
           const pending: PendingMessage = {
             clientMessageId: crypto.randomUUID(),
             body: part.body,
             attachments: part.attachments,
             replyTo: part.replyTo,
+            mentionedEmployeeIds: index === 0 ? mentionedEmployeeIds : [],
             createdAt: new Date().toISOString(),
             status: "sending",
             error: null,
@@ -940,6 +964,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     );
   }, [state.conversations, myEmployeeId, publishUnread]);
   useEffect(() => () => publishUnread([]), [publishUnread]);
+
+  // Publish every non-archived conversation for the shell's global Ctrl/Cmd+K search ("jump to chat").
+  const publishSearch = useChatSearchStore((s) => s.set);
+  useEffect(() => {
+    publishSearch(
+      Object.values(state.conversations)
+        .filter((c) => !c.isArchived)
+        .map((c) => ({ conversationId: c.id, title: conversationTitle(c, myEmployeeId) })),
+    );
+  }, [state.conversations, myEmployeeId, publishSearch]);
+  useEffect(() => () => publishSearch([]), [publishSearch]);
 
   const value = useMemo(
     () => ({ state, myEmployeeId, actions }),

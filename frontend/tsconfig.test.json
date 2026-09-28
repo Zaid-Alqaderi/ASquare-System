@@ -16,6 +16,12 @@
     "src/shared/helpers/relative-time.helpers.test.ts",
     "src/shared/providers/sessionCheck.test.ts",
     "src/features/chat/lib/chat-state.test.ts",
-    "src/shared/lib/api/parsers/chat.parse.test.ts"
+    "src/features/services/utils/website-form.test.ts",
+    "src/features/services/utils/availability-grid.test.ts",
+    "src/shared/lib/api/parsers/chat.parse.test.ts",
+    "src/shared/lib/api/parsers/submissions.parse.test.ts",
+    "src/features/dashboard/utils/dashboard-data.utils.test.ts",
+    "src/features/profile/utils/profile-summary.utils.test.ts",
+    "src/features/profile/utils/profile-activity.utils.test.ts"
   ]
 }

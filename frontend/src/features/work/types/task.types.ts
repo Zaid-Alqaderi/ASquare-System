@@ -1,12 +1,7 @@
 import type { DepartmentId } from "@/shared/types";
 
 export type TaskStatus =
-  | "Added"
-  | "Viewed"
-  | "Approved"
-  | "In Progress"
-  | "Done"
-  | "Delayed";
+  "Added" | "Viewed" | "Approved" | "In Progress" | "Done" | "Delayed";
 export type TaskPriority = "High" | "Medium" | "Low";
 
 export interface Task {

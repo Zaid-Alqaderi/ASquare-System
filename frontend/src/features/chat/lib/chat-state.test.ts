@@ -88,6 +88,7 @@ const message = (over: Partial<ChatMessage> = {}): ChatMessage => {
     replyTo: null,
     pinnedAt: null,
     pinnedByEmployeeId: null,
+    mentionedEmployeeIds: [],
     ...over,
   };
 };
@@ -109,6 +110,7 @@ const pending = (over: Partial<PendingMessage> = {}): PendingMessage => ({
   body: "hello",
   attachments: [],
   replyTo: null,
+  mentionedEmployeeIds: [],
   createdAt: new Date().toISOString(),
   status: "sending",
   error: null,

@@ -85,6 +85,13 @@
     <Project Path="src/Modules/Profiles/A.Square.InternalSystem.Profiles.Infrastructure/A.Square.InternalSystem.Profiles.Infrastructure.csproj" />
     <Project Path="src/Modules/Profiles/A.Square.InternalSystem.Profiles.Persistence/A.Square.InternalSystem.Profiles.Persistence.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Projects/">
+    <Project Path="src/Modules/Projects/A.Square.InternalSystem.Projects.Api/A.Square.InternalSystem.Projects.Api.csproj" />
+    <Project Path="src/Modules/Projects/A.Square.InternalSystem.Projects.Application/A.Square.InternalSystem.Projects.Application.csproj" />
+    <Project Path="src/Modules/Projects/A.Square.InternalSystem.Projects.Domain/A.Square.InternalSystem.Projects.Domain.csproj" />
+    <Project Path="src/Modules/Projects/A.Square.InternalSystem.Projects.Infrastructure/A.Square.InternalSystem.Projects.Infrastructure.csproj" />
+    <Project Path="src/Modules/Projects/A.Square.InternalSystem.Projects.Persistence/A.Square.InternalSystem.Projects.Persistence.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Services/">
     <Project Path="src/Modules/Services/A.Square.InternalSystem.Services.Domain/A.Square.InternalSystem.Services.Domain.csproj" />
     <Project Path="src/Modules/Services/A.Square.InternalSystem.Services.Persistence/A.Square.InternalSystem.Services.Persistence.csproj" />
@@ -135,6 +142,7 @@
     <Project Path="tests/A.Square.InternalSystem.ArchitectureTests/A.Square.InternalSystem.ArchitectureTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Bootstrap.Cli.UnitTests/A.Square.InternalSystem.Bootstrap.Cli.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Calendar.UnitTests/A.Square.InternalSystem.Calendar.UnitTests.csproj" />
+    <Project Path="tests/A.Square.InternalSystem.Chat.UnitTests/A.Square.InternalSystem.Chat.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Employment.UnitTests/A.Square.InternalSystem.Employment.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.EmploymentPortal.UnitTests/A.Square.InternalSystem.EmploymentPortal.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.FileStorageTests/A.Square.InternalSystem.FileStorageTests.csproj" />
@@ -143,6 +151,7 @@
     <Project Path="tests/A.Square.InternalSystem.MeetingDetails.UnitTests/A.Square.InternalSystem.MeetingDetails.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.PostgreSqlIntegrationTests/A.Square.InternalSystem.PostgreSqlIntegrationTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Profiles.UnitTests/A.Square.InternalSystem.Profiles.UnitTests.csproj" />
+    <Project Path="tests/A.Square.InternalSystem.Projects.UnitTests/A.Square.InternalSystem.Projects.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.TaskManagement.UnitTests/A.Square.InternalSystem.TaskManagement.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.VendorDirectory.UnitTests/A.Square.InternalSystem.VendorDirectory.UnitTests.csproj" />
   </Folder>

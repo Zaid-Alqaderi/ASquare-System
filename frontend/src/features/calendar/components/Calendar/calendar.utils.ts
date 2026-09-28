@@ -6,7 +6,10 @@ import type {
   CalendarLocationType,
   CalendarStatus,
 } from "@/shared/lib/api";
-import { formatDateOnly, formatInstant } from "@/shared/components/data-panels/format";
+import {
+  formatDateOnly,
+  formatInstant,
+} from "@/shared/components/data-panels/format";
 
 type Tone = "slate" | "teal" | "amber" | "red" | "violet" | "green";
 
@@ -21,7 +24,7 @@ export const ENTRY_TYPE_LABEL: Record<CalendarEntryType, string> = {
 export const ENTRY_TYPE_DOT: Record<CalendarEntryType, string> = {
   DepartmentMeeting: "bg-rose-500",
   EventDate: "bg-orange-500",
-  Project: "bg-brand-500",
+  Project: "bg-asquare-primary",
   ClientMeeting: "bg-violet-500",
   OnSiteMeeting: "bg-emerald-500",
 };
@@ -69,7 +72,10 @@ export function parseDayKey(key: string): Date {
 }
 
 /** yyyy-MM-dd of an instant as seen in `timeZone` (the entry's own zone, so a 23:30 meeting stays on its day). */
-export function instantDayKey(instant: string, timeZone: string | null): string {
+export function instantDayKey(
+  instant: string,
+  timeZone: string | null,
+): string {
   const date = new Date(instant);
   try {
     return new Intl.DateTimeFormat("en-CA", {
@@ -119,7 +125,10 @@ export function formatWhen(entry: CalendarEntryListItem): string {
   return `${formatInstant(entry.startsAt, entry.timeZoneId)} - ${formatTimeOnly(entry.endsAt, entry.timeZoneId)}${zone}`;
 }
 
-export function formatTimeOnly(value: string | null, timeZone: string | null): string {
+export function formatTimeOnly(
+  value: string | null,
+  timeZone: string | null,
+): string {
   if (!value) return "-";
   const date = new Date(value);
   try {
@@ -129,7 +138,10 @@ export function formatTimeOnly(value: string | null, timeZone: string | null): s
       ...(timeZone ? { timeZone } : {}),
     });
   } catch {
-    return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    return date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    });
   }
 }
 
@@ -141,10 +153,13 @@ export function formatWhere(entry: CalendarEntryDetail): string {
 }
 
 /** Which lifecycle actions the backend allows from the entry's current status (DatabaseCalendarCommandService). */
-export const canEditEntry = (entry: CalendarEntryDetail) => entry.status === "Scheduled";
-export const canCancelEntry = (entry: CalendarEntryDetail) => entry.status === "Scheduled";
+export const canEditEntry = (entry: CalendarEntryDetail) =>
+  entry.status === "Scheduled";
+export const canCancelEntry = (entry: CalendarEntryDetail) =>
+  entry.status === "Scheduled";
 export const canArchiveEntry = (entry: CalendarEntryDetail) =>
   entry.status === "Scheduled" || entry.status === "Cancelled";
-export const canRestoreEntry = (entry: CalendarEntryDetail) => entry.status === "Archived";
+export const canRestoreEntry = (entry: CalendarEntryDetail) =>
+  entry.status === "Archived";
 export const canEditParticipants = (entry: CalendarEntryDetail) =>
   entry.status === "Scheduled" && !isProject(entry);

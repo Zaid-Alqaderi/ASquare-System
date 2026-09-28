@@ -16,6 +16,8 @@ export interface PendingMessage {
   attachments: ChatAttachment[];
   /** The quote this message carries when it is a reply; the server resolves the real one on the confirmed message. */
   replyTo: ChatReplyTo | null;
+  /** @mentions on this message (only ever set on the part that carries the body). */
+  mentionedEmployeeIds: string[];
   createdAt: string;
   status: "sending" | "failed";
   error: string | null;

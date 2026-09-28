@@ -32,6 +32,9 @@ internal sealed class WorkerStore(IInternalSystemDbSession dbContext) : IWorkerS
     public Task<Worker?> GetByNameAsync(string name, CancellationToken cancellationToken) =>
         dbContext.Set<Worker>().SingleOrDefaultAsync(worker => worker.Name == name, cancellationToken);
 
+    public async Task<IReadOnlyList<Worker>> ListAsync(CancellationToken cancellationToken) =>
+        await dbContext.Set<Worker>().OrderBy(worker => worker.Name).ToListAsync(cancellationToken);
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>
         dbContext.SaveChangesAsync(cancellationToken);
 }

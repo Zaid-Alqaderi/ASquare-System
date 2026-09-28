@@ -34,5 +34,6 @@ export const useNotificationStore = create<NotificationState>()(
   })),
 );
 
-export const selectUnreadCount = (state: { notifications: { read: boolean }[] }) =>
-  state.notifications.filter((n) => !n.read).length;
+export const selectUnreadCount = (state: {
+  notifications: { read: boolean }[];
+}) => state.notifications.filter((n) => !n.read).length;

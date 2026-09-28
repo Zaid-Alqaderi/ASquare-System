@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 
 const tones = {
-  error: "border-red-200 bg-red-50 text-red-700",
-  warning: "border-amber-200 bg-amber-50 text-amber-800",
-  info: "border-brand-100 bg-brand-50 text-brand-700",
+  error:
+    "border-asquare-destructive/30 bg-asquare-destructive/10 text-asquare-destructive",
+  warning:
+    "border-asquare-warning/30 bg-asquare-warning/10 text-asquare-warning",
+  info: "border-asquare-border bg-asquare-primary/10 text-asquare-accent",
 } as const;
 
 export function Notice({

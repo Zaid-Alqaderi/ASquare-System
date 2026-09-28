@@ -104,12 +104,17 @@ export function buildCalendarCreateBody(
   if (input.internalParticipants?.length) {
     body.internalParticipants = input.internalParticipants;
   }
-  if (input.entryType === "ClientMeeting" && input.externalParticipants?.length) {
-    body.externalParticipants = input.externalParticipants.map((participant) => ({
-      displayName: participant.displayName.trim(),
-      organizationName: trimmed(participant.organizationName) || null,
-      email: trimmed(participant.email) || null,
-    }));
+  if (
+    input.entryType === "ClientMeeting" &&
+    input.externalParticipants?.length
+  ) {
+    body.externalParticipants = input.externalParticipants.map(
+      (participant) => ({
+        displayName: participant.displayName.trim(),
+        organizationName: trimmed(participant.organizationName) || null,
+        email: trimmed(participant.email) || null,
+      }),
+    );
   }
 
   return body;
@@ -151,7 +156,11 @@ export const calendarApi = {
       }),
     ),
 
-  cancel: async (id: string, input: CalendarLifecycleInput, signal?: AbortSignal) =>
+  cancel: async (
+    id: string,
+    input: CalendarLifecycleInput,
+    signal?: AbortSignal,
+  ) =>
     parseCalendarEntryDetail(
       await requestInternalJson(API_PATHS.calendar.cancel(id), {
         method: "POST",
@@ -160,7 +169,11 @@ export const calendarApi = {
       }),
     ),
 
-  archive: async (id: string, input: CalendarLifecycleInput, signal?: AbortSignal) =>
+  archive: async (
+    id: string,
+    input: CalendarLifecycleInput,
+    signal?: AbortSignal,
+  ) =>
     parseCalendarEntryDetail(
       await requestInternalJson(API_PATHS.calendar.archive(id), {
         method: "POST",
@@ -169,7 +182,11 @@ export const calendarApi = {
       }),
     ),
 
-  restore: async (id: string, input: CalendarLifecycleInput, signal?: AbortSignal) =>
+  restore: async (
+    id: string,
+    input: CalendarLifecycleInput,
+    signal?: AbortSignal,
+  ) =>
     parseCalendarEntryDetail(
       await requestInternalJson(API_PATHS.calendar.restore(id), {
         method: "POST",
@@ -190,14 +207,16 @@ export const calendarApi = {
         body: jsonBody({
           rowVersion: input.rowVersion,
           internalParticipants: input.internalParticipants,
-          externalParticipants: input.externalParticipants.map((participant) => ({
-            ...(participant.externalParticipantId
-              ? { externalParticipantId: participant.externalParticipantId }
-              : {}),
-            displayName: participant.displayName.trim(),
-            organizationName: trimmed(participant.organizationName) || null,
-            email: trimmed(participant.email) || null,
-          })),
+          externalParticipants: input.externalParticipants.map(
+            (participant) => ({
+              ...(participant.externalParticipantId
+                ? { externalParticipantId: participant.externalParticipantId }
+                : {}),
+              displayName: participant.displayName.trim(),
+              organizationName: trimmed(participant.organizationName) || null,
+              email: trimmed(participant.email) || null,
+            }),
+          ),
         }),
         signal,
       }),

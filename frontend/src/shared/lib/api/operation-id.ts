@@ -3,7 +3,10 @@
  * (the backend uses it to make a retried operation idempotent), so it must never be reused across operations.
  */
 export function newOperationId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return crypto.randomUUID();
   }
 

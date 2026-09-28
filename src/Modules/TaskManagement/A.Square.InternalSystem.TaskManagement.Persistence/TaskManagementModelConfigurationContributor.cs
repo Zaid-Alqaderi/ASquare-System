@@ -61,6 +61,7 @@ public sealed class TaskManagementModelConfigurationContributor : IInternalModel
         entity.Property(task => task.DeadlineAt).IsRequired();
         entity.Property(task => task.TimeZoneId).HasMaxLength(128).IsRequired();
         entity.Property(task => task.RowVersion).IsConcurrencyToken().IsRequired();
+        entity.Property(task => task.Position).HasDefaultValue(0d);
         entity.Ignore(task => task.IsArchived);
         entity.Ignore(task => task.IsCancelled);
 

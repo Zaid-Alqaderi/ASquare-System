@@ -4,6 +4,7 @@ using A.Square.InternalSystem.FileStorage.Domain;
 using A.Square.InternalSystem.MeetingDetails.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Profiles.Domain;
+using A.Square.InternalSystem.Projects.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
 using A.Square.InternalSystem.TaskManagement.Domain;
 using A.Square.InternalSystem.VendorDirectory.Domain;
@@ -130,6 +131,23 @@ internal static class CrossModuleRelationshipConfiguration
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_tasks_archived_by");
 
+        modelBuilder.Entity<TaskItem>()
+            .HasOne<Project>()
+            .WithMany()
+            .HasForeignKey(task => task.ProjectId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_tasks_project");
+
+        // No CHECK can compare tasks.column_id's board with tasks.project_id (CHECKs cannot reference other tables).
+        // That rule is enforced in the application layer: Phase 2's MoveTaskAsync rejects a move when
+        // column.Board.ProjectId != task.ProjectId. See the note in ProjectsModelConfigurationContributor.
+        modelBuilder.Entity<TaskItem>()
+            .HasOne<ProjectBoardColumn>()
+            .WithMany()
+            .HasForeignKey(task => task.ColumnId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_tasks_column");
+
         modelBuilder.Entity<TaskAssignment>()
             .HasOne<Employee>()
             .WithMany()
@@ -179,6 +197,13 @@ internal static class CrossModuleRelationshipConfiguration
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_repository_files_archived_by");
 
+        modelBuilder.Entity<RepositoryFile>()
+            .HasOne<Project>()
+            .WithMany()
+            .HasForeignKey(file => file.ProjectId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_repository_files_project");
+
         modelBuilder.Entity<RepositoryFileVersion>()
             .HasOne<StoredFileObject>()
             .WithMany()
@@ -199,5 +224,40 @@ internal static class CrossModuleRelationshipConfiguration
             .HasForeignKey(audit => audit.ActorEmployeeId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_repository_file_access_audit_actor");
+
+        modelBuilder.Entity<Project>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(project => project.OwnerId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_projects_owner");
+
+        modelBuilder.Entity<Project>()
+            .HasOne<Department>()
+            .WithMany()
+            .HasForeignKey(project => project.DepartmentId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_projects_department");
+
+        modelBuilder.Entity<Project>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(project => project.CreatedBy)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_projects_created_by");
+
+        modelBuilder.Entity<ProjectMember>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(member => member.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_project_members_employee");
+
+        modelBuilder.Entity<ProjectDoc>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(doc => doc.CreatedBy)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_project_docs_created_by");
     }
 }

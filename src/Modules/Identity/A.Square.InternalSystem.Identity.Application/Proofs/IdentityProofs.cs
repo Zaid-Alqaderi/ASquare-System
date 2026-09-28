@@ -18,4 +18,8 @@ public static class IdentityProofs
 
     public const string HumanAccessPurpose = "human_access";
     public const string HumanAccessAudience = "internal-host";
+
+    /// <summary>A human access token limited to the CMS routes (<c>/api/v1/cms</c>); useless everywhere else.</summary>
+    public const string CmsAccessPurpose = "cms_access";
+    public const string CmsAccessAudience = "internal-host-cms";
 }

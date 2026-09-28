@@ -70,12 +70,15 @@ async function sendInternalRequest(path: string, options: RequestOptions = {}) {
  */
 async function postSessionRefresh(): Promise<boolean> {
   try {
-    const response = await fetch(joinInternalApiUrl(API_PATHS.session.refresh), {
-      method: "POST",
-      credentials: "include",
-      headers: { Accept: "application/json", ...CSRF_HEADER },
-      cache: "no-store",
-    });
+    const response = await fetch(
+      joinInternalApiUrl(API_PATHS.session.refresh),
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json", ...CSRF_HEADER },
+        cache: "no-store",
+      },
+    );
     return response.ok;
   } catch {
     return false;
@@ -93,7 +96,10 @@ function refreshSession(): Promise<boolean> {
   refreshInFlight ??= (async () => {
     try {
       if (typeof navigator !== "undefined" && navigator.locks) {
-        return await navigator.locks.request(REFRESH_LOCK_NAME, postSessionRefresh);
+        return await navigator.locks.request(
+          REFRESH_LOCK_NAME,
+          postSessionRefresh,
+        );
       }
       return await postSessionRefresh();
     } finally {
@@ -118,7 +124,10 @@ function isSessionPath(path: string) {
  * once; if the refresh fails the user is sent to sign in. A 401 on the retry is returned as is (no second refresh,
  * no redirect), so it can never loop. Request bodies are strings or FormData, both of which can be sent twice.
  */
-async function requestInternalResponse(path: string, options: RequestOptions = {}) {
+async function requestInternalResponse(
+  path: string,
+  options: RequestOptions = {},
+) {
   const response = await sendInternalRequest(path, options);
   if (response.status !== 401 || isSessionPath(path)) {
     return response;
@@ -135,7 +144,9 @@ async function requestInternalResponse(path: string, options: RequestOptions = {
 async function readApiError(response: Response): Promise<InternalApiError> {
   const retryAfterHeader = Number(response.headers.get("Retry-After"));
   const retryAfter =
-    Number.isFinite(retryAfterHeader) && retryAfterHeader > 0 ? retryAfterHeader : null;
+    Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
+      ? retryAfterHeader
+      : null;
   try {
     const payload = (await response.json()) as {
       detail?: unknown;
@@ -148,7 +159,12 @@ async function readApiError(response: Response): Promise<InternalApiError> {
     const title = typeof payload.title === "string" ? payload.title : null;
     return new InternalApiError(detail, response.status, title, retryAfter);
   } catch {
-    return new InternalApiError("The request failed.", response.status, null, retryAfter);
+    return new InternalApiError(
+      "The request failed.",
+      response.status,
+      null,
+      retryAfter,
+    );
   }
 }
 

@@ -387,7 +387,7 @@ public sealed class CareerApplicationCapabilityTests(InternalSystemWebApplicatio
     private static Dictionary<string, string?> CreateEnabledConfig(string storageRoot) =>
         new()
         {
-            ["Submissions:Careers:Enabled"] = "true",
+            ["TestIntake:Careers"] = "true",
             ["FileStorage:RootPath"] = storageRoot,
         };
 

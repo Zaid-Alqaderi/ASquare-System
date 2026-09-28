@@ -40,7 +40,8 @@ export function formatDateOnly(value: string | null | undefined): string {
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024 * 1024)
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
@@ -64,7 +65,10 @@ export function localInputToInstant(value: string): string {
 }
 
 /** RFC 3339 instant -> value for <input type="datetime-local"> in the given zone (defaults to the viewer's). */
-export function instantToLocalInput(value: string, timeZone?: string | null): string {
+export function instantToLocalInput(
+  value: string,
+  timeZone?: string | null,
+): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -76,6 +80,7 @@ export function instantToLocalInput(value: string, timeZone?: string | null): st
     minute: "2-digit",
     hourCycle: "h23",
   }).formatToParts(date);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const get = (type: string) =>
+    parts.find((part) => part.type === type)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
 }

@@ -1,6 +1,6 @@
 import { Badge } from "@/shared/components/ui";
 import { statusTone } from "@/shared/helpers/status-tone.helpers";
-import { API_ECOSYSTEM_CONTENT } from "@/features/services/content";
+import { SECRET_MANAGEMENT_CONTENT } from "@/features/services/content";
 import type { ApiService } from "@/features/services/types";
 
 interface ApiCardProps {
@@ -21,7 +21,7 @@ export default function ApiCard({ api }: ApiCardProps) {
       </div>
       <div className="mt-5">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-subtle">
-          {API_ECOSYSTEM_CONTENT.consumersLabel}
+          {SECRET_MANAGEMENT_CONTENT.consumersLabel}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {api.consumers.map((consumer) => (

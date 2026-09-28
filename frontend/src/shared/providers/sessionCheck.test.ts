@@ -13,7 +13,8 @@ const me = (status: string, lastName = "Lovelace") => ({
   status,
 });
 
-const fetchMeWith = (payload: unknown) => () => Promise.resolve(parseCurrentEmployee(payload));
+const fetchMeWith = (payload: unknown) => () =>
+  Promise.resolve(parseCurrentEmployee(payload));
 
 describe("checkSession (what AuthGate acts on)", () => {
   it("Active: renders the app", async () => {
@@ -25,22 +26,32 @@ describe("checkSession (what AuthGate acts on)", () => {
   });
 
   it("Active with a single-word name (lastName is empty): still renders", async () => {
-    assert.equal((await checkSession(fetchMeWith(me("Active", "")))).kind, "active");
+    assert.equal(
+      (await checkSession(fetchMeWith(me("Active", "")))).kind,
+      "active",
+    );
   });
 
   for (const status of ["PendingOnboarding", "Deactivated"] as const) {
     it(`${status}: valid session, inactive account => redirect, no app`, async () => {
-      assert.deepEqual(await checkSession(fetchMeWith(me(status))), { kind: "inactive", status });
+      assert.deepEqual(await checkSession(fetchMeWith(me(status))), {
+        kind: "inactive",
+        status,
+      });
     });
   }
 
   it("a 401 from /me is unknown, not inactive", async () => {
-    const result = await checkSession(() => Promise.reject(new InternalApiError("no session", 401)));
+    const result = await checkSession(() =>
+      Promise.reject(new InternalApiError("no session", 401)),
+    );
     assert.deepEqual(result, { kind: "unknown", sessionMayExist: false });
   });
 
   it("a network failure is unknown, not inactive", async () => {
-    const result = await checkSession(() => Promise.reject(new InternalApiError("unreachable", 0)));
+    const result = await checkSession(() =>
+      Promise.reject(new InternalApiError("unreachable", 0)),
+    );
     assert.deepEqual(result, { kind: "unknown", sessionMayExist: false });
   });
 
@@ -54,7 +65,10 @@ describe("checkSession (what AuthGate acts on)", () => {
 
 const inactive: SessionCheck = { kind: "inactive", status: "Deactivated" };
 const unverified: SessionCheck = { kind: "unknown", sessionMayExist: false };
-const unusableResponse: SessionCheck = { kind: "unknown", sessionMayExist: true };
+const unusableResponse: SessionCheck = {
+  kind: "unknown",
+  sessionMayExist: true,
+};
 const never = () => new Promise<void>(() => {});
 
 function harness(logout: (signal?: AbortSignal) => Promise<void>) {
@@ -80,19 +94,25 @@ function harness(logout: (signal?: AbortSignal) => Promise<void>) {
 
 describe("leaveApp (logout before redirect)", () => {
   it("inactive: logout completes before the redirect, and redirect happens once", async () => {
-    const { calls, deps } = harness(() => new Promise((resolve) => setTimeout(resolve, 5)));
+    const { calls, deps } = harness(
+      () => new Promise((resolve) => setTimeout(resolve, 5)),
+    );
     await leaveApp(inactive, deps);
     assert.deepEqual(calls, ["logout:start", "logout:done", "redirect"]);
   });
 
   it("inactive: still redirects when the logout call fails", async () => {
-    const { calls, deps } = harness(() => Promise.reject(new InternalApiError("unreachable", 0)));
+    const { calls, deps } = harness(() =>
+      Promise.reject(new InternalApiError("unreachable", 0)),
+    );
     await leaveApp(inactive, deps);
     assert.deepEqual(calls, ["logout:start", "logout:failed", "redirect"]);
   });
 
   it("inactive: still redirects when logout answers with an error status", async () => {
-    const { calls, deps } = harness(() => Promise.reject(new InternalApiError("server error", 500)));
+    const { calls, deps } = harness(() =>
+      Promise.reject(new InternalApiError("server error", 500)),
+    );
     await leaveApp(inactive, deps);
     assert.equal(calls.at(-1), "redirect");
   });

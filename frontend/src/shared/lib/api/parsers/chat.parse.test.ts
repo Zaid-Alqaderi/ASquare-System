@@ -225,13 +225,6 @@ test("participants: a deactivated account is flagged, and the flag defaults to f
           membershipRole: "Owner",
           lastReadSequence: 0,
         },
-        {
-          employeeId: BOB,
-          displayName: "danayead",
-          membershipRole: "Member",
-          lastReadSequence: 0,
-          isDeactivated: true,
-        },
       ],
     }),
   );
@@ -239,4 +232,14 @@ test("participants: a deactivated account is flagged, and the flag defaults to f
     parsed.participants.map((p) => p.isDeactivated),
     [false, true],
   );
+});
+
+test("mentionedEmployeeIds: absent means none, present is parsed", () => {
+  const plain = parseChatMessage(message());
+  assert.deepEqual(plain.mentionedEmployeeIds, []);
+
+  const mentioned = parseChatMessage(
+    message({ mentionedEmployeeIds: [ME, BOB] }),
+  );
+  assert.deepEqual(mentioned.mentionedEmployeeIds, [ME, BOB]);
 });

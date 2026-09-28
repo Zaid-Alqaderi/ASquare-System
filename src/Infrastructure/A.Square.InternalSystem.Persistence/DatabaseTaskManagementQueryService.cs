@@ -21,7 +21,7 @@ public sealed class DatabaseTaskManagementQueryService(
         }
 
         var now = timeProvider.GetUtcNow();
-        var visibleIds = await LoadVisibleTaskIdsAsync(caller, query.IncludeArchived, cancellationToken);
+        var visibleIds = await LoadVisibleTaskIdsAsync(caller, query.IncludeArchived, query.ProjectId, cancellationToken);
         if (visibleIds.Count == 0)
         {
             return new TaskListResult([], query.Page, query.PageSize, 0);
@@ -34,6 +34,11 @@ public sealed class DatabaseTaskManagementQueryService(
             .ToListAsync(cancellationToken);
 
         IEnumerable<TaskItem> filtered = tasks;
+        if (query.ProjectId is Guid onlyProjectId)
+        {
+            filtered = filtered.Where(task => task.ProjectId == onlyProjectId);
+        }
+
         if (query.Priority is not null)
         {
             filtered = filtered.Where(task =>
@@ -100,7 +105,14 @@ public sealed class DatabaseTaskManagementQueryService(
         CancellationToken cancellationToken = default)
     {
         var task = await LoadTaskAsync(taskId, asTracking: false, cancellationToken);
-        if (task is null || !IsVisible(caller, task))
+        if (task is null)
+        {
+            return new TaskGetResult.NotFound();
+        }
+
+        var visible = IsVisible(caller, task) ||
+            (task.ProjectId is Guid projectId && await CanViewProjectAsync(caller, projectId, cancellationToken));
+        if (!visible)
         {
             return new TaskGetResult.NotFound();
         }
@@ -108,9 +120,28 @@ public sealed class DatabaseTaskManagementQueryService(
         return new TaskGetResult.Success(TaskManagementMapping.ToDetail(task, timeProvider.GetUtcNow()));
     }
 
+    /// <summary>
+    /// D-041: a task on a project's board is visible to any authorized member of that project even when they hold
+    /// no personal assignment on it — the board shows the whole board, not just "my cards". Central Persistence
+    /// reads Projects' tables directly here (same convention as the Organization/Employee cross-module reads
+    /// elsewhere in this class), rather than adding a dependency from TaskManagement.Application on Projects.
+    /// </summary>
+    private async Task<bool> CanViewProjectAsync(CurrentEmployeeAuthorizationContext caller, Guid projectId, CancellationToken cancellationToken)
+    {
+        if (TaskManagementAuthorization.IsCeo(caller) || TaskManagementAuthorization.IsGlobalAdministration(caller))
+        {
+            return true;
+        }
+
+        return await database.ProjectMembers
+            .AsNoTracking()
+            .AnyAsync(member => member.ProjectId == projectId && member.EmployeeId == caller.EmployeeId, cancellationToken);
+    }
+
     private async Task<HashSet<Guid>> LoadVisibleTaskIdsAsync(
         CurrentEmployeeAuthorizationContext caller,
         bool includeArchived,
+        Guid? projectId,
         CancellationToken cancellationToken)
     {
         if (!TaskManagementAuthorization.IsActive(caller))
@@ -142,7 +173,22 @@ public sealed class DatabaseTaskManagementQueryService(
                 headScope.Contains(assignment.AssigneeDepartmentIdSnapshot.Value))
             .Select(assignment => assignment.TaskId);
 
-        var ids = await personal.Union(departmentVisible).Distinct().ToListAsync(cancellationToken);
+        var ids = (await personal.Union(departmentVisible).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+
+        // D-041: an active member of the requested project sees every task on that project's board, not only
+        // their own. Scoped to `projectId` (never a blanket "every project I'm on") so this never widens visibility
+        // for a plain, unfiltered task list.
+        if (projectId is Guid scopedProjectId &&
+            await CanViewProjectAsync(caller, scopedProjectId, cancellationToken))
+        {
+            var projectTaskIds = await database.TaskItems
+                .AsNoTracking()
+                .Where(task => task.ProjectId == scopedProjectId)
+                .Select(task => task.Id)
+                .ToListAsync(cancellationToken);
+            ids.UnionWith(projectTaskIds);
+        }
+
         if (ids.Count == 0)
         {
             return [];

@@ -74,6 +74,9 @@ const config: Config = {
           tertiary: "var(--text-on-tertiary)",
         },
       }),
+      // Bare `border` / `divide-*` follow the theme instead of Tailwind's fixed light-grey default.
+      borderColor: withAlpha({ DEFAULT: "var(--asquare-border)" }),
+      divideColor: withAlpha({ DEFAULT: "var(--asquare-border)" }),
       boxShadow: {
         card: "var(--shadow-card)",
       },

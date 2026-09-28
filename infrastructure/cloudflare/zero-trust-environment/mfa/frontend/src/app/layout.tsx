@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SessionGate } from "@/features/mfa/components/SessionGate";
 import { SITE_METADATA } from "@/shared/config";
 import { fontVariables } from "@/shared/fonts";
 import { AuthLayout } from "@/shared/layouts/AuthLayout";
@@ -14,7 +15,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={cn("font-mono", jetbrainsMono.variable)}>
       <body className={`${fontVariables} min-h-full font-body`}>
-        <AuthLayout>{children}</AuthLayout>
+        <AuthLayout>
+          <SessionGate>{children}</SessionGate>
+        </AuthLayout>
       </body>
     </html>
   );

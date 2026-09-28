@@ -1,5 +1,10 @@
 export { Badge } from "./Badge";
+export type { BadgeTone } from "./Badge";
+export { RelativeTime } from "./RelativeTime";
 export { Avatar } from "./Avatar";
+export { AvatarStack } from "./AvatarStack";
+export type { AvatarStackPerson } from "./AvatarStack";
+export { SidePanel } from "./SidePanel";
 export { UserAvatar } from "./UserAvatar";
 export { Panel } from "./Panel";
 export { DepartmentDot } from "./DepartmentDot";

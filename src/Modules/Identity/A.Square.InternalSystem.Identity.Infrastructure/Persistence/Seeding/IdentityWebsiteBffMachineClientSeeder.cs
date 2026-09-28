@@ -44,6 +44,9 @@ public sealed class IdentityWebsiteBffMachineClientSeeder(
                 Status = MachineClientStatus.Active,
                 CreatedAt = now,
                 UpdatedAt = now,
+                // The Secret Management "Websites" tab is exactly this seeded client, nothing else (see
+                // CreateManagedCredentialHandler, which refuses to create further Website credentials).
+                Category = MachineClientCategory.Website,
             });
             dbContext.Set<MachineClientCredential>().Add(new MachineClientCredential
             {
@@ -51,9 +54,18 @@ public sealed class IdentityWebsiteBffMachineClientSeeder(
                 MachineClientId = machineClientId,
                 SecretHash = secretHash,
                 CreatedAt = now,
+                VersionNumber = 1,
+                SecretPrefix = SecretPrefix(secret),
             });
             await dbContext.SaveChangesAsync(cancellationToken);
             return;
+        }
+
+        if (existing.Category != MachineClientCategory.Website)
+        {
+            // Fix-forward for a database seeded before Category was set here: it belongs on the Websites tab.
+            existing.Category = MachineClientCategory.Website;
+            existing.UpdatedAt = now;
         }
 
         if (existing.Status != MachineClientStatus.Active)
@@ -78,14 +90,22 @@ public sealed class IdentityWebsiteBffMachineClientSeeder(
             credential.RevokedAt = now;
         }
 
+        var nextVersion = await dbContext.Set<MachineClientCredential>()
+            .Where(credential => credential.MachineClientId == existing.Id)
+            .Select(credential => (int?)credential.VersionNumber)
+            .MaxAsync(cancellationToken) ?? 0;
         dbContext.Set<MachineClientCredential>().Add(new MachineClientCredential
         {
             Id = Guid.NewGuid(),
             MachineClientId = existing.Id,
             SecretHash = secretHash,
             CreatedAt = now,
+            VersionNumber = nextVersion + 1,
+            SecretPrefix = SecretPrefix(secret),
         });
         existing.UpdatedAt = now;
         await dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    private static string SecretPrefix(string secret) => secret[..Math.Min(8, secret.Length)];
 }

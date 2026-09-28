@@ -7,6 +7,7 @@ import {
   FiCopy,
   FiEdit2,
   FiRefreshCw,
+  FiShare,
   FiTrash2,
   FiX,
 } from "react-icons/fi";
@@ -30,6 +31,7 @@ import {
   DeleteMessageDialog,
   type DeleteScope,
 } from "./shared/DeleteMessageDialog";
+import { ForwardMessageDialog } from "./shared/ForwardMessageDialog";
 import { copyText } from "../lib/clipboard";
 import {
   ChatAvatar,
@@ -40,36 +42,100 @@ import {
 } from "./shared/chat-ui";
 
 const FLASH_MS = 1400;
+const JUMP_SETTLE_ATTEMPTS = 20;
 
-/** Scrolls to a message that is already loaded in the thread and highlights it briefly. Older ones are not fetched. */
-export function jumpToMessage(messageId: string) {
-  const target = document.querySelector<HTMLElement>(
-    `[data-testid="chat-thread"] [data-message-id="${messageId}"]`,
-  );
-  if (!target) return;
+function flashMessage(target: HTMLElement) {
   target.scrollIntoView({ behavior: "smooth", block: "center" });
   target.dataset.flash = "true";
   window.setTimeout(() => delete target.dataset.flash, FLASH_MS);
 }
 
-/** Keeps URLs in message text clickable without ever injecting HTML (text nodes and anchors only). */
-function linkify(text: string, mine: boolean) {
-  const parts = text.split(/(https?:\/\/[^\s<]+)/g);
-  return parts.map((part, index) =>
-    /^https?:\/\//.test(part) ? (
-      <a
-        key={index}
-        href={part}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`break-all underline ${mine ? "text-on-primary" : "text-asquare-accent"}`}
-      >
-        {part}
-      </a>
-    ) : (
-      <span key={index}>{part}</span>
-    ),
+function queryMessage(messageId: string) {
+  return document.querySelector<HTMLElement>(
+    `[data-testid="chat-thread"] [data-message-id="${messageId}"]`,
   );
+}
+
+/**
+ * The thread is virtualized, so a loaded message's row is only in the DOM near the current scroll position. The
+ * open MessageThread registers a fallback here that asks its virtualizer to scroll the row into range; once it
+ * mounts (which can take a frame or two, as its real height gets measured), we flash it the same way.
+ */
+const jumpFallbacks = new Map<string, (messageId: string) => boolean>();
+
+export function registerMessageJumpFallback(
+  conversationId: string,
+  fallback: (messageId: string) => boolean,
+) {
+  jumpFallbacks.set(conversationId, fallback);
+}
+
+export function unregisterMessageJumpFallback(conversationId: string) {
+  jumpFallbacks.delete(conversationId);
+}
+
+/** Scrolls to a message that is already loaded in the thread and highlights it briefly. Older ones are not fetched. */
+export function jumpToMessage(messageId: string) {
+  const target = queryMessage(messageId);
+  if (target) {
+    flashMessage(target);
+    return;
+  }
+  for (const scrollIntoRange of jumpFallbacks.values()) {
+    if (!scrollIntoRange(messageId)) continue;
+    let attempt = 0;
+    const settle = () => {
+      const mounted = queryMessage(messageId);
+      if (mounted) {
+        flashMessage(mounted);
+      } else if (attempt++ < JUMP_SETTLE_ATTEMPTS) {
+        window.requestAnimationFrame(settle);
+      }
+    };
+    window.requestAnimationFrame(settle);
+    return;
+  }
+}
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Keeps URLs clickable and @mentions highlighted, without ever injecting HTML (text nodes and elements only). */
+function linkify(text: string, mine: boolean, mentionNames: readonly string[]) {
+  const mentionPattern =
+    mentionNames.length > 0
+      ? new RegExp(`(@(?:${mentionNames.map(escapeRegExp).join("|")})\\b)`)
+      : null;
+  const urlPattern = /(https?:\/\/[^\s<]+)/g;
+  const parts = mentionPattern
+    ? text.split(new RegExp(`${mentionPattern.source}|${urlPattern.source}`, "g"))
+    : text.split(urlPattern);
+  return parts.map((part, index) => {
+    if (!part) return null;
+    if (/^https?:\/\//.test(part)) {
+      return (
+        <a
+          key={index}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`break-all underline ${mine ? "text-on-primary" : "text-asquare-accent"}`}
+        >
+          {part}
+        </a>
+      );
+    }
+    if (mentionPattern && new RegExp(`^${mentionPattern.source}$`).test(part)) {
+      return (
+        <span
+          key={index}
+          className={`rounded px-0.5 font-semibold ${mine ? "bg-white/20 text-on-primary" : "bg-asquare-primary/15 text-asquare-primary"}`}
+        >
+          {part}
+        </span>
+      );
+    }
+    return <span key={index}>{part}</span>;
+  });
 }
 
 export function MessageItem({
@@ -96,6 +162,11 @@ export function MessageItem({
       (p) => p.employeeId === message.senderEmployeeId,
     )?.isDeactivated,
   );
+  // The names to highlight in the body, and whether one of them is me (a message that names me stands out more).
+  const mentionNames = message.mentionedEmployeeIds.map((id) =>
+    participantName(state.conversations[message.conversationId], id, ""),
+  ).filter(Boolean);
+  const iAmMentioned = Boolean(myEmployeeId && message.mentionedEmployeeIds.includes(myEmployeeId));
   const [editing, setEditing] = useState(false);
   // Touch screens have no hover: tapping a message shows its actions, tapping elsewhere hides them.
   const rowRef = useRef<HTMLDivElement>(null);
@@ -116,6 +187,7 @@ export function MessageItem({
   }, [touchActions]);
   const [draft, setDraft] = useState(message.body ?? "");
   const [deleting, setDeleting] = useState(false);
+  const [forwarding, setForwarding] = useState(false);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -224,6 +296,12 @@ export function MessageItem({
         ]
       : []),
     {
+      key: "forward",
+      label: "Forward…",
+      icon: <FiShare />,
+      onSelect: () => setForwarding(true),
+    },
+    {
       key: "delete",
       label: "Delete…",
       icon: <FiTrash2 />,
@@ -241,7 +319,8 @@ export function MessageItem({
       data-message-id={message.id}
       data-sequence={message.sequence}
       ref={rowRef}
-      className={`group flex gap-2 rounded-lg transition-colors duration-500 data-[flash=true]:bg-asquare-primary/10 ${mine ? "flex-row-reverse" : ""} ${showHeader ? "mt-3" : "mt-0.5"}`}
+      data-mentions-me={iAmMentioned || undefined}
+      className={`group flex gap-2 rounded-lg px-1 transition-colors duration-500 data-[flash=true]:bg-asquare-primary/10 ${mine ? "flex-row-reverse" : ""} ${showHeader ? "mt-3" : "mt-0.5"} ${iAmMentioned && !mine ? "bg-asquare-primary/5" : ""}`}
     >
       <div className="w-8 shrink-0">
         {showHeader && !mine && (
@@ -388,7 +467,7 @@ export function MessageItem({
               <p
                 className={`whitespace-pre-wrap break-words px-3 py-2 text-sm leading-relaxed ${bubble}`}
               >
-                {linkify(message.body, mine)}
+                {linkify(message.body, mine, mentionNames)}
                 {message.editedAt && (
                   <span
                     className={`ml-1.5 text-[10px] ${mine ? "text-on-primary/70" : "text-subtle"}`}
@@ -429,6 +508,9 @@ export function MessageItem({
             onDelete={remove}
             onClose={() => setDeleting(false)}
           />
+        )}
+        {forwarding && (
+          <ForwardMessageDialog message={message} onClose={() => setForwarding(false)} />
         )}
         {error && (
           <p

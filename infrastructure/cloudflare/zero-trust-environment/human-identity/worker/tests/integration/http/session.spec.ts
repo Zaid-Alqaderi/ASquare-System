@@ -1,7 +1,7 @@
 import { SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const MFA_CHALLENGE_URL = 'http://localhost:3001/challenge';
+const MAIN_FRONTEND_URL = 'http://localhost:3002';
 const ME_PATH = '/api/v1/me';
 
 let meStatus = 401;
@@ -52,7 +52,7 @@ describe('GET /api/auth/session', () => {
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({
 			result: 'AUTHENTICATED',
-			continueUrl: MFA_CHALLENGE_URL,
+			continueUrl: MAIN_FRONTEND_URL,
 		});
 		expect(capturedMeCookie).toContain('identity_access=valid-access');
 	});
@@ -77,7 +77,7 @@ describe('POST /api/auth/login pass-through', () => {
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({
 			result: 'ALREADY_AUTHENTICATED',
-			continueUrl: MFA_CHALLENGE_URL,
+			continueUrl: MAIN_FRONTEND_URL,
 		});
 	});
 

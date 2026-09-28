@@ -1,3 +1,4 @@
+using A.Square.InternalSystem.Website.Submissions.Api;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Api;
 using A.Square.InternalSystem.Careers.Infrastructure;
@@ -17,6 +18,7 @@ using A.Square.InternalSystem.MeetingDetails.Api;
 using A.Square.InternalSystem.Organization.Infrastructure;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Profiles.Api;
+using A.Square.InternalSystem.Projects.Api;
 using A.Square.InternalSystem.TaskManagement.Api;
 using A.Square.InternalSystem.VendorDirectory.Api;
 using A.Square.InternalSystem.Website.Cms.Api;
@@ -47,6 +49,10 @@ builder.Services.AddCareersInfrastructure();
 builder.Services.AddWebsiteSubmissionsInfrastructure(builder.Configuration);
 builder.Services.AddInternalChatInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddChatRateLimiting(builder.Configuration);
+builder.Services.AddSubmissionRateLimiting(builder.Configuration);
+builder.Services.AddCmsAccessRateLimiting(builder.Configuration);
+builder.Services.Configure<A.Square.InternalSystem.Identity.Infrastructure.CmsAccess.CmsAccessOptions>(
+    builder.Configuration.GetSection(A.Square.InternalSystem.Identity.Infrastructure.CmsAccess.CmsAccessOptions.SectionName));
 builder.Services.AddScoped<IChatActorResolver, ChatActorResolver>();
 builder.Services.AddHumanAccessAuthentication();
 builder.Services.AddChatUseAuthorization();
@@ -60,6 +66,7 @@ builder.Services.AddMeetingDetailsModule();
 builder.Services.AddVendorDirectoryModule();
 builder.Services.AddTaskManagementModule();
 builder.Services.AddFilesRepositoryModule();
+builder.Services.AddProjectsModule();
 builder.Services.AddEmploymentPortalModule();
 
 var app = builder.Build();
@@ -107,6 +114,7 @@ app.MapMeetingDetailsEndpoints();
 app.MapVendorDirectoryEndpoints();
 app.MapTaskManagementEndpoints();
 app.MapFilesRepositoryEndpoints();
+app.MapProjectsEndpoints();
 app.MapEmploymentPortalEndpoints();
 
 await app.RunAsync();

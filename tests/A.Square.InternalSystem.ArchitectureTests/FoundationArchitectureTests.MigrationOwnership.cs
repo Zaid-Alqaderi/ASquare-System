@@ -45,8 +45,18 @@ public sealed partial class FoundationArchitectureTests
         "20260926190017_AddChatPhase1Enhancements",
         "20260926193032_AddChatPinAndHiddenMessages",
         "20260926200557_AddChatConversationSettings",
+        "20260926200808_AddProjects",
+        "20260926200943_AddProjectLinkToTasks",
+        "20260926201002_AddProjectLinkToRepositoryFiles",
+        "20260926201028_AddProjectLinkToChatConversations",
+        "20260926231306_AddWebsiteSettingsAndMeetingSlotGuard",
         "20260926235444_AddChatEmojiReactions",
+        "20260927001812_HardenProjectsSchema",
+        "20260927003929_AddCmsAccessTokens",
         "20260927145330_AddChatMentions",
+        "20260927160347_AddProjectOwnershipAndArchiving",
+        "20260928093648_AddProjectBoardColumnManagement",
+        "20260928095048_ExtendMachineClientForSecretManagement",
     ];
 
     // Known-gap pins. B-02 / O-07 (the phantom StoredFileObjectEntity mapping) is fixed, so both lists are empty;

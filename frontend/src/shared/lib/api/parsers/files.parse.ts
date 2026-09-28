@@ -15,12 +15,17 @@ import type {
 } from "../types/files.types";
 import { requireObject, requireOneOf } from "./parse.helpers";
 
-export function parseRepositoryFileVersion(value: unknown): RepositoryFileVersion {
+export function parseRepositoryFileVersion(
+  value: unknown,
+): RepositoryFileVersion {
   const record = requireObject(value, "File version");
   return {
     id: requireGuid(record.id, "version.id"),
     versionNumber: requireNumber(record.versionNumber, "version.versionNumber"),
-    originalFileName: requireString(record.originalFileName, "version.originalFileName"),
+    originalFileName: requireString(
+      record.originalFileName,
+      "version.originalFileName",
+    ),
     uploadedAt: requireString(record.uploadedAt, "version.uploadedAt"),
     uploadedByEmployeeId: requireGuid(
       record.uploadedByEmployeeId,
@@ -28,7 +33,11 @@ export function parseRepositoryFileVersion(value: unknown): RepositoryFileVersio
     ),
     contentType: requireString(record.contentType, "version.contentType"),
     sizeBytes: requireNumber(record.sizeBytes, "version.sizeBytes"),
-    scanStatus: requireOneOf(record.scanStatus, FILE_SCAN_STATUSES, "version.scanStatus"),
+    scanStatus: requireOneOf(
+      record.scanStatus,
+      FILE_SCAN_STATUSES,
+      "version.scanStatus",
+    ),
   };
 }
 
@@ -50,10 +59,13 @@ export function parseRepositoryFile(payload: unknown): RepositoryFile {
     isArchived: requireBoolean(record.isArchived, "isArchived"),
     rowVersion: requireGuid(record.rowVersion, "rowVersion"),
     currentVersion: parseRepositoryFileVersion(record.currentVersion),
+    projectId: requireNullableGuid(record.projectId, "projectId"),
   };
 }
 
-export function parseRepositoryFileListResult(payload: unknown): RepositoryFileListResult {
+export function parseRepositoryFileListResult(
+  payload: unknown,
+): RepositoryFileListResult {
   const record = requireObject(payload, "File list payload");
   return {
     items: requireArray(record.items, "items").map(parseRepositoryFile),
@@ -63,6 +75,8 @@ export function parseRepositoryFileListResult(payload: unknown): RepositoryFileL
   };
 }
 
-export function parseRepositoryFileVersions(payload: unknown): RepositoryFileVersion[] {
+export function parseRepositoryFileVersions(
+  payload: unknown,
+): RepositoryFileVersion[] {
   return requireArray(payload, "versions").map(parseRepositoryFileVersion);
 }

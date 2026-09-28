@@ -2,11 +2,18 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Badge, Panel } from "@/shared/components/ui";
-import { employmentApi, InternalApiError, type EmploymentDetail } from "@/shared/lib/api";
+import {
+  employmentApi,
+  InternalApiError,
+  type EmploymentDetail,
+} from "@/shared/lib/api";
 import { ResendActivationButton } from "./ActivationEmailNotice";
 import { departmentName } from "./departments";
 import { describeError } from "./errors";
-import { EmployeeActionDialog, type EmployeeAction } from "./EmployeeActionDialog";
+import {
+  EmployeeActionDialog,
+  type EmployeeAction,
+} from "./EmployeeActionDialog";
 import { PortalShell } from "./PortalShell";
 import {
   dangerButtonClass,
@@ -107,14 +114,21 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
     return () => controller.abort();
   }, [load]);
 
-  const activeRoles = employee?.roleHistory.filter((role) => !role.endedAt) ?? [];
-  const activeCommittees = employee?.committeeHistory.filter((membership) => !membership.endedAt) ?? [];
+  const activeRoles =
+    employee?.roleHistory.filter((role) => !role.endedAt) ?? [];
+  const activeCommittees =
+    employee?.committeeHistory.filter((membership) => !membership.endedAt) ??
+    [];
   const status = employee?.employmentStatus;
 
   return (
     <PortalShell
       title={employee?.displayName ?? "Employee"}
-      sub={employee ? `${employee.workEmail} · #${employee.employeeNumber}` : undefined}
+      sub={
+        employee
+          ? `${employee.workEmail} · #${employee.employeeNumber}`
+          : undefined
+      }
       backHref="/employment-portal"
       backLabel="Employment Portal"
       action={
@@ -123,21 +137,37 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
             <Badge tone={statusTone(employee.employmentStatus)}>
               {statusLabel(employee.employmentStatus)}
             </Badge>
-            <button type="button" className={secondaryButtonClass} onClick={() => setAction({ kind: "edit" })}>
+            <button
+              type="button"
+              className={secondaryButtonClass}
+              onClick={() => setAction({ kind: "edit" })}
+            >
               Edit
             </button>
             {status === "PendingOnboarding" ? (
-              <button type="button" className={primaryButtonClass} onClick={() => setAction({ kind: "activate" })}>
+              <button
+                type="button"
+                className={primaryButtonClass}
+                onClick={() => setAction({ kind: "activate" })}
+              >
                 Activate
               </button>
             ) : null}
             {status === "Deactivated" ? (
-              <button type="button" className={primaryButtonClass} onClick={() => setAction({ kind: "reactivate" })}>
+              <button
+                type="button"
+                className={primaryButtonClass}
+                onClick={() => setAction({ kind: "reactivate" })}
+              >
                 Reactivate
               </button>
             ) : null}
             {status !== "Deactivated" ? (
-              <button type="button" className={dangerButtonClass} onClick={() => setAction({ kind: "deactivate" })}>
+              <button
+                type="button"
+                className={dangerButtonClass}
+                onClick={() => setAction({ kind: "deactivate" })}
+              >
                 Deactivate
               </button>
             ) : null}
@@ -161,28 +191,41 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
         <>
           <Panel title="Summary">
             <dl className="divide-y divide-asquare-border px-5 pb-3">
-              <Row label="Job title">{employee.currentJob?.jobTitle ?? "—"}</Row>
+              <Row label="Job title">
+                {employee.currentJob?.jobTitle ?? "—"}
+              </Row>
               <Row label="Department">
                 {employee.currentDepartment
                   ? departmentName(employee.currentDepartment.departmentId, {
-                      displayName: employee.currentDepartment.departmentDisplayName,
+                      displayName:
+                        employee.currentDepartment.departmentDisplayName,
                       code: employee.currentDepartment.departmentCode,
                     })
                   : "None"}
               </Row>
               <Row label="Hired">{formatDateTime(employee.hiredAt)}</Row>
-              <Row label="Activated">{formatDateTime(employee.activatedAt)}</Row>
-              <Row label="Deactivated">{formatDateTime(employee.deactivatedAt)}</Row>
+              <Row label="Activated">
+                {formatDateTime(employee.activatedAt)}
+              </Row>
+              <Row label="Deactivated">
+                {formatDateTime(employee.deactivatedAt)}
+              </Row>
               <Row label="Sign-in credential">
-                {employee.hasActiveIdentityCredential ? "Set up" : "Not set up yet"}
+                {employee.hasActiveIdentityCredential
+                  ? "Set up"
+                  : "Not set up yet"}
               </Row>
             </dl>
             {status === "PendingOnboarding" ? (
               <div className="border-t border-asquare-border px-5 py-4">
                 <p className="mb-2 text-xs text-muted">
-                  The employee activates their account from the emailed link, after which you can activate them here.
+                  The employee activates their account from the emailed link,
+                  after which you can activate them here.
                 </p>
-                <ResendActivationButton employeeId={employee.id} displayName={employee.displayName} />
+                <ResendActivationButton
+                  employeeId={employee.id}
+                  displayName={employee.displayName}
+                />
               </div>
             ) : null}
           </Panel>
@@ -192,10 +235,18 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
             action={
               status === "Active" ? (
                 <div className="flex gap-2">
-                  <button type="button" className={secondaryButtonClass} onClick={() => setAction({ kind: "promote" })}>
+                  <button
+                    type="button"
+                    className={secondaryButtonClass}
+                    onClick={() => setAction({ kind: "promote" })}
+                  >
                     Change job title
                   </button>
-                  <button type="button" className={secondaryButtonClass} onClick={() => setAction({ kind: "transfer" })}>
+                  <button
+                    type="button"
+                    className={secondaryButtonClass}
+                    onClick={() => setAction({ kind: "transfer" })}
+                  >
                     Transfer
                   </button>
                   {employee.currentDepartment ? (
@@ -230,7 +281,9 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
                   code: membership.departmentCode,
                 }),
                 formatDateTime(membership.startedAt),
-                membership.endedAt ? formatDateTime(membership.endedAt) : "Current",
+                membership.endedAt
+                  ? formatDateTime(membership.endedAt)
+                  : "Current",
                 membership.changeReason || "—",
               ])}
             />
@@ -240,7 +293,11 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
             title="Roles"
             action={
               status === "Active" ? (
-                <button type="button" className={secondaryButtonClass} onClick={() => setAction({ kind: "assignRole" })}>
+                <button
+                  type="button"
+                  className={secondaryButtonClass}
+                  onClick={() => setAction({ kind: "assignRole" })}
+                >
                   Assign role
                 </button>
               ) : undefined
@@ -251,14 +308,20 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
               empty="No roles."
               rows={employee.roleHistory.map((role) => [
                 role.roleDisplayName ?? role.roleCode,
-                role.scopeDepartmentId ? departmentName(role.scopeDepartmentId) : "—",
+                role.scopeDepartmentId
+                  ? departmentName(role.scopeDepartmentId)
+                  : "—",
                 formatDateTime(role.startedAt),
                 role.endedAt ? formatDateTime(role.endedAt) : "Current",
-                !role.endedAt && status === "Active" && role.roleCode !== "CEO" ? (
+                !role.endedAt &&
+                status === "Active" &&
+                role.roleCode !== "CEO" ? (
                   <button
                     type="button"
                     className="text-xs font-semibold text-asquare-destructive hover:underline"
-                    onClick={() => setAction({ kind: "revokeRole", roleCode: role.roleCode })}
+                    onClick={() =>
+                      setAction({ kind: "revokeRole", roleCode: role.roleCode })
+                    }
                   >
                     Revoke
                   </button>
@@ -267,7 +330,8 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
             />
             {activeRoles.length === 0 ? null : (
               <p className="px-5 py-3 text-xs text-muted">
-                Active: {activeRoles.map((role) => role.roleCode).join(", ")}. The CEO role changes only through CEO handover.
+                Active: {activeRoles.map((role) => role.roleCode).join(", ")}.
+                The CEO role changes only through CEO handover.
               </p>
             )}
           </Panel>
@@ -290,9 +354,13 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
               head={["Committee", "From", "To", ""]}
               empty="No committee memberships."
               rows={employee.committeeHistory.map((membership) => [
-                membership.groupDisplayName ?? membership.groupCode ?? membership.organizationalGroupId,
+                membership.groupDisplayName ??
+                  membership.groupCode ??
+                  membership.organizationalGroupId,
                 formatDateTime(membership.startedAt),
-                membership.endedAt ? formatDateTime(membership.endedAt) : "Current",
+                membership.endedAt
+                  ? formatDateTime(membership.endedAt)
+                  : "Current",
                 !membership.endedAt && status === "Active" ? (
                   <button
                     type="button"
@@ -302,7 +370,9 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
                         kind: "revokeCommittee",
                         membershipId: membership.id,
                         groupName:
-                          membership.groupDisplayName ?? membership.groupCode ?? "this committee",
+                          membership.groupDisplayName ??
+                          membership.groupCode ??
+                          "this committee",
                       })
                     }
                   >
@@ -313,7 +383,8 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
             />
             {activeCommittees.length === 0 ? null : (
               <p className="px-5 py-3 text-xs text-muted">
-                {activeCommittees.length} active membership{activeCommittees.length === 1 ? "" : "s"}.
+                {activeCommittees.length} active membership
+                {activeCommittees.length === 1 ? "" : "s"}.
               </p>
             )}
           </Panel>

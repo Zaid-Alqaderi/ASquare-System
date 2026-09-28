@@ -74,7 +74,9 @@ async function post<TBody>(
   return parseEmploymentDetail(payload);
 }
 
-function parseActivationEmail(value: string | null): ActivationEmailOutcome | null {
+function parseActivationEmail(
+  value: string | null,
+): ActivationEmailOutcome | null {
   return value === "Sent" || value === "NotSent" ? value : null;
 }
 
@@ -91,9 +93,14 @@ export const employmentApi = {
       await requestInternalJson(buildListPath(query), { signal }),
     ),
 
-  get: async (employeeId: string, signal?: AbortSignal): Promise<EmploymentDetail> =>
+  get: async (
+    employeeId: string,
+    signal?: AbortSignal,
+  ): Promise<EmploymentDetail> =>
     parseEmploymentDetail(
-      await requestInternalJson(employment.employeeById(employeeId), { signal }),
+      await requestInternalJson(employment.employeeById(employeeId), {
+        signal,
+      }),
     ),
 
   /** Correlation and operation headers are both required. Returns the `X-Activation-Email` outcome. */
@@ -102,12 +109,15 @@ export const employmentApi = {
     ids: EmploymentMutationIds,
     signal?: AbortSignal,
   ): Promise<EmploymentCreateResult> => {
-    const { body, headers } = await requestInternalJsonWithHeaders(employment.employees, {
-      method: "POST",
-      body: JSON.stringify(input),
-      headers: mutationHeaders(ids, true),
-      signal,
-    });
+    const { body, headers } = await requestInternalJsonWithHeaders(
+      employment.employees,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+        headers: mutationHeaders(ids, true),
+        signal,
+      },
+    );
     return {
       employee: parseEmploymentDetail(body),
       activationEmail: parseActivationEmail(headers.get("X-Activation-Email")),
@@ -197,7 +207,14 @@ export const employmentApi = {
     input: EmploymentLifecycleInput,
     ids: EmploymentMutationIds,
     signal?: AbortSignal,
-  ) => post(employment.revokeRole(employeeId, roleCode), input, ids, false, signal),
+  ) =>
+    post(
+      employment.revokeRole(employeeId, roleCode),
+      input,
+      ids,
+      false,
+      signal,
+    ),
 
   assignCommittee: (
     employeeId: string,

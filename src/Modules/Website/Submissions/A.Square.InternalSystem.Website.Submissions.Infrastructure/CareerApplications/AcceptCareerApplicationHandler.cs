@@ -9,7 +9,7 @@ using A.Square.InternalSystem.Website.Content.Domain;
 using A.Square.InternalSystem.Website.Submissions.Application.CareerApplications.AcceptCareerApplication;
 using A.Square.InternalSystem.Website.Submissions.Application.Contracts;
 using A.Square.InternalSystem.Website.Submissions.Domain;
-using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -19,7 +19,7 @@ internal sealed class AcceptCareerApplicationHandler(
     IInternalSystemDbSession dbContext,
     IFileObjectStore objectStore,
     ITurnstileVerifier turnstileVerifier,
-    IOptions<SubmissionsOptions> submissionsOptions,
+    IWebsiteIntakeGate intakeGate,
     SubmissionReferenceCodeGenerator referenceCodeGenerator,
     TimeProvider timeProvider) : IAcceptCareerApplication
 {
@@ -36,12 +36,16 @@ internal sealed class AcceptCareerApplicationHandler(
         AcceptCareerApplicationCommand command,
         CancellationToken cancellationToken)
     {
-        if (!submissionsOptions.Value.Careers.Enabled)
+        var intake = await intakeGate.LoadAsync(cancellationToken);
+        var closed = intake.Evaluate(IntakeChannel.Careers, timeProvider.GetUtcNow());
+        if (closed != IntakeClosedReason.Open)
         {
             return new AcceptCareerApplicationFailure(
                 StatusCodes.Status503ServiceUnavailable,
                 "ASQ-DEPENDENCY-UNAVAILABLE",
-                "Career applications are temporarily unavailable.");
+                closed == IntakeClosedReason.OutsideHours
+                    ? "Career applications are only accepted during our available hours."
+                    : "Career applications are temporarily unavailable.");
         }
 
         var turnstileOutcome = await turnstileVerifier.VerifyAsync(

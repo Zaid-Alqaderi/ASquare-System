@@ -10,15 +10,18 @@ export const API_PATHS = {
   profiles: {
     list: "/api/v1/profiles",
     me: "/api/v1/profiles/me",
+    meAvatar: "/api/v1/profiles/me/avatar",
+    meActivity: "/api/v1/profiles/me/activity",
     byId: (employeeId: string) =>
       `/api/v1/profiles/${encodeURIComponent(employeeId)}`,
+    avatarById: (employeeId: string) =>
+      `/api/v1/profiles/${encodeURIComponent(employeeId)}/avatar`,
   },
   calendar: {
     list: "/api/v1/calendar",
     create: "/api/v1/calendar",
     byId: (id: string) => `/api/v1/calendar/${encodeURIComponent(id)}`,
-    cancel: (id: string) =>
-      `/api/v1/calendar/${encodeURIComponent(id)}/cancel`,
+    cancel: (id: string) => `/api/v1/calendar/${encodeURIComponent(id)}/cancel`,
     archive: (id: string) =>
       `/api/v1/calendar/${encodeURIComponent(id)}/archive`,
     restore: (id: string) =>
@@ -67,15 +70,57 @@ export const API_PATHS = {
     download: (repositoryFileId: string) =>
       `/api/v1/files/${encodeURIComponent(repositoryFileId)}/download`,
   },
-  vendors: {
-    list: "/api/v1/vendors",
-    create: "/api/v1/vendors",
-    byId: (vendorId: string) =>
-      `/api/v1/vendors/${encodeURIComponent(vendorId)}`,
-    archive: (vendorId: string) =>
-      `/api/v1/vendors/${encodeURIComponent(vendorId)}/archive`,
-    restore: (vendorId: string) =>
-      `/api/v1/vendors/${encodeURIComponent(vendorId)}/restore`,
+  // Provisional: the Projects module's Application/Api layer does not exist yet (schema-only as of
+  // docs/internal-system/decisions/D-040-PROJECTS-MODULE.md). These paths document the intended contract.
+  projects: {
+    list: "/api/v1/projects",
+    byId: (projectId: string) => `/api/v1/projects/${encodeURIComponent(projectId)}`,
+    overview: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/overview`,
+    board: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/board`,
+    moveCard: (taskId: string) =>
+      `/api/v1/projects/board/cards/${encodeURIComponent(taskId)}/move`,
+    addColumn: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/board/columns`,
+    renameColumn: (projectId: string, columnId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/board/columns/${encodeURIComponent(columnId)}`,
+    reorderColumns: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/board/columns/reorder`,
+    deleteColumn: (projectId: string, columnId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/board/columns/${encodeURIComponent(columnId)}`,
+    docs: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/docs`,
+    files: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/files`,
+    members: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/members`,
+    removeMember: (projectId: string, employeeId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(employeeId)}`,
+    chat: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/chat`,
+    rename: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/rename`,
+  },
+  submissions: {
+    serviceRequests: {
+      list: "/api/v1/submissions/service-requests",
+      byId: (id: string) =>
+        `/api/v1/submissions/service-requests/${encodeURIComponent(id)}`,
+      status: (id: string) =>
+        `/api/v1/submissions/service-requests/${encodeURIComponent(id)}/status`,
+      attachment: (id: string, attachmentId: string) =>
+        `/api/v1/submissions/service-requests/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}`,
+    },
+    careerApplications: {
+      list: "/api/v1/submissions/career-applications",
+      byId: (id: string) =>
+        `/api/v1/submissions/career-applications/${encodeURIComponent(id)}`,
+      status: (id: string) =>
+        `/api/v1/submissions/career-applications/${encodeURIComponent(id)}/status`,
+      cv: (id: string) =>
+        `/api/v1/submissions/career-applications/${encodeURIComponent(id)}/cv`,
+    },
   },
   employment: {
     employees: "/api/v1/employment/employees",
@@ -160,6 +205,25 @@ export const API_PATHS = {
   },
   staff: {
     directory: "/api/internal/v1/staff",
+  },
+  website: {
+    settings: "/api/internal/v1/website/settings",
+    apiClient: "/api/internal/v1/website/api-client",
+    apiClientRotate: "/api/internal/v1/website/api-client/rotate",
+    apiClientRevokePrevious:
+      "/api/internal/v1/website/api-client/revoke-previous",
+    cmsAccess: "/api/internal/v1/website/cms-access",
+  },
+  secrets: {
+    list: "/api/internal/v1/secrets",
+    create: "/api/internal/v1/secrets",
+    byId: (id: string) => `/api/internal/v1/secrets/${encodeURIComponent(id)}`,
+    rotate: (id: string) =>
+      `/api/internal/v1/secrets/${encodeURIComponent(id)}/rotate`,
+    revoke: (id: string) =>
+      `/api/internal/v1/secrets/${encodeURIComponent(id)}/revoke`,
+    audit: (id: string) =>
+      `/api/internal/v1/secrets/${encodeURIComponent(id)}/audit`,
   },
   departments: {
     internal: "/api/internal/v1/departments",

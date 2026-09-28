@@ -399,7 +399,7 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
         var employee = await SeedEmployeeAsync();
         var marker = DateTimeOffset.UtcNow.AddYears(-7);
         var booking = await SeedMeetingBookingAsync(marker, MeetingBookingBusinessStatuses.Submitted);
-        var hidden = await SeedMeetingBookingAsync(marker.AddDays(1), businessStatus: null);
+        var hidden = await SeedMeetingBookingAsync(marker.AddDays(1), businessStatus: null, startTime: new TimeOnly(12, 0));
         using var client = Client(employee).CreateClient();
         var window = $"from={Uri.EscapeDataString(marker.AddDays(-1).ToString("O"))}&to={Uri.EscapeDataString(marker.AddDays(30).ToString("O"))}";
 
@@ -637,7 +637,7 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
             .SingleAsync(TestContext.Current.CancellationToken);
     }
 
-    private async Task<MeetingBooking> SeedMeetingBookingAsync(DateTimeOffset createdAt, string? businessStatus)
+    private async Task<MeetingBooking> SeedMeetingBookingAsync(DateTimeOffset createdAt, string? businessStatus, TimeOnly? startTime = null)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var scope = factory.Services.CreateAsyncScope();
@@ -655,7 +655,8 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
             MeetingTypeId = MeetingTypeSeedIds.Partnership,
             DurationMinutes = 30,
             ScheduledDate = new DateOnly(2031, 3, 4),
-            StartTime = new TimeOnly(10, 0),
+            // Distinct times per seeded booking: the database refuses two live bookings that overlap.
+            StartTime = startTime ?? new TimeOnly(10, 0),
             SecurityStatus = businessStatus is null ? SubmissionSecurityStatuses.PendingScan : SubmissionSecurityStatuses.Clean,
             BusinessStatus = businessStatus,
             PrivacyConsentAt = createdAt,

@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ClipboardEvent,
@@ -29,7 +30,7 @@ import { stickerBody } from "../lib/chat-expressions";
 import { replyRefFrom } from "../lib/chat-format";
 import { EmojiPicker, StickerPicker } from "./shared/Expressions";
 import { ReplyQuote } from "./shared/ReplyQuote";
-import { IconButton, Spinner } from "./shared/chat-ui";
+import { ChatAvatar, IconButton, Spinner } from "./shared/chat-ui";
 
 interface Staged {
   localId: string;
@@ -46,6 +47,24 @@ const drafts = new Map<string, string>();
 const TYPING_REFRESH_MS = 2500;
 const TYPING_IDLE_MS = 4000;
 const MAX_STAGED = 10;
+const MAX_MENTION_SUGGESTIONS = 8;
+
+/**
+ * The active "@partial" query ending at the cursor, if any: walks back from the cursor over non-whitespace,
+ * non-"@" characters, and only counts as a mention if that run is immediately preceded by "@" which itself
+ * starts the text or follows whitespace (so an email address or a mid-word "@" never triggers it).
+ */
+function detectMentionTrigger(
+  value: string,
+  cursor: number,
+): { start: number; text: string } | null {
+  let i = cursor;
+  while (i > 0 && value[i - 1] !== "@" && !/\s/.test(value[i - 1])) i--;
+  if (i === 0 || value[i - 1] !== "@") return null;
+  const start = i - 1;
+  if (start > 0 && !/\s/.test(value[start - 1])) return null;
+  return { start, text: value.slice(i, cursor) };
+}
 
 export function Composer({ conversationId }: { conversationId: string }) {
   const { state, myEmployeeId, actions } = useChat();
@@ -66,6 +85,25 @@ export function Composer({ conversationId }: { conversationId: string }) {
   const lastTypingSent = useRef(0);
   const idleTimer = useRef<number | null>(null);
   const typingOn = useRef(false);
+
+  // @mentions: only conversation participants can be mentioned (the server rejects anyone else), so this is built
+  // from what is already loaded rather than a staff-directory search.
+  const conversation = state.conversations[conversationId];
+  const [mentionTrigger, setMentionTrigger] = useState<{ start: number; text: string } | null>(null);
+  const [mentionActiveIndex, setMentionActiveIndex] = useState(0);
+  // Accumulated across the whole draft (not just the active trigger), so a mention stays "confirmed" after the
+  // popup closes; at send time only the ones whose "@name" text is still present in the message are kept.
+  const confirmedMentions = useRef<Map<string, string>>(new Map());
+  const mentionCandidates = useMemo(() => {
+    if (!mentionTrigger) return [];
+    const query = mentionTrigger.text.toLowerCase();
+    return (conversation?.participants ?? [])
+      .filter((person) => person.employeeId !== myEmployeeId)
+      .map((person) => ({ employeeId: person.employeeId, name: person.nickname ?? person.displayName }))
+      .filter((person) => person.name.toLowerCase().includes(query))
+      .slice(0, MAX_MENTION_SUGGESTIONS);
+  }, [mentionTrigger, conversation, myEmployeeId]);
+  useEffect(() => setMentionActiveIndex(0), [mentionTrigger]);
 
   const stopTyping = useCallback(() => {
     if (idleTimer.current !== null) window.clearTimeout(idleTimer.current);
@@ -188,17 +226,42 @@ export function Composer({ conversationId }: { conversationId: string }) {
   const send = () => {
     if (!canSend) return;
     stopTyping();
+    // Only a mention whose "@name" text is still present in the final message counts - typing one, then deleting
+    // it, must not silently notify someone who is no longer named.
+    const mentionedEmployeeIds = [...confirmedMentions.current.entries()]
+      .filter(([, name]) => text.includes(`@${name}`))
+      .map(([employeeId]) => employeeId);
     actions.send(
       conversationId,
       trimmed.length > 0 ? text : null,
       ready.map((s) => s.attachment!),
       replyTarget,
+      mentionedEmployeeIds,
     );
+    confirmedMentions.current.clear();
     drafts.delete(conversationId);
     setText("");
     setStaged((current) => current.filter((s) => s.status === "error"));
     setNotice(null);
+    setMentionTrigger(null);
     areaRef.current?.focus();
+  };
+
+  /** Replaces the active "@partial" with "@Name " and remembers the pick for send(). */
+  const pickMention = (candidate: { employeeId: string; name: string }) => {
+    if (!mentionTrigger) return;
+    const el = areaRef.current;
+    const cursor = el?.selectionStart ?? mentionTrigger.start + mentionTrigger.text.length;
+    const insertion = `@${candidate.name} `;
+    const next = text.slice(0, mentionTrigger.start) + insertion + text.slice(cursor);
+    confirmedMentions.current.set(candidate.employeeId, candidate.name);
+    onChange(next);
+    setMentionTrigger(null);
+    const caret = mentionTrigger.start + insertion.length;
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(caret, caret);
+    });
   };
 
   /** Puts an emoji where the cursor is (or at the end). */
@@ -215,6 +278,28 @@ export function Composer({ conversationId }: { conversationId: string }) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mentionTrigger && mentionCandidates.length > 0) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setMentionActiveIndex((i) => (i + 1) % mentionCandidates.length);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setMentionActiveIndex((i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length);
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        pickMention(mentionCandidates[mentionActiveIndex]);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMentionTrigger(null);
+        return;
+      }
+    }
     if (event.key === "Escape" && replyTarget) {
       event.preventDefault();
       actions.cancelReply(conversationId);
@@ -389,7 +474,34 @@ export function Composer({ conversationId }: { conversationId: string }) {
             </button>
           )}
         </StickerPicker>
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1">
+          {mentionTrigger && mentionCandidates.length > 0 && (
+            <div
+              role="listbox"
+              aria-label="Mention someone"
+              data-testid="mention-picker"
+              className="absolute bottom-full left-0 z-30 mb-2 w-64 max-w-[85vw] overflow-hidden rounded-xl border border-asquare-border bg-asquare-panel py-1 shadow-card"
+            >
+              {mentionCandidates.map((candidate, index) => (
+                <button
+                  key={candidate.employeeId}
+                  type="button"
+                  role="option"
+                  aria-selected={index === mentionActiveIndex}
+                  onMouseDown={(event) => {
+                    // mousedown (not click) so the textarea never loses focus before the pick lands.
+                    event.preventDefault();
+                    pickMention(candidate);
+                  }}
+                  onMouseEnter={() => setMentionActiveIndex(index)}
+                  className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition ${index === mentionActiveIndex ? "bg-asquare-muted" : ""}`}
+                >
+                  <ChatAvatar name={candidate.name} seed={candidate.employeeId} employeeId={candidate.employeeId} size="xs" />
+                  <span className="truncate">{candidate.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
           <textarea
             ref={areaRef}
             value={text}
@@ -401,7 +513,17 @@ export function Composer({ conversationId }: { conversationId: string }) {
                 ? "You are offline: messages will fail until you are back"
                 : ""
             }
-            onChange={(event) => onChange(event.target.value)}
+            onChange={(event) => {
+              onChange(event.target.value);
+              setMentionTrigger(
+                detectMentionTrigger(event.target.value, event.target.selectionStart ?? event.target.value.length),
+              );
+            }}
+            onClick={(event) =>
+              setMentionTrigger(
+                detectMentionTrigger(event.currentTarget.value, event.currentTarget.selectionStart ?? 0),
+              )
+            }
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             onBlur={stopTyping}

@@ -28,7 +28,7 @@
 		"BACKEND_BASE_URL": "https://api.a-square.org",
 		"WORKER_NAME": "identity-worker",
 		"HUMAN_IDENTITY_FRONTEND_ORIGIN": "https://human-identity.a-square.org",
-		"MFA_FRONTEND_ORIGIN": "https://mfa.a-square.org",
+		"MAIN_FRONTEND_URL": "https://app.a-square.org",
 		"INTENDED_PUBLIC_HOSTNAME": "human-identity.a-square.org",
 	},
 }

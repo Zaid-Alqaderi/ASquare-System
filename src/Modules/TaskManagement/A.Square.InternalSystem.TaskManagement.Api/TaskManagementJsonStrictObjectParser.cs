@@ -159,6 +159,73 @@ internal static class TaskManagementJsonStrictObjectParser
         return true;
     }
 
+    public static bool TryParseOptionalGuid(
+        JsonElement root,
+        string fieldName,
+        HashSet<string> seen,
+        out Guid? id,
+        out string error)
+    {
+        id = null;
+        error = string.Empty;
+        if (!seen.Contains(fieldName))
+        {
+            return true;
+        }
+
+        var element = root.GetProperty(fieldName);
+        if (element.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            error = $"{fieldName} must be a UUID string or null.";
+            return false;
+        }
+
+        var raw = element.GetString();
+        if (string.IsNullOrEmpty(raw) || !Guid.TryParse(raw, out var parsed) || parsed == Guid.Empty)
+        {
+            error = $"{fieldName} must be a nonempty UUID.";
+            return false;
+        }
+
+        id = parsed;
+        return true;
+    }
+
+    public static bool TryParseOptionalNumber(
+        JsonElement root,
+        string fieldName,
+        HashSet<string> seen,
+        out double? value,
+        out string error)
+    {
+        value = null;
+        error = string.Empty;
+        if (!seen.Contains(fieldName))
+        {
+            return true;
+        }
+
+        var element = root.GetProperty(fieldName);
+        if (element.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.Number || !element.TryGetDouble(out var parsed))
+        {
+            error = $"{fieldName} must be a number or null.";
+            return false;
+        }
+
+        value = parsed;
+        return true;
+    }
+
     public static bool TryParseRequiredInstant(
         JsonElement root,
         string fieldName,

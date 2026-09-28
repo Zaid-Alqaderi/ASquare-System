@@ -1,3 +1,4 @@
+using A.Square.InternalSystem.Application.Abstractions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +7,21 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace A.Square.InternalSystem.Identity.Api;
+
+/// <summary>
+/// Authorization policies for the Secret Management HTTP surface. Every policy resolves to "authenticated employee"
+/// today, matching the same interim state as every other employee-facing Identity endpoint (see
+/// <c>WebsiteApiClientController</c>: role-based access is deferred project-wide). Named separately per spec so
+/// real RBAC can be layered in later without touching call sites.
+/// </summary>
+public static class SecretsApiPolicies
+{
+    public const string Read = "Secret.Read";
+    public const string Create = "Secret.Create";
+    public const string Rotate = "Secret.Rotate";
+    public const string Revoke = "Secret.Revoke";
+    public const string Reveal = "Secret.Reveal";
+}
 
 /// <summary>Authorization policies for the Identity HTTP surface.</summary>
 public static class IdentityApiPolicies
@@ -30,9 +46,15 @@ public static class IdentityApiAuthorizationExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton<IAuthorizationHandler, WorkerAuthenticatedHandler>();
+        services.AddSingleton<IAuthorizationHandler, AuthenticatedEmployeeHandler>();
         services.AddAuthorizationBuilder()
             .AddPolicy(IdentityApiPolicies.Worker, policy => policy.AddRequirements(new WorkerAuthenticatedRequirement()))
-            .AddPolicy(IdentityApiPolicies.NotExposed, policy => policy.RequireAssertion(_ => false));
+            .AddPolicy(IdentityApiPolicies.NotExposed, policy => policy.RequireAssertion(_ => false))
+            .AddPolicy(SecretsApiPolicies.Read, policy => policy.AddRequirements(new AuthenticatedEmployeeRequirement()))
+            .AddPolicy(SecretsApiPolicies.Create, policy => policy.AddRequirements(new AuthenticatedEmployeeRequirement()))
+            .AddPolicy(SecretsApiPolicies.Rotate, policy => policy.AddRequirements(new AuthenticatedEmployeeRequirement()))
+            .AddPolicy(SecretsApiPolicies.Revoke, policy => policy.AddRequirements(new AuthenticatedEmployeeRequirement()))
+            .AddPolicy(SecretsApiPolicies.Reveal, policy => policy.AddRequirements(new AuthenticatedEmployeeRequirement()));
         return services;
     }
 }
@@ -52,6 +74,24 @@ internal sealed class WorkerAuthenticatedHandler(IHttpContextAccessor httpContex
         }
 
         return Task.CompletedTask;
+    }
+}
+
+/// <summary>Succeeds when <see cref="IExternalRequestIdentityAccessor"/> reports a verified identity (any signed-in employee).</summary>
+internal sealed class AuthenticatedEmployeeRequirement : IAuthorizationRequirement;
+
+internal sealed class AuthenticatedEmployeeHandler(IExternalRequestIdentityAccessor identityAccessor)
+    : AuthorizationHandler<AuthenticatedEmployeeRequirement>
+{
+    protected override async Task HandleRequirementAsync(
+        AuthorizationHandlerContext context,
+        AuthenticatedEmployeeRequirement requirement)
+    {
+        var identity = await identityAccessor.ReadAsync();
+        if (identity.IsAuthenticated)
+        {
+            context.Succeed(requirement);
+        }
     }
 }
 

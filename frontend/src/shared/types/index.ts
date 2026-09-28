@@ -7,4 +7,3 @@ export * from "./meeting-booking.types";
 export * from "./user-avatar.types";
 export * from "./links.types";
 export * from "./navigation.types";
-

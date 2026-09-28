@@ -1,7 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-/** Page frame for the Employment Portal routes (they render outside the mock Workspace shell). */
+/**
+ * Page header for the Employment Portal routes. They render inside the main workspace layout (sidebar, topbar,
+ * footer), so this is only the title block; the layout supplies the page frame and padding.
+ */
 export function PortalShell({
   title,
   sub,
@@ -13,25 +16,33 @@ export function PortalShell({
   title: string;
   sub?: string;
   action?: ReactNode;
-  backHref: string;
-  backLabel: string;
+  /** Only for pages below the portal index: a link back up. */
+  backHref?: string;
+  backLabel?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-asquare-bg text-primary">
-      <div className="mx-auto max-w-[1200px] space-y-6 p-4 md:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <Link href={backHref} className="text-xs font-semibold text-muted hover:underline">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          {backHref ? (
+            <Link
+              href={backHref}
+              className="text-xs font-semibold text-muted hover:underline"
+            >
               ← {backLabel}
             </Link>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight">{title}</h1>
-            {sub ? <p className="mt-1 text-sm text-muted">{sub}</p> : null}
-          </div>
-          {action}
+          ) : null}
+          <h1
+            className={`${backHref ? "mt-2 " : ""}text-2xl font-semibold tracking-tight`}
+          >
+            {title}
+          </h1>
+          {sub ? <p className="mt-1 text-sm text-muted">{sub}</p> : null}
         </div>
-        {children}
+        {action}
       </div>
+      {children}
     </div>
   );
 }

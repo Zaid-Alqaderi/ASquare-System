@@ -27,6 +27,9 @@ internal sealed class ChatConversationEntity : IOptimisticallyConcurrent
     /// <summary>Deprecated (D4): superseded by the per-member <c>archived_at</c>; no code reads or writes it. Dropped by a later contract migration.</summary>
     public DateTimeOffset? ArchivedAt { get; set; }
 
+    /// <summary>The project this group belongs to (<c>projects.id</c>); at most one conversation per project.</summary>
+    public Guid? ProjectId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public Guid RowVersion { get; set; }

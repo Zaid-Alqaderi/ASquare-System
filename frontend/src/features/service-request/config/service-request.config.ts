@@ -1,1 +1,1 @@
-export const serviceRequestConfig = { featureName: 'service-request' } as const;
+export const serviceRequestConfig = { featureName: "service-request" } as const;

@@ -68,6 +68,9 @@ public sealed class RepositoryFile : IOptimisticallyConcurrent
 
     public Guid RowVersion { get; set; }
 
+    /// <summary>The project the file is attached to (<c>projects.id</c>); null for files outside any project.</summary>
+    public Guid? ProjectId { get; set; }
+
     public List<RepositoryFileVersion> Versions { get; private set; } = null!;
 
     public RepositoryFileVersion? CurrentVersion { get; private set; }

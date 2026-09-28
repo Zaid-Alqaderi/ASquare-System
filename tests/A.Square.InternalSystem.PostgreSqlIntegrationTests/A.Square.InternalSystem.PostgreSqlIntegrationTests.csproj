@@ -32,6 +32,7 @@
     <ProjectReference Include="..\..\src\Modules\Services\A.Square.InternalSystem.Services.Domain\A.Square.InternalSystem.Services.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Profiles\A.Square.InternalSystem.Profiles.Application\A.Square.InternalSystem.Profiles.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Profiles\A.Square.InternalSystem.Profiles.Domain\A.Square.InternalSystem.Profiles.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Projects\A.Square.InternalSystem.Projects.Domain\A.Square.InternalSystem.Projects.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Calendar\A.Square.InternalSystem.Calendar.Application\A.Square.InternalSystem.Calendar.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Calendar\A.Square.InternalSystem.Calendar.Domain\A.Square.InternalSystem.Calendar.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\MeetingDetails\A.Square.InternalSystem.MeetingDetails.Application\A.Square.InternalSystem.MeetingDetails.Application.csproj" />

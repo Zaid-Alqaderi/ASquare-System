@@ -21,8 +21,13 @@ public sealed class DatabaseFilesRepositoryQueryService(
             return new RepositoryFileListResult([], query.Page, query.PageSize, 0);
         }
 
-        var files = await database.RepositoryFiles
-            .AsNoTracking()
+        var filesQuery = database.RepositoryFiles.AsNoTracking().AsQueryable();
+        if (query.ProjectId is Guid projectId)
+        {
+            filesQuery = filesQuery.Where(file => file.ProjectId == projectId);
+        }
+
+        var files = await filesQuery
             .OrderByDescending(file => file.UpdatedAt)
             .ThenBy(file => file.Id)
             .ToListAsync(cancellationToken);

@@ -5,4 +5,3 @@ export * from "./topbar.config";
 export * from "./meeting-booking.config";
 export * from "./user-avatar.config";
 export * from "./sidebar.config";
-

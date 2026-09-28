@@ -1,8 +1,5 @@
 export type DashboardMetricIcon =
-  | "projects"
-  | "pending"
-  | "completed"
-  | "budget";
+  "projects" | "pending" | "completed" | "overdue";
 
 export interface DashboardMetric {
   label: string;

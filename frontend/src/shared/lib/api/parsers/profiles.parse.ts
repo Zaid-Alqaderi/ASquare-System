@@ -3,11 +3,14 @@ import {
   isRecord,
   requireArray,
   requireGuid,
+  requireNullableGuid,
   requireNullableString,
   requireNumber,
   requireString,
 } from "../guards";
 import type {
+  ProfileActivityItem,
+  ProfileActivityResult,
   ProfileDepartment,
   ProfileDetail,
   ProfileListItem,
@@ -34,9 +37,7 @@ function parseDepartment(value: unknown): ProfileDepartment | null {
 
 export function parseProfileListItem(value: unknown): ProfileListItem {
   if (!isRecord(value)) {
-    throw new InternalApiIntegrityError(
-      "Profile list item was not an object.",
-    );
+    throw new InternalApiIntegrityError("Profile list item was not an object.");
   }
 
   return {
@@ -87,5 +88,39 @@ export function parseProfileDetail(payload: unknown): ProfileDetail {
     ),
     workPhone: requireNullableString(payload.workPhone, "workPhone"),
     rowVersion: requireGuid(payload.rowVersion, "rowVersion"),
+  };
+}
+
+function parseActivityItem(value: unknown): ProfileActivityItem {
+  if (!isRecord(value)) {
+    throw new InternalApiIntegrityError(
+      "Profile activity item was not an object.",
+    );
+  }
+
+  return {
+    id: requireGuid(value.id, "id"),
+    occurredAt: requireString(value.occurredAt, "occurredAt"),
+    moduleCode: requireString(value.moduleCode, "moduleCode"),
+    actionCode: requireString(value.actionCode, "actionCode"),
+    resourceType: requireString(value.resourceType, "resourceType"),
+    resourceId: requireNullableGuid(value.resourceId, "resourceId"),
+  };
+}
+
+export function parseProfileActivityResult(
+  payload: unknown,
+): ProfileActivityResult {
+  if (!isRecord(payload)) {
+    throw new InternalApiIntegrityError(
+      "Profile activity payload was not an object.",
+    );
+  }
+
+  return {
+    page: requireNumber(payload.page, "page"),
+    pageSize: requireNumber(payload.pageSize, "pageSize"),
+    totalCount: requireNumber(payload.totalCount, "totalCount"),
+    items: requireArray(payload.items, "items").map(parseActivityItem),
   };
 }

@@ -19,13 +19,18 @@ export function RolePlanFields({
 }) {
   function toggle(role: RoleCode) {
     onRolesChange(
-      roles.includes(role) ? roles.filter((item) => item !== role) : [...roles, role],
+      roles.includes(role)
+        ? roles.filter((item) => item !== role)
+        : [...roles, role],
     );
   }
 
   return (
     <>
-      <Field label="Department" hint="Required for Employee / HeadOfDepartment; must be empty for Administration.">
+      <Field
+        label="Department"
+        hint="Required for Employee / HeadOfDepartment; must be empty for Administration."
+      >
         <select
           className={inputClass}
           value={departmentId}
@@ -42,7 +47,10 @@ export function RolePlanFields({
       <fieldset className="grid gap-2 text-xs font-semibold text-muted">
         <legend className="mb-1">Roles *</legend>
         {assignableRoleCodes.map((role) => (
-          <label key={role} className="flex items-center gap-2 font-normal text-primary">
+          <label
+            key={role}
+            className="flex items-center gap-2 font-normal text-primary"
+          >
             <input
               type="checkbox"
               checked={roles.includes(role)}

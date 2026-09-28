@@ -24,7 +24,9 @@ public sealed record RepositoryFileDetailDto(
     Guid? ArchivedByEmployeeId,
     bool IsArchived,
     Guid RowVersion,
-    RepositoryFileVersionDto CurrentVersion);
+    RepositoryFileVersionDto CurrentVersion,
+    // Project this file is attached to (migration AddProjectLinkToRepositoryFiles, D-041); null outside any project.
+    Guid? ProjectId);
 
 public sealed record RepositoryFileListResult(
     IReadOnlyList<RepositoryFileDetailDto> Items,
@@ -32,7 +34,12 @@ public sealed record RepositoryFileListResult(
     int PageSize,
     int TotalCount);
 
-public sealed record RepositoryFileListQuery(int Page, int PageSize, bool IncludeArchived);
+public sealed record RepositoryFileListQuery(
+    int Page,
+    int PageSize,
+    bool IncludeArchived,
+    // Scopes to one project (D-041); the Projects module's Files tab uses this.
+    Guid? ProjectId = null);
 
 public sealed record RepositoryFileMetadataUpdateDocument(
     Guid RowVersion,

@@ -1,4 +1,4 @@
-import { Dashboard } from '@/features/dashboard';
+import { Dashboard } from "@/features/dashboard";
 
 /** Current contact-route presentation, kept separate from the page entry point. */
 export function ContactHero() {

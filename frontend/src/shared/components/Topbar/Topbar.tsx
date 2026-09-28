@@ -1,18 +1,38 @@
 "use client";
 
 import { MdMenu } from "react-icons/md";
-import { AccountMenu } from "./AccountMenu";
+import { useMemo } from "react";
 import { DarkThemeButton } from "./DarkThemeButton";
 import { NotificationButton } from "./NotificationButton";
+import type { ReactNode } from "react";
 import type { SearchItem } from "@/shared/types";
+import { PAGE_HREFS } from "@/shared/config";
+import { useChatSearchStore } from "@/shared/stores/chat-search.store";
 import { SearchBar } from "./SearchBar";
 
 interface TopbarProps {
   onClick: () => void;
   searchCatalog: SearchItem[];
+  accountMenu: ReactNode;
 }
 
-export function Topbar({ onClick, searchCatalog }: TopbarProps) {
+export function Topbar({ onClick, searchCatalog, accountMenu }: TopbarProps) {
+  // Conversations are live (loaded by the chat feature, not this static catalog), so they're merged in here rather
+  // than baked into search-catalog.ts.
+  const chatItems = useChatSearchStore((s) => s.items);
+  const catalog = useMemo<SearchItem[]>(
+    () => [
+      ...searchCatalog,
+      ...chatItems.map((item) => ({
+        id: item.conversationId,
+        type: "Chat" as const,
+        name: item.title,
+        href: `${PAGE_HREFS.chat}?c=${encodeURIComponent(item.conversationId)}`,
+      })),
+    ],
+    [searchCatalog, chatItems],
+  );
+
   return (
     <header className="sticky top-0 z-20 border-b border-asquare-border bg-asquare-surface-elevated/90 shadow-card backdrop-blur-xl">
       <div
@@ -29,13 +49,13 @@ export function Topbar({ onClick, searchCatalog }: TopbarProps) {
           <MdMenu className="size-5" aria-hidden />
         </button>
 
-        <SearchBar catalog={searchCatalog} />
+        <SearchBar catalog={catalog} />
 
         <div className="ml-auto flex items-center gap-2">
           <DarkThemeButton />
           <NotificationButton />
           <div className="mx-1 hidden h-6 w-px bg-asquare-border sm:block" />
-          <AccountMenu />
+          {accountMenu}
         </div>
       </div>
     </header>

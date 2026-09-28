@@ -7,15 +7,22 @@ import {
   SIDEBAR_NAV,
   isSidebarAdminPage,
   pageLabels,
-  roleLabel,
 } from "@/shared/config";
 import { useNavigation } from "@/shared/hooks/useNavigation";
+import {
+  employeeDisplayName,
+  useCurrentEmployee,
+} from "@/shared/hooks/useCurrentEmployee";
+import { useChatUnreadStore } from "@/shared/stores/chat-unread.store";
 import ASquareTextLogo from "../ui/ASquareTextLogo";
 
 export { pageLabels };
 
 export function Sidebar() {
   const { handleNavLinkClick, isNavActive } = useNavigation();
+  const unreadMessages = useChatUnreadStore((s) => s.total);
+  const employee = useCurrentEmployee();
+  const name = employeeDisplayName(employee);
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-hidden border-r border-asquare-border bg-asquare-panel p-4 md:flex">
@@ -47,6 +54,14 @@ export function Sidebar() {
                     <Icon />
                   </span>
                   {pageLabels[item]}
+                  {item === "chat" && unreadMessages > 0 && (
+                    <span
+                      role="status"
+                      aria-label={`${unreadMessages} unread message${unreadMessages === 1 ? "" : "s"}`}
+                      data-testid="sidebar-unread-dot"
+                      className="ml-auto size-2.5 rounded-full bg-asquare-destructive"
+                    />
+                  )}
                   {isSidebarAdminPage(item) && (
                     <span className="ml-auto rounded bg-asquare-muted px-1.5 py-0.5 text-[9px] text-asquare-accent">
                       ADMIN
@@ -59,15 +74,17 @@ export function Sidebar() {
         ))}
       </nav>
       <div className="absolute bottom-5 left-4 right-4 mt-auto shrink-0 border-t border-asquare-border bg-asquare-panel pt-4 md:static">
-        <div className="flex items-center gap-2">
-          <Avatar name="Salsaabiel Derbas" initials="SD" />
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold">Salsaabiel Derbas</p>
-            <p className="truncate text-[10px] text-muted">
-              {roleLabel.ADMIN} · Marketing
-            </p>
+        {name && employee ? (
+          <div className="flex items-center gap-2" data-testid="sidebar-user">
+            <Avatar name={name} />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold">{name}</p>
+              <p className="truncate text-[10px] text-muted">
+                {employee.email}
+              </p>
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
     </aside>
   );

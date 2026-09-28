@@ -30,7 +30,10 @@ import {
 const PAGE_SIZE = 25;
 
 export function EmploymentPortalPage() {
-  const [query, setQuery] = useState<EmploymentListQuery>({ page: 1, pageSize: PAGE_SIZE });
+  const [query, setQuery] = useState<EmploymentListQuery>({
+    page: 1,
+    pageSize: PAGE_SIZE,
+  });
   const [searchText, setSearchText] = useState("");
   const [result, setResult] = useState<EmploymentListResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,17 +75,21 @@ export function EmploymentPortalPage() {
     patchQuery({ search: searchText.trim() || undefined });
   }
 
-  const totalPages = result ? Math.max(1, Math.ceil(result.totalCount / result.pageSize)) : 1;
+  const totalPages = result
+    ? Math.max(1, Math.ceil(result.totalCount / result.pageSize))
+    : 1;
   const page = query.page ?? 1;
 
   return (
     <PortalShell
       title="Employment Portal"
       sub="Hire, activate and manage employees. CEO only."
-      backHref="/dashboard"
-      backLabel="Workspace"
       action={
-        <button type="button" className={primaryButtonClass} onClick={() => setCreating(true)}>
+        <button
+          type="button"
+          className={primaryButtonClass}
+          onClick={() => setCreating(true)}
+        >
           New employee
         </button>
       }
@@ -99,7 +106,11 @@ export function EmploymentPortalPage() {
               >
                 Open
               </Link>
-              <button type="button" className={secondaryButtonClass} onClick={() => setCreated(null)}>
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                onClick={() => setCreated(null)}
+              >
                 Dismiss
               </button>
             </div>
@@ -116,7 +127,10 @@ export function EmploymentPortalPage() {
       ) : null}
 
       <Panel title="Employees">
-        <form className="grid gap-4 px-5 pb-4 md:grid-cols-2 xl:grid-cols-4" onSubmit={onSearch}>
+        <form
+          className="grid gap-4 px-5 pb-4 md:grid-cols-2 xl:grid-cols-4"
+          onSubmit={onSearch}
+        >
           <Field label="Search">
             <input
               className={inputClass}
@@ -129,7 +143,12 @@ export function EmploymentPortalPage() {
             <select
               className={inputClass}
               value={query.status ?? ""}
-              onChange={(e) => patchQuery({ status: (e.target.value || undefined) as EmploymentStatus | undefined })}
+              onChange={(e) =>
+                patchQuery({
+                  status: (e.target.value || undefined) as
+                    EmploymentStatus | undefined,
+                })
+              }
             >
               <option value="">All</option>
               {EMPLOYMENT_STATUSES.map((status) => (
@@ -143,7 +162,9 @@ export function EmploymentPortalPage() {
             <select
               className={inputClass}
               value={query.departmentId ?? ""}
-              onChange={(e) => patchQuery({ departmentId: e.target.value || undefined })}
+              onChange={(e) =>
+                patchQuery({ departmentId: e.target.value || undefined })
+              }
             >
               <option value="">All</option>
               {DEPARTMENTS.map((department) => (
@@ -157,7 +178,12 @@ export function EmploymentPortalPage() {
             <select
               className={inputClass}
               value={query.roleCode ?? ""}
-              onChange={(e) => patchQuery({ roleCode: (e.target.value || undefined) as RoleCode | undefined })}
+              onChange={(e) =>
+                patchQuery({
+                  roleCode: (e.target.value || undefined) as
+                    RoleCode | undefined,
+                })
+              }
             >
               <option value="">All</option>
               {ROLE_CODES.map((role) => (
@@ -175,7 +201,10 @@ export function EmploymentPortalPage() {
         </form>
 
         {error ? (
-          <p className="px-5 pb-4 text-sm text-asquare-destructive" role="alert">
+          <p
+            className="px-5 pb-4 text-sm text-asquare-destructive"
+            role="alert"
+          >
             {error}
           </p>
         ) : null}
@@ -207,7 +236,10 @@ export function EmploymentPortalPage() {
                 </tr>
               ) : null}
               {result?.items.map((employee) => (
-                <tr className="border-b border-asquare-border" key={employee.id}>
+                <tr
+                  className="border-b border-asquare-border"
+                  key={employee.id}
+                >
                   <td className="px-5 py-4">
                     <Link
                       className="font-medium hover:underline"
@@ -226,7 +258,9 @@ export function EmploymentPortalPage() {
                     })}
                   </td>
                   <td className="text-sm">
-                    {employee.activeRoleCodes.length ? employee.activeRoleCodes.join(", ") : "—"}
+                    {employee.activeRoleCodes.length
+                      ? employee.activeRoleCodes.join(", ")
+                      : "—"}
                   </td>
                   <td>
                     <Badge tone={statusTone(employee.employmentStatus)}>
@@ -242,14 +276,17 @@ export function EmploymentPortalPage() {
         {result && result.totalCount > 0 ? (
           <div className="flex items-center justify-between px-5 py-3 text-xs text-muted">
             <span>
-              {result.totalCount} employee{result.totalCount === 1 ? "" : "s"} · page {page} of {totalPages}
+              {result.totalCount} employee{result.totalCount === 1 ? "" : "s"} ·
+              page {page} of {totalPages}
             </span>
             <span className="flex gap-2">
               <button
                 type="button"
                 className={secondaryButtonClass}
                 disabled={page <= 1 || loading}
-                onClick={() => setQuery((current) => ({ ...current, page: page - 1 }))}
+                onClick={() =>
+                  setQuery((current) => ({ ...current, page: page - 1 }))
+                }
               >
                 Previous
               </button>
@@ -257,7 +294,9 @@ export function EmploymentPortalPage() {
                 type="button"
                 className={secondaryButtonClass}
                 disabled={page >= totalPages || loading}
-                onClick={() => setQuery((current) => ({ ...current, page: page + 1 }))}
+                onClick={() =>
+                  setQuery((current) => ({ ...current, page: page + 1 }))
+                }
               >
                 Next
               </button>

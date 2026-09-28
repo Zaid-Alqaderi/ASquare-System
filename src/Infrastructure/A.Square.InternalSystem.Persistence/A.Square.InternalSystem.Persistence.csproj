@@ -18,6 +18,7 @@
     <ProjectReference Include="..\..\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
     <ProjectReference Include="..\..\Modules\Careers\A.Square.InternalSystem.Careers.Persistence\A.Square.InternalSystem.Careers.Persistence.csproj" />
+    <ProjectReference Include="..\..\Modules\Chat\A.Square.InternalSystem.Chat.Application\A.Square.InternalSystem.Chat.Application.csproj" />
     <ProjectReference Include="..\..\Modules\Chat\A.Square.InternalSystem.Chat.Persistence\A.Square.InternalSystem.Chat.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\A.Square.InternalSystem.Identity.Application\A.Square.InternalSystem.Identity.Application.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\A.Square.InternalSystem.Identity.Persistence\A.Square.InternalSystem.Identity.Persistence.csproj" />
@@ -51,6 +52,9 @@
     <ProjectReference Include="..\..\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Application\A.Square.InternalSystem.FilesRepository.Application.csproj" />
     <ProjectReference Include="..\..\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Domain\A.Square.InternalSystem.FilesRepository.Domain.csproj" />
     <ProjectReference Include="..\..\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Persistence\A.Square.InternalSystem.FilesRepository.Persistence.csproj" />
+    <ProjectReference Include="..\..\Modules\Projects\A.Square.InternalSystem.Projects.Domain\A.Square.InternalSystem.Projects.Domain.csproj" />
+    <ProjectReference Include="..\..\Modules\Projects\A.Square.InternalSystem.Projects.Application\A.Square.InternalSystem.Projects.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\Projects\A.Square.InternalSystem.Projects.Persistence\A.Square.InternalSystem.Projects.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Services\A.Square.InternalSystem.Services.Persistence\A.Square.InternalSystem.Services.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Website\Cms\A.Square.InternalSystem.Website.Cms.Persistence\A.Square.InternalSystem.Website.Cms.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Persistence\A.Square.InternalSystem.Website.Content.Persistence.csproj" />

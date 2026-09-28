@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { FiArrowLeft, FiInfo, FiMessageSquare, FiPlus } from "react-icons/fi";
 import { useChat } from "../hooks/ChatProvider";
 import { conversationTitle, participantName } from "../lib/chat-format";
@@ -27,19 +28,7 @@ export default function ChatShell() {
     ? state.conversations[state.selectedId]
     : undefined;
 
-  // Opened from a notification: /communication/chat?c=<conversationId>.
-  const deepLinked = useRef(false);
-  useEffect(() => {
-    if (deepLinked.current || !state.conversationsLoaded) return;
-    const wanted = new URLSearchParams(window.location.search).get("c");
-    if (!wanted) {
-      deepLinked.current = true;
-      return;
-    }
-    deepLinked.current = true;
-    if (state.conversations[wanted]) actions.select(wanted);
-    window.history.replaceState(null, "", window.location.pathname);
-  }, [state.conversationsLoaded, state.conversations, actions]);
+
 
   // Details are per conversation: switching closes them so stale member lists are never shown.
   useEffect(() => setDetailsOpen(false), [state.selectedId]);
@@ -210,6 +199,36 @@ export default function ChatShell() {
       </div>
 
       {creating && <NewConversationDialog onClose={() => setCreating(false)} />}
+      <Suspense fallback={null}>
+        <DeepLinkWatcher
+          conversationsLoaded={state.conversationsLoaded}
+          hasConversation={(id) => Boolean(state.conversations[id])}
+          onFound={actions.select}
+        />
+      </Suspense>
     </div>
   );
+}
+
+/**
+ * Opened from a notification or a "jump to chat" search result: /communication/chat?c=<conversationId>. Watches the
+ * param (not just the URL at mount) so picking another chat result while already on this page still works.
+ * `useSearchParams` opts its subtree out of prerendering, so it is isolated here behind its own Suspense boundary.
+ */
+function DeepLinkWatcher({
+  conversationsLoaded,
+  hasConversation,
+  onFound,
+}: {
+  conversationsLoaded: boolean;
+  hasConversation: (conversationId: string) => boolean;
+  onFound: (conversationId: string) => void;
+}) {
+  const wantedConversationId = useSearchParams().get("c");
+  useEffect(() => {
+    if (!wantedConversationId || !conversationsLoaded) return;
+    if (hasConversation(wantedConversationId)) onFound(wantedConversationId);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [wantedConversationId, conversationsLoaded, hasConversation, onFound]);
+  return null;
 }

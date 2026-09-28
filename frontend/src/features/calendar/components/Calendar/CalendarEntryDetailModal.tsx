@@ -25,7 +25,7 @@ import {
 } from "./calendar.utils";
 
 const buttonClass =
-  "rounded border px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
+  "rounded border border-asquare-input px-3 py-1.5 text-xs font-semibold text-primary hover:bg-asquare-primary/10 disabled:opacity-50";
 
 export function CalendarEntryDetailModal({
   initial,
@@ -63,13 +63,13 @@ export function CalendarEntryDetailModal({
     }
   };
 
-  const lifecycle = async (
-    key: "cancel" | "archive" | "restore",
-  ) => {
+  const lifecycle = async (key: "cancel" | "archive" | "restore") => {
     setBusy(key);
     setError(null);
     try {
-      accept(await api.calendar[key](entry.id, { rowVersion: entry.rowVersion }));
+      accept(
+        await api.calendar[key](entry.id, { rowVersion: entry.rowVersion }),
+      );
     } catch (caught) {
       setError(describeApiError(caught, "That action failed."));
       if (isStaleVersionError(caught)) await reload();
@@ -92,7 +92,9 @@ export function CalendarEntryDetailModal({
             <Badge tone={STATUS_TONE[entry.status]}>{entry.status}</Badge>
             {entry.projectScope && (
               <Badge tone="slate">
-                {entry.projectScope === "CompanyWide" ? "Company-wide" : "Department"}
+                {entry.projectScope === "CompanyWide"
+                  ? "Company-wide"
+                  : "Department"}
               </Badge>
             )}
           </span>
@@ -105,22 +107,30 @@ export function CalendarEntryDetailModal({
             <Field label="When">{formatWhen(entry)}</Field>
             {!project && (
               <Field label="Where">
-                {entry.locationText && <span className="block">{entry.locationText}</span>}
+                {entry.locationText && (
+                  <span className="block">{entry.locationText}</span>
+                )}
                 {entry.onlineMeetingUrl && (
                   <a
                     href={entry.onlineMeetingUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block break-all text-brand-600 hover:underline"
+                    className="block break-all text-asquare-accent hover:underline"
                   >
                     {entry.onlineMeetingUrl}
                   </a>
                 )}
-                {!entry.locationText && !entry.onlineMeetingUrl && LOCATION_LABEL[entry.locationType]}
+                {!entry.locationText &&
+                  !entry.onlineMeetingUrl &&
+                  LOCATION_LABEL[entry.locationType]}
               </Field>
             )}
-            {entry.department && <Field label="Department">{entry.department.name}</Field>}
-            {entry.clientNameSnapshot && <Field label="Client">{entry.clientNameSnapshot}</Field>}
+            {entry.department && (
+              <Field label="Department">{entry.department.name}</Field>
+            )}
+            {entry.clientNameSnapshot && (
+              <Field label="Client">{entry.clientNameSnapshot}</Field>
+            )}
             <Field label="Created by">
               {entry.createdBy.displayName} - {formatInstant(entry.createdAt)}
             </Field>
@@ -139,14 +149,18 @@ export function CalendarEntryDetailModal({
           </div>
 
           {entry.description && (
-            <p className="whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-slate-700">
+            <p className="whitespace-pre-wrap rounded-md bg-asquare-muted p-3 text-primary">
               {entry.description}
             </p>
           )}
 
           <div className="flex flex-wrap gap-2 border-y py-3">
             {canEditEntry(entry) && (
-              <button type="button" className={buttonClass} onClick={() => setEditing(true)}>
+              <button
+                type="button"
+                className={buttonClass}
+                onClick={() => setEditing(true)}
+              >
                 Edit
               </button>
             )}
@@ -156,7 +170,8 @@ export function CalendarEntryDetailModal({
                 className={buttonClass}
                 disabled={busy !== null}
                 onClick={() => {
-                  if (window.confirm(`Cancel "${entry.title}"?`)) void lifecycle("cancel");
+                  if (window.confirm(`Cancel "${entry.title}"?`))
+                    void lifecycle("cancel");
                 }}
               >
                 {busy === "cancel" ? "Cancelling..." : "Cancel entry"}
@@ -187,11 +202,18 @@ export function CalendarEntryDetailModal({
           {!project && (
             <section className="space-y-2">
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-slate-800">
-                  Participants ({entry.internalParticipants.length + entry.externalParticipants.length})
+                <h4 className="text-sm font-semibold text-primary">
+                  Participants (
+                  {entry.internalParticipants.length +
+                    entry.externalParticipants.length}
+                  )
                 </h4>
                 {canEditParticipants(entry) && !editingParticipants && (
-                  <button type="button" className={buttonClass} onClick={() => setEditingParticipants(true)}>
+                  <button
+                    type="button"
+                    className={buttonClass}
+                    onClick={() => setEditingParticipants(true)}
+                  >
                     Edit participants
                   </button>
                 )}
@@ -213,32 +235,54 @@ export function CalendarEntryDetailModal({
               ) : (
                 <ul className="grid gap-1.5 sm:grid-cols-2">
                   {entry.internalParticipants.map((participant) => (
-                    <li key={participant.participantId} className="flex items-center gap-2">
-                      <span className="font-medium text-slate-800">{participant.displayName}</span>
-                      <Badge tone={participant.participantRole === "Organizer" ? "teal" : "slate"}>
+                    <li
+                      key={participant.participantId}
+                      className="flex items-center gap-2"
+                    >
+                      <span className="font-medium text-primary">
+                        {participant.displayName}
+                      </span>
+                      <Badge
+                        tone={
+                          participant.participantRole === "Organizer"
+                            ? "teal"
+                            : "slate"
+                        }
+                      >
                         {participant.participantRole}
                       </Badge>
                     </li>
                   ))}
                   {entry.externalParticipants.map((participant) => (
-                    <li key={participant.externalParticipantId} className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-slate-800">{participant.displayName}</span>
+                    <li
+                      key={participant.externalParticipantId}
+                      className="flex flex-wrap items-center gap-2"
+                    >
+                      <span className="font-medium text-primary">
+                        {participant.displayName}
+                      </span>
                       <Badge tone="violet">Client</Badge>
-                      <span className="text-slate-400">
-                        {[participant.organizationName, participant.email].filter(Boolean).join(" - ")}
+                      <span className="text-subtle">
+                        {[participant.organizationName, participant.email]
+                          .filter(Boolean)
+                          .join(" - ")}
                       </span>
                     </li>
                   ))}
-                  {entry.internalParticipants.length + entry.externalParticipants.length === 0 && (
-                    <li className="text-slate-400">No participants.</li>
-                  )}
+                  {entry.internalParticipants.length +
+                    entry.externalParticipants.length ===
+                    0 && <li className="text-subtle">No participants.</li>}
                 </ul>
               )}
             </section>
           )}
 
           {hasMeetingDetails(entry) && (
-            <MeetingDetailsSection entry={entry} people={people} nameOf={nameOf} />
+            <MeetingDetailsSection
+              entry={entry}
+              people={people}
+              nameOf={nameOf}
+            />
           )}
         </div>
       </Modal>
@@ -260,11 +304,17 @@ export function CalendarEntryDetailModal({
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="rounded-lg bg-slate-50 p-3">
-      <span className="block font-semibold text-slate-500">{label}</span>
-      <span className="mt-1 block text-slate-800">{children}</span>
+    <div className="rounded-lg bg-asquare-muted p-3">
+      <span className="block font-semibold text-muted">{label}</span>
+      <span className="mt-1 block text-primary">{children}</span>
     </div>
   );
 }

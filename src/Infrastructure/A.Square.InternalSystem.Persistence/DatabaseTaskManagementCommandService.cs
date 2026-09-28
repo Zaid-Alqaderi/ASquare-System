@@ -217,6 +217,13 @@ public sealed class DatabaseTaskManagementCommandService(
             now,
             Guid.NewGuid());
 
+        if (document.ProjectId is not null)
+        {
+            task.ProjectId = document.ProjectId;
+            task.ColumnId = document.ColumnId;
+            task.Position = document.Position ?? 0;
+        }
+
         foreach (var assigneeId in assigneeIds)
         {
             var assignment = new TaskAssignment(

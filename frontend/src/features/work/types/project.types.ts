@@ -1,11 +1,7 @@
 import type { DepartmentId } from "@/shared/types";
 
 export type ProjectStatus =
-  | "Planning"
-  | "Active"
-  | "On Hold"
-  | "Completed"
-  | "Delayed";
+  "Planning" | "Active" | "On Hold" | "Completed" | "Delayed";
 
 export interface Project {
   id: string;

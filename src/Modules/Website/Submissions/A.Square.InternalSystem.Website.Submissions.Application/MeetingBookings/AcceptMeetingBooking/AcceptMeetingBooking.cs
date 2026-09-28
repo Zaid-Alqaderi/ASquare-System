@@ -5,7 +5,8 @@ namespace A.Square.InternalSystem.Website.Submissions.Application.MeetingBooking
 public sealed record AcceptMeetingBookingCommand(
     AcceptMeetingBookingRequest Body,
     Guid IdempotencyKey,
-    string? CorrelationId);
+    string? CorrelationId,
+    string? TurnstileToken = null);
 
 public abstract record AcceptMeetingBookingResult;
 

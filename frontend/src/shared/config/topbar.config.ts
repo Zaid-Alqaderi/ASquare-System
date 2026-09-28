@@ -1,11 +1,6 @@
 import type { IconType } from "react-icons";
-import {
-  MdCheckCircleOutline,
-  MdEvent,
-  MdFolderOpen,
-  MdPersonOutline,
-  MdStorefront,
-} from "react-icons/md";
+import { MdCheckCircleOutline, MdEvent, MdFolderOpen } from "react-icons/md";
+import { IoChatbubbles } from "react-icons/io5";
 
 import type { PlatformKind, SearchKind } from "@/shared/types";
 
@@ -30,16 +25,12 @@ export const SEARCH_META: Record<SearchKind, { Icon: IconType; chip: string }> =
       Icon: MdFolderOpen,
       chip: "bg-asquare-primary/15 text-asquare-primary",
     },
-    Employee: {
-      Icon: MdPersonOutline,
-      chip: "bg-asquare-tertiary/55 text-on-tertiary",
-    },
     Meeting: {
       Icon: MdEvent,
       chip: "bg-asquare-accent/15 text-asquare-accent",
     },
-    Vendor: {
-      Icon: MdStorefront,
-      chip: "bg-asquare-secondary text-on-secondary",
+    Chat: {
+      Icon: IoChatbubbles,
+      chip: "bg-asquare-primary/15 text-asquare-primary",
     },
   };

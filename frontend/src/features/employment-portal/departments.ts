@@ -37,7 +37,8 @@ export function departmentName(
 
   return (
     fallback?.displayName ||
-    DEPARTMENTS.find((department) => department.id === departmentId)?.displayName ||
+    DEPARTMENTS.find((department) => department.id === departmentId)
+      ?.displayName ||
     fallback?.code ||
     "Unknown department"
   );

@@ -51,12 +51,18 @@ public sealed class DatabaseIdentityAuditWriter(
             _ => SharedAuditActorKind.Employee,
         };
         var isEmployee = actorKind == SharedAuditActorKind.Employee;
-        var resourceType = auditEvent.Actor switch
-        {
-            IdentityAuditActor.Worker => IdentityAuditCodes.WorkerResourceType,
-            IdentityAuditActor.MachineClient => IdentityAuditCodes.MachineClientCredentialResourceType,
-            _ => IdentityAuditCodes.ResourceType,
-        };
+        // Secret Management: an employee acting on a machine-client credential or a worker's secret still targets
+        // that resource's own resource type, even though the actor kind is Employee rather than the resource itself.
+        var resourceType = IdentityAuditCodes.EmployeeManagedCredentialActions.Contains(auditEvent.ActionCode)
+            ? IdentityAuditCodes.MachineClientCredentialResourceType
+            : IdentityAuditCodes.EmployeeManagedWorkerActions.Contains(auditEvent.ActionCode)
+                ? IdentityAuditCodes.WorkerResourceType
+                : auditEvent.Actor switch
+                {
+                    IdentityAuditActor.Worker => IdentityAuditCodes.WorkerResourceType,
+                    IdentityAuditActor.MachineClient => IdentityAuditCodes.MachineClientCredentialResourceType,
+                    _ => IdentityAuditCodes.ResourceType,
+                };
 
         try
         {

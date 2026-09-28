@@ -24,7 +24,7 @@ export const DEPARTMENT_COLORS = {
   },
   it: {
     hex: "#5c18ef",
-    className: "bg-brand-500",
+    className: "bg-asquare-primary",
   },
   events: {
     hex: "#d9773c",
@@ -33,12 +33,12 @@ export const DEPARTMENT_COLORS = {
 } as const;
 
 export const STATUS_COLORS = {
-  slate: "bg-slate-100 text-slate-600",
-  teal: "bg-brand-50 text-brand-700",
-  amber: "bg-amber-50 text-amber-700",
-  red: "bg-red-50 text-red-700",
-  violet: "bg-violet-50 text-violet-700",
-  green: "bg-brand-50 text-brand-700",
+  slate: "bg-asquare-muted text-muted",
+  teal: "bg-asquare-primary/10 text-asquare-accent",
+  amber: "bg-asquare-warning/10 text-asquare-warning",
+  red: "bg-asquare-destructive/10 text-asquare-destructive",
+  violet: "bg-asquare-accent/10 text-asquare-accent",
+  green: "bg-asquare-success/10 text-asquare-success",
 } as const;
 
 export type DepartmentColorKey = keyof typeof DEPARTMENT_COLORS;

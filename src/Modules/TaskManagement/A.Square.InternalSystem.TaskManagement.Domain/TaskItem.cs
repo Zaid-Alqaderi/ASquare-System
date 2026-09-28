@@ -66,6 +66,16 @@ public sealed class TaskItem : IOptimisticallyConcurrent
     public DateTimeOffset? ArchivedAt { get; set; }
     public Guid? ArchivedByEmployeeId { get; set; }
     public Guid RowVersion { get; set; }
+
+    /// <summary>The owning project (<c>projects.id</c>); null for tasks outside any project.</summary>
+    public Guid? ProjectId { get; set; }
+
+    /// <summary>The project board column the task sits in (<c>project_board_columns.id</c>).</summary>
+    public Guid? ColumnId { get; set; }
+
+    /// <summary>Order of the task within its board column; new columns default to 0.</summary>
+    public double? Position { get; set; }
+
     public List<TaskAssignment> Assignments { get; private set; } = null!;
 
     public bool IsArchived => ArchivedAt is not null;

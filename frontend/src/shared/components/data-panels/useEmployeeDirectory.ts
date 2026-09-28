@@ -59,7 +59,10 @@ export function useEmployeeDirectory() {
     (employeeId: string | null | undefined) => {
       if (!employeeId) return "-";
       if (employeeId === myEmployeeId && !byId.has(employeeId)) return "You";
-      return byId.get(employeeId)?.displayName ?? `Employee ${employeeId.slice(0, 8)}`;
+      return (
+        byId.get(employeeId)?.displayName ??
+        `Employee ${employeeId.slice(0, 8)}`
+      );
     },
     [byId, myEmployeeId],
   );

@@ -129,3 +129,18 @@ Verified live with the seeded admin (cookie session) and two passive Active empl
 - "Enums are integers" is wrong (live: strings, both accepted).
 - Browser cookie auth for the hub is no longer UNVERIFIED at the protocol level (section 1).
 - Otherwise the handoff matched the live behaviour (routes, error codes, limits, event names).
+
+## 12. Resolution (gaps fixed, then UI built)
+
+| Gap | Fix | Verified |
+|---|---|---|
+| G1 chat off by default | `Chat:Persistence:Enabled=true`, `Chat:Attachments`, and the ClamAV scanner set in `appsettings.Development.json` (production untouched: decide per environment) | live |
+| G2 attachment metadata | `ChatMessageDto.attachments[{attachmentId, originalName, contentType, sizeBytes}]` (ids kept) | backend test + live UI |
+| G3 typing | hub method `SetTyping` + ephemeral `chatTyping` push to other active members only, throttled | backend test (real hub, 3 users) |
+| G4 read positions | `participants[].lastReadSequence` | backend test + live UI |
+| G5 Retry-After | real seconds until the window resets; `Retry-After` and `Content-Disposition` are now CORS-exposed (browser could not read them) | backend test |
+| G6 docs | handoff and realtime contract corrected | n/a |
+| New | a member's own messages counted as unread for them: fixed in both unread queries | backend test |
+| Not built (absent by design) | reactions, presence, message search, group rename | n/a |
+
+Frontend: `features/chat` at `/communication/chat` (sidebar "Messages"). Not verified live: messages/typing/read events originating from a second logged-in person (no second login exists); covered by backend tests with real users and by reducer unit tests. The 15-minute token-expiry reconnect was not conclusively exercised.

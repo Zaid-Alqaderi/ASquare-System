@@ -28,7 +28,9 @@ export function Field({
     <label className="grid gap-1 text-xs font-semibold text-muted">
       {label}
       {children}
-      {hint ? <span className="text-[11px] font-normal text-subtle">{hint}</span> : null}
+      {hint ? (
+        <span className="text-[11px] font-normal text-subtle">{hint}</span>
+      ) : null}
     </label>
   );
 }
@@ -63,7 +65,9 @@ export function Modal({
     >
       <div className="my-8 w-full max-w-xl rounded-xl border border-asquare-border bg-asquare-panel p-6 shadow-card">
         <h2 className="text-base font-semibold text-primary">{title}</h2>
-        {description ? <p className="mt-1 text-xs text-muted">{description}</p> : null}
+        {description ? (
+          <p className="mt-1 text-xs text-muted">{description}</p>
+        ) : null}
         <div className="mt-4">{children}</div>
       </div>
     </div>

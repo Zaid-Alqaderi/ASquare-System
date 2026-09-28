@@ -17,6 +17,7 @@ internal sealed class HumanAccessAuthenticationHandler(
     ILoggerFactory logger,
     UrlEncoder encoder,
     IHumanAccessTokenValidator tokens,
+    ICmsAccessTokenValidator cmsTokens,
     TimeProvider timeProvider) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "HumanAccess";
@@ -28,7 +29,16 @@ internal sealed class HumanAccessAuthenticationHandler(
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
-        var result = tokens.Validate(credential, timeProvider.GetUtcNow());
+        var now = timeProvider.GetUtcNow();
+        var result = tokens.Validate(credential, now);
+        if ((!result.Succeeded || result.Value is null) && Request.Path.StartsWithSegments("/api/v1/cms"))
+        {
+            // The CMS deployment acts for the employee with a token that is valid ONLY here: it carries a different
+            // purpose and audience, so it cannot authenticate any other route, and the CMS routes still apply the
+            // CEO / Administration check to the employee it names.
+            result = cmsTokens.Validate(credential, now);
+        }
+
         if (!result.Succeeded || result.Value is null)
         {
             return Task.FromResult(AuthenticateResult.Fail(result.Error?.Message ?? "Invalid human access token."));

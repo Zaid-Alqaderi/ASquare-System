@@ -73,6 +73,10 @@ export interface TaskDetail {
   workflowStatus: TaskWorkflowStatus;
   timelineStatus: TaskTimelineStatus;
   assignments: TaskAssignment[];
+  /** Board placement (migration `AddProjectLinkToTasks`, D-041): null when the task is outside any project. */
+  projectId: string | null;
+  columnId: string | null;
+  position: number | null;
 }
 
 export interface TaskListResult {
@@ -95,6 +99,8 @@ export interface TaskListQuery {
   deadlineFrom?: string | null;
   /** RFC 3339 instant */
   deadlineTo?: string | null;
+  /** Scopes to one project's board (D-041); the Projects board tab uses this instead of a separate tasks contract. */
+  projectId?: string | null;
 }
 
 export interface TaskCreateInput {
@@ -103,9 +109,13 @@ export interface TaskCreateInput {
   priority: TaskPriority;
   /** RFC 3339 instant (`Z` or numeric offset) */
   deadlineAt: string;
-  /** IANA zone id, e.g. "Asia/Amman" */
+  /** IANA zone id, e.g. "Asia/Amman" — "UTC" alone is rejected, use "Etc/UTC" */
   timeZoneId: string;
   assigneeEmployeeIds: string[];
+  /** Optional board placement at creation (D-041): set together or not at all. */
+  projectId?: string | null;
+  columnId?: string | null;
+  position?: number | null;
 }
 
 export interface TaskUpdateInput {

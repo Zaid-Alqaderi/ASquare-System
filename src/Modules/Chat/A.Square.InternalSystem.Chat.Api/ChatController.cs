@@ -304,7 +304,11 @@ public sealed class ChatController(
             : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
     }
 
-    /// <summary>Sets or replaces the group picture: the raw image (PNG, JPEG or WebP, up to 2 MB) is the request body.</summary>
+    /// <summary>
+    /// Sets or replaces the group picture: the raw image (PNG, JPEG or WebP) is the request body. The server
+    /// decodes, validates, crops to a centered square, resizes and re-encodes it as WebP before storing it -
+    /// the raw upload is never stored as-is.
+    /// </summary>
     [HttpPut("conversations/{conversationId:guid}/picture")]
     [RequestSizeLimit(ChatPicturePolicy.MaxBytes + 4096)]
     public async Task<IActionResult> SetGroupPicture(

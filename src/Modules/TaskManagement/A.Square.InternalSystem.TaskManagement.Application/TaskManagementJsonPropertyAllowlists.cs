@@ -10,6 +10,10 @@ public static class TaskManagementJsonPropertyAllowlists
         "deadlineAt",
         "timeZoneId",
         "assigneeEmployeeIds",
+        // Optional board placement (D-041): the Projects module's board quick-add sets these.
+        "projectId",
+        "columnId",
+        "position",
     };
 
     public static readonly HashSet<string> Update = new(StringComparer.Ordinal)

@@ -23,7 +23,7 @@ public sealed class MeetingBookingAcceptApiTests(InternalSystemWebApplicationFac
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["Submissions:MeetingBookings:Enabled"] = "true",
+                    ["TestIntake:MeetingBookings"] = "true",
                 })));
 
         using var client = enabledFactory.CreateClient();
@@ -38,12 +38,13 @@ public sealed class MeetingBookingAcceptApiTests(InternalSystemWebApplicationFac
                 notes = "Prefer mornings",
                 meetingType = MeetingBookingMeetingTypes.Partnership,
                 durationMinutes = 30,
-                scheduledDate = "2026-10-01",
+                scheduledDate = NextWeekday(DayOfWeek.Thursday).ToString("yyyy-MM-dd"),
                 startTime = "10:00",
                 privacyConsent = true,
             }),
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", idempotencyKey.ToString("D"));
+        request.Headers.TryAddWithoutValidation("X-ASQ-Turnstile-Token", "functional-test-token");
 
         using var response = await client.SendAsync(request, cancellationToken);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -65,5 +66,17 @@ public sealed class MeetingBookingAcceptApiTests(InternalSystemWebApplicationFac
                     row.AggregateId == booking.Id
                     && row.NotificationType == NotificationTypes.MeetingBookingReceipt,
                 cancellationToken));
+    }
+
+    /// <summary>A future date at least a week out, so the test never trips the "must be in the future" rule.</summary>
+    internal static DateOnly NextWeekday(DayOfWeek day)
+    {
+        var date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7);
+        while (date.DayOfWeek != day)
+        {
+            date = date.AddDays(1);
+        }
+
+        return date;
     }
 }

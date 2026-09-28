@@ -1,4 +1,8 @@
-export { InternalApiError, InternalApiConfigurationError, InternalApiIntegrityError } from "./errors";
+export {
+  InternalApiError,
+  InternalApiConfigurationError,
+  InternalApiIntegrityError,
+} from "./errors";
 export {
   CONFLICT_MESSAGE,
   describeApiError,
@@ -12,10 +16,19 @@ export {
 } from "./errors";
 export { api } from "./api";
 export { apiBrowser } from "./api.browser";
+export { collectPages, type CollectedList } from "./pagination";
 export { employmentApi, newEmploymentMutationIds } from "./employment.client";
 export { API_PATHS } from "./api.config";
-export { INTERNAL_API_URL, getInternalApiBaseUrl } from "./client/api-client.helpers";
-export { EMPLOYMENT_STATUSES, ROLE_CODES } from "./types";
+export {
+  INTERNAL_API_URL,
+  getInternalApiBaseUrl,
+} from "./client/api-client.helpers";
+export {
+  CAREER_APPLICATION_STATUSES,
+  EMPLOYMENT_STATUSES,
+  ROLE_CODES,
+  SERVICE_REQUEST_STATUSES,
+} from "./types";
 export type * from "./types";
 
 import { api } from "./api";

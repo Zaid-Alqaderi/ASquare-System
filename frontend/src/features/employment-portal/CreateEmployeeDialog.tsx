@@ -66,7 +66,9 @@ export function CreateEmployeeDialog({
     const hiredAtIso = toIsoInstant(hiredAt);
     const problem =
       firstIssue(parsed) ??
-      (hiredAtIso ? validateRolePlan(roles, departmentId) : "Hire date is invalid.");
+      (hiredAtIso
+        ? validateRolePlan(roles, departmentId)
+        : "Hire date is invalid.");
     if (problem || !parsed.success || !hiredAtIso) {
       setError(problem ?? "Check the fields.");
       return;
@@ -82,7 +84,9 @@ export function CreateEmployeeDialog({
           hiredAt: hiredAtIso,
           jobTitle: parsed.data.jobTitle,
           departmentId: parsed.data.departmentId || null,
-          initialRoleAssignments: parsed.data.roles.map((roleCode) => ({ roleCode })),
+          initialRoleAssignments: parsed.data.roles.map((roleCode) => ({
+            roleCode,
+          })),
           reason: parsed.data.reason,
         },
         ids.current(),
@@ -108,7 +112,11 @@ export function CreateEmployeeDialog({
       <form className="grid gap-4" onSubmit={onSubmit}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Employee number *">
-            <input className={inputClass} value={employeeNumber} onChange={(e) => setEmployeeNumber(e.target.value)} />
+            <input
+              className={inputClass}
+              value={employeeNumber}
+              onChange={(e) => setEmployeeNumber(e.target.value)}
+            />
           </Field>
           <Field label="Hired at *">
             <input
@@ -119,7 +127,10 @@ export function CreateEmployeeDialog({
             />
           </Field>
         </div>
-        <Field label="Display name *" hint="One full name; the backend does not store first and last name separately.">
+        <Field
+          label="Display name *"
+          hint="One full name; the backend does not store first and last name separately."
+        >
           <input
             className={inputClass}
             value={displayName}
@@ -137,7 +148,11 @@ export function CreateEmployeeDialog({
           />
         </Field>
         <Field label="Job title *">
-          <input className={inputClass} value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+          <input
+            className={inputClass}
+            value={jobTitle}
+            onChange={(e) => setJobTitle(e.target.value)}
+          />
         </Field>
         <RolePlanFields
           roles={roles}
@@ -145,7 +160,10 @@ export function CreateEmployeeDialog({
           departmentId={departmentId}
           onDepartmentChange={setDepartmentId}
         />
-        <Field label="Reason *" hint="Recorded in the employee's audit history.">
+        <Field
+          label="Reason *"
+          hint="Recorded in the employee's audit history."
+        >
           <textarea
             className={inputClass}
             rows={2}
@@ -160,10 +178,19 @@ export function CreateEmployeeDialog({
           </p>
         ) : null}
         <div className="flex justify-end gap-2">
-          <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={submitting}>
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            onClick={onClose}
+            disabled={submitting}
+          >
             Cancel
           </button>
-          <button type="submit" className={primaryButtonClass} disabled={submitting}>
+          <button
+            type="submit"
+            className={primaryButtonClass}
+            disabled={submitting}
+          >
             {submitting ? "Creating…" : "Create employee"}
           </button>
         </div>

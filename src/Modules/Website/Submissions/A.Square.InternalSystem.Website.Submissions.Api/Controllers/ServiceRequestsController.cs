@@ -2,6 +2,7 @@ using A.Square.InternalSystem.Website.Submissions.Application.Contracts;
 using A.Square.InternalSystem.Website.Submissions.Application.ServiceRequests.AcceptServiceRequest;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
@@ -15,6 +16,7 @@ public sealed class ServiceRequestsController(IAcceptServiceRequest acceptServic
     private const int TurnstileMaxLength = 2048;
 
     [HttpPost]
+    [EnableRateLimiting(SubmissionRateLimitingPolicyNames.PublicIntake)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [RequestSizeLimit(60_000_000)]
     [RequestFormLimits(MultipartBodyLengthLimit = 60_000_000)]

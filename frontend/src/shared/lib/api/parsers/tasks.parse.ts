@@ -2,6 +2,7 @@ import {
   requireArray,
   requireGuid,
   requireNullableGuid,
+  requireNullableNumber,
   requireNullableString,
   requireNumber,
   requireString,
@@ -35,17 +36,33 @@ export function parseTaskAssignment(value: unknown): TaskAssignment {
       record.assignedByEmployeeId,
       "assignment.assignedByEmployeeId",
     ),
-    status: requireOneOf(record.status, TASK_ASSIGNMENT_STATUSES, "assignment.status"),
+    status: requireOneOf(
+      record.status,
+      TASK_ASSIGNMENT_STATUSES,
+      "assignment.status",
+    ),
     assignedAt: requireString(record.assignedAt, "assignment.assignedAt"),
-    acceptedAt: requireNullableString(record.acceptedAt, "assignment.acceptedAt"),
+    acceptedAt: requireNullableString(
+      record.acceptedAt,
+      "assignment.acceptedAt",
+    ),
     startedAt: requireNullableString(record.startedAt, "assignment.startedAt"),
-    completedAt: requireNullableString(record.completedAt, "assignment.completedAt"),
-    rejectedAt: requireNullableString(record.rejectedAt, "assignment.rejectedAt"),
+    completedAt: requireNullableString(
+      record.completedAt,
+      "assignment.completedAt",
+    ),
+    rejectedAt: requireNullableString(
+      record.rejectedAt,
+      "assignment.rejectedAt",
+    ),
     rejectionReason: requireNullableString(
       record.rejectionReason,
       "assignment.rejectionReason",
     ),
-    withdrawnAt: requireNullableString(record.withdrawnAt, "assignment.withdrawnAt"),
+    withdrawnAt: requireNullableString(
+      record.withdrawnAt,
+      "assignment.withdrawnAt",
+    ),
     withdrawnByEmployeeId: requireNullableGuid(
       record.withdrawnByEmployeeId,
       "assignment.withdrawnByEmployeeId",
@@ -72,7 +89,10 @@ export function parseTaskDetail(payload: unknown): TaskDetail {
     priority: requireOneOf(record.priority, TASK_PRIORITIES, "priority"),
     deadlineAt: requireString(record.deadlineAt, "deadlineAt"),
     timeZoneId: requireString(record.timeZoneId, "timeZoneId"),
-    createdByEmployeeId: requireGuid(record.createdByEmployeeId, "createdByEmployeeId"),
+    createdByEmployeeId: requireGuid(
+      record.createdByEmployeeId,
+      "createdByEmployeeId",
+    ),
     createdAt: requireString(record.createdAt, "createdAt"),
     updatedAt: requireString(record.updatedAt, "updatedAt"),
     cancelledAt: requireNullableString(record.cancelledAt, "cancelledAt"),
@@ -99,6 +119,9 @@ export function parseTaskDetail(payload: unknown): TaskDetail {
     assignments: requireArray(record.assignments, "assignments").map(
       parseTaskAssignment,
     ),
+    projectId: requireNullableGuid(record.projectId, "projectId"),
+    columnId: requireNullableGuid(record.columnId, "columnId"),
+    position: requireNullableNumber(record.position, "position"),
   };
 }
 

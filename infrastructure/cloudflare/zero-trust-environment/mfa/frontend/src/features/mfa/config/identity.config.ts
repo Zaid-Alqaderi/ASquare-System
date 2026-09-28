@@ -9,3 +9,4 @@ export const INTERNAL_API_URL =
   process.env.NEXT_PUBLIC_INTERNAL_API_URL ?? "http://localhost:8080";
 
 export const SESSION_ESTABLISH_PATH = "/api/v1/session/establish";
+export const SESSION_ME_PATH = "/api/v1/me";

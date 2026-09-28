@@ -21,10 +21,12 @@ public static class ChatInfrastructureServiceCollectionExtensions
             && enabled;
         services.AddOptions<ChatAttachmentOptions>();
         services.AddOptions<ChatNotificationOptions>();
+        services.AddOptions<ChatAvatarProcessingOptions>();
         if (configuration is not null)
         {
             services.Configure<ChatAttachmentOptions>(configuration.GetSection("Chat:Attachments"));
             services.Configure<ChatNotificationOptions>(configuration.GetSection("Chat:Notifications"));
+            services.Configure<ChatAvatarProcessingOptions>(configuration.GetSection("Chat:AvatarProcessing"));
         }
         if (chatPersistenceEnabled)
         {
@@ -56,6 +58,15 @@ public static class ChatInfrastructureServiceCollectionExtensions
             services.AddSingleton<IChatAttachmentReconciler, UnavailableChatAttachmentReconciler>();
         }
         services.AddHostedService<ChatAttachmentReconciliationHostedService>();
+        var avatarProcessingOptions = configuration?.GetSection("Chat:AvatarProcessing").Get<ChatAvatarProcessingOptions>();
+        if (avatarProcessingOptions is null || avatarProcessingOptions.IsUsable)
+        {
+            services.TryAddSingleton<IChatAvatarImageProcessor, ImageSharpChatAvatarImageProcessor>();
+        }
+        else
+        {
+            services.TryAddSingleton<IChatAvatarImageProcessor, UnavailableChatAvatarImageProcessor>();
+        }
         services.TryAddSingleton<IChatEventPublisher, NoopChatEventPublisher>();
         // Fall back to noop when the main Persistence project has not registered the real writer
         // (e.g. integration tests that inject IInternalSystemDbSession directly).
@@ -67,6 +78,7 @@ public static class ChatInfrastructureServiceCollectionExtensions
             services.AddScoped<IChatPresencePeers, EfChatPresencePeers>();
             services.AddScoped<IChatRepository, EfChatRepository>();
             services.AddScoped<IChatReactionService, EfChatReactionService>();
+            services.AddScoped<IChatProjectConversationDirectory, EfChatProjectConversationDirectory>();
         }
         else
         {
@@ -75,6 +87,7 @@ public static class ChatInfrastructureServiceCollectionExtensions
             services.TryAddSingleton<IChatPresencePeers, UnavailableChatPresencePeers>();
             services.TryAddSingleton<IChatRepository, UnavailableChatRepository>();
             services.TryAddSingleton<IChatReactionService, UnavailableChatReactionService>();
+            services.TryAddSingleton<IChatProjectConversationDirectory, UnavailableChatProjectConversationDirectory>();
         }
         return services;
     }

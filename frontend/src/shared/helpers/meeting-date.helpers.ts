@@ -1,1 +1,2 @@
-export const isMeetingDate = (value: string) => !Number.isNaN(Date.parse(value));
+export const isMeetingDate = (value: string) =>
+  !Number.isNaN(Date.parse(value));

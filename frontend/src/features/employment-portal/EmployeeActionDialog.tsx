@@ -69,7 +69,9 @@ export function EmployeeActionDialog({ action, employee, ...rest }: Props) {
               : "The backend only activates once the employee has completed the activation email and set a credential."
           }
           submitLabel="Activate"
-          run={(reason, ids) => employmentApi.activate(id, { rowVersion, reason }, ids)}
+          run={(reason, ids) =>
+            employmentApi.activate(id, { rowVersion, reason }, ids)
+          }
         />
       );
     case "deactivate":
@@ -80,7 +82,9 @@ export function EmployeeActionDialog({ action, employee, ...rest }: Props) {
           description="Deactivated employees lose access. Reactivation needs a job title and roles again."
           submitLabel="Deactivate"
           destructive
-          run={(reason, ids) => employmentApi.deactivate(id, { rowVersion, reason }, ids)}
+          run={(reason, ids) =>
+            employmentApi.deactivate(id, { rowVersion, reason }, ids)
+          }
         />
       );
     case "revokeDepartment":
@@ -91,7 +95,9 @@ export function EmployeeActionDialog({ action, employee, ...rest }: Props) {
           description="Ends the employee's current department membership. Not allowed while they hold Employee or HeadOfDepartment."
           submitLabel="Revoke department"
           destructive
-          run={(reason, ids) => employmentApi.revokeDepartment(id, { rowVersion, reason }, ids)}
+          run={(reason, ids) =>
+            employmentApi.revokeDepartment(id, { rowVersion, reason }, ids)
+          }
         />
       );
     case "revokeRole":
@@ -102,7 +108,12 @@ export function EmployeeActionDialog({ action, employee, ...rest }: Props) {
           submitLabel="Revoke role"
           destructive
           run={(reason, ids) =>
-            employmentApi.revokeRole(id, action.roleCode, { rowVersion, reason }, ids)
+            employmentApi.revokeRole(
+              id,
+              action.roleCode,
+              { rowVersion, reason },
+              ids,
+            )
           }
         />
       );
@@ -114,7 +125,12 @@ export function EmployeeActionDialog({ action, employee, ...rest }: Props) {
           submitLabel="Revoke membership"
           destructive
           run={(reason, ids) =>
-            employmentApi.revokeCommittee(id, action.membershipId, { rowVersion, reason }, ids)
+            employmentApi.revokeCommittee(
+              id,
+              action.membershipId,
+              { rowVersion, reason },
+              ids,
+            )
           }
         />
       );
@@ -128,7 +144,8 @@ function EditDialog({ employee, ...rest }: DialogProps) {
   const [workEmail, setWorkEmail] = useState(employee.workEmail);
 
   const nameChanged = displayName.trim() !== employee.displayName;
-  const emailChanged = workEmail.trim().toLowerCase() !== employee.workEmail.toLowerCase();
+  const emailChanged =
+    workEmail.trim().toLowerCase() !== employee.workEmail.toLowerCase();
 
   return (
     <ActionDialog
@@ -164,10 +181,19 @@ function EditDialog({ employee, ...rest }: DialogProps) {
       }
     >
       <Field label="Display name">
-        <input className={inputClass} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+        <input
+          className={inputClass}
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+        />
       </Field>
       <Field label="Work email">
-        <input className={inputClass} type="email" value={workEmail} onChange={(e) => setWorkEmail(e.target.value)} />
+        <input
+          className={inputClass}
+          type="email"
+          value={workEmail}
+          onChange={(e) => setWorkEmail(e.target.value)}
+        />
       </Field>
     </ActionDialog>
   );
@@ -186,7 +212,9 @@ function ReactivateDialog({ employee, ...rest }: DialogProps) {
       submitLabel="Reactivate"
       validate={() => {
         const title = jobTitleSchema.safeParse(jobTitle);
-        return title.success ? validateRolePlan(roles, departmentId) : title.error.issues[0].message;
+        return title.success
+          ? validateRolePlan(roles, departmentId)
+          : title.error.issues[0].message;
       }}
       run={(reason, ids) =>
         employmentApi.reactivate(
@@ -203,7 +231,11 @@ function ReactivateDialog({ employee, ...rest }: DialogProps) {
       }
     >
       <Field label="Job title *">
-        <input className={inputClass} value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+        <input
+          className={inputClass}
+          value={jobTitle}
+          onChange={(e) => setJobTitle(e.target.value)}
+        />
       </Field>
       <RolePlanFields
         roles={roles}
@@ -231,13 +263,21 @@ function PromoteDialog({ employee, ...rest }: DialogProps) {
       run={(reason, ids) =>
         employmentApi.promote(
           employee.id,
-          { rowVersion: employee.rowVersion, jobTitle: jobTitle.trim(), reason },
+          {
+            rowVersion: employee.rowVersion,
+            jobTitle: jobTitle.trim(),
+            reason,
+          },
           ids,
         )
       }
     >
       <Field label="New job title *">
-        <input className={inputClass} value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+        <input
+          className={inputClass}
+          value={jobTitle}
+          onChange={(e) => setJobTitle(e.target.value)}
+        />
       </Field>
     </ActionDialog>
   );
@@ -251,19 +291,31 @@ function TransferDialog({ employee, ...rest }: DialogProps) {
       {...rest}
       title="Transfer department"
       submitLabel="Transfer"
-      validate={() => (departmentId ? null : "Select the destination department.")}
+      validate={() =>
+        departmentId ? null : "Select the destination department."
+      }
       run={(reason, ids) =>
-        employmentApi.transfer(employee.id, { rowVersion: employee.rowVersion, departmentId, reason }, ids)
+        employmentApi.transfer(
+          employee.id,
+          { rowVersion: employee.rowVersion, departmentId, reason },
+          ids,
+        )
       }
     >
       <Field label="Destination department *">
-        <select className={inputClass} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+        <select
+          className={inputClass}
+          value={departmentId}
+          onChange={(e) => setDepartmentId(e.target.value)}
+        >
           <option value="">Select…</option>
           {DEPARTMENTS.map((department) => (
             <option
               key={department.id}
               value={department.id}
-              disabled={department.id === employee.currentDepartment?.departmentId}
+              disabled={
+                department.id === employee.currentDepartment?.departmentId
+              }
             >
               {department.displayName}
             </option>
@@ -291,15 +343,24 @@ function AssignRoleDialog({ employee, ...rest }: DialogProps) {
             rowVersion: employee.rowVersion,
             roleCode: roleCode as RoleCode,
             scopeDepartmentId:
-              roleCode === "HeadOfDepartment" && scopeDepartmentId ? scopeDepartmentId : null,
+              roleCode === "HeadOfDepartment" && scopeDepartmentId
+                ? scopeDepartmentId
+                : null,
             reason,
           },
           ids,
         )
       }
     >
-      <Field label="Role *" hint="The CEO role can only be assigned through CEO handover.">
-        <select className={inputClass} value={roleCode} onChange={(e) => setRoleCode(e.target.value as RoleCode | "")}>
+      <Field
+        label="Role *"
+        hint="The CEO role can only be assigned through CEO handover."
+      >
+        <select
+          className={inputClass}
+          value={roleCode}
+          onChange={(e) => setRoleCode(e.target.value as RoleCode | "")}
+        >
           <option value="">Select…</option>
           {assignableRoleCodes.map((code) => (
             <option key={code} value={code}>
@@ -309,7 +370,10 @@ function AssignRoleDialog({ employee, ...rest }: DialogProps) {
         </select>
       </Field>
       {roleCode === "HeadOfDepartment" ? (
-        <Field label="Department scope" hint="Defaults to the employee's current department.">
+        <Field
+          label="Department scope"
+          hint="Defaults to the employee's current department."
+        >
           <select
             className={inputClass}
             value={scopeDepartmentId}
@@ -338,12 +402,18 @@ function AssignCommitteeDialog({ employee, ...rest }: DialogProps) {
       description="The backend has no endpoint that lists committees, so the group is chosen by id."
       submitLabel="Add membership"
       validate={() =>
-        committeeIdSchema.safeParse(groupId.trim()).success ? null : "Enter a valid committee id (UUID)."
+        committeeIdSchema.safeParse(groupId.trim()).success
+          ? null
+          : "Enter a valid committee id (UUID)."
       }
       run={(reason, ids) =>
         employmentApi.assignCommittee(
           employee.id,
-          { rowVersion: employee.rowVersion, organizationalGroupId: groupId.trim(), reason },
+          {
+            rowVersion: employee.rowVersion,
+            organizationalGroupId: groupId.trim(),
+            reason,
+          },
           ids,
         )
       }
@@ -352,9 +422,13 @@ function AssignCommitteeDialog({ employee, ...rest }: DialogProps) {
         <select
           className={inputClass}
           value={groupId === ADMINISTRATION_COMMITTEE.id ? groupId : "other"}
-          onChange={(e) => setGroupId(e.target.value === "other" ? "" : e.target.value)}
+          onChange={(e) =>
+            setGroupId(e.target.value === "other" ? "" : e.target.value)
+          }
         >
-          <option value={ADMINISTRATION_COMMITTEE.id}>{ADMINISTRATION_COMMITTEE.displayName}</option>
+          <option value={ADMINISTRATION_COMMITTEE.id}>
+            {ADMINISTRATION_COMMITTEE.displayName}
+          </option>
           <option value="other">Other (enter id)…</option>
         </select>
       </Field>

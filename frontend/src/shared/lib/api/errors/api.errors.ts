@@ -26,7 +26,9 @@ export class InternalApiConfigurationError extends Error {
 }
 
 export class InternalApiIntegrityError extends InternalApiError {
-  constructor(message = "The API response did not match the required contract.") {
+  constructor(
+    message = "The API response did not match the required contract.",
+  ) {
     super(message, 500);
     this.name = "InternalApiIntegrityError";
   }

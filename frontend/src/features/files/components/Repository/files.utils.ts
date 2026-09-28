@@ -22,20 +22,29 @@ export const scanLabel: Record<FileScanStatus, string> = {
 };
 
 const scanHelp: Record<Exclude<FileScanStatus, "Clean">, string> = {
-  Pending: "Still being scanned. Download unlocks once the scan reports Clean; use Refresh to check.",
-  Malicious: "The scanner flagged this file as malicious, so it cannot be downloaded.",
-  Failed: "The scan did not complete, so the file cannot be downloaded. Upload it again or ask an administrator.",
+  Pending:
+    "Still being scanned. Download unlocks once the scan reports Clean; use Refresh to check.",
+  Malicious:
+    "The scanner flagged this file as malicious, so it cannot be downloaded.",
+  Failed:
+    "The scan did not complete, so the file cannot be downloaded. Upload it again or ask an administrator.",
 };
 
 /** Only a Clean version can be downloaded (any other scanStatus is answered 422 "File is not clean."). */
-export const canDownload = (version: RepositoryFileVersion) => version.scanStatus === "Clean";
+export const canDownload = (version: RepositoryFileVersion) =>
+  version.scanStatus === "Clean";
 
-export function downloadBlockedReason(version: RepositoryFileVersion): string | null {
+export function downloadBlockedReason(
+  version: RepositoryFileVersion,
+): string | null {
   return version.scanStatus === "Clean" ? null : scanHelp[version.scanStatus];
 }
 
 /** Message for a failed upload/replace/download, with the documented 413, 422 and 503 statuses called out. */
-export function describeFileError(error: unknown, action: "upload" | "download" | "save"): string {
+export function describeFileError(
+  error: unknown,
+  action: "upload" | "download" | "save",
+): string {
   if (isServiceUnavailableError(error)) {
     return action === "download"
       ? "The file store is temporarily unavailable. Try the download again in a few minutes."
@@ -47,7 +56,10 @@ export function describeFileError(error: unknown, action: "upload" | "download" 
     }
     return describeApiError(error, "The file was rejected.");
   }
-  return describeApiError(error, `The file could not be ${action === "upload" ? "uploaded" : action === "download" ? "downloaded" : "saved"}.`);
+  return describeApiError(
+    error,
+    `The file could not be ${action === "upload" ? "uploaded" : action === "download" ? "downloaded" : "saved"}.`,
+  );
 }
 
 /** Hands a downloaded blob to the browser as a file save. */

@@ -15,6 +15,7 @@ internal sealed class EfChatRepository(
     IInternalSystemDbSession db,
     IChatParticipantDirectory participantDirectory,
     IChatAttachmentReferenceResolver attachmentResolver,
+    IChatAvatarImageProcessor avatarImageProcessor,
     TimeProvider timeProvider,
     IChatEventPublisher eventPublisher,
     INotificationOutboxWriter notificationWriter,
@@ -1489,16 +1490,24 @@ internal sealed class EfChatRepository(
             return Validation<bool>("ASQ-CHAT-INVALID-PICTURE");
         }
 
-        var contentType = ChatPicturePolicy.DetectContentType(content);
-        if (contentType is null)
-        {
-            return Validation<bool>("ASQ-CHAT-INVALID-PICTURE");
-        }
-
         var (conversation, _, failure) = await LoadManagedGroupAsync(actor, conversationId, cancellationToken);
         if (failure is not null)
         {
             return failure;
+        }
+
+        // Never trust the raw upload: it is re-decoded, cropped/resized and re-encoded from its actual pixel
+        // data before anything is stored, regardless of the client's declared type, dimensions or compression.
+        var processed = await avatarImageProcessor.ProcessAsync(content, cancellationToken);
+        if (!processed.Succeeded)
+        {
+            return processed.Error switch
+            {
+                ChatAvatarProcessingError.TooLarge => Validation<bool>("ASQ-CHAT-PICTURE-TOO-LARGE"),
+                ChatAvatarProcessingError.UnsupportedFormat => Validation<bool>("ASQ-CHAT-PICTURE-UNSUPPORTED-FORMAT"),
+                ChatAvatarProcessingError.Unavailable => DependencyUnavailable<bool>("ASQ-CHAT-PICTURE-PROCESSING-UNAVAILABLE"),
+                _ => Validation<bool>("ASQ-CHAT-INVALID-PICTURE"),
+            };
         }
 
         var now = timeProvider.GetUtcNow();
@@ -1510,8 +1519,8 @@ internal sealed class EfChatRepository(
             db.Add(picture);
         }
 
-        picture.ContentType = contentType;
-        picture.Content = content;
+        picture.ContentType = processed.Output!.ContentType;
+        picture.Content = processed.Output.Content;
         picture.UpdatedAt = now;
         picture.UpdatedByEmployeeId = actor.EmployeeId;
         picture.RemovedAt = null;

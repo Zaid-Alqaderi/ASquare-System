@@ -23,6 +23,14 @@ import { ActionMenu, type ActionMenuItem } from "./shared/ActionMenu";
 import { DeactivatedMark } from "./shared/DeactivatedMark";
 import { DeleteChatDialog } from "./shared/DeleteChatDialog";
 import {
+  desktopNotificationsSupported,
+  refreshNotificationPermission,
+  requestNotificationPermission,
+  setDesktopNotificationsEnabled,
+  useDesktopNotificationsEnabled,
+  useNotificationPermission,
+} from "../lib/desktop-notifications";
+import {
   ChatAvatar,
   IconButton,
   Spinner,
@@ -88,13 +96,16 @@ export function ConversationList({ onNew }: { onNew: () => void }) {
               )}
             </h2>
           </div>
-          <IconButton
-            label="New conversation"
-            onClick={onNew}
-            className="bg-asquare-primary text-on-primary hover:bg-asquare-primary hover:text-on-primary hover:opacity-90"
-          >
-            <FiPlus aria-hidden />
-          </IconButton>
+          <div className="flex items-center gap-1">
+            <DesktopNotificationsToggle />
+            <IconButton
+              label="New conversation"
+              onClick={onNew}
+              className="bg-asquare-primary text-on-primary hover:bg-asquare-primary hover:text-on-primary hover:opacity-90"
+            >
+              <FiPlus aria-hidden />
+            </IconButton>
+          </div>
         </div>
         <label className="relative block">
           <span className="sr-only">Search conversations</span>
@@ -414,5 +425,50 @@ function ConversationRow({
         />
       </div>
     </li>
+  );
+}
+
+/**
+ * Browser desktop notifications for new messages while this tab is hidden or another conversation is open. A plain
+ * per-device on/off toggle, not a scheduled do-not-disturb system: nothing like that existed in this codebase to
+ * build on, and this covers the actual ask (turn it on, turn it off) without inventing a bigger feature.
+ */
+function DesktopNotificationsToggle() {
+  const enabled = useDesktopNotificationsEnabled();
+  const permission = useNotificationPermission();
+  const [busy, setBusy] = useState(false);
+
+  if (!desktopNotificationsSupported()) return null;
+
+  const toggle = async () => {
+    if (enabled) {
+      setDesktopNotificationsEnabled(false);
+      return;
+    }
+    setBusy(true);
+    const result = await requestNotificationPermission();
+    refreshNotificationPermission();
+    setBusy(false);
+    if (result === "granted") setDesktopNotificationsEnabled(true);
+  };
+
+  const label =
+    permission === "denied"
+      ? "Desktop notifications are blocked in your browser's site settings"
+      : enabled
+        ? "Turn off desktop notifications"
+        : "Turn on desktop notifications for new messages";
+
+  return (
+    <IconButton
+      label={label}
+      aria-pressed={enabled}
+      disabled={busy || permission === "denied"}
+      onClick={() => void toggle()}
+      data-testid="desktop-notifications-toggle"
+      className={enabled ? "text-asquare-primary" : undefined}
+    >
+      {enabled ? <FiBell aria-hidden /> : <FiBellOff aria-hidden />}
+    </IconButton>
   );
 }

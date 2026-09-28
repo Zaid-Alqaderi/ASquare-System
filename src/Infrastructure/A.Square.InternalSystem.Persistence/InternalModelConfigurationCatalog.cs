@@ -9,6 +9,7 @@ using A.Square.InternalSystem.MeetingDetails.Persistence;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Persistence;
+using A.Square.InternalSystem.Projects.Persistence;
 using A.Square.InternalSystem.Services.Persistence;
 using A.Square.InternalSystem.SharedAudit.Persistence;
 using A.Square.InternalSystem.TaskManagement.Persistence;
@@ -40,6 +41,7 @@ public static class InternalModelConfigurationCatalog
             new VendorDirectoryModelConfigurationContributor(),
             new TaskManagementModelConfigurationContributor(),
             new FilesRepositoryModelConfigurationContributor(),
+            new ProjectsModelConfigurationContributor(),
         ];
 
     public static void Apply(

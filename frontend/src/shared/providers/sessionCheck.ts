@@ -23,7 +23,10 @@ export async function checkSession(
   try {
     employee = await fetchMe();
   } catch (cause) {
-    return { kind: "unknown", sessionMayExist: cause instanceof InternalApiIntegrityError };
+    return {
+      kind: "unknown",
+      sessionMayExist: cause instanceof InternalApiIntegrityError,
+    };
   }
 
   // Only reached with a valid, parsed response, so a non-Active status is a fact about the account, not a failure.
@@ -54,7 +57,11 @@ export interface LeaveAppDeps {
  */
 export async function leaveApp(
   session: Exclude<SessionCheck, { kind: "active" }>,
-  { logout, redirectToLogin, logoutTimeoutMs = LOGOUT_TIMEOUT_MS }: LeaveAppDeps,
+  {
+    logout,
+    redirectToLogin,
+    logoutTimeoutMs = LOGOUT_TIMEOUT_MS,
+  }: LeaveAppDeps,
 ): Promise<void> {
   const sessionMayExist =
     session.kind === "inactive" || session.sessionMayExist;

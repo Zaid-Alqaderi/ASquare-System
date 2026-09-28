@@ -43,7 +43,9 @@ function record(value: unknown, what: string): Record<string, unknown> {
 }
 
 function nullableRecord(value: unknown): Record<string, unknown> | null {
-  return value === null || value === undefined ? null : record(value, "Nested item");
+  return value === null || value === undefined
+    ? null
+    : record(value, "Nested item");
 }
 
 function parseJob(value: unknown): EmploymentJobAssignment {
@@ -54,7 +56,10 @@ function parseJob(value: unknown): EmploymentJobAssignment {
     startedAt: requireString(v.startedAt, "startedAt"),
     endedAt: requireNullableString(v.endedAt, "endedAt"),
     changeReason: requireNullableString(v.changeReason, "changeReason") ?? "",
-    assignedByEmployeeId: requireGuid(v.assignedByEmployeeId, "assignedByEmployeeId"),
+    assignedByEmployeeId: requireGuid(
+      v.assignedByEmployeeId,
+      "assignedByEmployeeId",
+    ),
     createdAt: requireString(v.createdAt, "createdAt"),
   };
 }
@@ -71,7 +76,10 @@ function parseDepartment(value: unknown): EmploymentDepartmentMembership {
     ),
     startedAt: requireString(v.startedAt, "startedAt"),
     endedAt: requireNullableString(v.endedAt, "endedAt"),
-    assignedByEmployeeId: requireGuid(v.assignedByEmployeeId, "assignedByEmployeeId"),
+    assignedByEmployeeId: requireGuid(
+      v.assignedByEmployeeId,
+      "assignedByEmployeeId",
+    ),
     changeReason: requireNullableString(v.changeReason, "changeReason"),
     createdAt: requireString(v.createdAt, "createdAt"),
   };
@@ -83,11 +91,20 @@ function parseRole(value: unknown): EmploymentRoleAssignment {
     id: requireGuid(v.id, "id"),
     roleId: requireGuid(v.roleId, "roleId"),
     roleCode: requireString(v.roleCode, "roleCode"),
-    roleDisplayName: requireNullableString(v.roleDisplayName, "roleDisplayName"),
-    scopeDepartmentId: requireNullableGuid(v.scopeDepartmentId, "scopeDepartmentId"),
+    roleDisplayName: requireNullableString(
+      v.roleDisplayName,
+      "roleDisplayName",
+    ),
+    scopeDepartmentId: requireNullableGuid(
+      v.scopeDepartmentId,
+      "scopeDepartmentId",
+    ),
     startedAt: requireString(v.startedAt, "startedAt"),
     endedAt: requireNullableString(v.endedAt, "endedAt"),
-    assignedByEmployeeId: requireGuid(v.assignedByEmployeeId, "assignedByEmployeeId"),
+    assignedByEmployeeId: requireGuid(
+      v.assignedByEmployeeId,
+      "assignedByEmployeeId",
+    ),
     reason: requireNullableString(v.reason, "reason"),
     createdAt: requireString(v.createdAt, "createdAt"),
   };
@@ -97,12 +114,21 @@ function parseCommittee(value: unknown): EmploymentCommitteeMembership {
   const v = record(value, "Committee membership");
   return {
     id: requireGuid(v.id, "id"),
-    organizationalGroupId: requireGuid(v.organizationalGroupId, "organizationalGroupId"),
+    organizationalGroupId: requireGuid(
+      v.organizationalGroupId,
+      "organizationalGroupId",
+    ),
     groupCode: requireNullableString(v.groupCode, "groupCode"),
-    groupDisplayName: requireNullableString(v.groupDisplayName, "groupDisplayName"),
+    groupDisplayName: requireNullableString(
+      v.groupDisplayName,
+      "groupDisplayName",
+    ),
     startedAt: requireString(v.startedAt, "startedAt"),
     endedAt: requireNullableString(v.endedAt, "endedAt"),
-    assignedByEmployeeId: requireGuid(v.assignedByEmployeeId, "assignedByEmployeeId"),
+    assignedByEmployeeId: requireGuid(
+      v.assignedByEmployeeId,
+      "assignedByEmployeeId",
+    ),
     reason: requireNullableString(v.reason, "reason"),
     createdAt: requireString(v.createdAt, "createdAt"),
   };
@@ -115,7 +141,10 @@ function parseStatusHistory(value: unknown): EmploymentStatusHistoryEntry {
     previousStatus: parseEmploymentStatus(v.previousStatus),
     newStatus: parseEmploymentStatus(v.newStatus),
     reason: requireNullableString(v.reason, "reason"),
-    changedByEmployeeId: requireGuid(v.changedByEmployeeId, "changedByEmployeeId"),
+    changedByEmployeeId: requireGuid(
+      v.changedByEmployeeId,
+      "changedByEmployeeId",
+    ),
     changedAt: requireString(v.changedAt, "changedAt"),
     operationId: requireGuid(v.operationId, "operationId"),
   };
@@ -127,14 +156,21 @@ function parseChangeSet(value: unknown): EmploymentChangeSet {
   return {
     id: requireGuid(v.id, "id"),
     operationType: requireString(v.operationType, "operationType"),
-    performedByEmployeeId: requireGuid(v.performedByEmployeeId, "performedByEmployeeId"),
+    performedByEmployeeId: requireGuid(
+      v.performedByEmployeeId,
+      "performedByEmployeeId",
+    ),
     reason: requireNullableString(v.reason, "reason"),
     performedAt: requireString(v.performedAt, "performedAt"),
     correlationId: requireGuid(v.correlationId, "correlationId"),
   };
 }
 
-function parseList<T>(value: unknown, field: string, parse: (item: unknown) => T) {
+function parseList<T>(
+  value: unknown,
+  field: string,
+  parse: (item: unknown) => T,
+) {
   return requireArray(value, field).map(parse);
 }
 
@@ -146,8 +182,14 @@ export function parseEmploymentListItem(value: unknown): EmploymentListItem {
     displayName: requireString(v.displayName, "displayName"),
     workEmail: requireString(v.workEmail, "workEmail"),
     employmentStatus: parseEmploymentStatus(v.employmentStatus),
-    currentJobTitle: requireNullableString(v.currentJobTitle, "currentJobTitle"),
-    currentDepartmentId: requireNullableGuid(v.currentDepartmentId, "currentDepartmentId"),
+    currentJobTitle: requireNullableString(
+      v.currentJobTitle,
+      "currentJobTitle",
+    ),
+    currentDepartmentId: requireNullableGuid(
+      v.currentDepartmentId,
+      "currentDepartmentId",
+    ),
     currentDepartmentCode: requireNullableString(
       v.currentDepartmentCode,
       "currentDepartmentCode",
@@ -159,7 +201,9 @@ export function parseEmploymentListItem(value: unknown): EmploymentListItem {
   };
 }
 
-export function parseEmploymentListResult(payload: unknown): EmploymentListResult {
+export function parseEmploymentListResult(
+  payload: unknown,
+): EmploymentListResult {
   const v = record(payload, "Employment list");
   return {
     items: parseList(v.items, "items", parseEmploymentListItem),
@@ -190,12 +234,26 @@ export function parseEmploymentDetail(payload: unknown): EmploymentDetail {
       "hasActiveIdentityCredential",
     ),
     currentJob: currentJob ? parseJob(currentJob) : null,
-    currentDepartment: currentDepartment ? parseDepartment(currentDepartment) : null,
+    currentDepartment: currentDepartment
+      ? parseDepartment(currentDepartment)
+      : null,
     jobHistory: parseList(v.jobHistory, "jobHistory", parseJob),
-    departmentHistory: parseList(v.departmentHistory, "departmentHistory", parseDepartment),
+    departmentHistory: parseList(
+      v.departmentHistory,
+      "departmentHistory",
+      parseDepartment,
+    ),
     roleHistory: parseList(v.roleHistory, "roleHistory", parseRole),
-    committeeHistory: parseList(v.committeeHistory, "committeeHistory", parseCommittee),
-    statusHistory: parseList(v.statusHistory, "statusHistory", parseStatusHistory),
+    committeeHistory: parseList(
+      v.committeeHistory,
+      "committeeHistory",
+      parseCommittee,
+    ),
+    statusHistory: parseList(
+      v.statusHistory,
+      "statusHistory",
+      parseStatusHistory,
+    ),
     changeSets: parseList(v.changeSets, "changeSets", parseChangeSet),
   };
 }

@@ -30,6 +30,16 @@ export function requireNumber(value: unknown, field: string) {
   return value;
 }
 
+export function requireNullableNumber(value: unknown, field: string) {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  throw new InternalApiIntegrityError(`Invalid nullable number field '${field}'.`);
+}
+
 export function requireBoolean(value: unknown, field: string) {
   if (typeof value !== "boolean") {
     throw new InternalApiIntegrityError(`Missing boolean field '${field}'.`);

@@ -34,7 +34,9 @@ export function ResendActivationButton({
       onSent?.(outcome);
     } catch (cause) {
       setFailed(true);
-      setMessage(describeError(cause, "Could not resend the activation email."));
+      setMessage(
+        describeError(cause, "Could not resend the activation email."),
+      );
     } finally {
       setSending(false);
     }
@@ -52,7 +54,11 @@ export function ResendActivationButton({
       </button>
       {message ? (
         <p
-          className={failed ? "text-sm text-asquare-destructive" : "text-sm text-asquare-success"}
+          className={
+            failed
+              ? "text-sm text-asquare-destructive"
+              : "text-sm text-asquare-success"
+          }
           role={failed ? "alert" : "status"}
         >
           {message}
@@ -84,7 +90,7 @@ export function ActivationEmailNotice({
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-amber-700" role="status">
+      <p className="text-sm text-asquare-warning" role="status">
         {current === "NotSent"
           ? `The employee was created, but the activation email to ${displayName} was not sent.`
           : `The activation email status for ${displayName} is unknown.`}

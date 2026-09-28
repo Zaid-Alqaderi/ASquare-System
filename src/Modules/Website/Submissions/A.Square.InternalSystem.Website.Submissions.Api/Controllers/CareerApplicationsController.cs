@@ -2,6 +2,7 @@ using A.Square.InternalSystem.Website.Submissions.Application.CareerApplications
 using A.Square.InternalSystem.Website.Submissions.Application.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 
 namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
@@ -16,6 +17,7 @@ public sealed class CareerApplicationsController(IAcceptCareerApplication accept
     private const int TurnstileMaxLength = 2048;
 
     [HttpPost]
+    [EnableRateLimiting(SubmissionRateLimitingPolicyNames.PublicIntake)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [RequestSizeLimit(12_000_000)]
     [RequestFormLimits(MultipartBodyLengthLimit = 12_000_000)]

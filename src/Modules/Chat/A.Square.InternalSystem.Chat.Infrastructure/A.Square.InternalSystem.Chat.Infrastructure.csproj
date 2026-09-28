@@ -5,6 +5,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Npgsql" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="SixLabors.ImageSharp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\A.Square.InternalSystem.Chat.Application\A.Square.InternalSystem.Chat.Application.csproj" />
@@ -16,5 +17,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="A.Square.InternalSystem.PostgreSqlIntegrationTests" />
+    <InternalsVisibleTo Include="A.Square.InternalSystem.Chat.UnitTests" />
   </ItemGroup>
 </Project>

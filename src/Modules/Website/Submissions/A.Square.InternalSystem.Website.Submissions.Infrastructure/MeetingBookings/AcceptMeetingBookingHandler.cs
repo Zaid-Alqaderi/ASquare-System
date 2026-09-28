@@ -1,19 +1,20 @@
 using System.Globalization;
 using System.Text.Json;
 using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.Turnstile;
 using A.Square.InternalSystem.Website.Content.Domain;
 using A.Square.InternalSystem.Website.Submissions.Application.Contracts;
 using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.AcceptMeetingBooking;
 using A.Square.InternalSystem.Website.Submissions.Domain;
-using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBookings;
 
 internal sealed class AcceptMeetingBookingHandler(
     IInternalSystemDbSession dbContext,
-    IOptions<SubmissionsOptions> submissionsOptions,
+    IWebsiteIntakeGate intakeGate,
+    ITurnstileVerifier turnstileVerifier,
     SubmissionReferenceCodeGenerator referenceCodeGenerator,
     TimeProvider timeProvider) : IAcceptMeetingBooking
 {
@@ -26,12 +27,34 @@ internal sealed class AcceptMeetingBookingHandler(
         AcceptMeetingBookingCommand command,
         CancellationToken cancellationToken)
     {
-        if (!submissionsOptions.Value.MeetingBookings.Enabled)
+        var intake = await intakeGate.LoadAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        if (intake.Evaluate(IntakeChannel.MeetingBookings, now) != IntakeClosedReason.Open)
         {
             return new AcceptMeetingBookingFailure(
                 StatusCodes.Status503ServiceUnavailable,
                 "ASQ-DEPENDENCY-UNAVAILABLE",
                 "Meeting bookings are temporarily unavailable.");
+        }
+
+        var turnstileOutcome = await turnstileVerifier.VerifyAsync(
+            command.TurnstileToken ?? string.Empty,
+            remoteIp: null,
+            cancellationToken);
+        if (turnstileOutcome == TurnstileVerificationOutcome.Invalid)
+        {
+            return new AcceptMeetingBookingFailure(
+                StatusCodes.Status400BadRequest,
+                "ASQ-VALIDATION",
+                "X-ASQ-Turnstile-Token is invalid.");
+        }
+
+        if (turnstileOutcome == TurnstileVerificationOutcome.Unavailable)
+        {
+            return new AcceptMeetingBookingFailure(
+                StatusCodes.Status503ServiceUnavailable,
+                "ASQ-DEPENDENCY-UNAVAILABLE",
+                "Turnstile verification is temporarily unavailable.");
         }
 
         var validationError = Validate(command.Body);
@@ -91,7 +114,30 @@ internal sealed class AcceptMeetingBookingHandler(
             body.ScheduledDate,
             body.StartTime,
             body.DurationMinutes);
-        var now = timeProvider.GetUtcNow();
+
+        // The slot must be in the future, inside the global schedule, and free. Checked after the idempotent replay
+        // above so a retry of an accepted booking still succeeds.
+        var windowError = MeetingSlotRules.ValidateWindow(
+            intake,
+            schedule.ScheduledDate,
+            schedule.StartTime,
+            schedule.DurationMinutes,
+            now);
+        if (windowError is not null)
+        {
+            return Validation(windowError);
+        }
+
+        if (await MeetingSlotRules.IsTakenAsync(
+                dbContext,
+                schedule.ScheduledDate,
+                schedule.StartTime,
+                schedule.DurationMinutes,
+                cancellationToken))
+        {
+            return SlotTaken();
+        }
+
         var privacyPolicyVersion = await ResolvePrivacyPolicyVersionAsync(cancellationToken);
 
         var booking = new MeetingBooking
@@ -162,10 +208,16 @@ internal sealed class AcceptMeetingBookingHandler(
         {
             await dbContext.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception)
         {
             if (!await IdempotencyExistsAsync(command.IdempotencyKey, cancellationToken))
             {
+                // Two requests for the same slot raced past the check above: the exclusion constraint let one win.
+                if (MeetingSlotRules.IsSlotConflict(exception))
+                {
+                    return SlotTaken();
+                }
+
                 throw;
             }
 
@@ -297,6 +349,9 @@ internal sealed class AcceptMeetingBookingHandler(
 
         return null;
     }
+
+    private static AcceptMeetingBookingFailure SlotTaken() =>
+        new(StatusCodes.Status409Conflict, "ASQ-SLOT-UNAVAILABLE", MeetingSlotRules.SlotTakenDetail);
 
     private static AcceptMeetingBookingFailure Validation(string detail) =>
         new(StatusCodes.Status400BadRequest, "ASQ-VALIDATION", detail);

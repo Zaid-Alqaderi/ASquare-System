@@ -41,7 +41,8 @@ internal static class FilesRepositoryMapping
             file.ArchivedByEmployeeId,
             file.IsArchived,
             file.RowVersion,
-            MapVersion(current));
+            MapVersion(current),
+            file.ProjectId);
 
     public static RepositoryFileVersionDto MapVersion(VersionProjection projection) =>
         new(

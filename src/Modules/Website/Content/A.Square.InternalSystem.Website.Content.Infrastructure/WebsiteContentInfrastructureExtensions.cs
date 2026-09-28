@@ -5,6 +5,7 @@ using A.Square.InternalSystem.Website.Content.Application.Home.GetHomeContent;
 using A.Square.InternalSystem.Website.Content.Application.Legal.GetLegalDocument;
 using A.Square.InternalSystem.Website.Content.Application.Ports;
 using A.Square.InternalSystem.Website.Content.Application.Site.GetSiteProfile;
+using A.Square.InternalSystem.Website.Content.Application.Site.GetSiteSettings;
 using A.Square.InternalSystem.Website.Content.Infrastructure.Queries;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +19,7 @@ public static class WebsiteContentInfrastructureExtensions
 
         services.AddScoped<IPublishedWebsiteContentQueries, PublishedWebsiteContentQueries>();
         services.AddScoped<IGetSiteProfile, GetSiteProfileHandler>();
+        services.AddScoped<IGetSiteSettings, GetSiteSettingsHandler>();
         services.AddScoped<IGetHomeContent, GetHomeContentHandler>();
         services.AddScoped<IGetLegalDocument, GetLegalDocumentHandler>();
         services.AddScoped<IListDepartments, ListDepartmentsHandler>();

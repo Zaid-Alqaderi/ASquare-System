@@ -1,7 +1,7 @@
 import {
+  FiAlertTriangle,
   FiCheckCircle,
   FiClock,
-  FiDollarSign,
   FiLayers,
 } from "react-icons/fi";
 import type { ReactNode } from "react";
@@ -11,5 +11,5 @@ export const METRIC_ICONS: Record<DashboardMetricIcon, ReactNode> = {
   projects: <FiLayers />,
   pending: <FiClock />,
   completed: <FiCheckCircle />,
-  budget: <FiDollarSign />,
+  overdue: <FiAlertTriangle />,
 };

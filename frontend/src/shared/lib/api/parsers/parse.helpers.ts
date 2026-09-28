@@ -7,7 +7,10 @@ export function requireOneOf<T extends string>(
   allowed: readonly T[],
   field: string,
 ): T {
-  if (typeof value === "string" && (allowed as readonly string[]).includes(value)) {
+  if (
+    typeof value === "string" &&
+    (allowed as readonly string[]).includes(value)
+  ) {
     return value as T;
   }
   throw new InternalApiIntegrityError(
@@ -15,7 +18,10 @@ export function requireOneOf<T extends string>(
   );
 }
 
-export function requireObject(value: unknown, what: string): Record<string, unknown> {
+export function requireObject(
+  value: unknown,
+  what: string,
+): Record<string, unknown> {
   if (!isRecord(value)) {
     throw new InternalApiIntegrityError(`${what} was not an object.`);
   }

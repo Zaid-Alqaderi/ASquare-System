@@ -1,11 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  api,
-  describeApiError,
-  isStaleVersionError,
-} from "@/shared/lib/api";
+import { api, describeApiError, isStaleVersionError } from "@/shared/lib/api";
 import type {
   CalendarCreateInput,
   CalendarEntryDetail,
@@ -32,7 +28,8 @@ import {
 } from "@/shared/components/data-panels/format";
 import { ENTRY_TYPE_LABEL, LOCATION_LABEL, isProject } from "./calendar.utils";
 
-const inputClass = "mt-1 w-full rounded border p-2 outline-none focus:border-brand-500";
+const inputClass =
+  "mt-1 w-full rounded border p-2 outline-none focus:border-asquare-primary";
 
 interface FormState {
   entryType: CalendarEntryType;
@@ -54,7 +51,10 @@ interface FormState {
   externals: { displayName: string; organizationName: string; email: string }[];
 }
 
-const emptyState = (entryType: CalendarEntryType, date?: string): FormState => ({
+const emptyState = (
+  entryType: CalendarEntryType,
+  date?: string,
+): FormState => ({
   entryType,
   title: "",
   description: "",
@@ -97,11 +97,14 @@ function stateFromEntry(entry: CalendarEntryDetail): FormState {
 /** The first problem with the form, or null. The backend re-validates everything; this just saves a round trip. */
 function validate(form: FormState, editing: boolean): string | null {
   if (!form.title.trim()) return "A title is required.";
-  if (form.title.trim().length > 200) return "The title must be 200 characters or fewer.";
+  if (form.title.trim().length > 200)
+    return "The title must be 200 characters or fewer.";
 
   if (form.entryType === "Project") {
-    if (!form.startDate || !form.endDate) return "Choose the project's start and end dates.";
-    if (form.endDate < form.startDate) return "The end date must be on or after the start date.";
+    if (!form.startDate || !form.endDate)
+      return "Choose the project's start and end dates.";
+    if (form.endDate < form.startDate)
+      return "The end date must be on or after the start date.";
     return null;
   }
 
@@ -109,18 +112,23 @@ function validate(form: FormState, editing: boolean): string | null {
     return "A client name is required for client meetings.";
   }
   if (form.isAllDay) {
-    if (!form.startDate || !form.endDate) return "Choose the start and end dates.";
-    if (form.endDate < form.startDate) return "The end date must be on or after the start date.";
+    if (!form.startDate || !form.endDate)
+      return "Choose the start and end dates.";
+    if (form.endDate < form.startDate)
+      return "The end date must be on or after the start date.";
   } else {
-    if (!form.startsAtLocal || !form.endsAtLocal) return "Choose the start and end times.";
+    if (!form.startsAtLocal || !form.endsAtLocal)
+      return "Choose the start and end times.";
     if (new Date(form.endsAtLocal) <= new Date(form.startsAtLocal)) {
       return "The end time must be after the start time.";
     }
     if (!form.timeZoneId.trim()) return "A time zone is required.";
   }
 
-  const needsText = form.locationType === "Physical" || form.locationType === "Hybrid";
-  const needsUrl = form.locationType === "Online" || form.locationType === "Hybrid";
+  const needsText =
+    form.locationType === "Physical" || form.locationType === "Hybrid";
+  const needsUrl =
+    form.locationType === "Online" || form.locationType === "Hybrid";
   if (needsText && !form.locationText.trim()) return "Enter the location.";
   if (needsUrl && !/^https:\/\//i.test(form.onlineMeetingUrl.trim())) {
     return "The online meeting link must start with https://.";
@@ -136,7 +144,10 @@ function toLocation(form: FormState): CalendarLocationInput {
     case "Physical":
       return { locationType: "Physical", locationText: form.locationText };
     case "Online":
-      return { locationType: "Online", onlineMeetingUrl: form.onlineMeetingUrl };
+      return {
+        locationType: "Online",
+        onlineMeetingUrl: form.onlineMeetingUrl,
+      };
     case "Hybrid":
       return {
         locationType: "Hybrid",
@@ -166,7 +177,11 @@ function toCreateInput(form: FormState): CalendarCreateInput {
     title: form.title,
     description: form.description,
     when: form.isAllDay
-      ? { isAllDay: true as const, startDate: form.startDate, endDate: form.endDate }
+      ? {
+          isAllDay: true as const,
+          startDate: form.startDate,
+          endDate: form.endDate,
+        }
       : {
           isAllDay: false as const,
           startsAt: localInputToInstant(form.startsAtLocal),
@@ -182,7 +197,11 @@ function toCreateInput(form: FormState): CalendarCreateInput {
 
   switch (form.entryType) {
     case "DepartmentMeeting":
-      return { ...base, entryType: "DepartmentMeeting", departmentId: form.departmentId };
+      return {
+        ...base,
+        entryType: "DepartmentMeeting",
+        departmentId: form.departmentId,
+      };
     case "ClientMeeting":
       return {
         ...base,
@@ -237,7 +256,10 @@ function toPatch(
     return changed ? patch : null;
   }
 
-  if (entry.entryType === "ClientMeeting" && form.clientName.trim() !== initial.clientName.trim()) {
+  if (
+    entry.entryType === "ClientMeeting" &&
+    form.clientName.trim() !== initial.clientName.trim()
+  ) {
     patch.clientNameSnapshot = form.clientName.trim();
     changed = true;
   }
@@ -267,8 +289,10 @@ function toPatch(
     form.locationText.trim() !== initial.locationText.trim() ||
     form.onlineMeetingUrl.trim() !== initial.onlineMeetingUrl.trim();
   if (locationChanged) {
-    const usesText = form.locationType === "Physical" || form.locationType === "Hybrid";
-    const usesUrl = form.locationType === "Online" || form.locationType === "Hybrid";
+    const usesText =
+      form.locationType === "Physical" || form.locationType === "Hybrid";
+    const usesUrl =
+      form.locationType === "Online" || form.locationType === "Hybrid";
     patch.locationType = form.locationType;
     patch.locationText = usesText ? form.locationText.trim() : null;
     patch.onlineMeetingUrl = usesUrl ? form.onlineMeetingUrl.trim() : null;
@@ -303,7 +327,8 @@ export function CalendarEntryFormModal({
   onStale?: () => Promise<void> | void;
 }) {
   const initial = useMemo(
-    () => (entry ? stateFromEntry(entry) : emptyState(initialType, defaultDate)),
+    () =>
+      entry ? stateFromEntry(entry) : emptyState(initialType, defaultDate),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
@@ -321,7 +346,10 @@ export function CalendarEntryFormModal({
     const needle = attendeeSearch.trim().toLowerCase();
     return people
       .filter((person) => person.employeeId !== myEmployeeId)
-      .filter((person) => !needle || person.displayName.toLowerCase().includes(needle));
+      .filter(
+        (person) =>
+          !needle || person.displayName.toLowerCase().includes(needle),
+      );
   }, [people, attendeeSearch, myEmployeeId]);
 
   const submit = async (event: React.FormEvent) => {
@@ -352,8 +380,10 @@ export function CalendarEntryFormModal({
     }
   };
 
-  const needsText = form.locationType === "Physical" || form.locationType === "Hybrid";
-  const needsUrl = form.locationType === "Online" || form.locationType === "Hybrid";
+  const needsText =
+    form.locationType === "Physical" || form.locationType === "Hybrid";
+  const needsUrl =
+    form.locationType === "Online" || form.locationType === "Hybrid";
 
   return (
     <Modal
@@ -368,11 +398,13 @@ export function CalendarEntryFormModal({
         {error && <Notice tone="error">{error}</Notice>}
 
         {!editing && (
-          <label className="block font-medium text-slate-700">
+          <label className="block font-medium text-primary">
             Type
             <select
               value={form.entryType}
-              onChange={(event) => set("entryType", event.target.value as CalendarEntryType)}
+              onChange={(event) =>
+                set("entryType", event.target.value as CalendarEntryType)
+              }
               className={inputClass}
             >
               {CALENDAR_ENTRY_TYPES.map((type) => (
@@ -384,7 +416,7 @@ export function CalendarEntryFormModal({
           </label>
         )}
 
-        <label className="block font-medium text-slate-700">
+        <label className="block font-medium text-primary">
           Title
           <input
             required
@@ -394,7 +426,7 @@ export function CalendarEntryFormModal({
             className={inputClass}
           />
         </label>
-        <label className="block font-medium text-slate-700">
+        <label className="block font-medium text-primary">
           Description
           <textarea
             rows={2}
@@ -409,18 +441,23 @@ export function CalendarEntryFormModal({
           <>
             {!editing && (
               <div className="grid grid-cols-2 gap-3">
-                <label className="font-medium text-slate-700">
+                <label className="font-medium text-primary">
                   Scope
                   <select
                     value={form.projectScope}
                     onChange={(event) =>
-                      set("projectScope", event.target.value as CalendarProjectScope)
+                      set(
+                        "projectScope",
+                        event.target.value as CalendarProjectScope,
+                      )
                     }
                     className={inputClass}
                   >
                     {CALENDAR_PROJECT_SCOPES.map((scope) => (
                       <option key={scope} value={scope}>
-                        {scope === "CompanyWide" ? "Company-wide" : "Department"}
+                        {scope === "CompanyWide"
+                          ? "Company-wide"
+                          : "Department"}
                       </option>
                     ))}
                   </select>
@@ -434,7 +471,7 @@ export function CalendarEntryFormModal({
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <label className="font-medium text-slate-700">
+              <label className="font-medium text-primary">
                 Start date
                 <input
                   required
@@ -444,7 +481,7 @@ export function CalendarEntryFormModal({
                   className={inputClass}
                 />
               </label>
-              <label className="font-medium text-slate-700">
+              <label className="font-medium text-primary">
                 End date
                 <input
                   required
@@ -466,7 +503,7 @@ export function CalendarEntryFormModal({
               />
             )}
             {form.entryType === "ClientMeeting" && (
-              <label className="block font-medium text-slate-700">
+              <label className="block font-medium text-primary">
                 Client name
                 <input
                   required
@@ -478,7 +515,7 @@ export function CalendarEntryFormModal({
               </label>
             )}
 
-            <label className="flex items-center gap-2 font-medium text-slate-700">
+            <label className="flex items-center gap-2 font-medium text-primary">
               <input
                 type="checkbox"
                 checked={form.isAllDay}
@@ -488,7 +525,7 @@ export function CalendarEntryFormModal({
             </label>
             {form.isAllDay ? (
               <div className="grid grid-cols-2 gap-3">
-                <label className="font-medium text-slate-700">
+                <label className="font-medium text-primary">
                   Start date
                   <input
                     required
@@ -498,7 +535,7 @@ export function CalendarEntryFormModal({
                     className={inputClass}
                   />
                 </label>
-                <label className="font-medium text-slate-700">
+                <label className="font-medium text-primary">
                   End date
                   <input
                     required
@@ -513,29 +550,33 @@ export function CalendarEntryFormModal({
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="font-medium text-slate-700">
+                  <label className="font-medium text-primary">
                     Starts (your local time)
                     <input
                       required
                       type="datetime-local"
                       value={form.startsAtLocal}
-                      onChange={(event) => set("startsAtLocal", event.target.value)}
+                      onChange={(event) =>
+                        set("startsAtLocal", event.target.value)
+                      }
                       className={inputClass}
                     />
                   </label>
-                  <label className="font-medium text-slate-700">
+                  <label className="font-medium text-primary">
                     Ends (your local time)
                     <input
                       required
                       type="datetime-local"
                       value={form.endsAtLocal}
                       min={form.startsAtLocal || undefined}
-                      onChange={(event) => set("endsAtLocal", event.target.value)}
+                      onChange={(event) =>
+                        set("endsAtLocal", event.target.value)
+                      }
                       className={inputClass}
                     />
                   </label>
                 </div>
-                <label className="block font-medium text-slate-700">
+                <label className="block font-medium text-primary">
                   Time zone (IANA id)
                   <input
                     required
@@ -548,11 +589,16 @@ export function CalendarEntryFormModal({
               </>
             )}
 
-            <label className="block font-medium text-slate-700">
+            <label className="block font-medium text-primary">
               Location
               <select
                 value={form.locationType}
-                onChange={(event) => set("locationType", event.target.value as CalendarLocationType)}
+                onChange={(event) =>
+                  set(
+                    "locationType",
+                    event.target.value as CalendarLocationType,
+                  )
+                }
                 className={inputClass}
               >
                 {CALENDAR_LOCATION_TYPES.map((type) => (
@@ -563,7 +609,7 @@ export function CalendarEntryFormModal({
               </select>
             </label>
             {needsText && (
-              <label className="block font-medium text-slate-700">
+              <label className="block font-medium text-primary">
                 Place
                 <input
                   required
@@ -575,7 +621,7 @@ export function CalendarEntryFormModal({
               </label>
             )}
             {needsUrl && (
-              <label className="block font-medium text-slate-700">
+              <label className="block font-medium text-primary">
                 Online meeting link (https)
                 <input
                   required
@@ -583,7 +629,9 @@ export function CalendarEntryFormModal({
                   maxLength={2000}
                   placeholder="https://"
                   value={form.onlineMeetingUrl}
-                  onChange={(event) => set("onlineMeetingUrl", event.target.value)}
+                  onChange={(event) =>
+                    set("onlineMeetingUrl", event.target.value)
+                  }
                   className={inputClass}
                 />
               </label>
@@ -591,20 +639,21 @@ export function CalendarEntryFormModal({
 
             {!editing && (
               <fieldset className="rounded border p-3">
-                <legend className="px-1 font-medium text-slate-700">
-                  Attendees ({form.attendeeIds.length}) - you are added as organizer
+                <legend className="px-1 font-medium text-primary">
+                  Attendees ({form.attendeeIds.length}) - you are added as
+                  organizer
                 </legend>
                 <input
                   placeholder="Search people"
                   value={attendeeSearch}
                   onChange={(event) => setAttendeeSearch(event.target.value)}
-                  className="mb-2 w-full rounded border p-2 outline-none focus:border-brand-500"
+                  className="mb-2 w-full rounded border p-2 outline-none focus:border-asquare-primary"
                 />
                 <div className="max-h-32 space-y-1 overflow-y-auto">
                   {candidates.map((person) => (
                     <label
                       key={person.employeeId}
-                      className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-slate-50"
+                      className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-asquare-primary/10"
                     >
                       <input
                         type="checkbox"
@@ -613,7 +662,9 @@ export function CalendarEntryFormModal({
                           set(
                             "attendeeIds",
                             form.attendeeIds.includes(person.employeeId)
-                              ? form.attendeeIds.filter((id) => id !== person.employeeId)
+                              ? form.attendeeIds.filter(
+                                  (id) => id !== person.employeeId,
+                                )
                               : [...form.attendeeIds, person.employeeId],
                           )
                         }
@@ -621,16 +672,23 @@ export function CalendarEntryFormModal({
                       {person.displayName}
                     </label>
                   ))}
-                  {candidates.length === 0 && <p className="text-slate-400">No matching people.</p>}
+                  {candidates.length === 0 && (
+                    <p className="text-subtle">No matching people.</p>
+                  )}
                 </div>
               </fieldset>
             )}
 
             {!editing && form.entryType === "ClientMeeting" && (
               <fieldset className="space-y-2 rounded border p-3">
-                <legend className="px-1 font-medium text-slate-700">Client-side participants</legend>
+                <legend className="px-1 font-medium text-primary">
+                  Client-side participants
+                </legend>
                 {form.externals.map((person, index) => (
-                  <div key={index} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2">
+                  <div
+                    key={index}
+                    className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2"
+                  >
                     <input
                       required
                       placeholder="Name"
@@ -639,11 +697,13 @@ export function CalendarEntryFormModal({
                         set(
                           "externals",
                           form.externals.map((item, i) =>
-                            i === index ? { ...item, displayName: event.target.value } : item,
+                            i === index
+                              ? { ...item, displayName: event.target.value }
+                              : item,
                           ),
                         )
                       }
-                      className="rounded border p-2 outline-none focus:border-brand-500"
+                      className="rounded border p-2 outline-none focus:border-asquare-primary"
                     />
                     <input
                       placeholder="Organization"
@@ -652,11 +712,16 @@ export function CalendarEntryFormModal({
                         set(
                           "externals",
                           form.externals.map((item, i) =>
-                            i === index ? { ...item, organizationName: event.target.value } : item,
+                            i === index
+                              ? {
+                                  ...item,
+                                  organizationName: event.target.value,
+                                }
+                              : item,
                           ),
                         )
                       }
-                      className="rounded border p-2 outline-none focus:border-brand-500"
+                      className="rounded border p-2 outline-none focus:border-asquare-primary"
                     />
                     <input
                       type="email"
@@ -666,11 +731,13 @@ export function CalendarEntryFormModal({
                         set(
                           "externals",
                           form.externals.map((item, i) =>
-                            i === index ? { ...item, email: event.target.value } : item,
+                            i === index
+                              ? { ...item, email: event.target.value }
+                              : item,
                           ),
                         )
                       }
-                      className="rounded border p-2 outline-none focus:border-brand-500"
+                      className="rounded border p-2 outline-none focus:border-asquare-primary"
                     />
                     <button
                       type="button"
@@ -681,7 +748,7 @@ export function CalendarEntryFormModal({
                           form.externals.filter((_, i) => i !== index),
                         )
                       }
-                      className="text-slate-400 hover:text-slate-600"
+                      className="text-subtle hover:text-muted"
                     >
                       x
                     </button>
@@ -695,7 +762,7 @@ export function CalendarEntryFormModal({
                       { displayName: "", organizationName: "", email: "" },
                     ])
                   }
-                  className="font-semibold text-brand-600"
+                  className="font-semibold text-asquare-accent"
                 >
                   + Add participant
                 </button>
@@ -708,14 +775,14 @@ export function CalendarEntryFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded border px-4 py-2 font-medium text-slate-600 hover:bg-slate-50"
+            className="rounded border border-asquare-input px-4 py-2 font-medium text-muted hover:bg-asquare-primary/10"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="rounded bg-brand-700 px-4 py-2 font-semibold text-white hover:bg-brand-600 disabled:opacity-60"
+            className="rounded bg-asquare-primary px-4 py-2 font-semibold text-on-primary hover:bg-asquare-primary-600 disabled:opacity-60"
           >
             {saving ? "Saving..." : editing ? "Save changes" : "Create"}
           </button>
@@ -733,7 +800,7 @@ function DepartmentSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="font-medium text-slate-700">
+    <label className="font-medium text-primary">
       Department
       <select
         value={value}

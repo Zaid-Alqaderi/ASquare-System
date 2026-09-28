@@ -11,7 +11,7 @@ checked, with the reason. Companion docs: `chat-realtime-contract.md`, `chat-cli
 |---|---|
 | Base path | REST: `/api/internal/v1/chat/...` and `/api/internal/v1/staff`. Hub: `/hubs/chat`. |
 | JSON | camelCase. Dates are ISO-8601 with offset. IDs are GUID strings. |
-| **Enums are integers** | There is no string enum converter (READ). `membershipRole`: `1` Owner, `2` Administrator, `3` Member. `type` (conversation): `1` Direct, `2` Group. Send integers in requests. |
+| **Enums are strings** | Live responses carry `"Direct"` / `"Group"` and `"Owner"` / `"Administrator"` / `"Member"`, and string values are accepted on input (VERIFIED against the running Host; the earlier claim that they were integers was wrong). |
 | Errors | Failures are `application/problem+json` with `status` and **`title` = the error code** (for example `ASQ-CHAT-GROUP-MINIMUM-MEMBERS`) (VERIFIED). The 429 body also carries `errorCode`. |
 | Cross-cutting statuses | `401` no/invalid credential, `403` authenticated but no `Chat.Use`, `404` not found **or not allowed to know** (non-members, removed members, hidden resources), `409` state conflict, `429` rate limited, `503` dependency unavailable (VERIFIED, authorization grid). |
 | IDs of people | `employeeId` is the internal Organization employee id. Participants are `{ "employeeId": "<guid>" }`. |
@@ -19,7 +19,11 @@ checked, with the reason. Companion docs: `chat-realtime-contract.md`, `chat-cli
 
 ## 1. Authentication
 
-**Today (dev flow, READ + VERIFIED for token acceptance).** Chat authenticates with the Identity-issued *Human
+**Browser cookie auth on the hub is VERIFIED** (WebSockets, SSE and Long Polling, and the real frontend): the
+`identity_access` HttpOnly cookie authenticates `/hubs/chat` with `withCredentials`, no token handling in JS.
+
+**Today (dev flow, READ + VERIFIED for token acceptance).** Chat is only available when `Chat:Persistence:Enabled=true` (now set in `appsettings.Development.json`; without it
+every chat route answers `503 ASQ-CHAT-PERSISTENCE-UNAVAILABLE`). Chat authenticates with the Identity-issued *Human
 JWT* (15-minute lifetime). The token is accepted in this order: SignalR `access_token` query string (hub only),
 the `identity_access` HttpOnly cookie, then `Authorization: Bearer <token>`.
 - Browser: the existing Identity flow ends in `POST /api/v1/session/establish`, which sets the
@@ -27,7 +31,7 @@ the `identity_access` HttpOnly cookie, then `Authorization: Bearer <token>`.
   (READ). Send requests with `credentials: 'include'`.
 - The token must belong to an employee with the `Chat.Use` permission and an active linked Organization
   employee, otherwise `403`/`404` (VERIFIED).
-- **UNVERIFIED:** the browser cookie login through the real login/MFA screens. Tests mint the same JWT through
+- The browser cookie login through the real login/MFA screens was not exercised; tests inject the cookie the same login chain issues. Tests mint the same JWT through
   Identity's issuer and send it as a Bearer header.
 
 **Token lifetime and the hub.** The server closes a hub connection when its token expires (15 minutes). The client
@@ -54,7 +58,9 @@ documented ones and were checked by the authorization grid (VERIFIED) unless mar
 | `PUT conversations/{id}/unarchive` | | `204` | Same. |
 
 **Conversation** = `{ id, type, title, membershipRole, lastReadSequence, latestSequence, unreadCount, lastMessage,
-participants:[{employeeId, displayName, membershipRole}], isArchived }`. `lastMessage` =
+participants:[{employeeId, displayName, membershipRole, lastReadSequence}], isArchived }`. Each participant carries
+their own read cursor (for "seen by"); live changes arrive as `read.updated`. `unreadCount` never includes your own
+messages. `lastMessage` =
 `{ id, sequence, sender:{employeeId}, senderDisplayName, body, createdAt, editedAt, deletedAt, attachmentIds }` or
 null.
 
@@ -81,7 +87,9 @@ Direct conversations are immutable: add/remove/role/leave never apply (VERIFIED,
 | `PUT conversations/{id}/read` | `{ sequence }` | `204` | Monotonic: never moves backwards. `400 ASQ-CHAT-READ-CURSOR-AHEAD` if beyond the latest message (READ). |
 
 **Message** = `{ id, conversationId, sequence, sender:{employeeId}, senderDisplayName, body, createdAt, editedAt,
-deletedAt, rowVersion, attachmentIds }`. `sequence` is per-conversation and increasing.
+deletedAt, rowVersion, attachmentIds, attachments:[{attachmentId, originalName, contentType, sizeBytes}] }`.
+`attachments` gives a recipient the name, type and size without downloading (every attachment on a message is Clean).
+Note the upload response names the type `validatedContentType`; the message summary names it `contentType`. `sequence` is per-conversation and increasing.
 
 ### 2.4 Replay (catch-up)
 
@@ -96,7 +104,9 @@ totalCount, totalPages }`. Requires `Chat.Use` and a resolved Chat actor (READ +
 
 ### 2.6 Rate limits (VERIFIED)
 
-Send: 30 per minute per user per conversation. Upload: 5 per minute per user per conversation. Everything else: up
+Send: 30 per minute per user per conversation. Upload: 5 per minute per user per conversation. A 429 carries
+`Retry-After` = seconds until that window resets (it used to be a flat `1`), and `Retry-After` is CORS-exposed so the
+browser can read it. Everything else: up
 to 8 concurrent requests per user (16 more queue) before `429 ASQ-CHAT-RATE-LIMITED` with `Retry-After: 1`. A
 normal screen load with several parallel reads is not throttled (tested). Request bodies: message 256 KB,
 attachment 25 MB.
@@ -108,8 +118,8 @@ attachment 25 MB.
 | URL | `/hubs/chat` |
 | Transports | **WebSockets, Server-Sent Events and Long Polling all work** (VERIFIED, each connects, receives a live event and replays). Use the default negotiation. |
 | Auth | `Authorization`/cookie, or `accessTokenFactory` (sent as `access_token` on the query string for hub connections). Return a **fresh** token from the factory. |
-| Server methods | None. The hub is server → client only. Do not call `JoinConversation`/`LeaveConversation`; they were removed. |
-| Client event | `chatEvent` with a `ChatRealtimeEvent` payload (below). |
+| Server methods | `SetTyping(conversationId, isTyping)` only (ephemeral typing indicator, see below). Do not call `JoinConversation`/`LeaveConversation`; they were removed. |
+| Client events | `chatEvent` (`ChatRealtimeEvent`, below) and `chatTyping` (`{ conversationId, employeeId, displayName, isTyping, occurredAt }`). |
 | Groups | The server joins the connection to your personal group only. You receive events for conversations you are currently a member of; knowing a conversation id grants nothing (VERIFIED). |
 
 ```js
@@ -137,6 +147,16 @@ occurredAt, alsoIncludeEmployeeId }`.
 
 Live delivery is **best-effort**. The database event rows are the source of truth; the client must reconcile with
 replay.
+
+**Typing indicator.** Call `hub.send("SetTyping", conversationId, true)` while the user types (at most about every
+2.5 s; the server ignores a burst inside 1.5 s per connection and conversation) and `false` when they stop, send or
+leave. Others receive `chatTyping`. It is ephemeral and best-effort: nothing is stored or replayed, a caller who is not
+an active member is ignored silently, and the typist never receives their own indicator. Clients should drop an
+indicator about 6 s after the last "typing" push in case the "stopped" was lost.
+
+**Catch-up without the cursor.** Live events carry no replay `position`, so the reference frontend reconnects by
+re-reading REST state (conversation list, plus the newest page of the open conversation) instead of the `/events`
+log. That gives current messages, edits, deletes, unread counts and every member's read position.
 
 ## 4. Recovery (replay)
 
@@ -241,3 +261,32 @@ transports.
   delivery, replay and unread counts only.
 - Email notifications for direct messages and membership changes exist in the server but are **off by default**
   (`Chat:Notifications:EmailEnabled`). Chat is in-app only.
+
+## 7. Reactions, stickers and emoji
+
+- **Reactions** (`like`, `love`, `haha`, `wow`, `sad`, `angry`): one per person per message. `PUT
+  conversations/{id}/messages/{messageId}/reaction` with `{ "reaction": "love" }` sets or replaces mine;
+  `DELETE` on the same route clears it (idempotent). Both return the message's full current summary
+  `[{ reaction, count, employeeIds }]`. Members only (`404` otherwise), never on a deleted message (`409
+  ASQ-CHAT-MESSAGE-DELETED`), unknown type `400 ASQ-CHAT-INVALID-REACTION`. Every message DTO now carries `reactions`.
+  Live: hub event `chatReaction` = `{ conversationId, messageId, messageSequence, reactions, actorEmployeeId,
+  occurredAt }` (the full summary, so a missed push cannot drift; not persisted or replayed). Removal is a soft
+  removal (`removed_at`): chat records are never hard-deleted.
+- **Stickers** are ordinary messages whose whole body is `[[sticker:<id>]]`; the frontend renders a large sticker.
+  There is no server-side sticker catalogue, so an id the client does not know is shown as text.
+- **Emoji** are plain Unicode in the message text.
+- **Reply.** `POST .../messages` accepts an optional `replyToMessageId` (a message of the same conversation the sender
+  can see, else `400 ASQ-CHAT-REPLY-TARGID`). Every message DTO carries `replyTo` (`null` for non-replies):
+  `{ messageId, sender, senderDisplayName, bodyPreview, hasAttachments, isDeleted, isRedacted }`, resolved when the
+  message is read. UI: a Reply button on each message's hover toolbar, a "Replying to" bar in the composer (Esc or
+  the X cancels it), a quote above the reply that scrolls to the original when it is loaded, and the quote shown on
+  the pending bubble. A deleted original reads "This message was deleted"; a redacted stub reads "Message unavailable".
+- **Mark as unread.** `PUT .../conversations/{id}/unread`. The conversation DTO gains `isMarkedUnread` and `isUnread`
+  (`unreadCount > 0 || isMarkedUnread`); `unreadCount` is unchanged. UI: a row menu (also on the details panel) with
+  Mark as unread / Mark as read, a dot on a flagged row that has no unread messages, and the sidebar and bell count a
+  flagged chat as one. Marking the open chat unread closes it. Opening a flagged chat clears it: the client re-sends
+  the current read cursor, which the server treats as dismissing the flag. Hub push `chatUnread` (own devices only)
+  keeps other tabs in sync.
+- **Delete chat from me.** `DELETE .../conversations/{id}/me`, confirmed in a dialog from the row menu or the details
+  panel. The conversation disappears and its history is cleared for the caller only; they stay a member, and a new
+  message (or reopening a direct chat) brings it back without the old history. Leaving a group is unchanged.

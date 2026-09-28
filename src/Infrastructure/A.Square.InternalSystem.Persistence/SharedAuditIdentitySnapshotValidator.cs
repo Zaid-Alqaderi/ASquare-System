@@ -29,12 +29,24 @@ internal static class SharedAuditIdentitySnapshotValidator
 
         if (!serviceAction)
         {
-            if (!string.Equals(request.ResourceType, IdentityAuditCodes.ResourceType, StringComparison.Ordinal))
+            var managedCredentialAction = IdentityAuditCodes.EmployeeManagedCredentialActions.Contains(request.ActionCode);
+            var expectedResourceType = managedCredentialAction
+                ? IdentityAuditCodes.MachineClientCredentialResourceType
+                : IdentityAuditCodes.ResourceType;
+            if (!string.Equals(request.ResourceType, expectedResourceType, StringComparison.Ordinal))
             {
-                throw new ArgumentException("Identity audit events must use the IdentityCredential resource type.", nameof(request));
+                throw new ArgumentException($"{request.ActionCode} must use the {expectedResourceType} resource type.", nameof(request));
             }
 
-            if (IdentityAuditCodes.AdministrativeActions.Contains(request.ActionCode))
+            if (managedCredentialAction)
+            {
+                // Secret Management: the actor is the employee, the resource is the machine-client credential they acted on.
+                if (request.ResourceId is null)
+                {
+                    throw new ArgumentException($"{request.ActionCode} must name the credential it acted on.", nameof(request));
+                }
+            }
+            else if (IdentityAuditCodes.AdministrativeActions.Contains(request.ActionCode))
             {
                 // An administrator acts on another employee: the actor is the administrator, the resource the employee.
                 if (request.ResourceId is null)

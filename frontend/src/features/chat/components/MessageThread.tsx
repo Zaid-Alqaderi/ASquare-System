@@ -1,5 +1,6 @@
 "use client";
 
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   useCallback,
   useEffect,
@@ -13,7 +14,13 @@ import type { ChatConversation, ChatMessage } from "@/shared/lib/api";
 import { useChat } from "../hooks/ChatProvider";
 import { formatDayLabel, participantName, sameDay } from "../lib/chat-format";
 import { useChatDisplayPrefs } from "../lib/chat-prefs";
-import { MessageItem, PendingItem } from "./MessageItem";
+import type { PendingMessage } from "../lib/chat-state";
+import {
+  MessageItem,
+  PendingItem,
+  registerMessageJumpFallback,
+  unregisterMessageJumpFallback,
+} from "./MessageItem";
 import { PinnedBar } from "./PinnedBar";
 import { Spinner, secondaryButtonClass } from "./shared/chat-ui";
 
@@ -45,6 +52,51 @@ export function MessageThread({
   const lastCount = useRef(0);
   const prependAnchor = useRef<{ height: number; top: number } | null>(null);
   const firstScroll = useRef(true);
+  // Snapshot my read cursor as it was when I opened this conversation (before it starts advancing from viewing
+  // messages), so the "new messages" divider sits at a fixed spot instead of chasing the cursor as it moves.
+  const openedAtReadSequence = useRef(conversation.lastReadSequence);
+
+  const rows = useMemo(
+    () => buildRows(messages, openedAtReadSequence.current, myEmployeeId),
+    [messages, myEmployeeId],
+  );
+  // Pending sends and the typing indicator are folded into the same row list so one virtualizer drives the whole
+  // thread; the list is long-lived and can hold thousands of messages, so only the rows near the viewport are ever
+  // mounted.
+  const allRows = useMemo<Row[]>(() => {
+    const trailing: Row[] = pending.map((item) => ({
+      kind: "pending",
+      key: `pending-${item.clientMessageId}`,
+      pending: item,
+    }));
+    if (typing.length > 0) trailing.push({ kind: "typing", key: "typing" });
+    return trailing.length > 0 ? [...rows, ...trailing] : rows;
+  }, [rows, pending, typing.length]);
+  const rowVirtualizer = useVirtualizer({
+    count: allRows.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: (index) => estimateRowSize(allRows[index]),
+    getItemKey: (index) => allRows[index].key,
+    overscan: 8,
+  });
+  const unreadDividerIndex = useMemo(
+    () => allRows.findIndex((row) => row.kind === "unread"),
+    [allRows],
+  );
+
+  // jumpToMessage (reply quotes, the pinned bar) needs a way to bring an already-loaded but currently unmounted
+  // row into range before it can flash it.
+  useEffect(() => {
+    registerMessageJumpFallback(conversation.id, (messageId) => {
+      const index = allRows.findIndex(
+        (row) => row.kind === "message" && row.message.id === messageId,
+      );
+      if (index < 0) return false;
+      rowVirtualizer.scrollToIndex(index, { align: "center" });
+      return true;
+    });
+    return () => unregisterMessageJumpFallback(conversation.id);
+  }, [conversation.id, allRows, rowVirtualizer]);
 
   const scrollToBottom = useCallback((smooth: boolean) => {
     bottomRef.current?.scrollIntoView({
@@ -88,14 +140,29 @@ export function MessageThread({
     const lastIsMine =
       pending.length > 0 || last?.senderEmployeeId === myEmployeeId;
     if (firstScroll.current) {
-      scrollToBottom(false);
+      // Land on the "new messages" divider when there is one, instead of jumping past unread history to the bottom.
+      // The divider's row may not be mounted yet (virtualization only renders rows near the viewport), so ask the
+      // virtualizer to scroll to its index rather than querying the DOM for it.
+      if (unreadDividerIndex >= 0) {
+        rowVirtualizer.scrollToIndex(unreadDividerIndex, { align: "center" });
+      } else {
+        scrollToBottom(false);
+      }
       firstScroll.current = false;
     } else if (total > lastCount.current) {
       if (atBottomRef.current || lastIsMine) scrollToBottom(true);
       else setNewBelow((n) => n + (total - lastCount.current));
     }
     lastCount.current = total;
-  }, [messages, pending.length, thread?.loaded, myEmployeeId, scrollToBottom]);
+  }, [
+    messages,
+    pending.length,
+    thread?.loaded,
+    myEmployeeId,
+    scrollToBottom,
+    rowVirtualizer,
+    unreadDividerIndex,
+  ]);
 
   // Mark as read when the newest message is on screen in a visible tab.
   const latest = messages[messages.length - 1];
@@ -135,7 +202,6 @@ export function MessageThread({
       ? "Delivered"
       : "Sent";
   }, [lastMine, others, prefs.showReadStatus, isGroup]);
-  const rows = useMemo(() => buildRows(messages), [messages]);
 
   if (!thread || (thread.loading && !thread.loaded)) {
     return (
@@ -203,60 +269,94 @@ export function MessageThread({
             </p>
           )}
 
-          {rows.map((row) =>
-            row.kind === "day" ? (
-              <div
-                key={row.key}
-                className="my-4 flex items-center gap-3 text-[11px] font-medium text-subtle"
-                role="separator"
-              >
-                <span className="h-px flex-1 bg-asquare-border" />
-                {formatDayLabel(row.iso)}
-                <span className="h-px flex-1 bg-asquare-border" />
-              </div>
-            ) : (
-              <MessageItem
-                key={row.message.id}
-                message={row.message}
-                mine={row.message.senderEmployeeId === myEmployeeId}
-                showHeader={row.showHeader}
-                receipt={
-                  lastMine && row.message.id === lastMine.id ? receipt : null
-                }
-              />
-            ),
-          )}
-
-          {pending.map((item) => (
-            <PendingItem
-              key={item.clientMessageId}
-              conversationId={conversation.id}
-              pending={item}
-            />
-          ))}
-
-          {typing.length > 0 && (
-            <div
-              data-testid="chat-typing"
-              className="mt-3 flex items-center gap-2 px-1 text-xs italic text-muted"
-              aria-live="polite"
-            >
-              <span aria-hidden className="flex gap-0.5">
-                {[0, 150, 300].map((delay) => (
-                  <span
-                    key={delay}
-                    className="h-1.5 w-1.5 animate-bounce rounded-full bg-asquare-primary"
-                    style={{ animationDelay: `${delay}ms` }}
-                  />
-                ))}
-              </span>
-              {typingLabel(
-                typing.map((t) =>
-                  participantName(conversation, t.employeeId, t.displayName),
-                ),
-              )}
-            </div>
-          )}
+          <div
+            style={{
+              position: "relative",
+              width: "100%",
+              height: rowVirtualizer.getTotalSize(),
+            }}
+          >
+            {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+              const row = allRows[virtualRow.index];
+              return (
+                <div
+                  key={row.key}
+                  ref={rowVirtualizer.measureElement}
+                  data-index={virtualRow.index}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                >
+                  {row.kind === "day" ? (
+                    <div
+                      className="my-4 flex items-center gap-3 text-[11px] font-medium text-subtle"
+                      role="separator"
+                    >
+                      <span className="h-px flex-1 bg-asquare-border" />
+                      {formatDayLabel(row.iso)}
+                      <span className="h-px flex-1 bg-asquare-border" />
+                    </div>
+                  ) : row.kind === "unread" ? (
+                    <div
+                      data-testid="chat-unread-divider"
+                      className="my-4 flex items-center gap-3 text-[11px] font-semibold text-asquare-destructive"
+                      role="separator"
+                      aria-label="New messages"
+                    >
+                      <span className="h-px flex-1 bg-asquare-destructive/40" />
+                      New messages
+                      <span className="h-px flex-1 bg-asquare-destructive/40" />
+                    </div>
+                  ) : row.kind === "message" ? (
+                    <MessageItem
+                      message={row.message}
+                      mine={row.message.senderEmployeeId === myEmployeeId}
+                      showHeader={row.showHeader}
+                      receipt={
+                        lastMine && row.message.id === lastMine.id
+                          ? receipt
+                          : null
+                      }
+                    />
+                  ) : row.kind === "pending" ? (
+                    <PendingItem
+                      conversationId={conversation.id}
+                      pending={row.pending}
+                    />
+                  ) : (
+                    <div
+                      data-testid="chat-typing"
+                      className="mt-3 flex items-center gap-2 px-1 text-xs italic text-muted"
+                      aria-live="polite"
+                    >
+                      <span aria-hidden className="flex gap-0.5">
+                        {[0, 150, 300].map((delay) => (
+                          <span
+                            key={delay}
+                            className="h-1.5 w-1.5 animate-bounce rounded-full bg-asquare-primary"
+                            style={{ animationDelay: `${delay}ms` }}
+                          />
+                        ))}
+                      </span>
+                      {typingLabel(
+                        typing.map((t) =>
+                          participantName(
+                            conversation,
+                            t.employeeId,
+                            t.displayName,
+                          ),
+                        ),
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
           <div ref={bottomRef} />
         </div>
 
@@ -282,12 +382,45 @@ export function MessageThread({
 
 type Row =
   | { kind: "day"; key: string; iso: string }
-  | { kind: "message"; message: ChatMessage; showHeader: boolean };
+  | { kind: "unread"; key: string }
+  | { kind: "message"; key: string; message: ChatMessage; showHeader: boolean }
+  | { kind: "pending"; key: string; pending: PendingMessage }
+  | { kind: "typing"; key: string };
 
-function buildRows(messages: ChatMessage[]): Row[] {
+/** A starting guess for a row's height before the virtualizer measures its real, rendered size. */
+function estimateRowSize(row: Row): number {
+  switch (row.kind) {
+    case "day":
+    case "unread":
+      return 40;
+    case "typing":
+      return 32;
+    case "pending":
+      return 56;
+    case "message":
+      return row.showHeader ? 78 : 40;
+  }
+}
+
+function buildRows(
+  messages: ChatMessage[],
+  readSequenceAtOpen: number,
+  myEmployeeId: string | null,
+): Row[] {
   const rows: Row[] = [];
   let previous: ChatMessage | null = null;
+  // The divider goes before the first message that was unread when the conversation was opened (never before my own
+  // message: sending doesn't move my cursor backwards, so my own newest message is never "unread" for me either).
+  let unreadPlaced = false;
   for (const message of messages) {
+    if (
+      !unreadPlaced &&
+      message.sequence > readSequenceAtOpen &&
+      message.senderEmployeeId !== myEmployeeId
+    ) {
+      rows.push({ kind: "unread", key: `unread-${message.id}` });
+      unreadPlaced = true;
+    }
     const date = new Date(message.createdAt);
     const newDay = !previous || !sameDay(new Date(previous.createdAt), date);
     if (newDay)
@@ -301,7 +434,7 @@ function buildRows(messages: ChatMessage[]): Row[] {
       !previous ||
       previous.senderEmployeeId !== message.senderEmployeeId ||
       date.getTime() - new Date(previous.createdAt).getTime() > GROUP_GAP_MS;
-    rows.push({ kind: "message", message, showHeader });
+    rows.push({ kind: "message", key: message.id, message, showHeader });
     previous = message;
   }
   return rows;

@@ -1,11 +1,9 @@
 import type { ReactNode } from "react";
-import { WorkspaceLayout } from "@/shared/layouts";
-import { SEARCH_CATALOG } from "./search-catalog";
+import { ChatProvider } from "@/features/chat";
 
-// The shell (sidebar, topbar, footer) lives here so it persists between
-// navigations and only the page content swaps.
+// The chat connection lives here so unread messages can light up the sidebar
+// and the bell on every page. The visual shell is chosen by the route group:
+// `(standard)` for regular pages, `(chat)` for the full-screen Messages page.
 export default function Layout({ children }: { children: ReactNode }) {
-  return (
-    <WorkspaceLayout searchCatalog={SEARCH_CATALOG}>{children}</WorkspaceLayout>
-  );
+  return <ChatProvider>{children}</ChatProvider>;
 }

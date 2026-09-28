@@ -41,7 +41,7 @@ const useLogin = () => {
 
       if (session.result === "AUTHENTICATED") {
         setSessionState("redirecting");
-        window.location.assign(session.continueUrl);
+        window.location.replace(session.continueUrl);
         return;
       }
 
@@ -70,7 +70,7 @@ const useLogin = () => {
       }
 
       if (response.result === "ALREADY_AUTHENTICATED") {
-        window.location.assign(response.continueUrl);
+        window.location.replace(response.continueUrl);
         return;
       }
 

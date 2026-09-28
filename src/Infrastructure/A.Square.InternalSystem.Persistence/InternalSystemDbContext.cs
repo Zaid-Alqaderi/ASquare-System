@@ -6,6 +6,7 @@ using A.Square.InternalSystem.MeetingDetails.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Domain;
+using A.Square.InternalSystem.Projects.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
 using A.Square.InternalSystem.TaskManagement.Domain;
 using A.Square.InternalSystem.VendorDirectory.Domain;
@@ -52,6 +53,11 @@ public sealed class InternalSystemDbContext(
     public DbSet<RepositoryFile> RepositoryFiles => Set<RepositoryFile>();
     public DbSet<RepositoryFileVersion> RepositoryFileVersions => Set<RepositoryFileVersion>();
     public DbSet<RepositoryFileAccessAuditEvent> RepositoryFileAccessAuditEvents => Set<RepositoryFileAccessAuditEvent>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
+    public DbSet<ProjectBoard> ProjectBoards => Set<ProjectBoard>();
+    public DbSet<ProjectBoardColumn> ProjectBoardColumns => Set<ProjectBoardColumn>();
+    public DbSet<ProjectDoc> ProjectDocs => Set<ProjectDoc>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

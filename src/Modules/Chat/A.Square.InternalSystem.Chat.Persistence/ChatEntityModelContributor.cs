@@ -1,6 +1,7 @@
 using A.Square.InternalSystem.Chat.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.Projects.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -73,29 +74,35 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
     {
         builder.ToTable(
             "chat_conversations",
-            table => table.HasCheckConstraint(
-                "ck_chat_conversations_shape",
-                """
-                "conversation_type" IN ('Direct', 'Group')
-                AND (
-                  (
-                    "conversation_type" = 'Direct'
-                    AND "title" IS NULL
-                    AND "direct_first_employee_id" IS NOT NULL
-                    AND "direct_second_employee_id" IS NOT NULL
-                    AND "direct_first_employee_id" <> "direct_second_employee_id"
-                    AND "direct_first_employee_id" < "direct_second_employee_id"
-                  )
-                  OR
-                  (
-                    "conversation_type" = 'Group'
-                    AND "title" IS NOT NULL
-                    AND btrim("title") <> ''
-                    AND "direct_first_employee_id" IS NULL
-                    AND "direct_second_employee_id" IS NULL
-                  )
-                )
-                """));
+            table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_chat_conversations_shape",
+                    """
+                    "conversation_type" IN ('Direct', 'Group')
+                    AND (
+                      (
+                        "conversation_type" = 'Direct'
+                        AND "title" IS NULL
+                        AND "direct_first_employee_id" IS NOT NULL
+                        AND "direct_second_employee_id" IS NOT NULL
+                        AND "direct_first_employee_id" <> "direct_second_employee_id"
+                        AND "direct_first_employee_id" < "direct_second_employee_id"
+                      )
+                      OR
+                      (
+                        "conversation_type" = 'Group'
+                        AND "title" IS NOT NULL
+                        AND btrim("title") <> ''
+                        AND "direct_first_employee_id" IS NULL
+                        AND "direct_second_employee_id" IS NULL
+                      )
+                    )
+                    """);
+                table.HasCheckConstraint(
+                    "ck_chat_conversations_project_group_only",
+                    "\"project_id\" IS NULL OR \"conversation_type\" = 'Group'");
+            });
 
         builder.HasKey(entity => entity.Id).HasName("pk_chat_conversations");
         builder.Property(entity => entity.Id).HasColumnName("id");
@@ -111,9 +118,14 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         builder.Property(entity => entity.DirectFirstEmployeeId).HasColumnName("direct_first_employee_id");
         builder.Property(entity => entity.DirectSecondEmployeeId).HasColumnName("direct_second_employee_id");
         builder.Property(entity => entity.ArchivedAt).HasColumnName("archived_at");
+        builder.Property(entity => entity.ProjectId).HasColumnName("project_id");
         builder.Property(entity => entity.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(entity => entity.RowVersion).HasColumnName("row_version").IsConcurrencyToken().IsRequired();
 
+        builder.HasIndex(entity => entity.ProjectId)
+            .HasDatabaseName("ux_chat_conversations_project_id")
+            .HasFilter("\"project_id\" IS NOT NULL")
+            .IsUnique();
         builder.HasIndex(entity => new { entity.DirectFirstEmployeeId, entity.DirectSecondEmployeeId })
             .HasDatabaseName("ux_chat_conversations_direct_pair")
             .HasFilter("\"conversation_type\" = 'Direct'")
@@ -125,6 +137,8 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_conversations_direct_first_employee");
         builder.HasOne<Employee>().WithMany().HasForeignKey(entity => entity.DirectSecondEmployeeId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_conversations_direct_second_employee");
+        builder.HasOne<Project>().WithMany().HasForeignKey(entity => entity.ProjectId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_conversations_project");
 
         builder.HasMany(entity => entity.Members)
             .WithOne(member => member.Conversation)

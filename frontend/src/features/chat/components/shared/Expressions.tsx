@@ -18,6 +18,7 @@ import {
   reactionEmoji,
   reactionLabel,
 } from "../../lib/chat-expressions";
+import { participantName } from "../../lib/chat-format";
 import { IconButton } from "./chat-ui";
 
 /** Closes when you click elsewhere or press Escape. */
@@ -303,14 +304,11 @@ export function ReactionChips({
 }) {
   const { state, actions, myEmployeeId } = useChat();
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   if (message.reactions.length === 0) return null;
-  const people = new Map(
-    (state.conversations[message.conversationId]?.participants ?? []).map(
-      (p) => [p.employeeId, p.displayName],
-    ),
-  );
+  const conversation = state.conversations[message.conversationId];
   const nameOf = (id: string) =>
-    id === myEmployeeId ? "You" : (people.get(id) ?? "Someone");
+    id === myEmployeeId ? "You" : participantName(conversation, id, "Someone");
 
   return (
     <div
@@ -320,14 +318,21 @@ export function ReactionChips({
       {message.reactions.map((summary) => {
         const iReacted =
           !!myEmployeeId && summary.employeeIds.includes(myEmployeeId);
+        const names = summary.employeeIds.map(nameOf);
         return (
-          <button
+          <div
             key={summary.reaction}
+            className="relative"
+            onMouseEnter={() => setOpen(summary.reaction)}
+            onMouseLeave={() => setOpen((current) => (current === summary.reaction ? null : current))}
+          >
+          <button
             type="button"
             data-reaction={summary.reaction}
             aria-pressed={iReacted}
-            aria-label={`${reactionLabel(summary.reaction)}: ${summary.employeeIds.map(nameOf).join(", ")}${iReacted ? ". Click to remove yours." : ""}`}
-            title={`${reactionLabel(summary.reaction)}: ${summary.employeeIds.map(nameOf).join(", ")}`}
+            aria-label={`${reactionLabel(summary.reaction)}: ${names.join(", ")}${iReacted ? ". Click to remove yours." : ""}`}
+            onFocus={() => setOpen(summary.reaction)}
+            onBlur={() => setOpen((current) => (current === summary.reaction ? null : current))}
             onClick={async () => {
               const result = await actions.react(
                 message.conversationId,
@@ -341,6 +346,16 @@ export function ReactionChips({
             <span aria-hidden>{reactionEmoji(summary.reaction)}</span>
             {summary.count}
           </button>
+          {open === summary.reaction && (
+            <div
+              role="tooltip"
+              className={`absolute bottom-full z-30 mb-1.5 w-max max-w-56 rounded-lg border border-asquare-border bg-asquare-panel px-2.5 py-1.5 text-[11px] text-primary shadow-card ${mine ? "right-0" : "left-0"}`}
+            >
+              <p className="font-semibold">{reactionLabel(summary.reaction)}</p>
+              <p className="text-muted">{names.join(", ")}</p>
+            </div>
+          )}
+          </div>
         );
       })}
       {error && (

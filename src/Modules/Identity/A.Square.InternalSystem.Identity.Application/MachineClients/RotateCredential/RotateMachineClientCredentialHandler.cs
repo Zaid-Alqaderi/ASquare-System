@@ -3,7 +3,16 @@ using A.Square.InternalSystem.Identity.Domain.MachineClients;
 
 namespace A.Square.InternalSystem.Identity.Application.MachineClients.RotateCredential;
 
-public sealed record RotateMachineClientCredentialCommand(string ClientId);
+/// <summary>
+/// <c>RevokeExisting</c> (default) invalidates every current credential at once. With <c>false</c> the new credential is
+/// added next to the old ones, so a consumer that still holds the old secret keeps working until the operator revokes it.
+/// <c>PerformedByEmployeeId</c> is display metadata only (the parent's <c>LastRotatedByEmployeeId</c>) for the Secret
+/// Management UI; it does not change who the rotation is audited as (still the machine client itself, D-028).
+/// </summary>
+public sealed record RotateMachineClientCredentialCommand(
+    string ClientId,
+    bool RevokeExisting = true,
+    Guid? PerformedByEmployeeId = null);
 
 public sealed record RotateMachineClientCredentialResult(Guid CredentialId, string Secret);
 
@@ -35,9 +44,12 @@ public sealed class RotateMachineClientCredentialHandler(
         }
 
         var now = timeProvider.GetUtcNow();
-        foreach (var existing in await machineClients.ListActiveCredentialsAsync(client.Id, cancellationToken))
+        if (command.RevokeExisting)
         {
-            existing.RevokedAt = now;
+            foreach (var existing in await machineClients.ListActiveCredentialsAsync(client.Id, cancellationToken))
+            {
+                existing.RevokedAt = now;
+            }
         }
 
         var secret = tokens.Generate();
@@ -47,9 +59,13 @@ public sealed class RotateMachineClientCredentialHandler(
             MachineClientId = client.Id,
             SecretHash = hasher.Hash(secret),
             CreatedAt = now,
+            VersionNumber = await machineClients.NextCredentialVersionAsync(client.Id, cancellationToken),
+            SecretPrefix = secret[..Math.Min(8, secret.Length)],
         };
         await machineClients.AddCredentialAsync(credential, cancellationToken);
         client.UpdatedAt = now;
+        client.LastRotatedAt = now;
+        client.LastRotatedByEmployeeId = command.PerformedByEmployeeId;
         await audit.RecordAsync(
             new IdentityAuditEvent(
                 client.Id,

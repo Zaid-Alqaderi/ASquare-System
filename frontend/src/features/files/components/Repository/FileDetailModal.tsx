@@ -4,10 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/shared/components/ui";
 import { api, isStaleVersionError } from "@/shared/lib/api";
 import type { RepositoryFile, RepositoryFileVersion } from "@/shared/lib/api";
-import { FILE_ACCEPT, validateUploadFile } from "@/shared/lib/api/clients/files.client";
+import {
+  FILE_ACCEPT,
+  validateUploadFile,
+} from "@/shared/lib/api/clients/files.client";
 import { Modal } from "@/shared/components/data-panels/Modal";
 import { Notice } from "@/shared/components/data-panels/Notice";
-import { formatBytes, formatInstant } from "@/shared/components/data-panels/format";
+import {
+  formatBytes,
+  formatInstant,
+} from "@/shared/components/data-panels/format";
 import {
   canDownload,
   describeFileError,
@@ -18,8 +24,9 @@ import {
 } from "./files.utils";
 
 const buttonClass =
-  "rounded border px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
-const inputClass = "mt-1 w-full rounded border p-2 outline-none focus:border-brand-500";
+  "rounded border border-asquare-input px-3 py-1.5 text-xs font-semibold text-primary hover:bg-asquare-primary/10 disabled:cursor-not-allowed disabled:opacity-50";
+const inputClass =
+  "mt-1 w-full rounded border p-2 outline-none focus:border-asquare-primary";
 
 export function FileDetailModal({
   initial,
@@ -33,7 +40,9 @@ export function FileDetailModal({
   onChanged: (file: RepositoryFile) => void;
 }) {
   const [file, setFile] = useState(initial);
-  const [versions, setVersions] = useState<RepositoryFileVersion[] | null>(null);
+  const [versions, setVersions] = useState<RepositoryFileVersion[] | null>(
+    null,
+  );
   const [displayName, setDisplayName] = useState(initial.displayName);
   const [description, setDescription] = useState(initial.description ?? "");
   const [busy, setBusy] = useState<string | null>(null);
@@ -72,7 +81,11 @@ export function FileDetailModal({
     }
   };
 
-  const run = async (key: string, action: () => Promise<RepositoryFile>, done?: string) => {
+  const run = async (
+    key: string,
+    action: () => Promise<RepositoryFile>,
+    done?: string,
+  ) => {
     setBusy(key);
     setError(null);
     setNotice(null);
@@ -80,7 +93,9 @@ export function FileDetailModal({
       accept(await action());
       if (done) setNotice(done);
     } catch (caught) {
-      setError(describeFileError(caught, key === "replace" ? "upload" : "save"));
+      setError(
+        describeFileError(caught, key === "replace" ? "upload" : "save"),
+      );
       if (isStaleVersionError(caught)) {
         await reload();
       }
@@ -115,14 +130,19 @@ export function FileDetailModal({
     }
     void run(
       "replace",
-      () => api.files.replace(file.id, { file: picked, rowVersion: file.rowVersion }),
+      () =>
+        api.files.replace(file.id, {
+          file: picked,
+          rowVersion: file.rowVersion,
+        }),
       "New version uploaded. It can be downloaded once the scan reports Clean.",
     );
   };
 
   const current = file.currentVersion;
   const dirty =
-    displayName.trim() !== file.displayName || description.trim() !== (file.description ?? "");
+    displayName.trim() !== file.displayName ||
+    description.trim() !== (file.description ?? "");
   const idle = busy === null;
 
   return (
@@ -132,7 +152,9 @@ export function FileDetailModal({
       title={
         <span className="flex flex-wrap items-center gap-2">
           {file.displayName}
-          <Badge tone={scanTone[current.scanStatus]}>{scanLabel[current.scanStatus]}</Badge>
+          <Badge tone={scanTone[current.scanStatus]}>
+            {scanLabel[current.scanStatus]}
+          </Badge>
           {file.isArchived && <Badge tone="slate">Archived</Badge>}
         </span>
       }
@@ -144,7 +166,11 @@ export function FileDetailModal({
           <Notice
             tone={current.scanStatus === "Pending" ? "warning" : "error"}
             action={
-              <button type="button" onClick={reload} className="font-semibold underline">
+              <button
+                type="button"
+                onClick={reload}
+                className="font-semibold underline"
+              >
                 Refresh
               </button>
             }
@@ -169,7 +195,7 @@ export function FileDetailModal({
             );
           }}
         >
-          <label className="block font-medium text-slate-700">
+          <label className="block font-medium text-primary">
             Title
             <input
               required
@@ -180,7 +206,7 @@ export function FileDetailModal({
               className={inputClass}
             />
           </label>
-          <label className="block font-medium text-slate-700">
+          <label className="block font-medium text-primary">
             Description
             <textarea
               rows={2}
@@ -195,7 +221,7 @@ export function FileDetailModal({
             <button
               type="submit"
               disabled={!dirty || !idle}
-              className="rounded bg-brand-700 px-3 py-1.5 font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
+              className="rounded bg-asquare-primary px-3 py-1.5 font-semibold text-on-primary hover:bg-asquare-primary-600 disabled:opacity-50"
             >
               {busy === "metadata" ? "Saving..." : "Save details"}
             </button>
@@ -218,16 +244,24 @@ export function FileDetailModal({
                 disabled={!idle}
                 onClick={() => replaceInput.current?.click()}
               >
-                {busy === "replace" ? "Uploading and scanning..." : "Upload new version"}
+                {busy === "replace"
+                  ? "Uploading and scanning..."
+                  : "Upload new version"}
               </button>
               <button
                 type="button"
                 className={buttonClass}
                 disabled={!idle}
                 onClick={() => {
-                  if (window.confirm("Archive this file? It is hidden from the default list.")) {
+                  if (
+                    window.confirm(
+                      "Archive this file? It is hidden from the default list.",
+                    )
+                  ) {
                     void run("archive", () =>
-                      api.files.archive(file.id, { rowVersion: file.rowVersion }),
+                      api.files.archive(file.id, {
+                        rowVersion: file.rowVersion,
+                      }),
                     );
                   }
                 }}
@@ -242,21 +276,28 @@ export function FileDetailModal({
               className={buttonClass}
               disabled={!idle}
               onClick={() =>
-                run("restore", () => api.files.restore(file.id, { rowVersion: file.rowVersion }))
+                run("restore", () =>
+                  api.files.restore(file.id, { rowVersion: file.rowVersion }),
+                )
               }
             >
               {busy === "restore" ? "Restoring..." : "Restore"}
             </button>
           )}
-          <button type="button" className={buttonClass} disabled={!idle} onClick={reload}>
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={!idle}
+            onClick={reload}
+          >
             Refresh
           </button>
         </div>
 
         <section>
-          <h4 className="mb-2 text-sm font-semibold text-slate-800">Versions</h4>
+          <h4 className="mb-2 text-sm font-semibold text-primary">Versions</h4>
           {versions === null ? (
-            <p className="text-slate-400">Loading versions...</p>
+            <p className="text-subtle">Loading versions...</p>
           ) : (
             <ul className="space-y-2">
               {versions.map((version) => {
@@ -264,22 +305,27 @@ export function FileDetailModal({
                 return (
                   <li
                     key={version.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-asquare-border p-3"
                   >
                     <div>
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-primary">
                         v{version.versionNumber} - {version.originalFileName}
                         {version.id === file.currentVersionId && (
-                          <span className="ml-2 font-normal text-slate-400">current</span>
+                          <span className="ml-2 font-normal text-subtle">
+                            current
+                          </span>
                         )}
                       </p>
-                      <p className="text-slate-500">
-                        {formatBytes(version.sizeBytes)} - {version.contentType} - uploaded{" "}
-                        {formatInstant(version.uploadedAt)} by {nameOf(version.uploadedByEmployeeId)}
+                      <p className="text-muted">
+                        {formatBytes(version.sizeBytes)} - {version.contentType}{" "}
+                        - uploaded {formatInstant(version.uploadedAt)} by{" "}
+                        {nameOf(version.uploadedByEmployeeId)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge tone={scanTone[version.scanStatus]}>{scanLabel[version.scanStatus]}</Badge>
+                      <Badge tone={scanTone[version.scanStatus]}>
+                        {scanLabel[version.scanStatus]}
+                      </Badge>
                       <button
                         type="button"
                         className={buttonClass}
@@ -287,7 +333,9 @@ export function FileDetailModal({
                         title={blocked ?? "Download this version"}
                         onClick={() => download(version)}
                       >
-                        {busy === `download:${version.id}` ? "Downloading..." : "Download"}
+                        {busy === `download:${version.id}`
+                          ? "Downloading..."
+                          : "Download"}
                       </button>
                     </div>
                   </li>
@@ -297,8 +345,9 @@ export function FileDetailModal({
           )}
         </section>
 
-        <p className="text-slate-400">
-          Owner {nameOf(file.ownerEmployeeId)} - created {formatInstant(file.createdAt)} - updated{" "}
+        <p className="text-subtle">
+          Owner {nameOf(file.ownerEmployeeId)} - created{" "}
+          {formatInstant(file.createdAt)} - updated{" "}
           {formatInstant(file.updatedAt)}
           {file.archivedAt && ` - archived ${formatInstant(file.archivedAt)}`}
         </p>

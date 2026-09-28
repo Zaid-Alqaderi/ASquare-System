@@ -38,7 +38,12 @@ public sealed record TaskDetailDto(
     Guid RowVersion,
     string WorkflowStatus,
     string TimelineStatus,
-    IReadOnlyList<TaskAssignmentDetailDto> Assignments);
+    IReadOnlyList<TaskAssignmentDetailDto> Assignments,
+    // Board placement (migration AddProjectLinkToTasks, D-041); null outside any project. Defaulted so every
+    // pre-existing positional construction of this record (tests included) keeps compiling unchanged.
+    Guid? ProjectId = null,
+    Guid? ColumnId = null,
+    double? Position = null);
 
 public sealed record TaskListResult(
     IReadOnlyList<TaskDetailDto> Items,
@@ -56,7 +61,9 @@ public sealed record TaskListQuery(
     Guid? AssigneeEmployeeId,
     Guid? DepartmentId,
     DateTimeOffset? DeadlineFrom,
-    DateTimeOffset? DeadlineTo);
+    DateTimeOffset? DeadlineTo,
+    // Scopes to one project's board (D-041); the Projects module's board/calendar tabs use this.
+    Guid? ProjectId = null);
 
 public sealed record TaskCreateDocument(
     string Title,
@@ -64,7 +71,11 @@ public sealed record TaskCreateDocument(
     string Priority,
     DateTimeOffset DeadlineAt,
     string TimeZoneId,
-    IReadOnlyList<Guid> AssigneeEmployeeIds);
+    IReadOnlyList<Guid> AssigneeEmployeeIds,
+    // Optional board placement at creation (D-041): set together or not at all (validated on the way in).
+    Guid? ProjectId = null,
+    Guid? ColumnId = null,
+    double? Position = null);
 
 public sealed record TaskUpdateDocument(
     Guid RowVersion,
@@ -285,6 +296,9 @@ public static class TaskManagementMapping
             task.RowVersion,
             TaskDerivedStatus.CalculateWorkflow(task, now),
             TaskDerivedStatus.CalculateOverallTimeline(task, now),
-            assignments);
+            assignments,
+            task.ProjectId,
+            task.ColumnId,
+            task.Position);
     }
 }

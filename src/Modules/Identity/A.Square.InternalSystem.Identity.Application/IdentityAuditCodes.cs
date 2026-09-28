@@ -24,6 +24,26 @@ public static class IdentityAuditCodes
     public const string MachineClientCredentialRevoked = "MachineClientCredentialRevoked";
     public const string SessionFamilyRevoked = "SessionFamilyRevoked";
 
+    /// <summary>
+    /// Secret Management "Internal / Workers" tab: an employee rotated one of the fixed set of worker secrets
+    /// (identity-worker, mfa-worker, machine-identity-worker) from the admin UI. Distinct from
+    /// <see cref="WorkerSecretRotated"/>, which is the worker rotating its own secret via <c>internal-api/v1/workers/rotate</c>.
+    /// </summary>
+    public const string WorkerSecretAdminRotated = "WorkerSecretAdminRotated";
+
+    /// <summary>Secret Management "Internal / Workers" tab: an employee disabled a worker's secret (a terminal action).</summary>
+    public const string WorkerDisabled = "WorkerDisabled";
+
+    /// <summary>Secret Management: a new credential identity (API Key / Internal-Worker / Website) was created.</summary>
+    public const string MachineClientCredentialCreated = "MachineClientCredentialCreated";
+
+    /// <summary>
+    /// Secret Management: the plaintext secret was shown to the caller. Fires at the same moment as Created or
+    /// Rotated — the only two moments a secret is ever visible — since credentials are stored as a one-way hash and
+    /// cannot be revealed again afterward.
+    /// </summary>
+    public const string MachineClientCredentialRevealed = "MachineClientCredentialRevealed";
+
     public static readonly IReadOnlyList<string> All =
     [
         SignInSucceeded,
@@ -40,11 +60,31 @@ public static class IdentityAuditCodes
         MachineClientCredentialRotated,
         MachineClientCredentialRevoked,
         SessionFamilyRevoked,
+        MachineClientCredentialCreated,
+        MachineClientCredentialRevealed,
+        WorkerSecretAdminRotated,
+        WorkerDisabled,
     ];
 
     /// <summary>Actions performed by a worker or machine client rather than an employee.</summary>
     public static readonly IReadOnlyList<string> ServiceActions =
         [WorkerSecretRotated, MachineClientCredentialRotated, MachineClientCredentialRevoked];
+
+    /// <summary>
+    /// Secret Management: an employee acts on a machine-client credential (not their own IdentityCredential), the
+    /// same shape as <see cref="AdministrativeActions"/> but against <see cref="MachineClientCredentialResourceType"/>
+    /// instead of another employee.
+    /// </summary>
+    public static readonly IReadOnlyList<string> EmployeeManagedCredentialActions =
+        [MachineClientCredentialCreated, MachineClientCredentialRevealed];
+
+    /// <summary>
+    /// Secret Management "Internal / Workers" tab: an employee acts on a worker's secret. Same idea as
+    /// <see cref="EmployeeManagedCredentialActions"/>, but routed to <see cref="WorkerResourceType"/> so it lands in
+    /// that worker's audit history regardless of the acting employee.
+    /// </summary>
+    public static readonly IReadOnlyList<string> EmployeeManagedWorkerActions =
+        [WorkerSecretAdminRotated, WorkerDisabled];
 
     /// <summary>
     /// Actions an administrator performs on another employee's credential. The actor is the administrator and the

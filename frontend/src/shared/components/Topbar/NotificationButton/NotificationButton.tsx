@@ -9,6 +9,7 @@ import {
   MdOutlineDeleteSweep,
 } from "react-icons/md";
 import { IconButton } from "@/shared/components/ui/Buttons";
+import { useChatUnreadStore } from "@/shared/stores/chat-unread.store";
 import {
   selectUnreadCount,
   useNotificationStore,
@@ -23,13 +24,18 @@ export function NotificationButton() {
   const [open, setOpen] = useState(false);
 
   const notifications = useNotificationStore((s) => s.notifications);
-  const unreadCount = useNotificationStore(selectUnreadCount);
+  const notificationUnread = useNotificationStore(selectUnreadCount);
+  // Unread chat messages are listed first, one row per conversation; they clear by being read in the chat.
+  const messageItems = useChatUnreadStore((s) => s.items);
+  const messageUnread = useChatUnreadStore((s) => s.total);
+  const unreadCount = notificationUnread + messageUnread;
   const markAsRead = useNotificationStore((s) => s.markAsRead);
   const markAllAsRead = useNotificationStore((s) => s.markAllAsRead);
   const remove = useNotificationStore((s) => s.remove);
   const clearAll = useNotificationStore((s) => s.clearAll);
 
   const hasNotifications = notifications.length > 0;
+  const hasAnything = hasNotifications || messageItems.length > 0;
   const label =
     unreadCount > 0
       ? `Notifications, ${unreadCount} unread`
@@ -88,8 +94,37 @@ export function NotificationButton() {
             </h2>
           </div>
 
-          {hasNotifications ? (
+          {hasAnything ? (
             <ul className="max-h-80 divide-y divide-asquare-border overflow-y-auto">
+              {messageItems.slice(0, 8).map((item) => (
+                <li
+                  key={`chat-${item.conversationId}`}
+                  className="flex items-start gap-1 pr-2"
+                >
+                  <Link
+                    href={`/communication/chat?c=${item.conversationId}`}
+                    onClick={() => setOpen(false)}
+                    data-testid="notification-message"
+                    className="flex min-w-0 flex-1 items-start gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-asquare-muted"
+                  >
+                    <span
+                      aria-hidden
+                      className="mt-1.5 size-2 shrink-0 rounded-full bg-asquare-destructive"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-primary">
+                        {item.title}
+                      </span>
+                      <span className="block truncate text-xs text-subtle">
+                        {item.preview}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 shrink-0 rounded-full bg-asquare-destructive px-1.5 py-0.5 text-[10px] font-bold text-on-primary">
+                      {item.unread > 99 ? "99+" : item.unread}
+                    </span>
+                  </Link>
+                </li>
+              ))}
               {notifications.map((item) => {
                 const content = (
                   <>
@@ -102,9 +137,7 @@ export function NotificationButton() {
                     <span className="min-w-0 flex-1">
                       <span
                         className={`block truncate text-sm ${
-                          item.read
-                            ? "text-muted"
-                            : "font-medium text-primary"
+                          item.read ? "text-muted" : "font-medium text-primary"
                         }`}
                       >
                         {item.title}

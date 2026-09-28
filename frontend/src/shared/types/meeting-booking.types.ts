@@ -1,1 +1,4 @@
-export interface MeetingBooking { date: string; time: string; }
+export interface MeetingBooking {
+  date: string;
+  time: string;
+}

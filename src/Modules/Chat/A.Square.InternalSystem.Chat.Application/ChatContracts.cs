@@ -29,6 +29,22 @@ public interface IChatParticipantDirectory
         CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// The read-only seam the Projects module's Chat tab uses to answer "is a Group conversation linked to this
+/// project" (<c>chat_conversations.project_id</c>, at most one per project per D-040) without depending on the
+/// internal <c>ChatConversationEntity</c> mapping, which is private to Chat.Persistence.
+/// </summary>
+public interface IChatProjectConversationDirectory
+{
+    Task<Guid?> GetGroupConversationIdAsync(Guid projectId, CancellationToken cancellationToken = default);
+}
+
+public sealed class UnavailableChatProjectConversationDirectory : IChatProjectConversationDirectory
+{
+    public Task<Guid?> GetGroupConversationIdAsync(Guid projectId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<Guid?>(null);
+}
+
 public sealed record StaffDirectorySearchQuery(string? Search, int Page, int PageSize);
 
 public sealed record StaffDirectoryUserDto(
@@ -360,32 +376,63 @@ public sealed record ChatMutualGroupDto(Guid Id, string? Title, DateTimeOffset? 
 /// <summary>A group picture as stored: the validated image bytes and when they last changed.</summary>
 public sealed record ChatPictureDto(string ContentType, byte[] Content, DateTimeOffset UpdatedAt);
 
-/// <summary>Group pictures: PNG, JPEG or WebP, up to 2 MB, recognised by their leading bytes (not the declared type).</summary>
+/// <summary>
+/// Group/channel picture uploads: a hard, compile-time ceiling on the raw request bytes accepted before
+/// decoding (enforced by the API layer, e.g. <c>RequestSizeLimit</c>, ahead of any image-specific work).
+/// The accepted formats, dimensions and final stored size are enforced by <see cref="IChatAvatarImageProcessor"/>,
+/// which decodes the upload from its actual content, crops it to a centered square, resizes it down to a
+/// configured maximum (never upscaling) and re-encodes it as WebP.
+/// </summary>
 public static class ChatPicturePolicy
 {
-    public const int MaxBytes = 2 * 1024 * 1024;
+    public const int MaxBytes = 8 * 1024 * 1024;
+}
 
-    public static string? DetectContentType(ReadOnlySpan<byte> bytes)
-    {
-        if (bytes.Length >= 8 && bytes[..8].SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }))
-        {
-            return "image/png";
-        }
+/// <summary>A group/channel picture (avatar) after it has been standardized: always re-encoded, never the raw upload.</summary>
+public sealed record ChatAvatarProcessedImage(string ContentType, byte[] Content);
 
-        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
-        {
-            return "image/jpeg";
-        }
+/// <summary>Why an avatar/group-picture upload was rejected before it could be stored.</summary>
+public enum ChatAvatarProcessingError
+{
+    /// <summary>The upload was empty or exceeded the configured upload limit.</summary>
+    TooLarge = 0,
 
-        if (bytes.Length >= 12
-            && bytes[..4].SequenceEqual("RIFF"u8)
-            && bytes.Slice(8, 4).SequenceEqual("WEBP"u8))
-        {
-            return "image/webp";
-        }
+    /// <summary>The content is not one of the supported avatar formats (PNG, JPEG or WebP).</summary>
+    UnsupportedFormat = 1,
 
-        return null;
-    }
+    /// <summary>The content claims a supported format but could not be decoded as a valid image.</summary>
+    Corrupt = 2,
+
+    /// <summary>Avatar processing is not configured to run (see <see cref="UnavailableChatAvatarImageProcessor"/>).</summary>
+    Unavailable = 3,
+}
+
+/// <summary>The outcome of processing an avatar/group-picture upload.</summary>
+public sealed record ChatAvatarProcessingResult(ChatAvatarProcessedImage? Output, ChatAvatarProcessingError? Error)
+{
+    public bool Succeeded => Output is not null;
+
+    public static ChatAvatarProcessingResult Success(ChatAvatarProcessedImage output) => new(output, null);
+
+    public static ChatAvatarProcessingResult Failure(ChatAvatarProcessingError error) => new(null, error);
+}
+
+/// <summary>
+/// Decodes, validates and standardizes a group/channel picture upload: crops it to a centered square when
+/// it isn't already one, resizes it down to a configured maximum (never upscaling a smaller image), and
+/// re-encodes it as WebP. The raw bytes are always treated as untrusted, regardless of any client-declared
+/// content type, file extension or dimensions - only the actually decoded pixel data is ever stored.
+/// </summary>
+public interface IChatAvatarImageProcessor
+{
+    Task<ChatAvatarProcessingResult> ProcessAsync(byte[] rawContent, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Used while <c>Chat:AvatarProcessing</c> is misconfigured, so a bad config fails closed, not silently.</summary>
+public sealed class UnavailableChatAvatarImageProcessor : IChatAvatarImageProcessor
+{
+    public Task<ChatAvatarProcessingResult> ProcessAsync(byte[] rawContent, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ChatAvatarProcessingResult.Failure(ChatAvatarProcessingError.Unavailable));
 }
 
 /// <summary>How many people reacted with <c>Reaction</c> to a message, and who (so a client can highlight its own).</summary>

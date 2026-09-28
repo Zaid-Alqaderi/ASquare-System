@@ -10,7 +10,11 @@ export const CALENDAR_ENTRY_TYPES = [
 ] as const;
 export type CalendarEntryType = (typeof CALENDAR_ENTRY_TYPES)[number];
 
-export const CALENDAR_STATUSES = ["Scheduled", "Cancelled", "Archived"] as const;
+export const CALENDAR_STATUSES = [
+  "Scheduled",
+  "Cancelled",
+  "Archived",
+] as const;
 export type CalendarStatus = (typeof CALENDAR_STATUSES)[number];
 
 export const CALENDAR_LOCATION_TYPES = [
@@ -22,7 +26,8 @@ export const CALENDAR_LOCATION_TYPES = [
 export type CalendarLocationType = (typeof CALENDAR_LOCATION_TYPES)[number];
 
 export const CALENDAR_PARTICIPANT_ROLES = ["Organizer", "Attendee"] as const;
-export type CalendarParticipantRole = (typeof CALENDAR_PARTICIPANT_ROLES)[number];
+export type CalendarParticipantRole =
+  (typeof CALENDAR_PARTICIPANT_ROLES)[number];
 
 export const CALENDAR_PROJECT_SCOPES = ["Department", "CompanyWide"] as const;
 export type CalendarProjectScope = (typeof CALENDAR_PROJECT_SCOPES)[number];
@@ -138,8 +143,7 @@ export interface CalendarExternalParticipantInput {
 }
 
 /** `externalParticipantId` keeps an existing external participant (PUT is a full replace of the list). */
-export interface CalendarExternalParticipantPutInput
-  extends CalendarExternalParticipantInput {
+export interface CalendarExternalParticipantPutInput extends CalendarExternalParticipantInput {
   externalParticipantId?: string | null;
 }
 

@@ -3,10 +3,12 @@ using A.Square.InternalSystem.Website.Cms.Application.Contact;
 using A.Square.InternalSystem.Website.Cms.Application.Departments;
 using A.Square.InternalSystem.Website.Cms.Application.Home;
 using A.Square.InternalSystem.Website.Cms.Application.Ports;
+using A.Square.InternalSystem.Website.Cms.Application.Settings;
 using A.Square.InternalSystem.Website.Cms.Infrastructure.Authorization;
 using A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence;
 using A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence.Seeding;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace A.Square.InternalSystem.Website.Cms.Infrastructure;
 
@@ -18,7 +20,10 @@ public static class WebsiteCmsInfrastructureExtensions
 
         services.AddScoped<ICmsPublicationActorAccessor, CurrentEmployeeCmsPublicationActorAccessor>();
         services.AddScoped<IWebsiteCmsStore, WebsiteCmsStore>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IWebsiteSettingsAdmin, WebsiteSettingsAdmin>();
         services.AddScoped<WebsitePublishedContentDevelopmentSeeder>();
+        services.AddScoped<WebsiteSettingsDevelopmentSeeder>();
 
         services.AddScoped<IGetOrCreateCompanyDraft, GetOrCreateCompanyDraftHandler>();
         services.AddScoped<IUpdateCompanyField, UpdateCompanyFieldHandler>();

@@ -113,7 +113,7 @@ Ratified by [D-028](docs/internal-system/decisions/D-028-IDENTITY-VS-ORGANIZATIO
 - Visibility is type-derived. Never accept a user-selected visibility role.
 - The `All` filter returns all and only entries visible to the caller.
 - Hidden client meetings must not leak through IDs, counts, search, exports, participants or related records.
-- `Project` is only a Calendar date-range entry, not a project-management feature or separate table. Do not add project status, budgets, members, files, tasks, progress tracking or a project-to-departments association.
+- The schema-backed Projects module (`internal.projects`, see [D-041](docs/internal-system/decisions/D-041-PROJECTS-MODULE-UI-MERGE.md)) now provides full project-management capability — status, members, tasks, files, docs, chat — at `/projects/{id}`, surfaced via `/work/projects`. Calendar's own `Project` entry type retains no independent project-management concept; [D-040](docs/internal-system/decisions/D-040-PROJECTS-MODULE.md) is superseded by D-041.
 - A `Project` has exactly one scope: `Department`, with exactly one required `department_id`, or `CompanyWide`, with `department_id` null.
 - Project `start_date` and inclusive-deadline `end_date` are date-only values; `end_date >= start_date`, equality means one day, and no time or time-zone conversion applies.
 - CEO and active global `Administration` role holders manage Projects of either scope. A `HeadOfDepartment` manages only `Department` Projects matching the Head's active department and active role scope; Employee or Administration Committee membership alone grants no authority. Manage means create, edit, reschedule and cancel, while preserving cancelled history.

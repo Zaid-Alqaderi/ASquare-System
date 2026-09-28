@@ -8,6 +8,7 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
     <ProjectReference Include="..\..\FileStorage\A.Square.InternalSystem.FileStorage.Domain\A.Square.InternalSystem.FileStorage.Domain.csproj" />
     <ProjectReference Include="..\..\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
+    <ProjectReference Include="..\..\Projects\A.Square.InternalSystem.Projects.Domain\A.Square.InternalSystem.Projects.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="A.Square.InternalSystem.Chat.Infrastructure" />

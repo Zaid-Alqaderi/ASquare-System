@@ -33,6 +33,7 @@
     <ProjectReference Include="..\..\src\Modules\TaskManagement\A.Square.InternalSystem.TaskManagement.Persistence\A.Square.InternalSystem.TaskManagement.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Persistence\A.Square.InternalSystem.FileStorage.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Persistence\A.Square.InternalSystem.FilesRepository.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Projects\A.Square.InternalSystem.Projects.Persistence\A.Square.InternalSystem.Projects.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\Services\A.Square.InternalSystem.Services.Persistence\A.Square.InternalSystem.Services.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Persistence\A.Square.InternalSystem.Website.Content.Persistence.csproj" />
     <ProjectReference Include="..\..\src\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Application\A.Square.InternalSystem.Website.Submissions.Application.csproj" />

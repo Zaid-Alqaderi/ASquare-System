@@ -1,1 +1,1 @@
-export { VENDORS } from "./vendors.data";
+export {};

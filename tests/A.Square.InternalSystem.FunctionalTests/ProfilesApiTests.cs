@@ -126,6 +126,165 @@ public sealed class ProfilesApiTests(InternalSystemWebApplicationFactory factory
                 item.GetProperty("department").GetProperty("id").GetGuid()));
     }
 
+    private static readonly byte[] PngBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4];
+    private static readonly byte[] JpegBytes = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4, 5, 6, 7, 8];
+
+    private static MultipartFormDataContent AvatarUpload(byte[] bytes, string fileName = "me.png", string contentType = "image/png")
+    {
+        var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+        form.Add(file, "file", fileName);
+        return form;
+    }
+
+    [Fact]
+    public async Task Activity_lists_only_my_succeeded_actions_newest_first_without_snapshots_and_pages()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var me = await SeedEmployeeAsync("Activity Owner", Guid.NewGuid().ToString("N"));
+        var other = await SeedEmployeeAsync("Activity Other", Guid.NewGuid().ToString("N"));
+        var start = new DateTimeOffset(2026, 9, 1, 10, 0, 0, TimeSpan.Zero);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            SharedAuditEvent Event(Guid actor, string action, string outcome, int minutes, string? snapshot = null) =>
+                new(
+                    Guid.NewGuid(),
+                    start.AddMinutes(minutes),
+                    Guid.NewGuid(),
+                    actor,
+                    "TaskManagement",
+                    action,
+                    "Task",
+                    Guid.NewGuid(),
+                    outcome,
+                    beforeSnapshot: null,
+                    afterSnapshot: snapshot,
+                    snapshotSchemaVersion: snapshot is null ? null : 1);
+
+            database.SharedAuditEvents.AddRange(
+                Event(me.EmployeeId, "TaskCreated", "Succeeded", 1, """{"title":"secret plan"}"""),
+                Event(me.EmployeeId, "TaskUpdated", "Succeeded", 2),
+                Event(me.EmployeeId, "TaskCancelled", "Succeeded", 3),
+                Event(me.EmployeeId, "TaskCreateDenied", "Denied", 4),
+                Event(other.EmployeeId, "TaskCreated", "Succeeded", 5));
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        using var client = factory.WithVerifiedIdentity(Provider, Tenant, me.SubjectId).CreateClient();
+        using var first = await client.GetAsync("/api/v1/profiles/me/activity?pageSize=2", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var raw = await first.Content.ReadAsStringAsync(cancellationToken);
+        Assert.DoesNotContain("secret plan", raw, StringComparison.Ordinal);
+        using var page1 = JsonDocument.Parse(raw);
+        Assert.Equal(3, page1.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal(
+            ["TaskCancelled", "TaskUpdated"],
+            page1.RootElement.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("actionCode").GetString()));
+        Assert.All(
+            page1.RootElement.GetProperty("items").EnumerateArray(),
+            item => Assert.Equal(
+                ["id", "occurredAt", "moduleCode", "actionCode", "resourceType", "resourceId"],
+                item.EnumerateObject().Select(property => property.Name)));
+
+        using var second = await client.GetAsync("/api/v1/profiles/me/activity?pageSize=2&page=2", cancellationToken);
+        using var page2 = JsonDocument.Parse(await second.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(
+            ["TaskCreated"],
+            page2.RootElement.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("actionCode").GetString()));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/v1/profiles/me/activity?pageSize=500", cancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/v1/profiles/me/activity?page=0", cancellationToken)).StatusCode);
+        using var anonymous = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/v1/profiles/me/activity", cancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Avatar_requires_a_signed_in_caller()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var anonymous = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/v1/profiles/me/avatar", cancellationToken)).StatusCode);
+        using var upload = AvatarUpload(PngBytes);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PatchAsync("/api/v1/profiles/me/avatar", upload, cancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Avatar_upload_overwrites_in_place_and_is_readable_by_a_peer()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var owner = await SeedEmployeeAsync("Avatar Owner", Guid.NewGuid().ToString("N"));
+        var peer = await SeedEmployeeAsync("Avatar Peer", Guid.NewGuid().ToString("N"));
+        using var client = factory.WithVerifiedIdentity(Provider, Tenant, owner.SubjectId).CreateClient();
+        using var peerClient = factory.WithVerifiedIdentity(Provider, Tenant, peer.SubjectId).CreateClient();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/profiles/me/avatar", cancellationToken)).StatusCode);
+
+        using (var first = AvatarUpload(PngBytes))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PatchAsync("/api/v1/profiles/me/avatar", first, cancellationToken)).StatusCode);
+        }
+
+        using (var mine = await client.GetAsync("/api/v1/profiles/me/avatar", cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, mine.StatusCode);
+            Assert.Equal("image/png", mine.Content.Headers.ContentType?.MediaType);
+            Assert.Equal("nosniff", mine.Headers.GetValues("X-Content-Type-Options").Single());
+            Assert.Contains("no-cache", mine.Headers.CacheControl?.ToString());
+            Assert.Equal(PngBytes, await mine.Content.ReadAsByteArrayAsync(cancellationToken));
+        }
+
+        // A different format replaces the first one, so only the JPEG is left for this employee.
+        using (var second = AvatarUpload(JpegBytes, "me.jpg", "image/jpeg"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PatchAsync("/api/v1/profiles/me/avatar", second, cancellationToken)).StatusCode);
+        }
+
+        using (var seenByPeer = await peerClient.GetAsync($"/api/v1/profiles/{owner.EmployeeId}/avatar", cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, seenByPeer.StatusCode);
+            Assert.Equal("image/jpeg", seenByPeer.Content.Headers.ContentType?.MediaType);
+            Assert.Equal(JpegBytes, await seenByPeer.Content.ReadAsByteArrayAsync(cancellationToken));
+        }
+
+        var stored = Directory.GetFiles(Path.Combine(factory.FileStorageRootPath, "avatars"), $"{owner.EmployeeId:D}.*");
+        Assert.Equal([$"{owner.EmployeeId:D}.jpg"], stored.Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task Avatar_upload_rejects_non_images_and_oversized_files_and_keeps_the_current_one()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var employee = await SeedEmployeeAsync("Avatar Validator", Guid.NewGuid().ToString("N"));
+        using var client = factory.WithVerifiedIdentity(Provider, Tenant, employee.SubjectId).CreateClient();
+        using (var good = AvatarUpload(PngBytes))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PatchAsync("/api/v1/profiles/me/avatar", good, cancellationToken)).StatusCode);
+        }
+
+        // The claimed type and file name say PNG; the bytes say otherwise.
+        using (var svg = AvatarUpload("<svg xmlns='http://www.w3.org/2000/svg'/>"u8.ToArray()))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PatchAsync("/api/v1/profiles/me/avatar", svg, cancellationToken)).StatusCode);
+        }
+
+        using (var tooLarge = AvatarUpload([.. PngBytes, .. new byte[ProfileAvatarPolicy.MaxBytes]]))
+        {
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await client.PatchAsync("/api/v1/profiles/me/avatar", tooLarge, cancellationToken)).StatusCode);
+        }
+
+        using (var extraField = AvatarUpload(PngBytes))
+        {
+            extraField.Add(new StringContent("x"), "name");
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PatchAsync("/api/v1/profiles/me/avatar", extraField, cancellationToken)).StatusCode);
+        }
+
+        using var stillThere = await client.GetAsync("/api/v1/profiles/me/avatar", cancellationToken);
+        Assert.Equal(PngBytes, await stillThere.Content.ReadAsByteArrayAsync(cancellationToken));
+    }
+
     [Fact]
     public async Task Self_patch_success_rotates_token_and_writes_exact_audit_snapshots()
     {

@@ -135,6 +135,9 @@ export function parseChatMessage(value: unknown): ChatMessage {
       record.pinnedByEmployeeId == null
         ? null
         : requireGuid(record.pinnedByEmployeeId, "pinnedByEmployeeId"),
+    mentionedEmployeeIds: Array.isArray(record.mentionedEmployeeIds)
+      ? record.mentionedEmployeeIds.map((id) => requireGuid(id, "mentionedEmployeeIds[]"))
+      : [],
     // `attachments` is the rich list; a server without it (older build) still sends ids, shown as unnamed files.
     attachments: Array.isArray(record.attachments)
       ? record.attachments.map(parseChatAttachment)

@@ -108,6 +108,8 @@ export interface ChatMessage {
   /** Set while the message is pinned; a pin is shared by everyone in the conversation. */
   pinnedAt: string | null;
   pinnedByEmployeeId: string | null;
+  /** Employee ids @mentioned in this message (each was an active member of the conversation when it was sent). */
+  mentionedEmployeeIds: string[];
 }
 
 export interface ChatLastMessage {
@@ -230,6 +232,8 @@ export interface ChatSendInput {
   attachmentIds: string[];
   /** Quote an earlier message of the SAME conversation. The server rejects anything else (`ASQ-CHAT-REPLY-TARGID`). */
   replyToMessageId?: string | null;
+  /** @mentions: each must be an active member of the conversation. The server drops a self-mention silently. */
+  mentionedEmployeeIds?: string[] | null;
 }
 
 export interface ChatCreateGroupInput {

@@ -24,6 +24,9 @@ namespace A.Square.InternalSystem.FunctionalTests;
 [Collection(HostCollection.Name)]
 public sealed class ServiceRequestCapabilityTests(InternalSystemWebApplicationFactory factory)
 {
+    /// <summary>A future Friday, so the embedded meeting never trips the "must be in the future" rule.</summary>
+    private static readonly DateOnly EmbeddedMeetingDate = MeetingBookingAcceptApiTests.NextWeekday(DayOfWeek.Friday);
+
     [Fact]
     public async Task Does_not_create_meeting_when_requestMeeting_is_false()
     {
@@ -74,7 +77,7 @@ public sealed class ServiceRequestCapabilityTests(InternalSystemWebApplicationFa
                 client,
                 idempotencyKey,
                 requestMeeting: true,
-                scheduledDate: "2026-10-02",
+                scheduledDate: EmbeddedMeetingDate.ToString("yyyy-MM-dd"),
                 startTime: "14:30",
                 durationMinutes: "60",
                 turnstileToken: "functional-test-token",
@@ -94,7 +97,7 @@ public sealed class ServiceRequestCapabilityTests(InternalSystemWebApplicationFa
             Assert.Equal(request.Id, meeting.ServiceRequestId);
             Assert.Equal(request.RequestTitle, meeting.Topic);
             Assert.Equal(60, meeting.DurationMinutes);
-            Assert.Equal(new DateOnly(2026, 10, 2), meeting.ScheduledDate);
+            Assert.Equal(EmbeddedMeetingDate, meeting.ScheduledDate);
             Assert.Equal(new TimeOnly(14, 30), meeting.StartTime);
             Assert.Equal(
                 1,
@@ -112,7 +115,7 @@ public sealed class ServiceRequestCapabilityTests(InternalSystemWebApplicationFa
                 client,
                 idempotencyKey,
                 requestMeeting: true,
-                scheduledDate: "2026-10-02",
+                scheduledDate: EmbeddedMeetingDate.ToString("yyyy-MM-dd"),
                 startTime: "14:30",
                 durationMinutes: "60",
                 turnstileToken: "functional-test-token",
@@ -408,7 +411,9 @@ public sealed class ServiceRequestCapabilityTests(InternalSystemWebApplicationFa
     private static Dictionary<string, string?> CreateEnabledConfig(string storageRoot) =>
         new()
         {
-            ["Submissions:ServiceRequests:Enabled"] = "true",
+            ["TestIntake:ServiceRequests"] = "true",
+            // A request that books a meeting is also bound by the meetings gate.
+            ["TestIntake:MeetingBookings"] = "true",
             ["FileStorage:RootPath"] = storageRoot,
         };
 

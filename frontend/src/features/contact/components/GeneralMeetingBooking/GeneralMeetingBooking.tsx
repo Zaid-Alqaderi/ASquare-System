@@ -1,1 +1,1 @@
-export { ContactHero as GeneralMeetingBooking } from '../ContactHero';
+export { ContactHero as GeneralMeetingBooking } from "../ContactHero";

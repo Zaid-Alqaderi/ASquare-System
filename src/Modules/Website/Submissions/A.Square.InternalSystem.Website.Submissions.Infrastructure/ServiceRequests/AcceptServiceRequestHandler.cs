@@ -10,10 +10,9 @@ using A.Square.InternalSystem.Website.Content.Domain;
 using A.Square.InternalSystem.Website.Submissions.Application.Contracts;
 using A.Square.InternalSystem.Website.Submissions.Application.ServiceRequests.AcceptServiceRequest;
 using A.Square.InternalSystem.Website.Submissions.Domain;
-using A.Square.InternalSystem.Website.Submissions.Infrastructure.Configuration;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBookings;
+using A.Square.InternalSystem.Website.Submissions.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.ServiceRequests;
 
@@ -21,7 +20,7 @@ internal sealed class AcceptServiceRequestHandler(
     IInternalSystemDbSession dbContext,
     IFileObjectStore objectStore,
     ITurnstileVerifier turnstileVerifier,
-    IOptions<SubmissionsOptions> submissionsOptions,
+    IWebsiteIntakeGate intakeGate,
     SubmissionReferenceCodeGenerator referenceCodeGenerator,
     TimeProvider timeProvider) : IAcceptServiceRequest
 {
@@ -41,12 +40,16 @@ internal sealed class AcceptServiceRequestHandler(
         AcceptServiceRequestCommand command,
         CancellationToken cancellationToken)
     {
-        if (!submissionsOptions.Value.ServiceRequests.Enabled)
+        var intake = await intakeGate.LoadAsync(cancellationToken);
+        var closed = intake.Evaluate(IntakeChannel.ServiceRequests, timeProvider.GetUtcNow());
+        if (closed != IntakeClosedReason.Open)
         {
             return new AcceptServiceRequestFailure(
                 StatusCodes.Status503ServiceUnavailable,
                 "ASQ-DEPENDENCY-UNAVAILABLE",
-                "Service requests are temporarily unavailable.");
+                closed == IntakeClosedReason.OutsideHours
+                    ? "Service requests are only accepted during our available hours."
+                    : "Service requests are temporarily unavailable.");
         }
 
         var turnstileOutcome = await turnstileVerifier.VerifyAsync(
@@ -154,6 +157,19 @@ internal sealed class AcceptServiceRequestHandler(
 
         var serviceRequestId = Guid.NewGuid();
         var now = timeProvider.GetUtcNow();
+
+        // A request that books a meeting is bound by the meeting gate, the global schedule and the double-booking guard.
+        // Checked after the idempotent replay above so a retry of an accepted request still succeeds.
+        if (string.Equals(body.RequestMeeting, "true", StringComparison.Ordinal))
+        {
+            var meetingProblem = await ValidateEmbeddedMeetingSlotAsync(intake, body, now, cancellationToken);
+            if (meetingProblem is not null)
+            {
+                DisposePrepared(preparedAttachments);
+                return meetingProblem;
+            }
+        }
+
         var privacyPolicyVersion = await ResolvePrivacyPolicyVersionAsync(cancellationToken);
         var hasAttachments = preparedAttachments.Count > 0;
         var writtenKeys = new List<string>();
@@ -299,12 +315,20 @@ internal sealed class AcceptServiceRequestHandler(
                     ReceiptMessage),
                 AlreadyAccepted: false);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception)
         {
             await CompensateStoredFilesAsync(writtenKeys, CancellationToken.None);
 
             if (!await IdempotencyExistsAsync(command.IdempotencyKey, cancellationToken))
             {
+                if (MeetingSlotRules.IsSlotConflict(exception))
+                {
+                    return new AcceptServiceRequestFailure(
+                        StatusCodes.Status409Conflict,
+                        "ASQ-SLOT-UNAVAILABLE",
+                        MeetingSlotRules.SlotTakenDetail);
+                }
+
                 throw;
             }
 
@@ -355,6 +379,52 @@ internal sealed class AcceptServiceRequestHandler(
                 // Best-effort orphan cleanup.
             }
         }
+    }
+
+    private async Task<AcceptServiceRequestFailure?> ValidateEmbeddedMeetingSlotAsync(
+        IntakeSnapshot intake,
+        AcceptServiceRequestRequest body,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (intake.Evaluate(IntakeChannel.MeetingBookings, now) != IntakeClosedReason.Open)
+        {
+            return new AcceptServiceRequestFailure(
+                StatusCodes.Status503ServiceUnavailable,
+                "ASQ-DEPENDENCY-UNAVAILABLE",
+                "Meeting bookings are temporarily unavailable.");
+        }
+
+        var durationMinutes = int.Parse(
+            body.DurationMinutes!,
+            NumberStyles.None,
+            CultureInfo.InvariantCulture);
+        var schedule = MeetingBookingScheduleRules.ParseSchedule(
+            body.ScheduledDate!,
+            body.StartTime!,
+            durationMinutes);
+        var windowError = MeetingSlotRules.ValidateWindow(
+            intake,
+            schedule.ScheduledDate,
+            schedule.StartTime,
+            schedule.DurationMinutes,
+            now);
+        if (windowError is not null)
+        {
+            return Validation(windowError);
+        }
+
+        return await MeetingSlotRules.IsTakenAsync(
+            dbContext,
+            schedule.ScheduledDate,
+            schedule.StartTime,
+            schedule.DurationMinutes,
+            cancellationToken)
+            ? new AcceptServiceRequestFailure(
+                StatusCodes.Status409Conflict,
+                "ASQ-SLOT-UNAVAILABLE",
+                MeetingSlotRules.SlotTakenDetail)
+            : null;
     }
 
     private async Task<AcceptServiceRequestFailure?> AddEmbeddedServiceMeetingAsync(

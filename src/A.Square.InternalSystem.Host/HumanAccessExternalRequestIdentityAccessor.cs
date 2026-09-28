@@ -15,6 +15,7 @@ namespace A.Square.InternalSystem.Host;
 public sealed class HumanAccessExternalRequestIdentityAccessor(
     IHttpContextAccessor httpContextAccessor,
     IHumanAccessTokenValidator tokens,
+    ICmsAccessTokenValidator cmsTokens,
     TimeProvider timeProvider) : IExternalRequestIdentityAccessor
 {
     private static readonly ExternalRequestIdentity Anonymous = new(false, null, null, null);
@@ -32,7 +33,14 @@ public sealed class HumanAccessExternalRequestIdentityAccessor(
             return ValueTask.FromResult(Anonymous);
         }
 
-        var result = tokens.Validate(credential, timeProvider.GetUtcNow());
+        var now = timeProvider.GetUtcNow();
+        var result = tokens.Validate(credential, now);
+        if ((!result.Succeeded || result.Value is null) && context.Request.Path.StartsWithSegments("/api/v1/cms"))
+        {
+            // The CMS-scoped token (see HumanAccessAuthenticationHandler): valid only on the CMS routes.
+            result = cmsTokens.Validate(credential, now);
+        }
+
         if (!result.Succeeded || result.Value is null)
         {
             return ValueTask.FromResult(Anonymous);

@@ -23,7 +23,10 @@ internal static class TaskManagementBodyJsonParser
             !TaskManagementJsonStrictObjectParser.TryParseRequiredString(root, "priority", seen, out var priority, out error) ||
             !TaskManagementJsonStrictObjectParser.TryParseRequiredInstant(root, "deadlineAt", seen, out var deadlineAt, out error) ||
             !TaskManagementJsonStrictObjectParser.TryParseRequiredString(root, "timeZoneId", seen, out var timeZoneId, out error) ||
-            !TryParseAssigneeIds(root, seen, out var assigneeIds, out error))
+            !TryParseAssigneeIds(root, seen, out var assigneeIds, out error) ||
+            !TaskManagementJsonStrictObjectParser.TryParseOptionalGuid(root, "projectId", seen, out var projectId, out error) ||
+            !TaskManagementJsonStrictObjectParser.TryParseOptionalGuid(root, "columnId", seen, out var columnId, out error) ||
+            !TaskManagementJsonStrictObjectParser.TryParseOptionalNumber(root, "position", seen, out var position, out error))
         {
             return false;
         }
@@ -36,13 +39,22 @@ internal static class TaskManagementBodyJsonParser
             return false;
         }
 
+        if ((projectId is null) != (columnId is null))
+        {
+            error = "projectId and columnId must be set together, or not at all.";
+            return false;
+        }
+
         document = new TaskCreateDocument(
             normalizedTitle,
             normalizedDescription,
             normalizedPriority,
             deadlineAt,
             normalizedTimeZoneId,
-            assigneeIds);
+            assigneeIds,
+            projectId,
+            columnId,
+            position);
         return true;
     }
 

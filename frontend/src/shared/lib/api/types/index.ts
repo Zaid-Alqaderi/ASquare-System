@@ -6,4 +6,8 @@ export * from "./request.types";
 export * from "./calendar.types";
 export * from "./tasks.types";
 export * from "./files.types";
+export * from "./projects.types";
 export * from "./chat.types";
+export * from "./submissions.types";
+export * from "./website.types";
+export * from "./secrets.types";

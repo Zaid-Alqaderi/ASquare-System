@@ -1,6 +1,11 @@
 // Mirrors A.Square.InternalSystem.FilesRepository (FilesRepositoryContracts.cs).
 
-export const FILE_SCAN_STATUSES = ["Pending", "Clean", "Malicious", "Failed"] as const;
+export const FILE_SCAN_STATUSES = [
+  "Pending",
+  "Clean",
+  "Malicious",
+  "Failed",
+] as const;
 export type FileScanStatus = (typeof FILE_SCAN_STATUSES)[number];
 
 export interface RepositoryFileVersion {
@@ -28,6 +33,8 @@ export interface RepositoryFile {
   isArchived: boolean;
   rowVersion: string;
   currentVersion: RepositoryFileVersion;
+  /** Project this file is attached to (migration `AddProjectLinkToRepositoryFiles`, D-041); null outside any project. */
+  projectId: string | null;
 }
 
 export interface RepositoryFileListResult {
@@ -41,6 +48,8 @@ export interface RepositoryFileListQuery {
   page?: number;
   pageSize?: number;
   includeArchived?: boolean;
+  /** Scopes to one project (migration `AddProjectLinkToRepositoryFiles`, D-041). */
+  projectId?: string | null;
 }
 
 /** multipart/form-data; the backend rejects any field other than these three. */

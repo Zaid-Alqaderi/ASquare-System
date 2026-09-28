@@ -45,7 +45,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
       // only ends the session when one may exist. See leaveApp.
       await leaveApp(session, {
         logout: (signal) => api.session.logout(signal),
-        redirectToLogin: () => window.location.replace(HUMAN_IDENTITY_LOGIN_URL),
+        redirectToLogin: () =>
+          window.location.replace(HUMAN_IDENTITY_LOGIN_URL),
       });
     })();
 

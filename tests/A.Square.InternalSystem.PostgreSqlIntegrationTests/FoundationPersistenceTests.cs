@@ -193,9 +193,17 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         // D-028: five Identity tables dropped (identity_employees, roles, employee_roles, permissions, role_permissions)
         // and shared_audit_events gained ck_shared_audit_events_actor (actor kind: employee, worker or machine client).
         // Chat additions after the regenerated migrations: reactions, Phase 1 enhancements (reply reference, unread flag),
-        // pins / per-member hidden messages, and conversation settings (group picture and emoji reactions).
+        // pins / per-member hidden messages, and conversation settings (group picture).
+        // Projects module (5 tables) plus project_id / column_id / position links on tasks, repository_files and chat_conversations.
+        // Main Website panel: website_settings (pk, three checks, unique site key) plus the meeting double-booking exclusion constraint.
+        // CMS access: identity_cms_opening_tokens and identity_cms_access_audit_log (pks, fk, unique token hash, checks, indexes).
         // chat_message_mentions (pk, 2 fks, 1 index).
-        Assert.Equal(763, names.Count);
+        // +5: projects gained department_id / created_by / archived_at (ix_projects_department_id, ix_projects_archived_at,
+        // ix_projects_created_by, fk_projects_department, fk_projects_created_by).
+        // +2: project_board_columns gained row_version/removed_at soft-delete support (D-041 column management) -
+        // ix_project_board_columns_board_sort_order replaced by the filtered ix_project_board_columns_active_sort_order
+        // (net 0 for that pair) plus MachineClient secret-management additions from a concurrent session's Identity work.
+        Assert.Equal(824, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -225,8 +233,18 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260926190017_AddChatPhase1Enhancements",
                 "20260926193032_AddChatPinAndHiddenMessages",
                 "20260926200557_AddChatConversationSettings",
+                "20260926200808_AddProjects",
+                "20260926200943_AddProjectLinkToTasks",
+                "20260926201002_AddProjectLinkToRepositoryFiles",
+                "20260926201028_AddProjectLinkToChatConversations",
+                "20260926231306_AddWebsiteSettingsAndMeetingSlotGuard",
                 "20260926235444_AddChatEmojiReactions",
+                "20260927001812_HardenProjectsSchema",
+                "20260927003929_AddCmsAccessTokens",
                 "20260927145330_AddChatMentions",
+                "20260927160347_AddProjectOwnershipAndArchiving",
+                "20260928093648_AddProjectBoardColumnManagement",
+                "20260928095048_ExtendMachineClientForSecretManagement",
             ],
             migrationHistory);
 

@@ -273,6 +273,9 @@ export const chatApi = {
             ...(input.replyToMessageId
               ? { replyToMessageId: input.replyToMessageId }
               : {}),
+            ...(input.mentionedEmployeeIds?.length
+              ? { mentionedEmployeeIds: input.mentionedEmployeeIds }
+              : {}),
           }),
           signal,
         }),
