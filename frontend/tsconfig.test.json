@@ -26,6 +26,7 @@
     "src/features/profile/utils/profile-summary.utils.test.ts",
     "src/features/profile/utils/profile-activity.utils.test.ts",
     "src/features/projects/utils/board-dnd.utils.test.ts",
-    "src/features/employment-portal/utils/permission-sources.utils.test.ts"
+    "src/features/employment-portal/utils/permission-sources.utils.test.ts",
+    "src/features/files/utils/repository-view.utils.test.ts"
   ]
 }
