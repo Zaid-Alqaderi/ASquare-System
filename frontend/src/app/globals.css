@@ -167,6 +167,8 @@ html.light {
   }
 }
 
+/* `backwards`, not `both`: a transform animation still in effect after it ends makes the panel the containing
+   block for `position: fixed` descendants (drag overlays, side panels). */
 .animate-tab-panel {
-  animation: tab-panel-in 200ms ease-out both;
+  animation: tab-panel-in 200ms ease-out backwards;
 }

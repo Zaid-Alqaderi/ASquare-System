@@ -15,11 +15,15 @@ import { TaskStatusBadgeRow } from "./TaskStatusBadgeRow";
 export function TaskMiniCard({
   task,
   nameOf,
+  expandOnHover = true,
 }: {
   task: TaskDetail;
   nameOf: (employeeId: string | null | undefined) => string;
+  /** False while a drag is in progress: a card that grows under the pointer moves every sortable rect below it. */
+  expandOnHover?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const expanded = expandOnHover && hovered;
   const deadline = deadlineSummary(task);
   const assignees = liveAssignments(task).map((assignment) => ({
     employeeId: assignment.assigneeEmployeeId,
@@ -28,11 +32,11 @@ export function TaskMiniCard({
 
   return (
     <div
-      onMouseEnter={() => setExpanded(true)}
-      onMouseLeave={() => setExpanded(false)}
-      className="space-y-2"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="min-w-0 space-y-2"
     >
-      <p className="font-semibold text-primary">{task.title}</p>
+      <p className="break-words font-semibold text-primary [overflow-wrap:anywhere]">{task.title}</p>
       <TaskStatusBadgeRow task={task} />
       {expanded && task.description && (
         <p className="line-clamp-3 text-[11px] text-muted">{task.description}</p>

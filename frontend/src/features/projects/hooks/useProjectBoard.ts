@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, collectPages, describeApiError } from "@/shared/lib/api";
 import type { ProjectBoardColumnSummary, TaskDetail } from "@/shared/lib/api";
 import { useToast } from "@/shared/providers";
+import { isPendingTaskId } from "../utils/board-dnd.utils";
 import { computeDropPosition, positionAfter } from "../utils/position.utils";
 
 const isAbort = (error: unknown) =>
@@ -33,6 +34,7 @@ function sortedByPosition(tasks: TaskDetail[]): TaskDetail[] {
 export function useProjectBoard(projectId: string) {
   const [columns, setColumns] = useState<BoardColumnView[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const { show: showToast } = useToast();
@@ -40,11 +42,19 @@ export function useProjectBoard(projectId: string) {
   // completed in between.
   const snapshots = useRef(new Map<number, BoardColumnView[]>());
   const nextMoveId = useRef(0);
+  // A reload of an already-rendered board keeps it mounted (no skeleton swap, no lost scroll position).
+  const loadedProjectId = useRef<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
+    const isRefresh = loadedProjectId.current === projectId;
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setColumns(null);
+      setLoading(true);
+      setError(null);
+    }
     Promise.all([
       api.projects.board(projectId, controller.signal),
       collectPages(
@@ -82,23 +92,60 @@ export function useProjectBoard(projectId: string) {
               tasks: sortedByPosition(byColumn.get(column.id) ?? []),
             })),
         );
+        setError(null);
+        loadedProjectId.current = projectId;
       })
       .catch((caught) => {
-        if (!isAbort(caught)) {
-          setError(describeApiError(caught, "The board could not be loaded."));
-        }
+        if (isAbort(caught)) return;
+        const message = describeApiError(caught, "The board could not be loaded.");
+        if (isRefresh) showToast(message, "error");
+        else setError(message);
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (controller.signal.aborted) return;
+        setLoading(false);
+        setRefreshing(false);
       });
     return () => controller.abort();
   }, [projectId, reloadKey, showToast]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
+  /** Applies a task edited elsewhere (the detail panel) in place, instead of refetching the whole board. A task
+   * that was archived, left this project or moved to an unknown column is dropped from the board. */
+  const replaceTask = useCallback(
+    (updated: TaskDetail) => {
+      setColumns((current) => {
+        if (!current) return current;
+        const staysOnBoard =
+          updated.archivedAt == null &&
+          updated.projectId === projectId &&
+          current.some((column) => column.id === updated.columnId);
+        return current.map((column) => {
+          const index = column.tasks.findIndex((task) => task.id === updated.id);
+          const belongsHere = staysOnBoard && column.id === updated.columnId;
+          if (index !== -1) {
+            if (!belongsHere) {
+              return { ...column, tasks: column.tasks.filter((task) => task.id !== updated.id) };
+            }
+            const tasks = [...column.tasks];
+            tasks[index] = updated;
+            return { ...column, tasks };
+          }
+          if (belongsHere) {
+            return { ...column, tasks: sortedByPosition([...column.tasks, updated]) };
+          }
+          return column;
+        });
+      });
+    },
+    [projectId],
+  );
+
   /** `targetIndex` is where the card should land among the target column's OTHER cards (0 = first). */
   const moveTask = useCallback(
     (taskId: string, targetColumnId: string, targetIndex: number) => {
+      if (isPendingTaskId(taskId)) return;
       setColumns((current) => {
         if (!current) return current;
 
@@ -352,8 +399,10 @@ export function useProjectBoard(projectId: string) {
   return {
     columns,
     loading,
+    refreshing,
     error,
     reload,
+    replaceTask,
     moveTask,
     createCard,
     addColumn,

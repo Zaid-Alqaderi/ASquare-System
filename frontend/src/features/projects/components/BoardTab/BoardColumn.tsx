@@ -6,7 +6,37 @@ import { CSS } from "@dnd-kit/utilities";
 import { useState } from "react";
 import { FiMenu, FiTrash2 } from "react-icons/fi";
 import type { BoardColumnView } from "../../hooks/useProjectBoard";
-import { BoardTaskCard } from "./BoardTaskCard";
+import { columnBodyId } from "../../utils/board-dnd.utils";
+import { BoardTaskCard, BoardTaskCardSurface } from "./BoardTaskCard";
+
+const PREVIEW_CARD_COUNT = 4;
+
+/** What the `DragOverlay` shows while a column is dragged: its header and first few cards, with no drag wiring.
+ * The overlay is sized to the source column's rect, so this fills it rather than setting its own height. */
+export function BoardColumnPreview({
+  column,
+  nameOf,
+}: {
+  column: BoardColumnView;
+  nameOf: (employeeId: string | null | undefined) => string;
+}) {
+  return (
+    <div className="flex h-full w-full cursor-grabbing flex-col overflow-hidden rounded-xl border border-asquare-border-strong bg-asquare-muted/60 shadow-lg backdrop-blur-sm">
+      <div className="flex items-center gap-2 px-3 py-3">
+        <FiMenu aria-hidden className="shrink-0 text-subtle" />
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-primary">{column.name}</h3>
+        <span className="shrink-0 rounded-full bg-asquare-panel px-2 py-0.5 text-[11px] font-semibold text-muted">
+          {column.tasks.length}
+        </span>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-3 pb-3">
+        {column.tasks.slice(0, PREVIEW_CARD_COUNT).map((task) => (
+          <BoardTaskCardSurface key={task.id} task={task} nameOf={nameOf} />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function BoardColumn({
   column,
@@ -30,7 +60,10 @@ export function BoardColumn({
   onRenameColumn: (name: string) => void;
   onDeleteColumn: () => void;
 }) {
-  const { setNodeRef: setDropRef, isOver } = useDroppable({ id: column.id });
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id: columnBodyId(column.id),
+    data: { type: "column-body", columnId: column.id },
+  });
   const {
     attributes,
     listeners,
@@ -67,7 +100,7 @@ export function BoardColumn({
     <div
       ref={setSortableRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`flex h-full w-72 shrink-0 flex-col rounded-xl border border-asquare-border bg-asquare-muted/30 ${
+      className={`flex h-full min-h-0 w-72 shrink-0 flex-col rounded-xl border border-asquare-border bg-asquare-muted/30 ${
         isDragging ? "opacity-40" : ""
       }`}
     >
@@ -136,7 +169,7 @@ export function BoardColumn({
 
       <div
         ref={setDropRef}
-        className={`min-h-24 flex-1 space-y-2 overflow-y-auto px-3 pb-2 transition-colors duration-150 ${
+        className={`mx-1 flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden rounded-lg px-2 pb-2 transition-colors duration-150 ${
           isOver ? "bg-asquare-primary/5" : ""
         }`}
       >
@@ -145,7 +178,7 @@ export function BoardColumn({
           strategy={verticalListSortingStrategy}
         >
           {column.tasks.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-asquare-border px-3 py-6 text-center text-[11px] text-subtle">
+            <p className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-asquare-border px-3 py-6 text-center text-[11px] text-subtle">
               No tasks here yet.
             </p>
           ) : (

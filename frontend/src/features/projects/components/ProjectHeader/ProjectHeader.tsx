@@ -53,7 +53,7 @@ export function ProjectHeader({
   };
 
   return (
-    <header className="sticky top-16 z-10 -mx-4 border-b border-asquare-border bg-asquare-surface-elevated/95 px-4 py-4 shadow-card backdrop-blur-xl md:-mx-8 md:px-8">
+    <header className="sticky top-16 z-10 -mx-4 border-b border-asquare-border bg-asquare-surface-elevated/95 px-4 py-4 shadow-card backdrop-blur-xl md:-mx-8 md:px-8 2xl:-mx-10 2xl:px-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           {editing ? (
