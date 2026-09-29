@@ -198,6 +198,116 @@ public sealed class CommitteePermissionsApiTests(InternalSystemWebApplicationFac
         Assert.Equal(HttpStatusCode.BadRequest, noHeader.StatusCode);
     }
 
+    [Fact]
+    public async Task Employee_permission_breakdown_separates_committee_and_member_sources()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ceo = await SeedEmployeeAsync("Breakdown CEO", roleId: FoundationReferenceData.Roles.CeoId);
+        var member = await SeedEmployeeAsync("Breakdown Member");
+        var outsider = await SeedEmployeeAsync("Breakdown Outsider");
+        using var ceoClient = Client(ceo);
+        using var outsiderClient = Client(outsider);
+        var url = $"/api/v1/employment/employees/{member.EmployeeId}/permissions";
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await outsiderClient.GetAsync(url, cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await ceoClient.GetAsync($"/api/v1/employment/employees/{Guid.NewGuid()}/permissions", cancellationToken))
+                .StatusCode);
+
+        var empty = await BreakdownAsync(ceoClient, url, cancellationToken);
+        Assert.Empty(empty.GetProperty("effectivePermissionCodes").EnumerateArray());
+        Assert.Empty(empty.GetProperty("committees").EnumerateArray());
+
+        var viewers = await CreateCommitteeAsync(ceoClient, [PermissionCodes.Employees.View], cancellationToken);
+        var viewersId = viewers.GetProperty("id").GetGuid();
+        var dormant = await CreateCommitteeAsync(ceoClient, [PermissionCodes.Tasks.ViewAll], cancellationToken);
+        var dormantId = dormant.GetProperty("id").GetGuid();
+
+        var viewersMembership = await AddMemberAsync(ceoClient, viewersId, member.EmployeeId, cancellationToken);
+        using var grants = await SendAsync(
+            ceoClient,
+            HttpMethod.Put,
+            $"/api/v1/employment/committees/{viewersId}/members/{viewersMembership.MembershipId}/permissions",
+            new { rowVersion = viewersMembership.RowVersion, permissionCodes = new[] { PermissionCodes.Cms.Publish } },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, grants.StatusCode);
+
+        var dormantMembership = await AddMemberAsync(ceoClient, dormantId, member.EmployeeId, cancellationToken);
+        using var deactivate = await SendAsync(
+            ceoClient,
+            HttpMethod.Post,
+            $"/api/v1/employment/committees/{dormantId}/deactivate",
+            new { rowVersion = dormantMembership.RowVersion },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+
+        var breakdown = await BreakdownAsync(ceoClient, url, cancellationToken);
+        Assert.Equal(
+            [PermissionCodes.Cms.Publish, PermissionCodes.Employees.View],
+            Codes(breakdown.GetProperty("effectivePermissionCodes")));
+        var committees = breakdown.GetProperty("committees").EnumerateArray().ToArray();
+        Assert.Equal(2, committees.Length);
+        var active = committees.Single(item => item.GetProperty("committeeId").GetGuid() == viewersId);
+        Assert.True(active.GetProperty("isActive").GetBoolean());
+        Assert.Equal(viewersMembership.MembershipId, active.GetProperty("membershipId").GetGuid());
+        Assert.Equal([PermissionCodes.Employees.View], Codes(active.GetProperty("committeePermissionCodes")));
+        Assert.Equal([PermissionCodes.Cms.Publish], Codes(active.GetProperty("memberPermissionCodes")));
+        var inactive = committees.Single(item => item.GetProperty("committeeId").GetGuid() == dormantId);
+        Assert.False(inactive.GetProperty("isActive").GetBoolean());
+        Assert.Equal([PermissionCodes.Tasks.ViewAll], Codes(inactive.GetProperty("committeePermissionCodes")));
+
+        using var memberClient = Client(member);
+        var selfView = await BreakdownAsync(memberClient, url, cancellationToken);
+        Assert.Equal(2, selfView.GetProperty("committees").GetArrayLength());
+
+        using var revoke = await SendAsync(
+            ceoClient,
+            HttpMethod.Post,
+            $"/api/v1/employment/committees/{viewersId}/members/{viewersMembership.MembershipId}/revoke",
+            new { reason = "Leaves" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, revoke.StatusCode);
+
+        var afterRevoke = await BreakdownAsync(ceoClient, url, cancellationToken);
+        Assert.Empty(afterRevoke.GetProperty("effectivePermissionCodes").EnumerateArray());
+        var remaining = Assert.Single(afterRevoke.GetProperty("committees").EnumerateArray());
+        Assert.Equal(dormantId, remaining.GetProperty("committeeId").GetGuid());
+    }
+
+    private static async Task<JsonElement> BreakdownAsync(
+        HttpClient client,
+        string url,
+        CancellationToken cancellationToken)
+    {
+        using var response = await client.GetAsync(url, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        return document.RootElement.Clone();
+    }
+
+    private static string[] Codes(JsonElement array) =>
+        array.EnumerateArray().Select(code => code.GetString()!).ToArray();
+
+    private static async Task<(Guid MembershipId, Guid RowVersion)> AddMemberAsync(
+        HttpClient client,
+        Guid committeeId,
+        Guid employeeId,
+        CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/employment/committees/{committeeId}/members",
+            new { employeeId, reason = "Joins" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        var membership = document.RootElement.GetProperty("members").EnumerateArray()
+            .Single(item => item.GetProperty("employeeId").GetGuid() == employeeId);
+        return (membership.GetProperty("membershipId").GetGuid(), document.RootElement.GetProperty("rowVersion").GetGuid());
+    }
+
     private async Task<JsonElement> CreateCommitteeAsync(
         HttpClient client,
         string[] permissionCodes,

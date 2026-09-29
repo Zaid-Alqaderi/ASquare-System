@@ -67,6 +67,73 @@ public sealed class OrganizationalGroupQueryService(IInternalSystemDbSession dat
             .Select(membership => (Guid?)membership.EmployeeId)
             .SingleOrDefaultAsync(cancellationToken);
 
+    public async Task<EmployeePermissionBreakdownDto?> GetEmployeePermissionsAsync(
+        Guid employeeId,
+        CancellationToken cancellationToken = default)
+    {
+        var exists = await database.Set<Employee>().AsNoTracking()
+            .AnyAsync(employee => employee.Id == employeeId, cancellationToken);
+        if (!exists)
+        {
+            return null;
+        }
+
+        var memberships = await (
+                from membership in database.Set<OrganizationalGroupMembership>().AsNoTracking()
+                join grp in database.Set<OrganizationalGroup>().AsNoTracking()
+                    on membership.OrganizationalGroupId equals grp.Id
+                where membership.EmployeeId == employeeId && membership.EndedAt == null
+                orderby grp.DisplayName
+                select new
+                {
+                    MembershipId = membership.Id,
+                    membership.StartedAt,
+                    GroupId = grp.Id,
+                    grp.Code,
+                    grp.DisplayName,
+                    grp.IsActive,
+                    grp.IsSystem,
+                    grp.RowVersion,
+                })
+            .ToListAsync(cancellationToken);
+
+        var groupIds = memberships.Select(row => row.GroupId).ToArray();
+        var membershipIds = memberships.Select(row => row.MembershipId).ToArray();
+        var groupGrants = await database.Set<OrganizationalGroupPermissionGrant>().AsNoTracking()
+            .Where(grant => groupIds.Contains(grant.OrganizationalGroupId) && grant.RevokedAt == null)
+            .Select(grant => new { grant.OrganizationalGroupId, grant.PermissionCode })
+            .ToListAsync(cancellationToken);
+        var memberGrants = await database.Set<OrganizationalGroupMembershipPermissionGrant>().AsNoTracking()
+            .Where(grant => membershipIds.Contains(grant.OrganizationalGroupMembershipId) && grant.RevokedAt == null)
+            .Select(grant => new { grant.OrganizationalGroupMembershipId, grant.PermissionCode })
+            .ToListAsync(cancellationToken);
+
+        var committees = memberships
+            .Select(row => new EmployeeCommitteeAccessDto(
+                row.GroupId,
+                row.Code,
+                row.DisplayName,
+                row.IsActive,
+                row.IsSystem,
+                row.RowVersion,
+                row.MembershipId,
+                row.StartedAt,
+                groupGrants.Where(grant => grant.OrganizationalGroupId == row.GroupId)
+                    .Select(grant => grant.PermissionCode)
+                    .Order(StringComparer.Ordinal)
+                    .ToArray(),
+                memberGrants.Where(grant => grant.OrganizationalGroupMembershipId == row.MembershipId)
+                    .Select(grant => grant.PermissionCode)
+                    .Order(StringComparer.Ordinal)
+                    .ToArray()))
+            .ToArray();
+
+        return new EmployeePermissionBreakdownDto(
+            employeeId,
+            EmployeePermissionBreakdown.EffectiveCodes(committees),
+            committees);
+    }
+
     internal static async Task<CommitteeDetailDto?> LoadDetailAsync(
         IInternalSystemDbSession database,
         Guid committeeId,

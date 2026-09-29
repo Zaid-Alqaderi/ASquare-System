@@ -27,7 +27,24 @@ public static partial class EmploymentPortalModuleExtensions
         group.MapPost("/committees/{committeeId:guid}/members", AddCommitteeMemberAsync);
         group.MapPost("/committees/{committeeId:guid}/members/{membershipId:guid}/revoke", RevokeCommitteeMemberAsync);
         group.MapPut("/committees/{committeeId:guid}/members/{membershipId:guid}/permissions", SetMemberPermissionsAsync);
+        group.MapGet("/employees/{employeeId:guid}/permissions", GetEmployeePermissionsAsync);
     }
+
+    private static Task<IResult> GetEmployeePermissionsAsync(
+        Guid employeeId,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IOrganizationalGroupQueryService committees,
+        IEmploymentPortalCommandService commands,
+        CancellationToken cancellationToken) =>
+        ReadCommitteesAsync(
+            identityAccessor,
+            employeeResolver,
+            commands,
+            async () => await committees.GetEmployeePermissionsAsync(employeeId, cancellationToken) is { } breakdown
+                ? Results.Ok(breakdown)
+                : Results.NotFound(),
+            cancellationToken);
 
     private static Task<IResult> ListPermissionsAsync(
         IExternalRequestIdentityAccessor identityAccessor,

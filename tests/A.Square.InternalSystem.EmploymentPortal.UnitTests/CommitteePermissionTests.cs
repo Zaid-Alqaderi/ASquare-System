@@ -149,6 +149,35 @@ public sealed class CommitteePermissionTests
         Assert.False(EmploymentPortalAuthorization.CanView(Context("Active")));
     }
 
+    [Fact]
+    public void Employee_breakdown_unions_active_committee_and_member_grants_only()
+    {
+        EmployeeCommitteeAccessDto Access(bool isActive, string[] committeeCodes, string[] memberCodes) =>
+            new(
+                Guid.NewGuid(),
+                "C",
+                "Committee",
+                isActive,
+                false,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                DateTimeOffset.UtcNow,
+                committeeCodes,
+                memberCodes);
+
+        var effective = EmployeePermissionBreakdown.EffectiveCodes(
+        [
+            Access(true, [PermissionCodes.Vendors.View, PermissionCodes.Cms.Edit], [PermissionCodes.Cms.Publish]),
+            Access(true, [PermissionCodes.Cms.Edit], []),
+            Access(false, [PermissionCodes.Tasks.ViewAll], [PermissionCodes.Files.ManageAll]),
+        ]);
+
+        Assert.Equal(
+            [PermissionCodes.Cms.Edit, PermissionCodes.Cms.Publish, PermissionCodes.Vendors.View],
+            effective);
+        Assert.Empty(EmployeePermissionBreakdown.EffectiveCodes([]));
+    }
+
     private static CurrentEmployeeAuthorizationContext Context(string status, params string[] permissions) =>
         new(Guid.NewGuid(), status, null, [new ActiveRoleGrant(RoleCodes.Employee, null)], [])
         {

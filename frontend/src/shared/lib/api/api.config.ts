@@ -178,6 +178,8 @@ export const API_PATHS = {
       `/api/v1/employment/committees/${encodeURIComponent(committeeId)}/members/${encodeURIComponent(membershipId)}/revoke`,
     committeeMemberPermissions: (committeeId: string, membershipId: string) =>
       `/api/v1/employment/committees/${encodeURIComponent(committeeId)}/members/${encodeURIComponent(membershipId)}/permissions`,
+    employeePermissions: (employeeId: string) =>
+      `/api/v1/employment/employees/${encodeURIComponent(employeeId)}/permissions`,
   },
   chat: {
     conversations: "/api/internal/v1/chat/conversations",

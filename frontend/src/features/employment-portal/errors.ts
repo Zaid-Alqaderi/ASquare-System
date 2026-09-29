@@ -11,7 +11,7 @@ export function describeError(cause: unknown, fallback: string): string {
   }
 
   if (cause.status === 403) {
-    return "Only the CEO can use the Employment Portal.";
+    return "You don't have access to this. Viewing the portal requires the Employees.View permission, and only the CEO can make changes.";
   }
 
   if (cause.status === 401) {

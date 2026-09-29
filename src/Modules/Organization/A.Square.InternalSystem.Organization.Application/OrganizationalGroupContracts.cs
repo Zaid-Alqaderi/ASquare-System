@@ -41,6 +41,14 @@ public interface IOrganizationalGroupQueryService
         Guid committeeId,
         Guid membershipId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the employee's active committee memberships with each committee's and member's own grants, plus the
+    /// effective union. Inactive committees are listed but contribute nothing. Null when the employee does not exist.
+    /// </summary>
+    Task<EmployeePermissionBreakdownDto?> GetEmployeePermissionsAsync(
+        Guid employeeId,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -145,6 +153,35 @@ public sealed record CommitteeDetailDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     Guid RowVersion);
+
+public sealed record EmployeePermissionBreakdownDto(
+    Guid EmployeeId,
+    IReadOnlyList<string> EffectivePermissionCodes,
+    IReadOnlyList<EmployeeCommitteeAccessDto> Committees);
+
+public sealed record EmployeeCommitteeAccessDto(
+    Guid CommitteeId,
+    string Code,
+    string DisplayName,
+    bool IsActive,
+    bool IsSystem,
+    Guid CommitteeRowVersion,
+    Guid MembershipId,
+    DateTimeOffset StartedAt,
+    IReadOnlyList<string> CommitteePermissionCodes,
+    IReadOnlyList<string> MemberPermissionCodes);
+
+public static class EmployeePermissionBreakdown
+{
+    /// <summary>D-042 union of committee and member grants across active committees; inactive ones grant nothing.</summary>
+    public static IReadOnlyList<string> EffectiveCodes(IEnumerable<EmployeeCommitteeAccessDto> committees) =>
+        committees
+            .Where(committee => committee.IsActive)
+            .SelectMany(committee => committee.CommitteePermissionCodes.Concat(committee.MemberPermissionCodes))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+}
 
 public abstract record CommitteeMutationResult
 {

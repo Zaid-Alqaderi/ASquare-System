@@ -18,7 +18,10 @@ import {
   useEffectivePermissions,
 } from "@/shared/hooks/useEffectivePermissions";
 import { ActivationEmailNotice } from "./ActivationEmailNotice";
-import { CreateEmployeeDialog } from "./CreateEmployeeDialog";
+import {
+  CreateEmployeeDialog,
+  type CommitteeSetupResult,
+} from "./CreateEmployeeDialog";
 import { DEPARTMENTS, departmentName } from "./departments";
 import { describeError } from "./errors";
 import { PortalShell } from "./PortalShell";
@@ -43,10 +46,11 @@ export function EmploymentPortalPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
-  const [created, setCreated] = useState<EmploymentCreateResult | null>(null);
-  const permissions = useEffectivePermissions();
-  // Until the answer arrives, keep the CEO action visible; the backend still returns 403 to anyone else.
-  const canManage = permissions === null || hasRole(permissions, "CEO");
+  const [created, setCreated] = useState<{
+    result: EmploymentCreateResult;
+    committees: CommitteeSetupResult[];
+  } | null>(null);
+  const canManage = hasRole(useEffectivePermissions(), "CEO");
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -90,36 +94,28 @@ export function EmploymentPortalPage() {
   return (
     <PortalShell
       title="Employment Portal"
-      sub="Hire, activate and manage employees and committees."
+      sub="Employees, their roles, and the committee permissions they hold."
       action={
-        <div className="flex gap-2">
-          <Link
-            className={secondaryButtonClass}
-            href="/employment-portal/committees"
+        canManage ? (
+          <button
+            type="button"
+            className={primaryButtonClass}
+            onClick={() => setCreating(true)}
           >
-            Committees
-          </Link>
-          {canManage ? (
-            <button
-              type="button"
-              className={primaryButtonClass}
-              onClick={() => setCreating(true)}
-            >
-              New employee
-            </button>
-          ) : null}
-        </div>
+            New employee
+          </button>
+        ) : null
       }
     >
       {created ? (
         <Panel
-          title={`${created.employee.displayName} was created`}
-          sub={`${created.employee.workEmail} · ${statusLabel(created.employee.employmentStatus)}`}
+          title={`${created.result.employee.displayName} was created`}
+          sub={`${created.result.employee.workEmail} · ${statusLabel(created.result.employee.employmentStatus)}`}
           action={
             <div className="flex gap-2">
               <Link
                 className={secondaryButtonClass}
-                href={`/employment-portal/${created.employee.id}`}
+                href={`/employment-portal/${created.result.employee.id}`}
               >
                 Open
               </Link>
@@ -133,12 +129,18 @@ export function EmploymentPortalPage() {
             </div>
           }
         >
-          <div className="px-5 pb-5">
+          <div className="grid gap-4 px-5 pb-5">
             <ActivationEmailNotice
-              employeeId={created.employee.id}
-              displayName={created.employee.displayName}
-              outcome={created.activationEmail}
+              employeeId={created.result.employee.id}
+              displayName={created.result.employee.displayName}
+              outcome={created.result.activationEmail}
             />
+            {created.committees.length > 0 ? (
+              <CommitteeSetupSummary
+                employeeId={created.result.employee.id}
+                results={created.committees}
+              />
+            ) : null}
           </div>
         </Panel>
       ) : null}
@@ -274,10 +276,16 @@ export function EmploymentPortalPage() {
                       code: employee.currentDepartmentCode,
                     })}
                   </td>
-                  <td className="text-sm">
-                    {employee.activeRoleCodes.length
-                      ? employee.activeRoleCodes.join(", ")
-                      : "—"}
+                  <td className="py-2 pr-4">
+                    {employee.activeRoleCodes.length ? (
+                      <span className="flex flex-wrap gap-1">
+                        {employee.activeRoleCodes.map((role) => (
+                          <Badge key={role}>{role}</Badge>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="text-sm text-subtle">—</span>
+                    )}
                   </td>
                   <td>
                     <Badge tone={statusTone(employee.employmentStatus)}>
@@ -325,13 +333,54 @@ export function EmploymentPortalPage() {
       {creating ? (
         <CreateEmployeeDialog
           onClose={() => setCreating(false)}
-          onCreated={(next) => {
+          onCreated={(result, committees) => {
             setCreating(false);
-            setCreated(next);
+            setCreated({ result, committees });
             void load();
           }}
         />
       ) : null}
     </PortalShell>
+  );
+}
+
+function CommitteeSetupSummary({
+  employeeId,
+  results,
+}: {
+  employeeId: string;
+  results: CommitteeSetupResult[];
+}) {
+  const failures = results.filter((result) => result.status !== "added");
+  return (
+    <div className="grid gap-2">
+      <p className="text-xs font-semibold text-muted">Committees</p>
+      <ul className="grid gap-1">
+        {results.map((result) => (
+          <li key={result.committeeId} className="flex flex-wrap items-center gap-2 text-sm">
+            <Badge
+              tone={result.status === "added" ? "green" : result.status === "grantsFailed" ? "amber" : "red"}
+              dot
+            >
+              {result.status === "added"
+                ? "Added"
+                : result.status === "grantsFailed"
+                  ? "Added, grants not saved"
+                  : "Not added"}
+            </Badge>
+            <span className="text-primary">{result.committeeName}</span>
+            {result.detail ? <span className="text-xs text-muted">{result.detail}</span> : null}
+          </li>
+        ))}
+      </ul>
+      {failures.length > 0 ? (
+        <Link
+          className="text-xs font-semibold text-asquare-primary hover:underline"
+          href={`/employment-portal/${employeeId}?tab=committees`}
+        >
+          Fix on employee page
+        </Link>
+      ) : null}
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import {
 import {
   parseCommitteeDetail,
   parseCommitteeList,
+  parseEmployeePermissionBreakdown,
   parseEmploymentDetail,
   parseEmploymentListResult,
   parseMyPermissions,
@@ -20,6 +21,7 @@ import type {
   CommitteePermissionsInput,
   CommitteeSummary,
   CommitteeUpdateInput,
+  EmployeePermissionBreakdown,
   MyPermissions,
   PermissionDefinition,
   EmploymentAssignCommitteeInput,
@@ -94,10 +96,21 @@ function parseActivationEmail(
 }
 
 /**
- * Employment Portal (`/api/v1/employment`). Every route is CEO-only on the backend; a non-CEO gets 403.
+ * Employment Portal (`/api/v1/employment`). Reads: CEO or `Employees.View`. Mutations: CEO only; anyone else gets 403.
  * Every mutation body carries the employee's current `rowVersion`; a stale one is a 409.
  */
 export const employmentApi = {
+  /** Active committee memberships with committee vs individual grants, plus the effective union. */
+  permissions: async (
+    employeeId: string,
+    signal?: AbortSignal,
+  ): Promise<EmployeePermissionBreakdown> =>
+    parseEmployeePermissionBreakdown(
+      await requestInternalJson(employment.employeePermissions(employeeId), {
+        signal,
+      }),
+    ),
+
   list: async (
     query: EmploymentListQuery = {},
     signal?: AbortSignal,

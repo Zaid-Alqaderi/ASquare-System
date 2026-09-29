@@ -301,6 +301,28 @@ export interface CommitteeMemberRevokeInput {
   reason: string;
 }
 
+/** One active committee membership and what it grants the employee (D-042). */
+export interface EmployeeCommitteeAccess {
+  committeeId: string;
+  code: string;
+  displayName: string;
+  /** An inactive committee is listed but grants nothing. */
+  isActive: boolean;
+  isSystem: boolean;
+  committeeRowVersion: string;
+  membershipId: string;
+  startedAt: string;
+  committeePermissionCodes: string[];
+  memberPermissionCodes: string[];
+}
+
+/** `GET /api/v1/employment/employees/{id}/permissions`. */
+export interface EmployeePermissionBreakdown {
+  employeeId: string;
+  effectivePermissionCodes: string[];
+  committees: EmployeeCommitteeAccess[];
+}
+
 /** `GET /api/v1/organization/me/permissions`. UI gating only; the backend enforces every rule itself. */
 export interface MyPermissions {
   permissions: string[];

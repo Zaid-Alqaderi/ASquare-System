@@ -226,6 +226,65 @@ public sealed class CommitteePermissionPersistenceTests(PostgreSqlFixture fixtur
             "fk_organizational_group_permission_grants_permission");
     }
 
+    [Fact]
+    public async Task Employee_breakdown_reports_sources_and_skips_ended_memberships()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ceoId = await SeedEmployeeAsync("Breakdown Proof CEO");
+        var memberId = await SeedEmployeeAsync("Breakdown Proof Member");
+        var ceo = CeoContext(ceoId);
+
+        CommitteeDetailDto active;
+        CommitteeDetailDto former;
+        await using (var database = _testDatabase.CreateDbContext())
+        {
+            active = Assert.IsType<CommitteeMutationResult.Created>(await Commands(database).CreateAsync(
+                ceo,
+                new CommitteeCreateCommand("BREAKDOWN_ACTIVE", "Breakdown Active", null, [PermissionCodes.Vendors.View]),
+                Guid.NewGuid(),
+                cancellationToken)).Committee;
+            former = Assert.IsType<CommitteeMutationResult.Created>(await Commands(database).CreateAsync(
+                ceo,
+                new CommitteeCreateCommand("BREAKDOWN_FORMER", "Breakdown Former", null, [PermissionCodes.Tasks.ViewAll]),
+                Guid.NewGuid(),
+                cancellationToken)).Committee;
+        }
+
+        var activeMembershipId = await SeedMembershipAsync(active.Id, memberId, ceoId);
+        var formerMembershipId = await SeedMembershipAsync(former.Id, memberId, ceoId);
+        await using (var database = _testDatabase.CreateDbContext())
+        {
+            Assert.IsType<CommitteeMutationResult.Success>(await Commands(database).SetMemberPermissionsAsync(
+                ceo,
+                active.Id,
+                activeMembershipId,
+                new CommitteePermissionsCommand(active.RowVersion, [PermissionCodes.Cms.Edit]),
+                Guid.NewGuid(),
+                cancellationToken));
+            var ended = await database.OrganizationalGroupMemberships
+                .SingleAsync(membership => membership.Id == formerMembershipId, cancellationToken);
+            ended.EndedAt = DateTimeOffset.UtcNow.AddSeconds(1);
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        await using (var database = _testDatabase.CreateDbContext())
+        {
+            var queries = new OrganizationalGroupQueryService(database);
+            Assert.Null(await queries.GetEmployeePermissionsAsync(Guid.NewGuid(), cancellationToken));
+
+            var breakdown = await queries.GetEmployeePermissionsAsync(memberId, cancellationToken);
+            Assert.NotNull(breakdown);
+            Assert.Equal([PermissionCodes.Cms.Edit, PermissionCodes.Vendors.View], breakdown.EffectivePermissionCodes);
+            var committee = Assert.Single(breakdown.Committees);
+            Assert.Equal(active.Id, committee.CommitteeId);
+            Assert.Equal(activeMembershipId, committee.MembershipId);
+            Assert.Equal([PermissionCodes.Vendors.View], committee.CommitteePermissionCodes);
+            Assert.Equal([PermissionCodes.Cms.Edit], committee.MemberPermissionCodes);
+        }
+
+        Assert.Equal([PermissionCodes.Cms.Edit, PermissionCodes.Vendors.View], await LoadPermissionsAsync(memberId));
+    }
+
     private static OrganizationalGroupCommandService Commands(InternalSystemDbContext database) =>
         new(database, new SharedAuditEventWriter(database), TimeProvider.System);
 

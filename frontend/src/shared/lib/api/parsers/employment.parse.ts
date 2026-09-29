@@ -25,6 +25,8 @@ import {
   type CommitteeMember,
   type CommitteePermissionGrantHistoryEntry,
   type CommitteeSummary,
+  type EmployeeCommitteeAccess,
+  type EmployeePermissionBreakdown,
   type MyPermissions,
   type PermissionDefinition,
 } from "../types/employment.types";
@@ -368,6 +370,49 @@ export function parseCommitteeDetail(payload: unknown): CommitteeDetail {
     createdAt: requireString(v.createdAt, "createdAt"),
     updatedAt: requireString(v.updatedAt, "updatedAt"),
     rowVersion: requireGuid(v.rowVersion, "rowVersion"),
+  };
+}
+
+function parseEmployeeCommitteeAccess(value: unknown): EmployeeCommitteeAccess {
+  const v = record(value, "Employee committee access");
+  return {
+    committeeId: requireGuid(v.committeeId, "committeeId"),
+    code: requireString(v.code, "code"),
+    displayName: requireString(v.displayName, "displayName"),
+    isActive: requireBoolean(v.isActive, "isActive"),
+    isSystem: requireBoolean(v.isSystem, "isSystem"),
+    committeeRowVersion: requireGuid(
+      v.committeeRowVersion,
+      "committeeRowVersion",
+    ),
+    membershipId: requireGuid(v.membershipId, "membershipId"),
+    startedAt: requireString(v.startedAt, "startedAt"),
+    committeePermissionCodes: parseCodes(
+      v.committeePermissionCodes,
+      "committeePermissionCodes",
+    ),
+    memberPermissionCodes: parseCodes(
+      v.memberPermissionCodes,
+      "memberPermissionCodes",
+    ),
+  };
+}
+
+export function parseEmployeePermissionBreakdown(
+  payload: unknown,
+): EmployeePermissionBreakdown {
+  const v = record(payload, "Employee permission breakdown");
+  return {
+    employeeId: requireGuid(v.employeeId, "employeeId"),
+    effectivePermissionCodes: parseCodes(
+      v.effectivePermissionCodes,
+      "effectivePermissionCodes",
+    ),
+    committees: parseList(
+      v.committees,
+      "committees",
+      parseEmployeeCommitteeAccess,
+    ),
   };
 }
 

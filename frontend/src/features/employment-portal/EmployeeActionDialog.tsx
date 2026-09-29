@@ -1,21 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
-  committeesApi,
   employmentApi,
-  type CommitteeSummary,
   type EmploymentDetail,
   type RoleCode,
 } from "@/shared/lib/api";
 import { ActionDialog } from "./ActionDialog";
+import { AddToCommitteeDialog } from "./components/AddToCommitteeDialog";
 import { DEPARTMENTS } from "./departments";
-import { describeError } from "./errors";
 import { RolePlanFields } from "./RolePlanFields";
 import { Field, inputClass } from "./ui";
 import {
   assignableRoleCodes,
-  committeeIdSchema,
   displayNameSchema,
   jobTitleSchema,
   validateRolePlan,
@@ -60,7 +57,13 @@ export function EmployeeActionDialog({ action, employee, ...rest }: Props) {
     case "assignRole":
       return <AssignRoleDialog employee={employee} {...common} />;
     case "assignCommittee":
-      return <AssignCommitteeDialog employee={employee} {...common} />;
+      return (
+        <AddToCommitteeDialog
+          employee={employee}
+          onSuccess={rest.onSuccess}
+          onClose={rest.onClose}
+        />
+      );
     case "activate":
       return (
         <ActionDialog
@@ -390,87 +393,6 @@ function AssignRoleDialog({ employee, ...rest }: DialogProps) {
             ))}
           </select>
         </Field>
-      ) : null}
-    </ActionDialog>
-  );
-}
-
-function AssignCommitteeDialog({ employee, ...rest }: DialogProps) {
-  const [groupId, setGroupId] = useState("");
-  const [committees, setCommittees] = useState<CommitteeSummary[] | null>(
-    null,
-  );
-  const [loadError, setLoadError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    committeesApi
-      .list(controller.signal)
-      .then((list) => {
-        const heldIds = new Set(
-          employee.committeeHistory
-            .filter((membership) => membership.endedAt === null)
-            .map((membership) => membership.organizationalGroupId),
-        );
-        const available = list.filter(
-          (committee) => committee.isActive && !heldIds.has(committee.id),
-        );
-        setCommittees(available);
-        setGroupId((current) => current || available[0]?.id || "");
-      })
-      .catch((cause) => {
-        if (!controller.signal.aborted) {
-          setLoadError(describeError(cause, "Could not load committees."));
-        }
-      });
-    return () => controller.abort();
-  }, [employee.committeeHistory]);
-
-  return (
-    <ActionDialog
-      {...rest}
-      title="Add committee membership"
-      description="Members inherit the committee's permissions."
-      submitLabel="Add membership"
-      validate={() =>
-        committeeIdSchema.safeParse(groupId.trim()).success
-          ? null
-          : "Choose a committee."
-      }
-      run={(reason, ids) =>
-        employmentApi.assignCommittee(
-          employee.id,
-          {
-            rowVersion: employee.rowVersion,
-            organizationalGroupId: groupId.trim(),
-            reason,
-          },
-          ids,
-        )
-      }
-    >
-      <Field label="Committee *">
-        <select
-          className={inputClass}
-          value={groupId}
-          disabled={!committees || committees.length === 0}
-          onChange={(e) => setGroupId(e.target.value)}
-        >
-          {!committees ? <option value="">Loading committees…</option> : null}
-          {committees?.length === 0 ? (
-            <option value="">No available committees</option>
-          ) : null}
-          {committees?.map((committee) => (
-            <option key={committee.id} value={committee.id}>
-              {committee.displayName}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {loadError ? (
-        <p className="text-xs text-asquare-destructive" role="alert">
-          {loadError}
-        </p>
       ) : null}
     </ActionDialog>
   );

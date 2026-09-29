@@ -52,9 +52,7 @@ export function CommitteesPage() {
   return (
     <PortalShell
       title="Committees"
-      sub="Committees group permissions; members inherit them and may hold extra grants."
-      backHref="/employment-portal"
-      backLabel="Employment Portal"
+      sub="Committees group permissions. Every member inherits the committee's permissions and may also hold individual grants."
       action={
         canManage ? (
           <button

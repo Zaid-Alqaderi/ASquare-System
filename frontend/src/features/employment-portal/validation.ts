@@ -52,18 +52,28 @@ export function validateRolePlan(
   return null;
 }
 
-export const createEmployeeSchema = z.object({
+/** Hire wizard step 1: identity and job. */
+export const employeeDetailsSchema = z.object({
   employeeNumber: required("Employee number", 32),
   displayName: displayNameSchema,
   workEmail: workEmailSchema,
   hiredAt: z.string().min(1, "Hire date is required."),
   jobTitle: jobTitleSchema,
-  departmentId: z.union([z.literal(""), guidField]),
-  roles: z.array(z.enum(ROLE_CODES)),
-  reason: reasonSchema,
 });
 
-export const committeeIdSchema = guidField;
+/** Hire wizard step 2: department and role plan (see also `validateRolePlan`). */
+export const rolePlanSchema = z.object({
+  departmentId: z.union([z.literal(""), guidField]),
+  roles: z.array(z.enum(ROLE_CODES)),
+});
+
+/** Hire wizard step 3: optional committees, each with optional individual grants. */
+export const committeePlanSchema = z.array(
+  z.object({
+    committeeId: guidField,
+    grants: z.array(z.string().min(1)),
+  }),
+);
 
 /** First failing message of a schema parse, or null. */
 export function firstIssue<T>(

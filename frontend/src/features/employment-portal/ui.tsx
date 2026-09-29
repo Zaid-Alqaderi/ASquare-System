@@ -39,11 +39,14 @@ export function Modal({
   title,
   description,
   onClose,
+  wide = false,
   children,
 }: {
   title: string;
   description?: string;
   onClose: () => void;
+  /** Room for permission pickers and multi-step forms. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
@@ -63,7 +66,8 @@ export function Modal({
       aria-modal="true"
       aria-label={title}
     >
-      <div className="my-8 w-full max-w-xl rounded-xl border border-asquare-border bg-asquare-panel p-6 shadow-card">
+      <div className={`my-8 w-full ${wide ? "max-w-3xl" : "max-w-xl"} rounded-xl border border-asquare-border bg-asquare-panel p-6 shadow-card`}
+      >
         <h2 className="text-base font-semibold text-primary">{title}</h2>
         {description ? (
           <p className="mt-1 text-xs text-muted">{description}</p>
