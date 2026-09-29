@@ -5,7 +5,7 @@ namespace A.Square.InternalSystem.TaskManagement.Application;
 
 public static class TaskManagementAuthorization
 {
-    public const string AdministrationCommitteeGroupCode = "ADMINISTRATION_COMMITTEE";
+    public const string AdministrationCommitteeGroupCode = OrganizationalGroupCodes.AdministrationCommittee;
 
     public static bool IsActive(CurrentEmployeeAuthorizationContext caller) =>
         string.Equals(caller.EmploymentStatus, "Active", StringComparison.Ordinal);
@@ -34,12 +34,20 @@ public static class TaskManagementAuthorization
         return ids;
     }
 
+    public static bool CanViewAllTasks(CurrentEmployeeAuthorizationContext caller) =>
+        IsActive(caller) &&
+        (IsCeo(caller) || IsGlobalAdministration(caller) || caller.HasPermission(PermissionCodes.Tasks.ViewAll));
+
     public static bool CanCreateAsManager(CurrentEmployeeAuthorizationContext caller) =>
         IsActive(caller) &&
-        (IsCeo(caller) || IsGlobalAdministration(caller) || GetActiveHeadDepartmentIds(caller).Count > 0);
+        (IsCeo(caller) ||
+         IsGlobalAdministration(caller) ||
+         GetActiveHeadDepartmentIds(caller).Count > 0 ||
+         caller.HasPermission(PermissionCodes.Tasks.AssignAny));
 
     public static bool CanAssignAnyActiveEmployee(CurrentEmployeeAuthorizationContext caller) =>
-        IsActive(caller) && (IsCeo(caller) || IsGlobalAdministration(caller));
+        IsActive(caller) &&
+        (IsCeo(caller) || IsGlobalAdministration(caller) || caller.HasPermission(PermissionCodes.Tasks.AssignAny));
 
     public static bool CanViewTask(
         CurrentEmployeeAuthorizationContext caller,
@@ -52,7 +60,7 @@ public static class TaskManagementAuthorization
             return false;
         }
 
-        if (IsCeo(caller) || IsGlobalAdministration(caller))
+        if (CanViewAllTasks(caller))
         {
             return true;
         }

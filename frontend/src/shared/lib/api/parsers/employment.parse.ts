@@ -21,6 +21,12 @@ import {
   type EmploymentRoleAssignment,
   type EmploymentStatus,
   type EmploymentStatusHistoryEntry,
+  type CommitteeDetail,
+  type CommitteeMember,
+  type CommitteePermissionGrantHistoryEntry,
+  type CommitteeSummary,
+  type MyPermissions,
+  type PermissionDefinition,
 } from "../types/employment.types";
 
 /** Accepts exactly the backend's `EmploymentStatus` strings; anything else is a contract violation. */
@@ -255,5 +261,120 @@ export function parseEmploymentDetail(payload: unknown): EmploymentDetail {
       parseStatusHistory,
     ),
     changeSets: parseList(v.changeSets, "changeSets", parseChangeSet),
+  };
+}
+
+function parseCodes(value: unknown, field: string): string[] {
+  return parseList(value, field, (code) => requireString(code, `${field}[]`));
+}
+
+export function parsePermissionDefinition(value: unknown): PermissionDefinition {
+  const v = record(value, "Permission definition");
+  return {
+    code: requireString(v.code, "code"),
+    module: requireString(v.module, "module"),
+    displayName: requireString(v.displayName, "displayName"),
+    description: requireString(v.description, "description"),
+  };
+}
+
+export function parsePermissionCatalog(payload: unknown): PermissionDefinition[] {
+  return parseList(payload, "permissions", parsePermissionDefinition);
+}
+
+export function parseCommitteeSummary(value: unknown): CommitteeSummary {
+  const v = record(value, "Committee summary");
+  return {
+    id: requireGuid(v.id, "id"),
+    code: requireString(v.code, "code"),
+    displayName: requireString(v.displayName, "displayName"),
+    description: requireNullableString(v.description, "description"),
+    isActive: requireBoolean(v.isActive, "isActive"),
+    isSystem: requireBoolean(v.isSystem, "isSystem"),
+    permissionCodes: parseCodes(v.permissionCodes, "permissionCodes"),
+    activeMemberCount: requireNumber(v.activeMemberCount, "activeMemberCount"),
+    createdAt: requireString(v.createdAt, "createdAt"),
+    updatedAt: requireString(v.updatedAt, "updatedAt"),
+    rowVersion: requireGuid(v.rowVersion, "rowVersion"),
+  };
+}
+
+export function parseCommitteeList(payload: unknown): CommitteeSummary[] {
+  return parseList(payload, "committees", parseCommitteeSummary);
+}
+
+function parseCommitteeMember(value: unknown): CommitteeMember {
+  const v = record(value, "Committee member");
+  return {
+    membershipId: requireGuid(v.membershipId, "membershipId"),
+    employeeId: requireGuid(v.employeeId, "employeeId"),
+    employeeNumber: requireString(v.employeeNumber, "employeeNumber"),
+    displayName: requireString(v.displayName, "displayName"),
+    employmentStatus: parseEmploymentStatus(v.employmentStatus),
+    startedAt: requireString(v.startedAt, "startedAt"),
+    assignedByEmployeeId: requireGuid(
+      v.assignedByEmployeeId,
+      "assignedByEmployeeId",
+    ),
+    reason: requireNullableString(v.reason, "reason"),
+    memberPermissionCodes: parseCodes(
+      v.memberPermissionCodes,
+      "memberPermissionCodes",
+    ),
+    effectivePermissionCodes: parseCodes(
+      v.effectivePermissionCodes,
+      "effectivePermissionCodes",
+    ),
+  };
+}
+
+function parseGrantHistory(
+  value: unknown,
+): CommitteePermissionGrantHistoryEntry {
+  const v = record(value, "Permission grant");
+  return {
+    id: requireGuid(v.id, "id"),
+    membershipId: requireNullableGuid(v.membershipId, "membershipId"),
+    permissionCode: requireString(v.permissionCode, "permissionCode"),
+    grantedAt: requireString(v.grantedAt, "grantedAt"),
+    grantedByEmployeeId: requireGuid(
+      v.grantedByEmployeeId,
+      "grantedByEmployeeId",
+    ),
+    revokedAt: requireNullableString(v.revokedAt, "revokedAt"),
+    revokedByEmployeeId: requireNullableGuid(
+      v.revokedByEmployeeId,
+      "revokedByEmployeeId",
+    ),
+  };
+}
+
+export function parseCommitteeDetail(payload: unknown): CommitteeDetail {
+  const v = record(payload, "Committee detail");
+  return {
+    id: requireGuid(v.id, "id"),
+    code: requireString(v.code, "code"),
+    displayName: requireString(v.displayName, "displayName"),
+    description: requireNullableString(v.description, "description"),
+    isActive: requireBoolean(v.isActive, "isActive"),
+    isSystem: requireBoolean(v.isSystem, "isSystem"),
+    permissionCodes: parseCodes(v.permissionCodes, "permissionCodes"),
+    members: parseList(v.members, "members", parseCommitteeMember),
+    permissionHistory: parseList(
+      v.permissionHistory,
+      "permissionHistory",
+      parseGrantHistory,
+    ),
+    createdAt: requireString(v.createdAt, "createdAt"),
+    updatedAt: requireString(v.updatedAt, "updatedAt"),
+    rowVersion: requireGuid(v.rowVersion, "rowVersion"),
+  };
+}
+
+export function parseMyPermissions(payload: unknown): MyPermissions {
+  const v = record(payload, "My permissions");
+  return {
+    permissions: parseCodes(v.permissions, "permissions"),
+    roleCodes: parseCodes(v.roleCodes, "roleCodes"),
   };
 }

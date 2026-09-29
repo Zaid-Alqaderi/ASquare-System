@@ -17,4 +17,5 @@ The Administration Committee is represented by `organizational_groups` and dated
 - Submission visibility and client-meeting access check explicit committee membership.
 - Temporary committee vacancies are permitted.
 - Role and committee changes may occur in one CEO transaction but remain separate writes and histories.
+- Under [D-042](D-042-COMMITTEE-PERMISSIONS.md), any number of committees may exist and carry additive permissions; the Administration Committee is a system committee whose named rules are unchanged, and roles still never imply committee membership.
 - Under [D-015](D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md), Employment Portal may change Administration Committee membership only through an Organization-owned application contract; Shared Organization remains the sole write owner of `organizational_groups` and `organizational_group_memberships`.

@@ -55,6 +55,10 @@ The Administration Committee is an explicit organizational group with normally f
 
 Committee membership is authoritative only through active `organizational_group_memberships` rows. It is not calculated from roles. Temporary vacancies are allowed.
 
+## 4.3 Committee permissions ([D-042](decisions/D-042-COMMITTEE-PERMISSIONS.md))
+
+Any committee (organizational group) may carry permission grants; a member may also hold member-specific grants. An employee's effective permissions are the union of the grants of every active committee they actively belong to plus their active member grants. Permissions are **additive only**: every rule in section 7 reads "existing rule OR the listed permission". The Administration Committee remains a system committee and every rule that names it is unchanged. Only the active CEO manages committees, their permissions and memberships; that authority is not grantable. Chat has no grantable permissions.
+
 # 5. CEO authority
 
 The CEO may perform every business operation unless an explicit policy states otherwise. The override does not bypass:
@@ -74,7 +78,7 @@ Only one active CEO role assignment is permitted.
 2. Load the local employee and require `employment_status = Active`.
 3. Load active role assignments.
 4. Load the active department membership, if any.
-5. Load active organizational-group memberships.
+5. Load active organizational-group memberships and the resulting effective permissions (D-042).
 6. Load the target resource and its stored creator, department, participant, assignee or owner context.
 7. Apply the feature-specific rule.
 8. Apply the CEO override unless the resource is private Chat content.
@@ -103,6 +107,8 @@ Client-supplied role, department, committee or ownership claims are never suffic
 | Repository files | All active employees (company-wide; no per-file scopes) | All active employees upload | Original uploader and CEO manage logical file; archive inclusion per [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) |
 | Employment Portal | Active CEO only | Active CEO only | Active CEO only; generic 403 for active non-CEO with one privacy-safe Shared Audit denial and no employment change set ([D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)) |
 | Chat | Explicit active conversation members | All active employees may create Direct/Group conversations | Membership, sender and owner/administrator rules; no CEO override to content |
+
+**Permission extensions ([D-042](decisions/D-042-COMMITTEE-PERMISSIONS.md)).** In addition to the rules above: Website content edit `Cms.Edit`, publish `Cms.Publish`; Services manage any department `Services.ManageAll`; Project entries view/create/manage `Calendar.Projects.Manage`; Client meetings view `Calendar.ClientMeetings.View`; Profiles edit any `Profiles.EditAny`; Tasks view all `Tasks.ViewAll`, assign any active employee `Tasks.AssignAny`; Vendors list `Vendors.View`, open detail `Vendors.Open`, create/update/archive `Vendors.Edit`; Repository files manage any `Files.ManageAll`; Projects view all `Projects.ViewAll`, manage all `Projects.ManageAll`; Employment Portal read-only list/detail `Employees.View` (mutations remain CEO-only); credential suspend/restore of non-protected employees `Credentials.Administer`.
 
 # 8. Profiles
 

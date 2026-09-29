@@ -7,6 +7,7 @@ using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.Organization.Application;
+using A.Square.InternalSystem.Organization.Infrastructure.Committees;
 using A.Square.InternalSystem.Organization.Infrastructure.EmploymentPortal;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Application;
@@ -82,6 +83,8 @@ public static class InternalPersistenceExtensions
         services.AddScoped<IProjectsQueryService, DatabaseProjectsQueryService>();
         services.AddScoped<IProjectsCommandService, DatabaseProjectsCommandService>();
         services.AddScoped<IOrganizationalGroupMembershipCommandService, DatabaseOrganizationalGroupMembershipCommandService>();
+        services.AddScoped<IOrganizationalGroupQueryService, OrganizationalGroupQueryService>();
+        services.AddScoped<IOrganizationalGroupCommandService, OrganizationalGroupCommandService>();
         services.AddScoped<IEmploymentPortalQueryService, DatabaseEmploymentPortalQueryService>();
         services.AddScoped<IEmploymentPortalCommandService, OrganizationEmploymentCommandService>();
         services.AddScoped<ICompanyWorkforceBootstrapService, DatabaseCompanyWorkforceBootstrapService>();

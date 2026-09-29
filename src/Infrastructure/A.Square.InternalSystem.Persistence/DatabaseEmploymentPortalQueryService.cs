@@ -18,7 +18,7 @@ public sealed class DatabaseEmploymentPortalQueryService(
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        if (!EmploymentPortalAuthorization.IsActiveCeo(caller))
+        if (!EmploymentPortalAuthorization.CanView(caller))
         {
             return null;
         }
@@ -121,7 +121,7 @@ public sealed class DatabaseEmploymentPortalQueryService(
         Guid employeeId,
         CancellationToken cancellationToken = default)
     {
-        if (!EmploymentPortalAuthorization.IsActiveCeo(caller))
+        if (!EmploymentPortalAuthorization.CanView(caller))
         {
             return new EmploymentPortalGetResult.Denied();
         }

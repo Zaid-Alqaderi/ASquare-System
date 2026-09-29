@@ -16,10 +16,12 @@ public static class AdministerCredentialAccess
     public static readonly IReadOnlyCollection<string> ProtectedRoleCodes = [RoleCodes.CEO, RoleCodes.Administration];
 
     public static bool CanAdminister(CurrentEmployeeAuthorizationContext actor) =>
-        IsActive(actor) && actor.Roles.Any(role =>
-            string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal) ||
-            (string.Equals(role.RoleCode, RoleCodes.Administration, StringComparison.Ordinal) &&
-             role.ScopeDepartmentId is null));
+        IsActive(actor) &&
+        (actor.Roles.Any(role =>
+             string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal) ||
+             (string.Equals(role.RoleCode, RoleCodes.Administration, StringComparison.Ordinal) &&
+              role.ScopeDepartmentId is null)) ||
+         actor.HasPermission(PermissionCodes.AccountSecurity.Administer));
 
     public static bool IsCeo(CurrentEmployeeAuthorizationContext actor) =>
         IsActive(actor) && actor.Roles.Any(role =>

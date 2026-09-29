@@ -4,11 +4,24 @@ import {
   requestInternalJsonWithHeaders,
 } from "./client/api.client";
 import {
+  parseCommitteeDetail,
+  parseCommitteeList,
   parseEmploymentDetail,
   parseEmploymentListResult,
+  parseMyPermissions,
+  parsePermissionCatalog,
 } from "./parsers/employment.parse";
 import type {
   ActivationEmailOutcome,
+  CommitteeCreateInput,
+  CommitteeDetail,
+  CommitteeMemberAddInput,
+  CommitteeMemberRevokeInput,
+  CommitteePermissionsInput,
+  CommitteeSummary,
+  CommitteeUpdateInput,
+  MyPermissions,
+  PermissionDefinition,
   EmploymentAssignCommitteeInput,
   EmploymentAssignRoleInput,
   EmploymentCreateInput,
@@ -236,5 +249,151 @@ export const employmentApi = {
       ids,
       false,
       signal,
+    ),
+} as const;
+
+async function committeeMutation<TBody>(
+  method: "POST" | "PATCH" | "PUT",
+  path: string,
+  body: TBody,
+  ids: EmploymentMutationIds,
+  signal?: AbortSignal,
+): Promise<CommitteeDetail> {
+  const payload = await requestInternalJson(path, {
+    method,
+    body: JSON.stringify(body),
+    headers: mutationHeaders(ids, false),
+    signal,
+  });
+  return parseCommitteeDetail(payload);
+}
+
+/**
+ * Committees (D-042) under `/api/v1/employment`. Reads: CEO or `Employees.View`. Mutations: CEO only, with
+ * `X-Correlation-Id`; committee-level bodies carry the committee `rowVersion` (stale = 409).
+ */
+export const committeesApi = {
+  permissions: async (signal?: AbortSignal): Promise<PermissionDefinition[]> =>
+    parsePermissionCatalog(
+      await requestInternalJson(employment.permissions, { signal }),
+    ),
+
+  list: async (signal?: AbortSignal): Promise<CommitteeSummary[]> =>
+    parseCommitteeList(
+      await requestInternalJson(employment.committees, { signal }),
+    ),
+
+  get: async (
+    committeeId: string,
+    signal?: AbortSignal,
+  ): Promise<CommitteeDetail> =>
+    parseCommitteeDetail(
+      await requestInternalJson(employment.committeeById(committeeId), {
+        signal,
+      }),
+    ),
+
+  create: (
+    input: CommitteeCreateInput,
+    ids: EmploymentMutationIds,
+    signal?: AbortSignal,
+  ) => committeeMutation("POST", employment.committees, input, ids, signal),
+
+  update: (
+    committeeId: string,
+    input: CommitteeUpdateInput,
+    ids: EmploymentMutationIds,
+    signal?: AbortSignal,
+  ) =>
+    committeeMutation(
+      "PATCH",
+      employment.committeeById(committeeId),
+      input,
+      ids,
+      signal,
+    ),
+
+  setActive: (
+    committeeId: string,
+    isActive: boolean,
+    rowVersion: string,
+    ids: EmploymentMutationIds,
+    signal?: AbortSignal,
+  ) =>
+    committeeMutation(
+      "POST",
+      isActive
+        ? employment.committeeReactivate(committeeId)
+        : employment.committeeDeactivate(committeeId),
+      { rowVersion },
+      ids,
+      signal,
+    ),
+
+  setPermissions: (
+    committeeId: string,
+    input: CommitteePermissionsInput,
+    ids: EmploymentMutationIds,
+    signal?: AbortSignal,
+  ) =>
+    committeeMutation(
+      "PUT",
+      employment.committeePermissions(committeeId),
+      input,
+      ids,
+      signal,
+    ),
+
+  addMember: (
+    committeeId: string,
+    input: CommitteeMemberAddInput,
+    ids: EmploymentMutationIds,
+    signal?: AbortSignal,
+  ) =>
+    committeeMutation(
+      "POST",
+      employment.committeeMembers(committeeId),
+      input,
+      ids,
+      signal,
+    ),
+
+  revokeMember: (
+    committeeId: string,
+    membershipId: string,
+    input: CommitteeMemberRevokeInput,
+    ids: EmploymentMutationIds,
+    signal?: AbortSignal,
+  ) =>
+    committeeMutation(
+      "POST",
+      employment.committeeMemberRevoke(committeeId, membershipId),
+      input,
+      ids,
+      signal,
+    ),
+
+  setMemberPermissions: (
+    committeeId: string,
+    membershipId: string,
+    input: CommitteePermissionsInput,
+    ids: EmploymentMutationIds,
+    signal?: AbortSignal,
+  ) =>
+    committeeMutation(
+      "PUT",
+      employment.committeeMemberPermissions(committeeId, membershipId),
+      input,
+      ids,
+      signal,
+    ),
+} as const;
+
+export const organizationApi = {
+  myPermissions: async (signal?: AbortSignal): Promise<MyPermissions> =>
+    parseMyPermissions(
+      await requestInternalJson(API_PATHS.organization.myPermissions, {
+        signal,
+      }),
     ),
 } as const;

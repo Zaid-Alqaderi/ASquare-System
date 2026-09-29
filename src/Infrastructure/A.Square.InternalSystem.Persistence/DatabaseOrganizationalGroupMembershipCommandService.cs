@@ -7,18 +7,25 @@ namespace A.Square.InternalSystem.Persistence;
 public sealed class DatabaseOrganizationalGroupMembershipCommandService(InternalSystemDbContext database)
     : IOrganizationalGroupMembershipCommandService
 {
-    private const string AdministrationCommitteeCode = "ADMINISTRATION_COMMITTEE";
-
     public async Task<OrganizationalGroupMembershipMutationResult> AssignAsync(
         OrganizationalGroupMembershipAssignCommand command,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (!await IsAdministrationCommitteeGroupAsync(command.OrganizationalGroupId, cancellationToken))
+        // D-042: any active committee may be assigned; inactive or unknown committees are rejected.
+        var groupIsActive = await database.OrganizationalGroups.AsNoTracking()
+            .Where(group => group.Id == command.OrganizationalGroupId)
+            .Select(group => (bool?)group.IsActive)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (groupIsActive is null)
         {
-            return new OrganizationalGroupMembershipMutationResult.ValidationFailed(
-                "Only the Administration Committee organizational group may be assigned through this contract.");
+            return new OrganizationalGroupMembershipMutationResult.ValidationFailed("The committee does not exist.");
+        }
+
+        if (groupIsActive is false)
+        {
+            return new OrganizationalGroupMembershipMutationResult.ValidationFailed("The committee is inactive.");
         }
 
         var existingActive = await database.OrganizationalGroupMemberships
@@ -73,12 +80,6 @@ public sealed class DatabaseOrganizationalGroupMembershipCommandService(Internal
             return new OrganizationalGroupMembershipMutationResult.NotFound();
         }
 
-        if (!await IsAdministrationCommitteeGroupAsync(membership.OrganizationalGroupId, cancellationToken))
-        {
-            return new OrganizationalGroupMembershipMutationResult.ValidationFailed(
-                "Only the Administration Committee organizational group may be revoked through this contract.");
-        }
-
         if (membership.EndedAt is not null)
         {
             return new OrganizationalGroupMembershipMutationResult.AlreadyEnded(membership.Id);
@@ -93,22 +94,16 @@ public sealed class DatabaseOrganizationalGroupMembershipCommandService(Internal
             membership.Reason = command.Reason;
         }
 
-        return new OrganizationalGroupMembershipMutationResult.Success(membership.Id);
-    }
-
-    private async Task<bool> IsAdministrationCommitteeGroupAsync(
-        Guid organizationalGroupId,
-        CancellationToken cancellationToken)
-    {
-        if (organizationalGroupId == FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId)
+        // D-042: member-specific grants end with the membership; rows are kept as history.
+        var memberGrants = await database.OrganizationalGroupMembershipPermissionGrants
+            .Where(grant => grant.OrganizationalGroupMembershipId == membership.Id && grant.RevokedAt == null)
+            .ToListAsync(cancellationToken);
+        foreach (var grant in memberGrants)
         {
-            return true;
+            grant.RevokedAt = membership.EndedAt < grant.GrantedAt ? grant.GrantedAt : membership.EndedAt;
+            grant.RevokedByEmployeeId = command.ActorEmployeeId;
         }
 
-        var group = await database.OrganizationalGroups.AsNoTracking()
-            .SingleOrDefaultAsync(candidate => candidate.Id == organizationalGroupId, cancellationToken);
-        return group is not null
-            && (string.Equals(group.Code, AdministrationCommitteeCode, StringComparison.Ordinal)
-                || string.Equals(group.NormalizedCode, AdministrationCommitteeCode, StringComparison.Ordinal));
+        return new OrganizationalGroupMembershipMutationResult.Success(membership.Id);
     }
 }

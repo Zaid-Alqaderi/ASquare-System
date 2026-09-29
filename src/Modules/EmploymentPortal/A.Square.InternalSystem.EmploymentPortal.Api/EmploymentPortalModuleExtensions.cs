@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace A.Square.InternalSystem.EmploymentPortal.Api;
 
-public static class EmploymentPortalModuleExtensions
+public static partial class EmploymentPortalModuleExtensions
 {
     private const string CorrelationHeader = "X-Correlation-Id";
     private const string OperationHeader = "X-Operation-Id";
@@ -40,6 +40,7 @@ public static class EmploymentPortalModuleExtensions
         group.MapPost("/employees/{employeeId:guid}/committee-memberships", AssignCommitteeAsync);
         group.MapPost("/employees/{employeeId:guid}/committee-memberships/{membershipId:guid}/revoke", RevokeCommitteeAsync);
         group.MapPost("/ceo/handover", HandoverCeoAsync);
+        MapCommitteeEndpoints(group);
         return app;
     }
 
@@ -57,7 +58,7 @@ public static class EmploymentPortalModuleExtensions
             return caller.Failure;
         }
 
-        if (!EmploymentPortalAuthorization.IsActiveCeo(caller.Context!))
+        if (!EmploymentPortalAuthorization.CanView(caller.Context!))
         {
             await commands.AppendAccessDeniedAsync(caller.Context!, resourceEmployeeId: null, cancellationToken);
             return Results.StatusCode(StatusCodes.Status403Forbidden);
@@ -88,7 +89,7 @@ public static class EmploymentPortalModuleExtensions
             return caller.Failure;
         }
 
-        if (!EmploymentPortalAuthorization.IsActiveCeo(caller.Context!))
+        if (!EmploymentPortalAuthorization.CanView(caller.Context!))
         {
             await commands.AppendAccessDeniedAsync(caller.Context!, employeeId, cancellationToken);
             return Results.StatusCode(StatusCodes.Status403Forbidden);

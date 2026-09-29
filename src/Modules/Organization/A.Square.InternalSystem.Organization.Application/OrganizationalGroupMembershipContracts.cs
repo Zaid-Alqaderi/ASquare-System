@@ -1,8 +1,9 @@
 namespace A.Square.InternalSystem.Organization.Application;
 
 /// <summary>
-/// Organization-owned application contract for Administration Committee membership mutations.
-/// Employment Portal may invoke this contract but must not write organizational-group tables directly.
+/// Organization-owned application contract for committee (organizational group) membership mutations. Any active
+/// committee may be assigned (D-042). Employment Portal may invoke this contract but must not write
+/// organizational-group tables directly.
 /// </summary>
 public interface IOrganizationalGroupMembershipCommandService
 {

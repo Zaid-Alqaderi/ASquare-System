@@ -13,6 +13,10 @@ import {
   type EmploymentStatus,
   type RoleCode,
 } from "@/shared/lib/api";
+import {
+  hasRole,
+  useEffectivePermissions,
+} from "@/shared/hooks/useEffectivePermissions";
 import { ActivationEmailNotice } from "./ActivationEmailNotice";
 import { CreateEmployeeDialog } from "./CreateEmployeeDialog";
 import { DEPARTMENTS, departmentName } from "./departments";
@@ -40,6 +44,9 @@ export function EmploymentPortalPage() {
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<EmploymentCreateResult | null>(null);
+  const permissions = useEffectivePermissions();
+  // Until the answer arrives, keep the CEO action visible; the backend still returns 403 to anyone else.
+  const canManage = permissions === null || hasRole(permissions, "CEO");
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -83,15 +90,25 @@ export function EmploymentPortalPage() {
   return (
     <PortalShell
       title="Employment Portal"
-      sub="Hire, activate and manage employees. CEO only."
+      sub="Hire, activate and manage employees and committees."
       action={
-        <button
-          type="button"
-          className={primaryButtonClass}
-          onClick={() => setCreating(true)}
-        >
-          New employee
-        </button>
+        <div className="flex gap-2">
+          <Link
+            className={secondaryButtonClass}
+            href="/employment-portal/committees"
+          >
+            Committees
+          </Link>
+          {canManage ? (
+            <button
+              type="button"
+              className={primaryButtonClass}
+              onClick={() => setCreating(true)}
+            >
+              New employee
+            </button>
+          ) : null}
+        </div>
       }
     >
       {created ? (

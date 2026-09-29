@@ -55,7 +55,7 @@ public sealed class DatabaseVendorDirectoryQueryService(InternalSystemDbContext 
         Guid vendorId,
         CancellationToken cancellationToken = default)
     {
-        if (!VendorDirectoryAuthorization.CanView(caller))
+        if (!VendorDirectoryAuthorization.CanOpen(caller))
         {
             return new VendorGetResult.NotFound();
         }

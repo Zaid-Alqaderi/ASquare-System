@@ -22,6 +22,16 @@ public static class ProjectsAuthorization
             (string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal) ||
              string.Equals(role.RoleCode, RoleCodes.Administration, StringComparison.Ordinal)));
 
+    public static bool CanViewAll(CurrentEmployeeAuthorizationContext caller) =>
+        IsActiveEmployee(caller) &&
+        (IsCeoOrGlobalAdministration(caller) ||
+         caller.HasPermission(PermissionCodes.Projects.ViewAll) ||
+         caller.HasPermission(PermissionCodes.Projects.ManageAll));
+
+    public static bool CanManageAll(CurrentEmployeeAuthorizationContext caller) =>
+        IsActiveEmployee(caller) &&
+        (IsCeoOrGlobalAdministration(caller) || caller.HasPermission(PermissionCodes.Projects.ManageAll));
+
     public static bool CanView(CurrentEmployeeAuthorizationContext caller, ProjectMember? membership)
     {
         if (!IsActiveEmployee(caller))
@@ -29,7 +39,7 @@ public static class ProjectsAuthorization
             return false;
         }
 
-        return IsCeoOrGlobalAdministration(caller) || membership is not null;
+        return CanViewAll(caller) || membership is not null;
     }
 
     public static bool CanManage(CurrentEmployeeAuthorizationContext caller, ProjectMember? membership)
@@ -39,7 +49,7 @@ public static class ProjectsAuthorization
             return false;
         }
 
-        if (IsCeoOrGlobalAdministration(caller))
+        if (CanManageAll(caller))
         {
             return true;
         }

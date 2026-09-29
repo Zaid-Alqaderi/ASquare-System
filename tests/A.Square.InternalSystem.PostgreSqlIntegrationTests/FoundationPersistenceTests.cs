@@ -120,6 +120,16 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "ck_employment_change_sets_no_authentication_secrets",
             "ck_roles_code_normalized",
             "ck_organizational_groups_code_normalized",
+            "pk_permissions",
+            "ck_permissions_code_not_blank",
+            "ux_organizational_group_permission_grants_active",
+            "ck_organizational_group_permission_grants_revocation",
+            "fk_organizational_group_permission_grants_group",
+            "fk_organizational_group_permission_grants_permission",
+            "ux_organizational_group_membership_permission_grants_active",
+            "ck_organizational_group_membership_permission_grants_revocation",
+            "fk_organizational_group_membership_permission_grants_membership",
+            "fk_organizational_group_membership_permission_grants_permission",
             "pk_calendar_entries",
             "ck_calendar_entries_entry_type",
             "ux_calendar_entry_participants_active_pair",
@@ -203,7 +213,9 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         // +2: project_board_columns gained row_version/removed_at soft-delete support (D-041 column management) -
         // ix_project_board_columns_board_sort_order replaced by the filtered ix_project_board_columns_active_sort_order
         // (net 0 for that pair) plus MachineClient secret-management additions from a concurrent session's Identity work.
-        Assert.Equal(824, names.Count);
+        // +1: ck_website_settings_booking_horizon_days. +22: D-042 committee permissions (permissions pk + check; each
+        // grant table pk, revocation check, 4 fks, 3 fk indexes and the filtered active unique index).
+        Assert.Equal(847, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -245,6 +257,8 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260927160347_AddProjectOwnershipAndArchiving",
                 "20260928093648_AddProjectBoardColumnManagement",
                 "20260928095048_ExtendMachineClientForSecretManagement",
+                "20260928161257_AddWebsiteBookingHorizon",
+                "20260929134114_AddCommitteePermissions",
             ],
             migrationHistory);
 

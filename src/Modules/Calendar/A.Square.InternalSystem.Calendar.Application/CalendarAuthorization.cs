@@ -6,7 +6,7 @@ namespace A.Square.InternalSystem.Calendar.Application;
 
 public static class CalendarAuthorization
 {
-    public const string AdministrationCommitteeGroupCode = "ADMINISTRATION_COMMITTEE";
+    public const string AdministrationCommitteeGroupCode = OrganizationalGroupCodes.AdministrationCommittee;
 
     public static bool IsCeo(CurrentEmployeeAuthorizationContext caller) =>
         caller.Roles.Any(role =>
@@ -19,6 +19,12 @@ public static class CalendarAuthorization
     public static bool IsActiveAdministrationCommitteeMember(CurrentEmployeeAuthorizationContext caller) =>
         caller.OrganizationalGroups.Any(group =>
             string.Equals(group.GroupCode, AdministrationCommitteeGroupCode, StringComparison.Ordinal));
+
+    public static bool CanManageAnyProject(CurrentEmployeeAuthorizationContext caller) =>
+        HasActiveAdministrationRole(caller) || caller.HasPermission(PermissionCodes.Calendar.ProjectsManage);
+
+    public static bool CanViewClientMeetings(CurrentEmployeeAuthorizationContext caller) =>
+        IsActiveAdministrationCommitteeMember(caller) || caller.HasPermission(PermissionCodes.Calendar.ClientMeetingsView);
 
     public static bool IsHeadOfDepartment(
         CurrentEmployeeAuthorizationContext caller,
@@ -51,10 +57,10 @@ public static class CalendarAuthorization
 
             CalendarEntryTypes.Project when projectScope == CalendarProjectScopes.Department =>
                 departmentId is Guid projectDeptId &&
-                (IsHeadOfDepartment(caller, projectDeptId) || HasActiveAdministrationRole(caller)),
+                (IsHeadOfDepartment(caller, projectDeptId) || CanManageAnyProject(caller)),
 
             CalendarEntryTypes.Project when projectScope == CalendarProjectScopes.CompanyWide =>
-                HasActiveAdministrationRole(caller),
+                CanManageAnyProject(caller),
 
             CalendarEntryTypes.ClientMeeting =>
                 IsActiveAdministrationCommitteeMember(caller),
@@ -88,11 +94,11 @@ public static class CalendarAuthorization
                 true,
 
             CalendarEntryTypes.Project when projectScope == CalendarProjectScopes.Department =>
-                HasActiveAdministrationRole(caller) ||
+                CanManageAnyProject(caller) ||
                 (departmentId is Guid deptId && caller.ActiveDepartmentId == deptId),
 
             CalendarEntryTypes.ClientMeeting =>
-                IsActiveAdministrationCommitteeMember(caller),
+                CanViewClientMeetings(caller),
 
             _ => false,
         };
@@ -122,10 +128,10 @@ public static class CalendarAuthorization
 
             CalendarEntryTypes.Project when projectScope == CalendarProjectScopes.Department =>
                 departmentId is Guid projectDeptId &&
-                (IsHeadOfDepartment(caller, projectDeptId) || HasActiveAdministrationRole(caller)),
+                (IsHeadOfDepartment(caller, projectDeptId) || CanManageAnyProject(caller)),
 
             CalendarEntryTypes.Project when projectScope == CalendarProjectScopes.CompanyWide =>
-                HasActiveAdministrationRole(caller),
+                CanManageAnyProject(caller),
 
             CalendarEntryTypes.ClientMeeting =>
                 caller.EmployeeId == createdByEmployeeId &&

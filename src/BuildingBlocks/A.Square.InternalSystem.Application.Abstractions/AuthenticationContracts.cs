@@ -17,7 +17,19 @@ public sealed record CurrentEmployeeAuthorizationContext(
     string EmploymentStatus,
     Guid? ActiveDepartmentId,
     ImmutableArray<ActiveRoleGrant> Roles,
-    ImmutableArray<ActiveOrganizationalGroup> OrganizationalGroups);
+    ImmutableArray<ActiveOrganizationalGroup> OrganizationalGroups)
+{
+    /// <summary>
+    /// Effective committee permission codes (D-042): active grants of the employee's active committees plus their
+    /// active member-specific grants. Additive only; never used to remove access granted by roles.
+    /// </summary>
+    public ImmutableArray<string> Permissions { get; init; } = ImmutableArray<string>.Empty;
+
+    public bool HasPermission(string permissionCode) =>
+        string.Equals(EmploymentStatus, "Active", StringComparison.Ordinal)
+        && !Permissions.IsDefaultOrEmpty
+        && Permissions.Contains(permissionCode, StringComparer.Ordinal);
+}
 
 public interface IExternalRequestIdentityAccessor
 {

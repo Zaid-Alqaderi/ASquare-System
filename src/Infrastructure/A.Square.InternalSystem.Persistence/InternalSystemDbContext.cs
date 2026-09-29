@@ -31,6 +31,10 @@ public sealed class InternalSystemDbContext(
     public DbSet<EmployeeRoleAssignment> EmployeeRoleAssignments => Set<EmployeeRoleAssignment>();
     public DbSet<OrganizationalGroup> OrganizationalGroups => Set<OrganizationalGroup>();
     public DbSet<OrganizationalGroupMembership> OrganizationalGroupMemberships => Set<OrganizationalGroupMembership>();
+    public DbSet<Permission> Permissions => Set<Permission>();
+    public DbSet<OrganizationalGroupPermissionGrant> OrganizationalGroupPermissionGrants => Set<OrganizationalGroupPermissionGrant>();
+    public DbSet<OrganizationalGroupMembershipPermissionGrant> OrganizationalGroupMembershipPermissionGrants =>
+        Set<OrganizationalGroupMembershipPermissionGrant>();
     public DbSet<EmployeeStatusHistory> EmployeeStatusHistory => Set<EmployeeStatusHistory>();
     public DbSet<EmploymentChangeSet> EmploymentChangeSets => Set<EmploymentChangeSet>();
     public DbSet<SharedAuditEvent> SharedAuditEvents => Set<SharedAuditEvent>();

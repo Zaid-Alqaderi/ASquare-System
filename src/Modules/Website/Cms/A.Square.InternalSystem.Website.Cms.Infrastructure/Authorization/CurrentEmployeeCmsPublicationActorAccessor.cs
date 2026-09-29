@@ -22,9 +22,9 @@ public sealed class CurrentEmployeeCmsPublicationActorAccessor(
             throw new CmsActorAccessException(CmsErrorCodes.Unauthorized, "Authentication required.");
         }
 
-        if (!CmsContentAccess.CanEditWebsiteContent(employee))
+        if (!CmsContentAccess.CanAccessWebsiteContent(employee))
         {
-            throw new CmsActorAccessException(CmsErrorCodes.Forbidden, "Website content editing requires CEO or global Administration.");
+            throw new CmsActorAccessException(CmsErrorCodes.Forbidden, "Website content editing requires CEO, global Administration or a granted CMS permission.");
         }
 
         return new CmsPublicationActor(

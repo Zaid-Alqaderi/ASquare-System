@@ -7,6 +7,9 @@ export const API_PATHS = {
     logout: "/api/v1/session/logout",
     me: "/api/v1/me",
   },
+  organization: {
+    myPermissions: "/api/v1/organization/me/permissions",
+  },
   profiles: {
     list: "/api/v1/profiles",
     me: "/api/v1/profiles/me",
@@ -149,6 +152,22 @@ export const API_PATHS = {
     revokeCommittee: (employeeId: string, membershipId: string) =>
       `/api/v1/employment/employees/${encodeURIComponent(employeeId)}/committee-memberships/${encodeURIComponent(membershipId)}/revoke`,
     ceoHandover: "/api/v1/employment/ceo/handover",
+    permissions: "/api/v1/employment/permissions",
+    committees: "/api/v1/employment/committees",
+    committeeById: (committeeId: string) =>
+      `/api/v1/employment/committees/${encodeURIComponent(committeeId)}`,
+    committeeDeactivate: (committeeId: string) =>
+      `/api/v1/employment/committees/${encodeURIComponent(committeeId)}/deactivate`,
+    committeeReactivate: (committeeId: string) =>
+      `/api/v1/employment/committees/${encodeURIComponent(committeeId)}/reactivate`,
+    committeePermissions: (committeeId: string) =>
+      `/api/v1/employment/committees/${encodeURIComponent(committeeId)}/permissions`,
+    committeeMembers: (committeeId: string) =>
+      `/api/v1/employment/committees/${encodeURIComponent(committeeId)}/members`,
+    committeeMemberRevoke: (committeeId: string, membershipId: string) =>
+      `/api/v1/employment/committees/${encodeURIComponent(committeeId)}/members/${encodeURIComponent(membershipId)}/revoke`,
+    committeeMemberPermissions: (committeeId: string, membershipId: string) =>
+      `/api/v1/employment/committees/${encodeURIComponent(committeeId)}/members/${encodeURIComponent(membershipId)}/permissions`,
   },
   chat: {
     conversations: "/api/internal/v1/chat/conversations",

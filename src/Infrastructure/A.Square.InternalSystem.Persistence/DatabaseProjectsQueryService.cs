@@ -23,7 +23,7 @@ public sealed class DatabaseProjectsQueryService(
         var pageSize = Math.Clamp(query.PageSize, 1, 100);
 
         var projectsQuery = database.Projects.AsNoTracking().AsQueryable();
-        if (!ProjectsAuthorization.IsCeoOrGlobalAdministration(caller))
+        if (!ProjectsAuthorization.CanViewAll(caller))
         {
             var memberProjectIds = await database.ProjectMembers
                 .AsNoTracking()

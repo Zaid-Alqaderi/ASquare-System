@@ -1,0 +1,164 @@
+using A.Square.InternalSystem.Application.Abstractions;
+
+namespace A.Square.InternalSystem.Organization.Application;
+
+/// <summary>Shared Audit codes for committee management (D-042).</summary>
+public static class OrganizationAuditCodes
+{
+    public const string ModuleCode = "Organization";
+    public const string ResourceTypeOrganizationalGroup = "OrganizationalGroup";
+    public const string CommitteeCreated = "CommitteeCreated";
+    public const string CommitteeUpdated = "CommitteeUpdated";
+    public const string CommitteeDeactivated = "CommitteeDeactivated";
+    public const string CommitteeReactivated = "CommitteeReactivated";
+    public const string CommitteePermissionsChanged = "CommitteePermissionsChanged";
+    public const string CommitteeMemberPermissionsChanged = "CommitteeMemberPermissionsChanged";
+
+    public static readonly IReadOnlySet<string> Actions = new HashSet<string>(StringComparer.Ordinal)
+    {
+        CommitteeCreated,
+        CommitteeUpdated,
+        CommitteeDeactivated,
+        CommitteeReactivated,
+        CommitteePermissionsChanged,
+        CommitteeMemberPermissionsChanged,
+    };
+}
+
+/// <summary>
+/// Organization-owned read contract for committees, their permissions and members (D-042). Callers authorize first.
+/// </summary>
+public interface IOrganizationalGroupQueryService
+{
+    Task<IReadOnlyList<PermissionDefinitionDto>> ListPermissionsAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<CommitteeSummaryDto>> ListAsync(CancellationToken cancellationToken = default);
+
+    Task<CommitteeDetailDto?> GetAsync(Guid committeeId, CancellationToken cancellationToken = default);
+
+    /// <summary>Returns the employee who holds <paramref name="membershipId"/> in <paramref name="committeeId"/>.</summary>
+    Task<Guid?> FindMemberEmployeeIdAsync(
+        Guid committeeId,
+        Guid membershipId,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Organization-owned write contract for committees and their permission grants (D-042). Only the active CEO may
+/// call it successfully; membership add/remove stays on <see cref="IOrganizationalGroupMembershipCommandService"/>.
+/// </summary>
+public interface IOrganizationalGroupCommandService
+{
+    Task<CommitteeMutationResult> CreateAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        CommitteeCreateCommand command,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
+    Task<CommitteeMutationResult> UpdateAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid committeeId,
+        CommitteeUpdateCommand command,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
+    Task<CommitteeMutationResult> SetActiveAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid committeeId,
+        Guid rowVersion,
+        bool isActive,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
+    Task<CommitteeMutationResult> SetPermissionsAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid committeeId,
+        CommitteePermissionsCommand command,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
+    Task<CommitteeMutationResult> SetMemberPermissionsAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid committeeId,
+        Guid membershipId,
+        CommitteePermissionsCommand command,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed record CommitteeCreateCommand(
+    string Code,
+    string DisplayName,
+    string? Description,
+    IReadOnlyList<string> PermissionCodes);
+
+public sealed record CommitteeUpdateCommand(Guid RowVersion, string DisplayName, string? Description);
+
+public sealed record CommitteePermissionsCommand(Guid RowVersion, IReadOnlyList<string> PermissionCodes);
+
+public sealed record PermissionDefinitionDto(string Code, string Module, string DisplayName, string Description);
+
+public sealed record CommitteeSummaryDto(
+    Guid Id,
+    string Code,
+    string DisplayName,
+    string? Description,
+    bool IsActive,
+    bool IsSystem,
+    IReadOnlyList<string> PermissionCodes,
+    int ActiveMemberCount,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    Guid RowVersion);
+
+public sealed record CommitteeMemberDto(
+    Guid MembershipId,
+    Guid EmployeeId,
+    string EmployeeNumber,
+    string DisplayName,
+    string EmploymentStatus,
+    DateTimeOffset StartedAt,
+    Guid AssignedByEmployeeId,
+    string? Reason,
+    IReadOnlyList<string> MemberPermissionCodes,
+    IReadOnlyList<string> EffectivePermissionCodes);
+
+public sealed record CommitteePermissionGrantHistoryDto(
+    Guid Id,
+    Guid? MembershipId,
+    string PermissionCode,
+    DateTimeOffset GrantedAt,
+    Guid GrantedByEmployeeId,
+    DateTimeOffset? RevokedAt,
+    Guid? RevokedByEmployeeId);
+
+public sealed record CommitteeDetailDto(
+    Guid Id,
+    string Code,
+    string DisplayName,
+    string? Description,
+    bool IsActive,
+    bool IsSystem,
+    IReadOnlyList<string> PermissionCodes,
+    IReadOnlyList<CommitteeMemberDto> Members,
+    IReadOnlyList<CommitteePermissionGrantHistoryDto> PermissionHistory,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    Guid RowVersion);
+
+public abstract record CommitteeMutationResult
+{
+    public sealed record Success(CommitteeDetailDto Committee) : CommitteeMutationResult;
+
+    public sealed record Created(CommitteeDetailDto Committee) : CommitteeMutationResult;
+
+    public sealed record Denied() : CommitteeMutationResult;
+
+    public sealed record NotFound() : CommitteeMutationResult;
+
+    public sealed record Conflict(string Detail) : CommitteeMutationResult;
+
+    public sealed record Invalid(string Detail) : CommitteeMutationResult;
+
+    public sealed record ValidationFailed(string Detail) : CommitteeMutationResult;
+}

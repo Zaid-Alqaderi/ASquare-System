@@ -2898,6 +2898,11 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -2907,6 +2912,12 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
+
+                    b.Property<bool>("IsSystem")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_system");
 
                     b.Property<string>("NormalizedCode")
                         .IsRequired()
@@ -2943,6 +2954,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 9, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayName = "Administration Committee",
                             IsActive = true,
+                            IsSystem = true,
                             NormalizedCode = "ADMINISTRATION_COMMITTEE",
                             RowVersion = new Guid("30000000-0000-0000-0000-000000000099"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 9, 2, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -3002,6 +3014,266 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.ToTable("organizational_group_memberships", "internal", t =>
                         {
                             t.HasCheckConstraint("ck_organizational_group_memberships_effective_period", "ended_at IS NULL OR ended_at >= started_at");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.OrganizationalGroupMembershipPermissionGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("granted_at");
+
+                    b.Property<Guid>("GrantedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("granted_by_employee_id");
+
+                    b.Property<Guid>("OrganizationalGroupMembershipId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organizational_group_membership_id");
+
+                    b.Property<string>("PermissionCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("permission_code");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by_employee_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_organizational_group_membership_permission_grants");
+
+                    b.HasIndex("GrantedByEmployeeId")
+                        .HasDatabaseName("ix_organizational_group_membership_permission_grants_granted_by_employee_id");
+
+                    b.HasIndex("PermissionCode")
+                        .HasDatabaseName("ix_organizational_group_membership_permission_grants_permission_code");
+
+                    b.HasIndex("RevokedByEmployeeId")
+                        .HasDatabaseName("ix_organizational_group_membership_permission_grants_revoked_by_employee_id");
+
+                    b.HasIndex("OrganizationalGroupMembershipId", "PermissionCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_organizational_group_membership_permission_grants_active")
+                        .HasFilter("revoked_at IS NULL");
+
+                    b.ToTable("organizational_group_membership_permission_grants", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_organizational_group_membership_permission_grants_revocation", "(revoked_at IS NULL AND revoked_by_employee_id IS NULL) OR (revoked_at IS NOT NULL AND revoked_by_employee_id IS NOT NULL AND revoked_at >= granted_at)");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.OrganizationalGroupPermissionGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("granted_at");
+
+                    b.Property<Guid>("GrantedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("granted_by_employee_id");
+
+                    b.Property<Guid>("OrganizationalGroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organizational_group_id");
+
+                    b.Property<string>("PermissionCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("permission_code");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by_employee_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_organizational_group_permission_grants");
+
+                    b.HasIndex("GrantedByEmployeeId")
+                        .HasDatabaseName("ix_organizational_group_permission_grants_granted_by_employee_id");
+
+                    b.HasIndex("PermissionCode")
+                        .HasDatabaseName("ix_organizational_group_permission_grants_permission_code");
+
+                    b.HasIndex("RevokedByEmployeeId")
+                        .HasDatabaseName("ix_organizational_group_permission_grants_revoked_by_employee_id");
+
+                    b.HasIndex("OrganizationalGroupId", "PermissionCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_organizational_group_permission_grants_active")
+                        .HasFilter("revoked_at IS NULL");
+
+                    b.ToTable("organizational_group_permission_grants", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_organizational_group_permission_grants_revocation", "(revoked_at IS NULL AND revoked_by_employee_id IS NULL) OR (revoked_at IS NOT NULL AND revoked_by_employee_id IS NOT NULL AND revoked_at >= granted_at)");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.Permission", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("display_name");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("module");
+
+                    b.HasKey("Code")
+                        .HasName("pk_permissions");
+
+                    b.ToTable("permissions", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_permissions_code_not_blank", "btrim(code) <> ''");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "Cms.Edit",
+                            Description = "Read and edit draft website CMS content.",
+                            DisplayName = "Edit CMS",
+                            Module = "Cms"
+                        },
+                        new
+                        {
+                            Code = "Cms.Publish",
+                            Description = "Read website CMS drafts and publish them.",
+                            DisplayName = "Publish CMS",
+                            Module = "Cms"
+                        },
+                        new
+                        {
+                            Code = "Vendors.View",
+                            Description = "List vendors in the vendor directory.",
+                            DisplayName = "View vendors",
+                            Module = "Vendors"
+                        },
+                        new
+                        {
+                            Code = "Vendors.Open",
+                            Description = "List vendors and open vendor details.",
+                            DisplayName = "Open vendors",
+                            Module = "Vendors"
+                        },
+                        new
+                        {
+                            Code = "Vendors.Edit",
+                            Description = "View, open, create, update and archive vendors.",
+                            DisplayName = "Edit vendors",
+                            Module = "Vendors"
+                        },
+                        new
+                        {
+                            Code = "Employees.View",
+                            Description = "Read-only access to the Employment Portal list and detail.",
+                            DisplayName = "View employees",
+                            Module = "Employees"
+                        },
+                        new
+                        {
+                            Code = "Calendar.ClientMeetings.View",
+                            Description = "View client meetings and their meeting details.",
+                            DisplayName = "View client meetings",
+                            Module = "Calendar"
+                        },
+                        new
+                        {
+                            Code = "Calendar.Projects.Manage",
+                            Description = "View, create and manage Project calendar entries of either scope.",
+                            DisplayName = "Manage calendar projects",
+                            Module = "Calendar"
+                        },
+                        new
+                        {
+                            Code = "Tasks.ViewAll",
+                            Description = "View every task in the company.",
+                            DisplayName = "View all tasks",
+                            Module = "Tasks"
+                        },
+                        new
+                        {
+                            Code = "Tasks.AssignAny",
+                            Description = "Assign tasks to any active employee.",
+                            DisplayName = "Assign any employee",
+                            Module = "Tasks"
+                        },
+                        new
+                        {
+                            Code = "Projects.ViewAll",
+                            Description = "View every project.",
+                            DisplayName = "View all projects",
+                            Module = "Projects"
+                        },
+                        new
+                        {
+                            Code = "Projects.ManageAll",
+                            Description = "View and manage every project.",
+                            DisplayName = "Manage all projects",
+                            Module = "Projects"
+                        },
+                        new
+                        {
+                            Code = "Files.ManageAll",
+                            Description = "Manage and see archived repository files of any owner.",
+                            DisplayName = "Manage all files",
+                            Module = "Files"
+                        },
+                        new
+                        {
+                            Code = "Services.ManageAll",
+                            Description = "Manage the service catalog of any department.",
+                            DisplayName = "Manage all services",
+                            Module = "Services"
+                        },
+                        new
+                        {
+                            Code = "Profiles.EditAny",
+                            Description = "Edit any employee's permitted profile fields.",
+                            DisplayName = "Edit any profile",
+                            Module = "Profiles"
+                        },
+                        new
+                        {
+                            Code = "Credentials.Administer",
+                            Description = "Suspend or restore credentials of employees who are not CEO or Administration.",
+                            DisplayName = "Administer credentials",
+                            Module = "Credentials"
                         });
                 });
 
@@ -8407,6 +8679,66 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_organizational_group_memberships_group");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.OrganizationalGroupMembershipPermissionGrant", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("GrantedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organizational_group_membership_permission_grants_granted_by_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.OrganizationalGroupMembership", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationalGroupMembershipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organizational_group_membership_permission_grants_membership");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Permission", null)
+                        .WithMany()
+                        .HasForeignKey("PermissionCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organizational_group_membership_permission_grants_permission");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("RevokedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_organizational_group_membership_permission_grants_revoked_by_employee");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.OrganizationalGroupPermissionGrant", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("GrantedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organizational_group_permission_grants_granted_by_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.OrganizationalGroup", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationalGroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organizational_group_permission_grants_group");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Permission", null)
+                        .WithMany()
+                        .HasForeignKey("PermissionCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_organizational_group_permission_grants_permission");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("RevokedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_organizational_group_permission_grants_revoked_by_employee");
                 });
 
             modelBuilder.Entity("A.Square.InternalSystem.Profiles.Domain.EmployeeProfile", b =>

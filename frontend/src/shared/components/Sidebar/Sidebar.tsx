@@ -13,6 +13,11 @@ import {
   employeeDisplayName,
   useCurrentEmployee,
 } from "@/shared/hooks/useCurrentEmployee";
+import {
+  hasPermission,
+  hasRole,
+  useEffectivePermissions,
+} from "@/shared/hooks/useEffectivePermissions";
 import { useChatUnreadStore } from "@/shared/stores/chat-unread.store";
 import ASquareTextLogo from "../ui/ASquareTextLogo";
 
@@ -23,6 +28,12 @@ export function Sidebar() {
   const unreadMessages = useChatUnreadStore((s) => s.total);
   const employee = useCurrentEmployee();
   const name = employeeDisplayName(employee);
+  const permissions = useEffectivePermissions();
+  // Hidden only once the answer is known, so a failed lookup never hides a page the backend would allow.
+  const hideEmployment =
+    permissions !== null &&
+    !hasRole(permissions, "CEO") &&
+    !hasPermission(permissions, "Employees.View");
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-hidden border-r border-asquare-border bg-asquare-panel p-4 md:flex">
@@ -36,6 +47,9 @@ export function Sidebar() {
               {section}
             </p>
             {items.map((item) => {
+              if (item === "employment" && hideEmployment) {
+                return null;
+              }
               const href = PAGE_HREFS[item];
               const Icon = PAGE_ICONS[item];
               return (

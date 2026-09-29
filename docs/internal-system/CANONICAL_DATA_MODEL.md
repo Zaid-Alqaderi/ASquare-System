@@ -230,6 +230,16 @@ Explicit organizational membership, kept separate from RBAC role assignments. Th
 
 Normal committee composition is three active Department Heads and two active global administrators. Explicit rows are authoritative; temporary vacancies remain possible so deactivation is never blocked. Under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md), Employment Portal may change Administration Committee membership only through an Organization-owned application contract and must not map or own organizational-group entities.
 
+## 4.8 Committee permissions ([D-042](decisions/D-042-COMMITTEE-PERMISSIONS.md))
+
+**Owner:** Shared Organization
+
+- `organizational_groups` gains `description` (nullable) and `is_system` (true for the Administration Committee, which cannot be renamed or deactivated).
+- `permissions`: seeded reference catalog (`code`, `module`, `display_name`, `description`), generated from `PermissionCodes`.
+- `organizational_group_permission_grants`: dated committee grants (`granted_at/by`, `revoked_at/by`); one active grant per committee and code.
+- `organizational_group_membership_permission_grants`: dated member-specific grants on a membership; one active grant per membership and code.
+- Effective permissions are additive and only come from active grants on active committees and active memberships. Grants are revoked, never deleted.
+
 # 5. Employee Profiles
 
 | **V1 physical delivery ([D-008](decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md), Accepted / owner-ratified):** Profiles V1 physically stores only `professional_biography` and `work_phone` on `employee_profiles`. Logical photograph and skills requirements below remain approved product requirements **deferred** by D-008 (not cancelled). See [`PHYSICAL_DATA_MODEL.md`](PHYSICAL_DATA_MODEL.md) (**owner-ratified (design)** and **implemented** for Shared Audit + Profiles V1). Do **not** implement photograph or skills in Profiles V1. |

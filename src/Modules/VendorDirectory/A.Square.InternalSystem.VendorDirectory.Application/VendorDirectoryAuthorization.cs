@@ -11,7 +11,7 @@ public static class VendorDirectoryKnownIds
 
 public static class VendorDirectoryAuthorization
 {
-    public const string AdministrationCommitteeGroupCode = "ADMINISTRATION_COMMITTEE";
+    public const string AdministrationCommitteeGroupCode = OrganizationalGroupCodes.AdministrationCommittee;
     public const string EventsDepartmentCode = "EVENTS";
 
     public static bool IsCeo(CurrentEmployeeAuthorizationContext caller) =>
@@ -30,14 +30,26 @@ public static class VendorDirectoryAuthorization
         caller.OrganizationalGroups.Any(group =>
             string.Equals(group.GroupCode, AdministrationCommitteeGroupCode, StringComparison.Ordinal));
 
-    public static bool CanView(CurrentEmployeeAuthorizationContext caller) =>
+    private static bool HasBaselineView(CurrentEmployeeAuthorizationContext caller) =>
         string.Equals(caller.EmploymentStatus, "Active", StringComparison.Ordinal) &&
         (IsCeo(caller) ||
          IsEventsEmployee(caller) ||
          IsEventsHead(caller) ||
          IsAdministrationCommitteeMember(caller));
 
+    public static bool CanView(CurrentEmployeeAuthorizationContext caller) =>
+        HasBaselineView(caller) ||
+        caller.HasPermission(PermissionCodes.Vendors.View) ||
+        caller.HasPermission(PermissionCodes.Vendors.Open) ||
+        caller.HasPermission(PermissionCodes.Vendors.Edit);
+
+    public static bool CanOpen(CurrentEmployeeAuthorizationContext caller) =>
+        HasBaselineView(caller) ||
+        caller.HasPermission(PermissionCodes.Vendors.Open) ||
+        caller.HasPermission(PermissionCodes.Vendors.Edit);
+
     public static bool CanManage(CurrentEmployeeAuthorizationContext caller) =>
-        string.Equals(caller.EmploymentStatus, "Active", StringComparison.Ordinal) &&
-        (IsCeo(caller) || IsEventsHead(caller));
+        (string.Equals(caller.EmploymentStatus, "Active", StringComparison.Ordinal) &&
+         (IsCeo(caller) || IsEventsHead(caller))) ||
+        caller.HasPermission(PermissionCodes.Vendors.Edit);
 }

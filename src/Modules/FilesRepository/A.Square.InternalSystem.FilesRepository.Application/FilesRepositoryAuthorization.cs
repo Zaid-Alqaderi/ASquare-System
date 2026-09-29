@@ -17,7 +17,7 @@ public static class FilesRepositoryAuthorization
 
     public static bool CanManage(CurrentEmployeeAuthorizationContext caller, Guid ownerEmployeeId) =>
         IsActiveEmployee(caller) &&
-        (caller.EmployeeId == ownerEmployeeId || IsCeo(caller));
+        (caller.EmployeeId == ownerEmployeeId || IsCeo(caller) || caller.HasPermission(PermissionCodes.Files.ManageAll));
 
     public static bool CanViewFileMetadata(
         CurrentEmployeeAuthorizationContext caller,
@@ -67,6 +67,8 @@ public static class FilesRepositoryAuthorization
             return false;
         }
 
-        return IsCeo(caller) || file.OwnerEmployeeId == caller.EmployeeId;
+        return IsCeo(caller) ||
+            caller.HasPermission(PermissionCodes.Files.ManageAll) ||
+            file.OwnerEmployeeId == caller.EmployeeId;
     }
 }

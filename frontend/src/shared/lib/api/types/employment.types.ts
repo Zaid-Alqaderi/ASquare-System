@@ -213,3 +213,96 @@ export interface EmploymentCreateResult {
   employee: EmploymentDetail;
   activationEmail: ActivationEmailOutcome | null;
 }
+
+/** One entry of the backend permission catalog (D-042). */
+export interface PermissionDefinition {
+  code: string;
+  module: string;
+  displayName: string;
+  description: string;
+}
+
+export interface CommitteeSummary {
+  id: string;
+  code: string;
+  displayName: string;
+  description: string | null;
+  isActive: boolean;
+  isSystem: boolean;
+  permissionCodes: string[];
+  activeMemberCount: number;
+  createdAt: string;
+  updatedAt: string;
+  rowVersion: string;
+}
+
+export interface CommitteeMember {
+  membershipId: string;
+  employeeId: string;
+  employeeNumber: string;
+  displayName: string;
+  employmentStatus: EmploymentStatus;
+  startedAt: string;
+  assignedByEmployeeId: string;
+  reason: string | null;
+  memberPermissionCodes: string[];
+  effectivePermissionCodes: string[];
+}
+
+export interface CommitteePermissionGrantHistoryEntry {
+  id: string;
+  membershipId: string | null;
+  permissionCode: string;
+  grantedAt: string;
+  grantedByEmployeeId: string;
+  revokedAt: string | null;
+  revokedByEmployeeId: string | null;
+}
+
+export interface CommitteeDetail {
+  id: string;
+  code: string;
+  displayName: string;
+  description: string | null;
+  isActive: boolean;
+  isSystem: boolean;
+  permissionCodes: string[];
+  members: CommitteeMember[];
+  permissionHistory: CommitteePermissionGrantHistoryEntry[];
+  createdAt: string;
+  updatedAt: string;
+  rowVersion: string;
+}
+
+export interface CommitteeCreateInput {
+  code: string;
+  displayName: string;
+  description?: string | null;
+  permissionCodes: string[];
+}
+
+export interface CommitteeUpdateInput {
+  rowVersion: string;
+  displayName: string;
+  description?: string | null;
+}
+
+export interface CommitteePermissionsInput {
+  rowVersion: string;
+  permissionCodes: string[];
+}
+
+export interface CommitteeMemberAddInput {
+  employeeId: string;
+  reason: string;
+}
+
+export interface CommitteeMemberRevokeInput {
+  reason: string;
+}
+
+/** `GET /api/v1/organization/me/permissions`. UI gating only; the backend enforces every rule itself. */
+export interface MyPermissions {
+  permissions: string[];
+  roleCodes: string[];
+}

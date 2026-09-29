@@ -250,8 +250,8 @@ public sealed partial class FoundationArchitectureTests
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        // 108 tables before D-028 dropped five Identity tables (employees, roles, employee roles, permissions, role permissions); +1 for identity_mfa_pending_proof_tokens; +5 for the Projects module (projects, project_members, project_boards, project_board_columns, project_docs); +1 for website_settings (Main Website panel); +2 for the CMS access flow (identity_cms_opening_tokens, identity_cms_access_audit_log); +1 for chat_message_mentions.
-        Assert.Equal(116, productionModel.Model.GetEntityTypes().Count());
+        // 108 tables before D-028 dropped five Identity tables (employees, roles, employee roles, permissions, role permissions); +1 for identity_mfa_pending_proof_tokens; +5 for the Projects module (projects, project_members, project_boards, project_board_columns, project_docs); +1 for website_settings (Main Website panel); +2 for the CMS access flow (identity_cms_opening_tokens, identity_cms_access_audit_log); +1 for chat_message_mentions; +3 for D-042 committee permissions (permissions, organizational_group_permission_grants, organizational_group_membership_permission_grants).
+        Assert.Equal(119, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(

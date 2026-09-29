@@ -188,7 +188,7 @@ public static class ProfilesModuleExtensions
             return MapUpdateResult(await updates.UpdateSelfAsync(context.EmployeeId, selfPatch.Document!, cancellationToken));
         }
 
-        if (!ProfileAuthorization.IsCeo(context))
+        if (!ProfileAuthorization.CanEditProfile(context, employeeId))
         {
             // Authorize before target load; persist Denied with opaque supplied route UUID.
             await updates.RecordUnauthorizedCrossEditAsync(context.EmployeeId, employeeId, cancellationToken);

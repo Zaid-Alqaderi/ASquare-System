@@ -323,9 +323,12 @@ Conventions:
 | POST | `/api/v1/employment/employees/{employeeId}/department/revoke` | Revoke department | `RevokeDepartment` |
 | POST | `/api/v1/employment/employees/{employeeId}/roles` | Assign role | `AssignRole` |
 | POST | `/api/v1/employment/employees/{employeeId}/roles/{roleCode}/revoke` | Revoke role | `RevokeRole`; CEO role only via handover |
-| POST | `/api/v1/employment/employees/{employeeId}/committee-memberships` | Assign Administration Committee membership | Via Organization contract; `CommitteeChange` |
-| POST | `/api/v1/employment/employees/{employeeId}/committee-memberships/{organizationalGroupId}/revoke` | Revoke committee membership | Via Organization contract; `CommitteeChange` |
+| POST | `/api/v1/employment/employees/{employeeId}/committee-memberships` | Assign committee membership (any active committee per D-042) | Via Organization contract; `CommitteeChange` |
+| POST | `/api/v1/employment/employees/{employeeId}/committee-memberships/{membershipId}/revoke` | Revoke committee membership | Via Organization contract; `CommitteeChange` (route key is the membership id, matching the implementation) |
 | POST | `/api/v1/employment/ceo/handover` | Atomic CEO handover | `CeoHandover`; dual row versions |
+
+Committee management routes (`/permissions`, `/committees…`) are defined by [D-042](D-042-COMMITTEE-PERMISSIONS.md).
+`Employees.View` permission holders may use the list and detail GET routes read-only; every mutation remains CEO-only.
 
 Headers: `X-Correlation-Id` (all mutations); `X-Operation-Id` (status-changing mutations).
 Do **not** expose identity-link mutation routes.

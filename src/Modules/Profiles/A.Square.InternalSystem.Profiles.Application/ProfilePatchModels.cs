@@ -43,5 +43,7 @@ public static class ProfileAuthorization
     public static bool CanEditProfile(
         CurrentEmployeeAuthorizationContext caller,
         Guid targetEmployeeId) =>
-        caller.EmployeeId == targetEmployeeId || IsCeo(caller);
+        caller.EmployeeId == targetEmployeeId ||
+        IsCeo(caller) ||
+        caller.HasPermission(PermissionCodes.Profiles.EditAny);
 }

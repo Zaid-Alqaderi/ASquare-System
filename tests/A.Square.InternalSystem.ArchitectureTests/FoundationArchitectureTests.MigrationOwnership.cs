@@ -57,6 +57,8 @@ public sealed partial class FoundationArchitectureTests
         "20260927160347_AddProjectOwnershipAndArchiving",
         "20260928093648_AddProjectBoardColumnManagement",
         "20260928095048_ExtendMachineClientForSecretManagement",
+        "20260928161257_AddWebsiteBookingHorizon",
+        "20260929134114_AddCommitteePermissions",
     ];
 
     // Known-gap pins. B-02 / O-07 (the phantom StoredFileObjectEntity mapping) is fixed, so both lists are empty;

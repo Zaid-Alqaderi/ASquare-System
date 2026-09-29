@@ -13,7 +13,8 @@ public static class ServiceManagementAccess
         }
 
         if (employee.Roles.Any(role =>
-                string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal)))
+                string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal)) ||
+            employee.HasPermission(PermissionCodes.Services.ManageAll))
         {
             return true;
         }

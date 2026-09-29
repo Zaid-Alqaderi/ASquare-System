@@ -20,12 +20,6 @@ export const DEPARTMENTS = [
   },
 ] as const;
 
-/** Seeded committee (organizational group). No endpoint lists groups, so only this id is known. */
-export const ADMINISTRATION_COMMITTEE = {
-  id: "30000000-0000-0000-0000-000000000001",
-  displayName: "Administration Committee",
-} as const;
-
 /** Display name for a department: the backend's own name when the response carries it, else the seed, else the code. */
 export function departmentName(
   departmentId: string | null,

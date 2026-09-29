@@ -94,6 +94,50 @@ internal static class EmploymentPortalJsonStrictObjectParser
         return true;
     }
 
+    public static bool TryParseStringArray(
+        JsonElement root,
+        string fieldName,
+        HashSet<string> seen,
+        bool required,
+        out IReadOnlyList<string> values,
+        out string error)
+    {
+        values = [];
+        error = string.Empty;
+        if (!seen.Contains(fieldName))
+        {
+            if (required)
+            {
+                error = $"{fieldName} is required.";
+                return false;
+            }
+
+            return true;
+        }
+
+        var element = root.GetProperty(fieldName);
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            error = $"{fieldName} must be an array of strings.";
+            return false;
+        }
+
+        var list = new List<string>();
+        foreach (var item in element.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String || item.GetString() is not { } value)
+            {
+                error = $"{fieldName} must be an array of strings.";
+                return false;
+            }
+
+            list.Add(value);
+        }
+
+        values = list;
+        return true;
+    }
+
     public static bool TryParseRowVersion(
         JsonElement root,
         HashSet<string> seen,

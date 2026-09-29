@@ -17,7 +17,12 @@ export {
 export { api } from "./api";
 export { apiBrowser } from "./api.browser";
 export { collectPages, type CollectedList } from "./pagination";
-export { employmentApi, newEmploymentMutationIds } from "./employment.client";
+export {
+  committeesApi,
+  employmentApi,
+  newEmploymentMutationIds,
+  organizationApi,
+} from "./employment.client";
 export { API_PATHS } from "./api.config";
 export {
   INTERNAL_API_URL,

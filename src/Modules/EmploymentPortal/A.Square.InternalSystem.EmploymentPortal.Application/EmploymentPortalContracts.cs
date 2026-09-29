@@ -19,6 +19,10 @@ public static class EmploymentPortalAuthorization
         && caller.Roles.Any(role =>
             role.ScopeDepartmentId is null
             && string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal));
+
+    /// <summary>Read-only list/detail access (D-042): active CEO, or an <c>Employees.View</c> permission holder.</summary>
+    public static bool CanView(CurrentEmployeeAuthorizationContext caller) =>
+        IsActiveCeo(caller) || caller.HasPermission(PermissionCodes.Employees.View);
 }
 
 public interface IEmploymentPortalQueryService

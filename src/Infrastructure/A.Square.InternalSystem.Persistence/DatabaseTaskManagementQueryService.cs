@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.TaskManagement.Application;
 using A.Square.InternalSystem.TaskManagement.Domain;
@@ -128,7 +129,9 @@ public sealed class DatabaseTaskManagementQueryService(
     /// </summary>
     private async Task<bool> CanViewProjectAsync(CurrentEmployeeAuthorizationContext caller, Guid projectId, CancellationToken cancellationToken)
     {
-        if (TaskManagementAuthorization.IsCeo(caller) || TaskManagementAuthorization.IsGlobalAdministration(caller))
+        if (TaskManagementAuthorization.CanViewAllTasks(caller) ||
+            caller.HasPermission(PermissionCodes.Projects.ViewAll) ||
+            caller.HasPermission(PermissionCodes.Projects.ManageAll))
         {
             return true;
         }
@@ -149,8 +152,7 @@ public sealed class DatabaseTaskManagementQueryService(
             return [];
         }
 
-        if (TaskManagementAuthorization.IsCeo(caller) ||
-            TaskManagementAuthorization.IsGlobalAdministration(caller))
+        if (TaskManagementAuthorization.CanViewAllTasks(caller))
         {
             var query = database.TaskItems.AsNoTracking().AsQueryable();
             if (!includeArchived)

@@ -72,6 +72,43 @@ public static class EmploymentPortalJsonPropertyAllowlists
         "reason",
     };
 
+    public static readonly HashSet<string> CommitteeCreateBody = new(StringComparer.Ordinal)
+    {
+        "code",
+        "displayName",
+        "description",
+        "permissionCodes",
+    };
+
+    public static readonly HashSet<string> CommitteeUpdateBody = new(StringComparer.Ordinal)
+    {
+        "rowVersion",
+        "displayName",
+        "description",
+    };
+
+    public static readonly HashSet<string> CommitteeRowVersionBody = new(StringComparer.Ordinal)
+    {
+        "rowVersion",
+    };
+
+    public static readonly HashSet<string> CommitteePermissionsBody = new(StringComparer.Ordinal)
+    {
+        "rowVersion",
+        "permissionCodes",
+    };
+
+    public static readonly HashSet<string> CommitteeMemberAddBody = new(StringComparer.Ordinal)
+    {
+        "employeeId",
+        "reason",
+    };
+
+    public static readonly HashSet<string> CommitteeMemberRevokeBody = new(StringComparer.Ordinal)
+    {
+        "reason",
+    };
+
     public static readonly HashSet<string> CeoHandoverBody = new(StringComparer.Ordinal)
     {
         "incomingEmployeeId",
