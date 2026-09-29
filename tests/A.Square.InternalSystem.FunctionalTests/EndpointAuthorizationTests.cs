@@ -32,6 +32,7 @@ public sealed class EndpointAuthorizationTests(InternalSystemWebApplicationFacto
         { "Calendar", "/api/v1/calendar" },
         { "MeetingDetails", $"/api/v1/calendar/{SomeCalendarEntryId}/details" },
         { "Vendors", "/api/v1/vendors" },
+        { "VendorCapabilities", "/api/v1/vendors/capabilities" },
         { "Tasks", "/api/v1/tasks" },
         { "Files", "/api/v1/files" },
         { "Profiles", "/api/v1/profiles" },

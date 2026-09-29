@@ -36,6 +36,9 @@ members, and allow per-member extra permissions, all managed from the Employment
 - Employment Portal mutations stay CEO-only. `Employees.View` grants read-only employee list/detail, committee list/detail and permission-catalog access.
 - Chat has no grantable permissions; the CEO and permission holders gain no access to private Chat content (D-006).
 - `Credentials.Administer` never allows suspending CEO or `Administration` holders; `ProtectedRoleCodes` is unchanged.
+- `Vendors.View` returns list summaries only (no contacts, address, notes, offerings or links); detail needs
+  `Vendors.Open` (or `Vendors.Edit`). The Vendors page reads `GET /api/v1/vendors/capabilities` (D-012) because baseline
+  vendor access (Events membership, Events Head, Administration Committee) is not visible in `/me/permissions`.
 - `Calendar.ClientMeetings.View` and `Calendar.Projects.Manage` are enforced both in `CalendarAuthorization` and in
   the `CalendarVisibility.WhereVisibleTo` query, so hidden entries cannot leak through lists, counts or searches.
 - Deferred, not in the catalog: `WebsiteSettings.Manage` and `Submissions.Manage`. Both surfaces currently allow any

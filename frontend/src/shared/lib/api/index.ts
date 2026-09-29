@@ -33,6 +33,7 @@ export {
   EMPLOYMENT_STATUSES,
   ROLE_CODES,
   SERVICE_REQUEST_STATUSES,
+  VENDOR_STATUSES,
 } from "./types";
 export type * from "./types";
 

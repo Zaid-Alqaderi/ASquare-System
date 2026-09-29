@@ -20,6 +20,8 @@
     "src/features/services/utils/availability-grid.test.ts",
     "src/shared/lib/api/parsers/chat.parse.test.ts",
     "src/shared/lib/api/parsers/submissions.parse.test.ts",
+    "src/shared/lib/api/parsers/vendors.parse.test.ts",
+    "src/features/vendors/utils/vendor-actions.utils.test.ts",
     "src/features/dashboard/utils/dashboard-data.utils.test.ts",
     "src/features/profile/utils/profile-summary.utils.test.ts",
     "src/features/profile/utils/profile-activity.utils.test.ts"

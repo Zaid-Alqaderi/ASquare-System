@@ -29,25 +29,26 @@ public sealed class DatabaseVendorDirectoryQueryService(InternalSystemDbContext 
         }
 
         var totalCount = await vendors.CountAsync(cancellationToken);
-        var page = await vendors
+        var items = await vendors
             .OrderBy(vendor => vendor.DisplayName.ToLower())
             .ThenBy(vendor => vendor.Id)
             .Skip(skip)
             .Take(query.PageSize)
-            .Select(vendor => vendor.Id)
+            .Select(vendor => new VendorSummaryDto(
+                vendor.Id,
+                vendor.DisplayName,
+                vendor.Category,
+                vendor.Status,
+                vendor.ArchivedAt != null,
+                vendor.ArchivedAt,
+                vendor.CreatedAt,
+                vendor.UpdatedAt,
+                vendor.Contacts.Count(contact => contact.RemovedAt == null),
+                vendor.ServiceOfferings.Count(offering => offering.RemovedAt == null),
+                vendor.Links.Count(link => link.RemovedAt == null)))
             .ToListAsync(cancellationToken);
 
-        var details = new List<VendorDetailDto>(page.Count);
-        foreach (var vendorId in page)
-        {
-            var detail = await VendorDirectoryMapping.LoadDetailAsync(database, vendorId, cancellationToken);
-            if (detail is not null)
-            {
-                details.Add(detail);
-            }
-        }
-
-        return new VendorListResult(details, query.Page, query.PageSize, totalCount);
+        return new VendorListResult(items, query.Page, query.PageSize, totalCount);
     }
 
     public async Task<VendorGetResult> GetByIdAsync(

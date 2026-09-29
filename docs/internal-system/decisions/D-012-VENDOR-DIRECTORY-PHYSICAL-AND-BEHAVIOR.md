@@ -84,7 +84,8 @@ Route group: `/api/v1/vendors`.
 
 | Method | Route | Behavior |
 |---|---|---|
-| `GET` | `/api/v1/vendors` | Paginated visible list |
+| `GET` | `/api/v1/vendors` | Paginated visible list of summaries |
+| `GET` | `/api/v1/vendors/capabilities` | Caller's own `{ canView, canOpen, canManage }` for UI gating |
 | `GET` | `/api/v1/vendors/{vendorId}` | Visible vendor detail |
 | `POST` | `/api/v1/vendors` | Create full aggregate |
 | `PUT` | `/api/v1/vendors/{vendorId}` | Full aggregate replacement |
@@ -100,6 +101,17 @@ PUT replaces the complete active aggregate. Omitted existing child rows are soft
 - `includeArchived`: default `false`
 - Response envelope: `items`, `page`, `pageSize`, `totalCount`
 - Stable order: display name, then vendor id
+- Items are summaries only: `id`, `displayName`, `category`, `status`, `isArchived`, `archivedAt`, `createdAt`,
+  `updatedAt`, `contactCount`, `serviceOfferingCount`, `linkCount`. Description, address, internal notes, contacts,
+  service offerings, links and `rowVersion` are returned only by GET by id, which requires open authority (D-042
+  `Vendors.View` lists; `Vendors.Open` opens).
+
+### Capabilities
+
+`GET /api/v1/vendors/capabilities` returns the caller's own `canView`, `canOpen` and `canManage`, computed by
+`VendorDirectoryAuthorization` from the same limbs as above plus D-042 permissions. It answers **401** when
+unauthenticated and otherwise always **200** (all `false` for unlinked, inactive or unauthorized callers), so it discloses
+nothing about vendors. It is for UI gating only; every operation re-checks authority.
 
 ---
 

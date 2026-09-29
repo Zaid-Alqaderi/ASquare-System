@@ -19,6 +19,7 @@ public static class VendorDirectoryModuleExtensions
     {
         var group = app.MapGroup("/api/v1/vendors").RequireAuthorization(InternalAuthorizationPolicies.AuthenticatedInternalUser);
         group.MapGet(string.Empty, ListAsync);
+        group.MapGet("/capabilities", GetCapabilitiesAsync);
         group.MapGet("/{vendorId:guid}", GetByIdAsync);
         group.MapPost(string.Empty, CreateAsync);
         group.MapPut("/{vendorId:guid}", UpdateAsync);
@@ -49,6 +50,31 @@ public static class VendorDirectoryModuleExtensions
         return result is null
             ? Results.StatusCode(StatusCodes.Status403Forbidden)
             : Results.Ok(result);
+    }
+
+    // UI gating only; every operation re-checks. Always 200 so it discloses nothing beyond the caller's own access.
+    private static async Task<IResult> GetCapabilitiesAsync(
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        CancellationToken cancellationToken)
+    {
+        var identity = await identityAccessor.ReadAsync(cancellationToken);
+        if (!identity.IsAuthenticated)
+        {
+            return Results.Unauthorized();
+        }
+
+        var context = await employeeResolver.ResolveAsync(identity, cancellationToken);
+        if (context is null ||
+            !string.Equals(context.EmploymentStatus, "Active", StringComparison.Ordinal))
+        {
+            return Results.Ok(new VendorCapabilitiesDto(false, false, false));
+        }
+
+        return Results.Ok(new VendorCapabilitiesDto(
+            VendorDirectoryAuthorization.CanView(context),
+            VendorDirectoryAuthorization.CanOpen(context),
+            VendorDirectoryAuthorization.CanManage(context)));
     }
 
     private static async Task<IResult> GetByIdAsync(

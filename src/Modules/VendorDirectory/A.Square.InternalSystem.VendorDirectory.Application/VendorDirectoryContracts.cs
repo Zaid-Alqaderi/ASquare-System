@@ -43,8 +43,27 @@ public sealed record VendorDetailDto(
     IReadOnlyList<VendorServiceOfferingDto> ServiceOfferings,
     IReadOnlyList<VendorLinkDto> Links);
 
+/// <summary>
+/// List row. Carries no contact, address, notes, service or link content: those need <c>Vendors.Open</c> (D-042)
+/// and are read through GET by id.
+/// </summary>
+public sealed record VendorSummaryDto(
+    Guid Id,
+    string DisplayName,
+    string Category,
+    string Status,
+    bool IsArchived,
+    DateTimeOffset? ArchivedAt,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    int ContactCount,
+    int ServiceOfferingCount,
+    int LinkCount);
+
+public sealed record VendorCapabilitiesDto(bool CanView, bool CanOpen, bool CanManage);
+
 public sealed record VendorListResult(
-    IReadOnlyList<VendorDetailDto> Items,
+    IReadOnlyList<VendorSummaryDto> Items,
     int Page,
     int PageSize,
     int TotalCount);

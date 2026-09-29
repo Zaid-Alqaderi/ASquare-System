@@ -6,6 +6,7 @@ import {
   MdApi,
   MdLanguage,
   MdMiscellaneousServices,
+  MdStorefront,
   MdTask,
 } from "react-icons/md";
 import { RiDashboardHorizontalFill } from "react-icons/ri";
@@ -17,7 +18,7 @@ export const SIDEBAR_NAV = [
   ["WORK", ["tasks", "projects", "meetings"]],
   ["PEOPLE", ["employment"]],
   ["COMMUNICATION", ["chat"]],
-  ["MANAGEMENT", ["careers", "services"]],
+  ["MANAGEMENT", ["careers", "services", "vendors"]],
   ["FILES", ["files"]],
   ["SERVICES", ["websites", "api-ecosystem"]],
 ] as const;
@@ -34,6 +35,7 @@ export const PAGE_HREFS: Record<SidebarPage, string> = {
   employment: "/employment-portal",
   careers: "/management/careers",
   services: "/management/services",
+  vendors: "/management/vendors",
   files: "/files/repository",
   websites: "/services/websites",
   "api-ecosystem": "/services/api-ecosystem",
@@ -49,6 +51,7 @@ export const pageLabels: Record<SidebarPage, string> = {
   employment: "Employment Portal",
   careers: "Careers",
   services: "Service Requests",
+  vendors: "Vendors",
   files: "Files Repository",
   websites: "Websites",
   "api-ecosystem": "API Ecosystem",
@@ -64,6 +67,7 @@ export const PAGE_ICONS: Record<SidebarPage, IconType> = {
   employment: FaUserPlus,
   careers: FaBriefcase,
   services: MdMiscellaneousServices,
+  vendors: MdStorefront,
   files: FaFolderOpen,
   websites: MdLanguage,
   "api-ecosystem": MdApi,

@@ -18,6 +18,7 @@ import {
   hasRole,
   useEffectivePermissions,
 } from "@/shared/hooks/useEffectivePermissions";
+import { useVendorCapabilities } from "@/shared/hooks/useVendorCapabilities";
 import { useChatUnreadStore } from "@/shared/stores/chat-unread.store";
 import ASquareTextLogo from "../ui/ASquareTextLogo";
 
@@ -34,6 +35,9 @@ export function Sidebar() {
     permissions !== null &&
     !hasRole(permissions, "CEO") &&
     !hasPermission(permissions, "Employees.View");
+  const vendorCapabilities = useVendorCapabilities();
+  const hideVendors =
+    vendorCapabilities !== null && !vendorCapabilities.canView;
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-hidden border-r border-asquare-border bg-asquare-panel p-4 md:flex">
@@ -48,6 +52,9 @@ export function Sidebar() {
             </p>
             {items.map((item) => {
               if (item === "employment" && hideEmployment) {
+                return null;
+              }
+              if (item === "vendors" && hideVendors) {
                 return null;
               }
               const href = PAGE_HREFS[item];

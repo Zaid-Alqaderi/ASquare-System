@@ -86,6 +86,74 @@ public sealed class VendorDirectoryApiTests(InternalSystemWebApplicationFactory 
     }
 
     [Fact]
+    public async Task Capabilities_reflect_baseline_view_and_manage_limbs()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var anonymous = factory.CreateClient();
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await anonymous.GetAsync("/api/v1/vendors/capabilities", cancellationToken)).StatusCode);
+
+        var cases = new (SeededEmployee Employee, bool CanView, bool CanOpen, bool CanManage)[]
+        {
+            (await SeedEmployeeAsync("Caps CEO", roleId: FoundationReferenceData.Roles.CeoId), true, true, true),
+            (await SeedEmployeeAsync(
+                "Caps Events Head",
+                departmentId: FoundationReferenceData.Departments.EventsId,
+                roleId: FoundationReferenceData.Roles.HeadOfDepartmentId,
+                roleScopeDepartmentId: FoundationReferenceData.Departments.EventsId), true, true, true),
+            (await SeedEmployeeAsync(
+                "Caps Events Employee",
+                departmentId: FoundationReferenceData.Departments.EventsId), true, true, false),
+            (await SeedEmployeeAsync("Caps Committee Member", committeeMember: true), true, true, false),
+            (await SeedEmployeeAsync(
+                "Caps Administration Role",
+                roleId: FoundationReferenceData.Roles.AdministrationId), false, false, false),
+            (await SeedEmployeeAsync(
+                "Caps Marketing Employee",
+                departmentId: FoundationReferenceData.Departments.MarketingId), false, false, false),
+            (await SeedEmployeeAsync("Caps Inactive", EmploymentStatus.Deactivated), false, false, false),
+        };
+
+        foreach (var (employee, canView, canOpen, canManage) in cases)
+        {
+            using var client = Client(employee);
+            using var response = await client.GetAsync("/api/v1/vendors/capabilities", cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            Assert.Equal(canView, document.RootElement.GetProperty("canView").GetBoolean());
+            Assert.Equal(canOpen, document.RootElement.GetProperty("canOpen").GetBoolean());
+            Assert.Equal(canManage, document.RootElement.GetProperty("canManage").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public async Task List_items_are_summaries_with_active_child_counts()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ceo = await SeedEmployeeAsync("Vendor Summary CEO", roleId: FoundationReferenceData.Roles.CeoId);
+        using var client = Client(ceo);
+        var vendor = await CreateVendorAsync(
+            client,
+            $"Summary Vendor {Guid.NewGuid():N}",
+            cancellationToken,
+            includeChildren: true);
+
+        using var response = await client.GetAsync("/api/v1/vendors?pageSize=100", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        var item = document.RootElement.GetProperty("items").EnumerateArray()
+            .Single(element => element.GetProperty("id").GetGuid() == vendor.Id);
+        Assert.Equal(1, item.GetProperty("contactCount").GetInt32());
+        Assert.Equal(1, item.GetProperty("serviceOfferingCount").GetInt32());
+        Assert.Equal(1, item.GetProperty("linkCount").GetInt32());
+        foreach (var hidden in new[] { "contacts", "serviceOfferings", "links", "internalNotes", "address", "description", "rowVersion" })
+        {
+            Assert.False(item.TryGetProperty(hidden, out _), $"List item unexpectedly exposes '{hidden}'.");
+        }
+    }
+
+    [Fact]
     public async Task Ceo_create_update_archive_restore_preserve_status_and_write_redacted_audits()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

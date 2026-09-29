@@ -6,6 +6,7 @@ import { projectsApi } from "./clients/projects.client";
 import { secretsApi } from "./clients/secrets.client";
 import { submissionsApi } from "./clients/submissions.client";
 import { tasksApi } from "./clients/tasks.client";
+import { vendorsApi } from "./clients/vendors.client";
 import { websiteApi } from "./clients/website.client";
 import { requestInternalBlob, requestInternalJson } from "./client/api.client";
 import { isNotFoundError } from "./errors";
@@ -155,6 +156,7 @@ export const api = {
   projects: projectsApi,
   website: websiteApi,
   secrets: secretsApi,
+  vendors: vendorsApi,
   /** Path map for modules whose typed clients will land with their UI work. */
   paths: API_PATHS,
 } as const;

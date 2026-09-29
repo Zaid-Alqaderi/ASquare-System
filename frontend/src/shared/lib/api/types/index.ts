@@ -11,3 +11,4 @@ export * from "./chat.types";
 export * from "./submissions.types";
 export * from "./website.types";
 export * from "./secrets.types";
+export * from "./vendors.types";

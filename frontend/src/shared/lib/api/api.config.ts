@@ -34,6 +34,16 @@ export const API_PATHS = {
     details: (calendarEntryId: string) =>
       `/api/v1/calendar/${encodeURIComponent(calendarEntryId)}/details`,
   },
+  vendors: {
+    list: "/api/v1/vendors",
+    capabilities: "/api/v1/vendors/capabilities",
+    byId: (vendorId: string) =>
+      `/api/v1/vendors/${encodeURIComponent(vendorId)}`,
+    archive: (vendorId: string) =>
+      `/api/v1/vendors/${encodeURIComponent(vendorId)}/archive`,
+    restore: (vendorId: string) =>
+      `/api/v1/vendors/${encodeURIComponent(vendorId)}/restore`,
+  },
   tasks: {
     list: "/api/v1/tasks",
     create: "/api/v1/tasks",
