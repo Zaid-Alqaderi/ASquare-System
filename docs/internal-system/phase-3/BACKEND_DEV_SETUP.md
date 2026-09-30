@@ -13,6 +13,15 @@ The .NET side of the local auth stack. Companion to [AUTH_ECOSYSTEM_MAP.md](AUTH
 | Worker rows (`identity-worker`, `mfa-worker`, `machine-identity-worker`) | Seeded at startup from `WORKER_NAME` + `WORKER_SECRET_KEY` in each `infrastructure/cloudflare/zero-trust-environment/*/worker/.dev.vars`. Repository is now located by its solution file, so this no longer depends on the content root. | edit `.dev.vars`, restart the Host |
 | Admin login | `IdentityDevelopmentAdminSeeder`: `admin@a-square.org` / `AdminPass1234!`, TOTP secret `JBSWY3DPEHPK3PXP`. The seeder now also **repairs** the stored TOTP secret if this Host's key ring cannot read it. | n/a |
 
+Optional synthetic role fixtures are disabled by default. In Development only, set
+`Identity__DevelopmentRoleAccounts__Enabled=true` and provide `Email`, `Password`, and `TotpSecret` under each of
+`Identity__DevelopmentRoleAccounts__Employee`, `HeadOfDepartment`, `Administration`, and `CEO`. Fixture emails must
+use the `a-square.org` domain. The Head fixture receives Employee + HeadOfDepartment roles and a Marketing
+department scope. The permission catalog is available, but no grants are created. Set
+`Identity__DevelopmentRoleAccounts__Resync=true` only when intentionally rotating the fixture passwords and TOTP
+secrets; otherwise existing credentials are preserved. Keep all values in local process environment variables, never
+in committed files.
+
 Production and every non-Development environment keep the previous behaviour (working-directory key lookup, no generation, content-root discriminator).
 
 Not provided on the .NET side, by design: `WORKER_SECRET_KEY` values. They live in the Worker `.dev.vars` files (Task 3). The Host only consumes them.

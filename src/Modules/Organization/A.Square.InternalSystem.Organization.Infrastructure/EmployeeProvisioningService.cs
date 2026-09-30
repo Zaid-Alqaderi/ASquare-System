@@ -34,29 +34,49 @@ internal sealed class EmployeeProvisioningService(
             await database.SaveChangesAsync(cancellationToken);
         }
 
-        var normalizedRole = request.RoleCode.Trim().ToUpperInvariant();
-        var role = await database.Set<Role>()
-            .SingleOrDefaultAsync(candidate => candidate.NormalizedCode == normalizedRole, cancellationToken)
-            ?? throw new InvalidOperationException($"Organization role '{request.RoleCode}' does not exist.");
-        if (!await database.Set<EmployeeRoleAssignment>().AnyAsync(
-                assignment => assignment.Id == request.RoleAssignmentId
-                    || (assignment.EmployeeId == request.EmployeeId
-                        && assignment.RoleId == role.Id
-                        && assignment.EndedAt == null),
+        if (request.DepartmentMembershipId.HasValue != request.DepartmentId.HasValue)
+        {
+            throw new ArgumentException("DepartmentMembershipId and DepartmentId must be supplied together.", nameof(request));
+        }
+
+        if (request.DepartmentMembershipId is { } membershipId && request.DepartmentId is { } departmentId
+            && !await database.Set<EmployeeDepartmentMembership>().AnyAsync(
+                membership => membership.Id == membershipId
+                    || (membership.EmployeeId == request.EmployeeId && membership.EndedAt == null),
                 cancellationToken))
         {
-            database.Set<EmployeeRoleAssignment>().Add(new EmployeeRoleAssignment
+            database.Set<EmployeeDepartmentMembership>().Add(new EmployeeDepartmentMembership
             {
-                Id = request.RoleAssignmentId,
+                Id = membershipId,
                 EmployeeId = request.EmployeeId,
-                RoleId = role.Id,
-                ScopeDepartmentId = null,
+                DepartmentId = departmentId,
                 StartedAt = now,
                 AssignedByEmployeeId = request.EmployeeId,
-                Reason = request.Reason,
+                ChangeReason = request.Reason,
                 CreatedAt = now,
             });
             await database.SaveChangesAsync(cancellationToken);
+        }
+
+        await EnsureRoleAssignmentAsync(
+            request.EmployeeId,
+            request.RoleCode,
+            request.RoleAssignmentId,
+            request.RoleScopeDepartmentId,
+            request.Reason,
+            now,
+            cancellationToken);
+
+        foreach (var additionalRole in request.AdditionalRoleAssignments ?? [])
+        {
+            await EnsureRoleAssignmentAsync(
+                request.EmployeeId,
+                additionalRole.RoleCode,
+                additionalRole.RoleAssignmentId,
+                additionalRole.ScopeDepartmentId,
+                request.Reason,
+                now,
+                cancellationToken);
         }
     }
 
@@ -87,6 +107,44 @@ internal sealed class EmployeeProvisioningService(
             TenantId = null,
             SubjectId = request.SubjectId,
             LinkedAt = timeProvider.GetUtcNow(),
+        });
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task EnsureRoleAssignmentAsync(
+        Guid employeeId,
+        string roleCode,
+        Guid assignmentId,
+        Guid? scopeDepartmentId,
+        string reason,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var normalizedRole = roleCode.Trim().ToUpperInvariant();
+        var role = await database.Set<Role>()
+            .SingleOrDefaultAsync(candidate => candidate.NormalizedCode == normalizedRole, cancellationToken)
+            ?? throw new InvalidOperationException($"Organization role '{roleCode}' does not exist.");
+        if (await database.Set<EmployeeRoleAssignment>().AnyAsync(
+                assignment => assignment.Id == assignmentId
+                    || (assignment.EmployeeId == employeeId
+                        && assignment.RoleId == role.Id
+                        && assignment.ScopeDepartmentId == scopeDepartmentId
+                        && assignment.EndedAt == null),
+                cancellationToken))
+        {
+            return;
+        }
+
+        database.Set<EmployeeRoleAssignment>().Add(new EmployeeRoleAssignment
+        {
+            Id = assignmentId,
+            EmployeeId = employeeId,
+            RoleId = role.Id,
+            ScopeDepartmentId = scopeDepartmentId,
+            StartedAt = now,
+            AssignedByEmployeeId = employeeId,
+            Reason = reason,
+            CreatedAt = now,
         });
         await database.SaveChangesAsync(cancellationToken);
     }

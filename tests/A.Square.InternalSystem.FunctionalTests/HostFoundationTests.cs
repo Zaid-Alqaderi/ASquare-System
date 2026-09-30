@@ -81,3 +81,18 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
         Assert.Null(identity.SubjectId);
     }
 }
+
+public sealed class ChatDefaultConfigurationTests
+{
+    [Fact]
+    public void Committed_configuration_enables_chat_and_attachments_by_default()
+    {
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: false)
+            .Build();
+
+        Assert.True(configuration.GetValue<bool>("Chat:Persistence:Enabled"));
+        Assert.Equal(25 * 1024 * 1024, configuration.GetValue<long>("Chat:Attachments:MaxBytes"));
+    }
+}

@@ -67,6 +67,9 @@ node_modules
 .next/
 out/
 
+# Local standalone website repository
+/ASquare-Main-Website/
+
 # Frontend local environment and debug output
 .env*.local
 npm-debug.log*

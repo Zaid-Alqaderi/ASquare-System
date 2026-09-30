@@ -31,8 +31,8 @@ echo Starting A-Square development environment...
 echo Ensure WORKER_SECRET_KEY is set in each worker .dev.vars.
 echo Dev seed login: a2mby@a-square.org / 12345678 ^(MFA enrollment required before challenge succeeds^).
 
-start "A-Square Backend :8080" cmd /k ^
-cd /d "%ROOT%" ^& set ASPNETCORE_ENVIRONMENT=Development^& dotnet run --project src/A.Square.InternalSystem.Host --urls "http://localhost:8080;http://127.0.0.1:8080"
+start "A-Square Backend :8080/:5080" cmd /k ^
+cd /d "%ROOT%" ^& set ASPNETCORE_ENVIRONMENT=Development^& dotnet run --project src/A.Square.InternalSystem.Host --urls "http://[::1]:8080;http://127.0.0.1:5080"
 
 timeout /t 2 /nobreak >nul
 

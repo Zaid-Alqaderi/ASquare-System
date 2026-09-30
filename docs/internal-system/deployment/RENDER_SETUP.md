@@ -38,9 +38,7 @@ All are `sync: false` and are prompted for when the Blueprint is first created.
 | `MFA_PENDING_PRIVATE_KEY` | RSA private key PEM (multi-line). If unset the Host falls back to `keys/*.pem` files, which the container lacks, and refuses to start |
 | `TUNNEL_TOKEN` (on `asquare-cloudflared`) | Cloudflare tunnel created in step 1 |
 
-Set as fixed values in `render.yaml` (found in the repo, confirm they are the live hostnames): `ASPNETCORE_ENVIRONMENT=Production`, `ASPNETCORE_URLS=http://0.0.0.0:8080`, `FileStorage__RootPath=/storage`, `FileStorage__Scanner__Provider=ClamAv`, `__Port=3310`, `__TimeoutSeconds=30`, `FileStorage__Scanner__Host` (from `asquare-clamd`) and the four `Identity__*Origin` values.
-
-Deliberately not set: `Chat__Persistence__Enabled` defaults to `false`, so Chat stays disabled until the owner decides otherwise.
+Set as fixed values in `render.yaml` (found in the repo, confirm they are the live hostnames): `ASPNETCORE_ENVIRONMENT=Production`, `ASPNETCORE_URLS=http://0.0.0.0:8080`, `FileStorage__RootPath=/storage`, `FileStorage__Scanner__Provider=ClamAv`, `__Port=3310`, `__TimeoutSeconds=30`, `FileStorage__Scanner__Host` (from `asquare-clamd`), `Chat__Persistence__Enabled=true`, `Chat__Attachments__MaxBytes=26214400` and the four `Identity__*Origin` values. Chat is enabled at launch by D-030; its attachments use the same persistent storage and ClamAV service.
 
 ## The one value that cannot be filled in yet
 

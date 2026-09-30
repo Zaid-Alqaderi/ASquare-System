@@ -83,6 +83,12 @@ services:
       - key: FileStorage__Scanner__TimeoutSeconds
         value: "30"
 
+      # --- Chat (D-030: enabled at launch; attachments use FileStorage + ClamAV above) ---
+      - key: Chat__Persistence__Enabled
+        value: "true"
+      - key: Chat__Attachments__MaxBytes
+        value: "26214400"
+
       # --- Email (Resend). ApiKey, FromEmail and FromName are all required at startup. ---
       - key: Resend__ApiKey
         sync: false
@@ -122,7 +128,6 @@ services:
       # NOT DECLARED, because the code reads no such setting today:
       #   - Data Protection key storage. D-038 specifies PersistKeysToDbContext + a certificate from a Render secret
       #     file, but the Host still calls PersistKeysToFileSystem (Identity.Infrastructure). See RENDER_SETUP.md.
-      #   - Chat__Persistence__Enabled: defaults to false (Chat disabled) when unset. Owner decision, see RENDER_SETUP.md.
 
   # ---------------------------------------------------------------------------------------------------------------
   # ClamAV daemon (clamd INSTREAM over TCP 3310). Private service, image from docker-compose.clamav.yml.

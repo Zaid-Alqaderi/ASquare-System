@@ -13,6 +13,7 @@ internal static class DevelopmentSeeding
         var services = scope.ServiceProvider;
         await services.GetRequiredService<IdentityEmployeeSeeder>().SeedAsync();
         await services.GetRequiredService<IdentityDevelopmentAdminSeeder>().SeedAsync();
+        await services.GetRequiredService<IdentityDevelopmentRoleAccountsSeeder>().SeedAsync();
         await services.GetRequiredService<IdentityWorkerSeeder>()
             .SeedAsync(DevelopmentWorkerEnvironment.LoadWorkers(app.Environment.ContentRootPath));
         await services.GetRequiredService<IdentityWebsiteBffMachineClientSeeder>().SeedAsync();

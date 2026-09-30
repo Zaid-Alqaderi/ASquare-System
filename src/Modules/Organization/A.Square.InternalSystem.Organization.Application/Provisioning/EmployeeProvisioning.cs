@@ -10,7 +10,16 @@ public sealed record EnsureActiveEmployeeRequest(
     string WorkEmail,
     string RoleCode,
     Guid RoleAssignmentId,
-    string Reason);
+    string Reason,
+    Guid? RoleScopeDepartmentId = null,
+    Guid? DepartmentMembershipId = null,
+    Guid? DepartmentId = null,
+    IReadOnlyList<AdditionalEmployeeRoleAssignment>? AdditionalRoleAssignments = null);
+
+public sealed record AdditionalEmployeeRoleAssignment(
+    string RoleCode,
+    Guid RoleAssignmentId,
+    Guid? ScopeDepartmentId = null);
 
 /// <summary>Links an employee to an external identity subject (idempotent by <see cref="LinkId"/> and by subject).</summary>
 public sealed record EnsureIdentityLinkRequest(

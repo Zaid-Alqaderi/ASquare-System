@@ -24,7 +24,13 @@ public sealed record MfaAccount(
     Guid RoleAssignmentId,
     Guid IdentityLinkId,
     Guid MfaMethodId,
-    string Reason);
+    string Reason)
+{
+    public Guid? RoleScopeDepartmentId { get; init; }
+    public Guid? DepartmentMembershipId { get; init; }
+    public Guid? DepartmentId { get; init; }
+    public IReadOnlyList<AdditionalEmployeeRoleAssignment> AdditionalRoleAssignments { get; init; } = [];
+}
 
 /// <summary>
 /// Creates an employee with a password and a verified TOTP method. The employee, role and identity link come from
@@ -60,7 +66,11 @@ public sealed class MfaAccountProvisioner(
                 account.Email,
                 account.RoleCode,
                 account.RoleAssignmentId,
-                account.Reason),
+                account.Reason,
+                account.RoleScopeDepartmentId,
+                account.DepartmentMembershipId,
+                account.DepartmentId,
+                account.AdditionalRoleAssignments),
             cancellationToken);
         await organization.EnsureIdentityLinkAsync(
             new EnsureIdentityLinkRequest(
