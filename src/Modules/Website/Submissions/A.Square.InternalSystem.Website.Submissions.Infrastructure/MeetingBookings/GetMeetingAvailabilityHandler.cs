@@ -1,4 +1,5 @@
 using System.Globalization;
+using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.GetMeetingAvailability;
 using A.Square.InternalSystem.Website.Submissions.Domain;
@@ -9,6 +10,7 @@ namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBook
 internal sealed class GetMeetingAvailabilityHandler(
     IInternalSystemDbSession dbContext,
     IWebsiteIntakeGate intakeGate,
+    ICalendarBusyTimeReader calendar,
     TimeProvider timeProvider) : IGetMeetingAvailability
 {
     public async Task<GetMeetingAvailabilityResult> ExecuteAsync(
@@ -32,8 +34,8 @@ internal sealed class GetMeetingAvailabilityHandler(
         var intake = await intakeGate.LoadAsync(cancellationToken);
         var now = timeProvider.GetUtcNow();
         var open = intake.Evaluate(IntakeChannel.MeetingBookings, now) == IntakeClosedReason.Open;
-        var booked = open
-            ? await MeetingSlotRules.BookedOnAsync(dbContext, day, cancellationToken)
+        var busy = open
+            ? await MeetingSlotRules.BusyBetweenAsync(dbContext, calendar, intake.Schedule, day, day, cancellationToken)
             : [];
 
         var offered = intake.Schedule.IsWithinBookingHorizon(day, now)
@@ -44,11 +46,15 @@ internal sealed class GetMeetingAvailabilityHandler(
                 start.ToString("HH:mm", CultureInfo.InvariantCulture),
                 open
                 && MeetingSlotRules.ValidateWindow(intake, day, start, duration, now) is null
-                && !MeetingSlotRules.Overlaps(booked, start, duration)))
+                && !MeetingSlotRules.Overlaps(busy, day, start, duration)))
             .ToArray();
 
         return new GetMeetingAvailabilitySuccess(
-            new MeetingAvailabilityDto(day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), duration, slots));
+            new MeetingAvailabilityDto(
+                day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                duration,
+                slots,
+                intake.Schedule.TimeZoneId));
     }
 
     private static GetMeetingAvailabilityFailure Bad(string detail) => new(400, "ASQ-VALIDATION", detail);

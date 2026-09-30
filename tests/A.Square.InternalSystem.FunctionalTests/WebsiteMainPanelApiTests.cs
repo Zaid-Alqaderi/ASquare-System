@@ -28,6 +28,10 @@ public sealed class WebsiteMainPanelApiTests(InternalSystemWebApplicationFactory
 {
     private const string Settings = "/api/internal/v1/website/settings";
     private const string Bookings = "/api/v1/meeting-bookings";
+
+    /// <summary>Booking tests use dates weeks ahead so they never collide; the horizon is enforced on writes (D-043).</summary>
+    private const int WideHorizon = AvailabilitySchedule.MaxBookingHorizonDays;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static readonly object[] WeekdayWindows =
@@ -59,15 +63,15 @@ public sealed class WebsiteMainPanelApiTests(InternalSystemWebApplicationFactory
         using var visitor = host.CreateClient();
         var day = Thursday(weeksAhead: 1);
 
-        await PutSettingsAsync(admin, meetings: true);
+        await PutSettingsAsync(admin, meetings: true, bookingHorizonDays: WideHorizon);
         Assert.Equal(HttpStatusCode.Created, (await PostBookingAsync(visitor, day, "10:00", 30, ct)).StatusCode);
 
-        await PutSettingsAsync(admin, meetings: false);
+        await PutSettingsAsync(admin, meetings: false, bookingHorizonDays: WideHorizon);
         using var closed = await PostBookingAsync(visitor, day, "12:00", 30, ct);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, closed.StatusCode);
         Assert.Equal("ASQ-DEPENDENCY-UNAVAILABLE", await ProblemTitleAsync(closed, ct));
 
-        await PutSettingsAsync(admin, meetings: true);
+        await PutSettingsAsync(admin, meetings: true, bookingHorizonDays: WideHorizon);
         Assert.Equal(HttpStatusCode.Created, (await PostBookingAsync(visitor, day, "12:00", 30, ct)).StatusCode);
     }
 
@@ -78,7 +82,7 @@ public sealed class WebsiteMainPanelApiTests(InternalSystemWebApplicationFactory
         using var host = DatabaseGateHost();
         using var admin = await AdminClientAsync(host);
         using var visitor = host.CreateClient();
-        await PutSettingsAsync(admin, meetings: true);
+        await PutSettingsAsync(admin, meetings: true, bookingHorizonDays: WideHorizon);
         var thursday = Thursday(weeksAhead: 2);
         var saturday = thursday.AddDays(2);
 
@@ -101,7 +105,7 @@ public sealed class WebsiteMainPanelApiTests(InternalSystemWebApplicationFactory
         using var host = DatabaseGateHost();
         using var admin = await AdminClientAsync(host);
         using var visitor = host.CreateClient();
-        await PutSettingsAsync(admin, meetings: true);
+        await PutSettingsAsync(admin, meetings: true, bookingHorizonDays: WideHorizon);
 
         var pastThursday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-14);
         while (pastThursday.DayOfWeek != DayOfWeek.Thursday)
@@ -119,7 +123,7 @@ public sealed class WebsiteMainPanelApiTests(InternalSystemWebApplicationFactory
         using var host = DatabaseGateHost();
         using var admin = await AdminClientAsync(host);
         using var visitor = host.CreateClient();
-        await PutSettingsAsync(admin, meetings: true);
+        await PutSettingsAsync(admin, meetings: true, bookingHorizonDays: WideHorizon);
         var day = Thursday(weeksAhead: 3);
 
         Assert.Equal(HttpStatusCode.Created, (await PostBookingAsync(visitor, day, "10:00", 60, ct)).StatusCode);
@@ -141,7 +145,7 @@ public sealed class WebsiteMainPanelApiTests(InternalSystemWebApplicationFactory
         var ct = TestContext.Current.CancellationToken;
         using var host = DatabaseGateHost();
         using var admin = await AdminClientAsync(host);
-        await PutSettingsAsync(admin, meetings: true);
+        await PutSettingsAsync(admin, meetings: true, bookingHorizonDays: WideHorizon);
         var day = Thursday(weeksAhead: 4);
 
         var attempts = Enumerable.Range(0, 6).Select(async _ =>
@@ -226,7 +230,7 @@ public sealed class WebsiteMainPanelApiTests(InternalSystemWebApplicationFactory
 
         Assert.Empty(await AvailableDatesAsync(visitor, today.AddDays(-20), today.AddDays(-2), 30, ct)); // past days
 
-        await PutSettingsAsync(admin, meetings: false);
+        await PutSettingsAsync(admin, meetings: false, bookingHorizonDays: WideHorizon);
         Assert.Empty(await AvailableDatesAsync(visitor, from, to, 30, ct));
 
         foreach (var query in new[]
@@ -248,7 +252,7 @@ public sealed class WebsiteMainPanelApiTests(InternalSystemWebApplicationFactory
         var ct = TestContext.Current.CancellationToken;
         using var host = DatabaseGateHost();
         using var admin = await AdminClientAsync(host);
-        await PutSettingsAsync(admin, meetings: true);
+        await PutSettingsAsync(admin, meetings: true, bookingHorizonDays: WideHorizon);
         using var visitor = host.CreateClient();
         var day = Thursday(weeksAhead: 6);
 

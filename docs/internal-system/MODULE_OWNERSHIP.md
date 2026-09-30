@@ -66,6 +66,7 @@ Dropped from this table: the "Public website migration stream" row. Under D-026 
 
 | **Accepted D-010:** Central `CrossModuleRelationshipConfiguration` owns Meeting Details→Calendar and employee FKs; the Meeting Details contributor owns tables, same-module child FKs, CHECKs, ratified indexes, and concurrency. Meeting Details Domain must not reference Calendar.Domain or Organization.Domain. Calendar.Application owns `ICalendarMeetingDetailsParentAccess` (central Persistence implements it); MeetingDetails.Application may consume that narrow contract only; Calendar.Application must not reference Meeting Details. See [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). |
 |---|
+- **Public availability ([D-043](decisions/D-043-WEBSITE-AVAILABILITY-CALENDAR-BLOCKING.md)).** Calendar.Application owns `ICalendarBusyTimeReader` (central Persistence implements it); Website.Submissions Infrastructure may consume that contract only, which returns busy instant ranges without ids or titles, and never reads `calendar_entries` directly.
 - File Storage owns Blob/object metadata; Repository, Profiles (future photograph) and Chat own their respective business relationships.
 
 # 4. Migration ownership

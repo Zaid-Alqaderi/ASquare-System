@@ -1,3 +1,4 @@
+using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.FileStorage.Application;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -21,6 +22,7 @@ internal sealed class AcceptServiceRequestHandler(
     IFileObjectStore objectStore,
     ITurnstileVerifier turnstileVerifier,
     IWebsiteIntakeGate intakeGate,
+    ICalendarBusyTimeReader calendar,
     SubmissionReferenceCodeGenerator referenceCodeGenerator,
     TimeProvider timeProvider) : IAcceptServiceRequest
 {
@@ -315,7 +317,7 @@ internal sealed class AcceptServiceRequestHandler(
                     ReceiptMessage),
                 AlreadyAccepted: false);
         }
-        catch (DbUpdateException exception)
+        catch (Exception exception) when (MeetingSlotRules.IsSaveFailure(exception))
         {
             await CompensateStoredFilesAsync(writtenKeys, CancellationToken.None);
 
@@ -416,6 +418,8 @@ internal sealed class AcceptServiceRequestHandler(
 
         return await MeetingSlotRules.IsTakenAsync(
             dbContext,
+            calendar,
+            intake.Schedule,
             schedule.ScheduledDate,
             schedule.StartTime,
             schedule.DurationMinutes,

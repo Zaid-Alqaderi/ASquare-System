@@ -1,4 +1,5 @@
 using System.Globalization;
+using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Website.Submissions.Application.MeetingBookings.GetMeetingAvailableDates;
 using A.Square.InternalSystem.Website.Submissions.Domain;
@@ -9,6 +10,7 @@ namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBook
 internal sealed class GetMeetingAvailableDatesHandler(
     IInternalSystemDbSession dbContext,
     IWebsiteIntakeGate intakeGate,
+    ICalendarBusyTimeReader calendar,
     TimeProvider timeProvider) : IGetMeetingAvailableDates
 {
     public async Task<GetMeetingAvailableDatesResult> ExecuteAsync(
@@ -50,7 +52,8 @@ internal sealed class GetMeetingAvailableDatesHandler(
 
         if (intake.Evaluate(IntakeChannel.MeetingBookings, now) == IntakeClosedReason.Open)
         {
-            var booked = await MeetingSlotRules.BookedBetweenAsync(dbContext, first, last, cancellationToken);
+            var busy = await MeetingSlotRules.BusyBetweenAsync(
+                dbContext, calendar, intake.Schedule, first, last, cancellationToken);
             for (var day = first; day <= last; day = day.AddDays(1))
             {
                 if (!intake.Schedule.IsWithinBookingHorizon(day, now))
@@ -58,10 +61,9 @@ internal sealed class GetMeetingAvailableDatesHandler(
                     continue;
                 }
 
-                var sameDay = booked[day].ToArray();
                 var hasFreeSlot = intake.Schedule.SlotStarts(day, duration).Any(start =>
                     MeetingSlotRules.ValidateWindow(intake, day, start, duration, now) is null
-                    && !MeetingSlotRules.Overlaps(sameDay, start, duration));
+                    && !MeetingSlotRules.Overlaps(busy, day, start, duration));
                 if (hasFreeSlot)
                 {
                     dates.Add(Format(day));

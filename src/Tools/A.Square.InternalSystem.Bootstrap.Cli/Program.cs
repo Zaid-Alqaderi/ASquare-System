@@ -1,5 +1,6 @@
 using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Chat.Application;
 using A.Square.InternalSystem.Employment.Application;
 using A.Square.InternalSystem.FileStorage.Infrastructure;
 using A.Square.InternalSystem.Persistence;
@@ -356,6 +357,8 @@ internal static class Program
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddSingleton<IExternalRequestIdentityAccessor, UnauthenticatedBootstrapIdentityAccessor>();
         builder.Services.AddInternalPersistence(builder.Configuration);
+        // Persistence's Projects query reads Chat's project-conversation directory; the tooling host has no Chat module.
+        builder.Services.AddSingleton<IChatProjectConversationDirectory, UnavailableChatProjectConversationDirectory>();
         // Tooling composition: same adapters, but nothing is validated or touched until used, so DI validates without a storage root or scanner.
         builder.Services.AddFileStorageInfrastructure(
             builder.Configuration,

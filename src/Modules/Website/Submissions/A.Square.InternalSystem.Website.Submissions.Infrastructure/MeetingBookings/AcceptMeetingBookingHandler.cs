@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using A.Square.InternalSystem.Calendar.Application;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Turnstile;
 using A.Square.InternalSystem.Website.Content.Domain;
@@ -14,6 +15,7 @@ namespace A.Square.InternalSystem.Website.Submissions.Infrastructure.MeetingBook
 internal sealed class AcceptMeetingBookingHandler(
     IInternalSystemDbSession dbContext,
     IWebsiteIntakeGate intakeGate,
+    ICalendarBusyTimeReader calendar,
     ITurnstileVerifier turnstileVerifier,
     SubmissionReferenceCodeGenerator referenceCodeGenerator,
     TimeProvider timeProvider) : IAcceptMeetingBooking
@@ -130,6 +132,8 @@ internal sealed class AcceptMeetingBookingHandler(
 
         if (await MeetingSlotRules.IsTakenAsync(
                 dbContext,
+                calendar,
+                intake.Schedule,
                 schedule.ScheduledDate,
                 schedule.StartTime,
                 schedule.DurationMinutes,
@@ -208,7 +212,7 @@ internal sealed class AcceptMeetingBookingHandler(
         {
             await dbContext.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception)
+        catch (Exception exception) when (MeetingSlotRules.IsSaveFailure(exception))
         {
             if (!await IdempotencyExistsAsync(command.IdempotencyKey, cancellationToken))
             {

@@ -8,7 +8,7 @@ namespace A.Square.InternalSystem.FunctionalTests;
 /// <summary>
 /// Test stand-in for the runtime intake gate. Most functional tests only need a channel open or closed for one host, so
 /// they set <c>TestIntake:Careers|ServiceRequests|MeetingBookings</c> (default closed) and get a schedule that is always
-/// open. Tests of the real behaviour (settings row, availability window) set <c>TestIntake:UseDatabase=true</c> to run
+/// open, with a 90 day booking horizon unless <c>TestIntake:BookingHorizonDays</c> says otherwise. Tests of the real behaviour (settings row, availability window) set <c>TestIntake:UseDatabase=true</c> to run
 /// the production <see cref="WebsiteIntakeGate"/> against the container database instead.
 /// </summary>
 internal sealed class ConfigurationIntakeGate(IConfiguration configuration, IInternalSystemDbSession dbContext)
@@ -28,8 +28,14 @@ internal sealed class ConfigurationIntakeGate(IConfiguration configuration, IInt
             Flag("TestIntake:Careers"),
             Flag("TestIntake:ServiceRequests"),
             Flag("TestIntake:MeetingBookings"),
-            AvailabilitySchedule.From("Asia/Amman", AlwaysOpenWindows)));
+            AvailabilitySchedule.From("Asia/Amman", AlwaysOpenWindows, BookingHorizonDays())));
     }
+
+    /// <summary><c>TestIntake:BookingHorizonDays</c>, else the widest horizon so fixed future test dates stay bookable.</summary>
+    private int BookingHorizonDays() =>
+        int.TryParse(configuration["TestIntake:BookingHorizonDays"], out var days)
+            ? days
+            : AvailabilitySchedule.MaxBookingHorizonDays;
 
     private bool Flag(string key) => string.Equals(configuration[key], "true", StringComparison.OrdinalIgnoreCase);
 }

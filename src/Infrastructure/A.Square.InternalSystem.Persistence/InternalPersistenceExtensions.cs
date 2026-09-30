@@ -71,6 +71,7 @@ public static class InternalPersistenceExtensions
         services.AddScoped<ICalendarQueryService, DatabaseCalendarQueryService>();
         services.AddScoped<ICalendarCommandService, DatabaseCalendarCommandService>();
         services.AddScoped<ICalendarMeetingDetailsParentAccess, DatabaseCalendarMeetingDetailsParentAccess>();
+        services.AddScoped<ICalendarBusyTimeReader, DatabaseCalendarBusyTimeReader>();
         services.AddScoped<IMeetingDetailsQueryService, DatabaseMeetingDetailsQueryService>();
         services.AddScoped<IMeetingDetailsCommandService, DatabaseMeetingDetailsCommandService>();
         services.AddScoped<IVendorDirectoryQueryService, DatabaseVendorDirectoryQueryService>();
