@@ -20,13 +20,14 @@ export function ChatLayout({
   accountMenu,
 }: ChatLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const closeSidebar = () => setSidebarOpen(false);
 
   return (
     <div className="workspace-root min-h-screen bg-asquare-bg text-primary">
-      <Sidebar />
+      <Sidebar open={sidebarOpen} onClose={closeSidebar} />
       <main className="flex h-screen flex-col md:ml-64">
         <Topbar
-          onClick={() => setSidebarOpen(!sidebarOpen)}
+          onClick={() => setSidebarOpen((open) => !open)}
           searchCatalog={searchCatalog}
           accountMenu={accountMenu}
         />

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Polls every ASquare dev service and prints one status table. Safe to run on its own, any time
-# (e.g. `./scripts/dev-status.sh`), not only from mac-dev.sh.
+# Polls every ASquare Internal System service and prints one status table.
+# Safe to run on its own, any time (e.g. `./scripts/dev-status.sh`).
+# Main website status lives in ASquare-Main-Website/scripts/dev-status.sh.
 
 NAMES=(
   "Internal backend (.NET)"
@@ -10,8 +11,6 @@ NAMES=(
   "Human-identity worker"
   "MFA worker"
   "Machine-identity worker"
-  "Main website (web)"
-  "Main website (BFF)"
 )
 URLS=(
   "http://localhost:8080/api/v1/me"
@@ -21,13 +20,11 @@ URLS=(
   "http://localhost:8787/"
   "http://localhost:8788/"
   "http://localhost:8789/"
-  "http://localhost:3003/"
-  "http://localhost:4000/health"
 )
 
 # Give slower starters (Next.js Turbopack cold start, wrangler, dotnet run) a moment, unless
 # the caller already waited (SKIP_WAIT=1 ./scripts/dev-status.sh for an immediate check).
-if [ -z "$SKIP_WAIT" ]; then
+if [ -z "${SKIP_WAIT:-}" ]; then
   echo "Waiting for services to come up..."
   sleep 8
 fi
@@ -48,7 +45,7 @@ done
 
 echo
 echo "Internal system:  http://localhost:3002"
-echo "Main website:     http://localhost:3003"
+echo "Login (identity): http://localhost:3000"
 
 if [ "$down" -gt 0 ]; then
   echo

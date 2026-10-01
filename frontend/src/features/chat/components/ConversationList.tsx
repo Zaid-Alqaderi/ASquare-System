@@ -96,7 +96,6 @@ export function ConversationList({ onNew }: { onNew: () => void }) {
             </h2>
           </div>
           <div className="flex items-center gap-1">
-            <DesktopNotificationsToggle />
             <IconButton
               label="New conversation"
               onClick={onNew}
@@ -309,6 +308,11 @@ function ConversationRow({
   const other = conversation.participants.find(
     (p) => p.employeeId !== myEmployeeId,
   );
+  const hasGroupPicture = isGroup && Boolean(conversation.pictureUpdatedAt);
+  // Direct chats: the other person. Groups without a custom picture: a member's real PFP (not letter initials).
+  const faceEmployeeId = hasGroupPicture
+    ? undefined
+    : (other?.employeeId ?? conversation.participants[0]?.employeeId);
   const unread = conversation.unreadCount;
   // "Marked as unread" has no message count, so it shows as a dot; either way the row reads as unread (bold).
   const markedOnly = conversation.isMarkedUnread && unread === 0;
@@ -330,11 +334,11 @@ function ConversationRow({
       >
         <ChatAvatar
           name={title}
-          seed={isGroup ? conversation.id : other?.employeeId}
-          group={isGroup}
-          employeeId={isGroup ? undefined : other?.employeeId}
+          seed={isGroup ? conversation.id : faceEmployeeId}
+          group={hasGroupPicture}
+          employeeId={faceEmployeeId}
           groupPicture={
-            isGroup
+            hasGroupPicture
               ? {
                   conversationId: conversation.id,
                   updatedAt: conversation.pictureUpdatedAt,

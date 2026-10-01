@@ -1,34 +1,58 @@
 #!/bin/bash
-# Launches the whole local A-Square stack: the internal system (backend, frontend, the three
-# Cloudflare identity/MFA/machine workers and their two frontends) and the separate main public
-# website (web app + BFF), each in its own Terminal tab, then a final tab that waits and prints a
-# one-screen status table (also runnable on its own: ./scripts/dev-status.sh).
+# Launches the local A-Square Internal System only: .NET backend, system frontend (:3002),
+# human-identity / MFA frontends, and the three Cloudflare workers (identity / MFA /
+# machine).
 #
-# Safe to re-run: every tab checks its own port first and skips instead of double-launching or
-# crashing with "address already in use" if that service is already up. The one exception is the
-# .NET backend, which is always killed and restarted fresh — a stale build silently keeps serving
-# an old schema/old code with no error (see scripts/check-fresh-backend.sh), which is worse than a
-# few seconds of restart.
+# Runs every service in the background from this script (no Terminal.app / AppleScript).
+# Logs land in $TMPDIR/asquare-dev-system/*.log — tail them if something dies.
+#
+# The public main website is intentionally NOT started here — run it from
+# ASquare-Main-Website/scripts/mac-dev.sh so the two stacks stay isolated.
+#
+# Always kills this stack's ports first, then starts everything fresh.
 
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-MAIN_WEBSITE="$(cd "$ROOT/.." && pwd)/ASquare-Main-Website"
+FRONTEND="$ROOT/frontend"
 MFA_FRONTEND="$ROOT/infrastructure/cloudflare/zero-trust-environment/mfa/frontend"
 IDENTITY_FRONTEND="$ROOT/infrastructure/cloudflare/zero-trust-environment/human-identity/frontend"
 HI_WORKER="$ROOT/infrastructure/cloudflare/zero-trust-environment/human-identity/worker"
 MFA_WORKER="$ROOT/infrastructure/cloudflare/zero-trust-environment/mfa/worker"
 MACHINE_WORKER="$ROOT/infrastructure/cloudflare/zero-trust-environment/machine-identity/worker"
 
-if [ ! -d "$MAIN_WEBSITE" ]; then
-    echo "Warning: expected the main website checkout at '$MAIN_WEBSITE' (sibling of ASquare-System) but it is not there."
-    echo "Its two tabs will fail to cd; everything else still starts."
-fi
+PORTS=(8080 8787 8788 8789 3000 3001 3002)
+TMP_BASE="${TMPDIR:-/tmp}"
+TMP_BASE="${TMP_BASE%/}"
+LOG_DIR="$TMP_BASE/asquare-dev-system"
+mkdir -p "$LOG_DIR"
 
-# --- Config bootstrap: copy each service's example env/vars file the first time only, never overwrite
-# a real one. Safe to run on a repo that already has all of these filled in (every branch below is a
-# no-op then). WORKER_SECRET_KEY inside each freshly-copied .dev.vars must still be set by hand; the
-# workers will fail to authenticate to each other and to the .NET backend until it matches everywhere.
+kill_port() {
+    local port="$1"
+    local pids
+    pids="$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null || true)"
+    if [ -n "$pids" ]; then
+        # shellcheck disable=SC2086
+        kill $pids 2>/dev/null || true
+        sleep 0.3
+        pids="$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null || true)"
+        if [ -n "$pids" ]; then
+            # shellcheck disable=SC2086
+            kill -9 $pids 2>/dev/null || true
+        fi
+        echo "Freed :$port"
+    fi
+}
+
+ensure_npm_bin() {
+    local dir="$1"
+    local bin="$2"
+    if [ ! -x "$dir/node_modules/.bin/$bin" ]; then
+        echo "Installing deps in $dir (missing $bin)..."
+        (cd "$dir" && npm install)
+    fi
+}
+
 copy_if_missing() {
     if [ ! -f "$2" ] && [ -f "$1" ]; then
         cp "$1" "$2"
@@ -36,53 +60,72 @@ copy_if_missing() {
     fi
 }
 
+# Start a service in the background; survives this script exiting (nohup).
+start_bg() {
+    local name="$1"
+    local workdir="$2"
+    shift 2
+    local logfile="$LOG_DIR/$name.log"
+    : > "$logfile"
+    (
+        cd "$workdir" || exit 1
+        exec nohup "$@" >>"$logfile" 2>&1
+    ) &
+    disown $! 2>/dev/null || true
+    echo "Started $name (pid $!) → $logfile"
+}
+
+echo "Stopping anything already on Internal System ports (${PORTS[*]})..."
+for port in "${PORTS[@]}"; do
+    kill_port "$port"
+done
+# Also kill leftover Host processes that may not be listening yet
+pkill -f 'A.Square.InternalSystem.Host' 2>/dev/null || true
+pkill -f 'dotnet run --project src/A.Square.InternalSystem.Host' 2>/dev/null || true
+sleep 1
+
 copy_if_missing "$MFA_FRONTEND/.dev.vars.example" "$MFA_FRONTEND/.dev.vars"
 copy_if_missing "$IDENTITY_FRONTEND/.env.example" "$IDENTITY_FRONTEND/.env.local"
 copy_if_missing "$HI_WORKER/.dev.vars.example" "$HI_WORKER/.dev.vars"
 copy_if_missing "$MFA_WORKER/.dev.vars.example" "$MFA_WORKER/.dev.vars"
 copy_if_missing "$MACHINE_WORKER/.dev.vars.example" "$MACHINE_WORKER/.dev.vars"
-copy_if_missing "$MAIN_WEBSITE/apps/web/.env.example" "$MAIN_WEBSITE/apps/web/.env"
-copy_if_missing "$MAIN_WEBSITE/apps/api/.env.example" "$MAIN_WEBSITE/apps/api/.env"
 
-echo "Starting A-Square development environment..."
-echo "Ensure WORKER_SECRET_KEY is set (and matches) in each worker's .dev.vars."
-echo "Dev seed login: a2mby@a-square.org / 12345678 (MFA enrollment required before challenge succeeds)."
+ensure_npm_bin "$HI_WORKER" "wrangler"
+ensure_npm_bin "$MFA_WORKER" "wrangler"
+ensure_npm_bin "$MACHINE_WORKER" "wrangler"
+ensure_npm_bin "$MFA_FRONTEND" "next"
+ensure_npm_bin "$IDENTITY_FRONTEND" "next"
+ensure_npm_bin "$FRONTEND" "next"
 
-osascript <<EOF
-tell application "Terminal"
-    activate
+echo "Starting A-Square Internal System (background processes)..."
+echo "  Backend        http://localhost:8080"
+echo "  Frontend       http://localhost:3002"
+echo "  Login          http://localhost:3000"
+echo "  MFA frontend   http://localhost:3001"
+echo "  Workers        :8787 :8788 :8789"
+echo "  Logs           $LOG_DIR"
+echo "Main website: run separately via ASquare-Main-Website/scripts/mac-dev.sh"
 
-    -- Internal backend: 8080. Always killed and restarted fresh (see the header comment above).
-    do script "cd '$ROOT' && lsof -ti:8080 -sTCP:LISTEN | xargs -r kill; sleep 1; ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/A.Square.InternalSystem.Host --urls 'http://localhost:8080'"
+# Backend — same as the manual start that works:
+# drop any shell-exported connection string so LocalDotEnv loads .env cleanly.
+(
+    cd "$ROOT" || exit 1
+    unset ConnectionStrings__InternalDatabase
+    export ASPNETCORE_ENVIRONMENT=Development
+    : > "$LOG_DIR/backend.log"
+    exec nohup dotnet run --project src/A.Square.InternalSystem.Host --urls 'http://localhost:8080' \
+        >>"$LOG_DIR/backend.log" 2>&1
+) &
+disown $! 2>/dev/null || true
+echo "Started backend (pid $!) → $LOG_DIR/backend.log"
 
-    delay 2
+start_bg "hi-worker" "$HI_WORKER" npm run dev
+start_bg "mfa-frontend" "$MFA_FRONTEND" npm run dev
+start_bg "mfa-worker" "$MFA_WORKER" npm run dev
+start_bg "machine-worker" "$MACHINE_WORKER" npm run dev
+start_bg "identity-frontend" "$IDENTITY_FRONTEND" npm run dev
+start_bg "frontend" "$FRONTEND" npm run dev
 
-    -- Human Identity Worker: 8787
-    do script "cd '$HI_WORKER' && (lsof -nP -iTCP:8787 -sTCP:LISTEN >/dev/null 2>&1 && echo 'Already running on :8787, leaving it alone.' || npm run dev)" in front window
-
-    -- MFA Frontend: 3001
-    do script "cd '$MFA_FRONTEND' && (lsof -nP -iTCP:3001 -sTCP:LISTEN >/dev/null 2>&1 && echo 'Already running on :3001, leaving it alone.' || npm run dev)" in front window
-
-    -- MFA Worker: 8788
-    do script "cd '$MFA_WORKER' && (lsof -nP -iTCP:8788 -sTCP:LISTEN >/dev/null 2>&1 && echo 'Already running on :8788, leaving it alone.' || npm run dev)" in front window
-
-    -- Machine Identity Worker: 8789
-    do script "cd '$MACHINE_WORKER' && (lsof -nP -iTCP:8789 -sTCP:LISTEN >/dev/null 2>&1 && echo 'Already running on :8789, leaving it alone.' || npm run dev)" in front window
-
-    -- Human Identity Frontend: 3000 (the internal system's login page; NEXT_PUBLIC_HUMAN_IDENTITY_LOGIN_URL points here)
-    do script "cd '$IDENTITY_FRONTEND' && (lsof -nP -iTCP:3000 -sTCP:LISTEN >/dev/null 2>&1 && echo 'Already running on :3000, leaving it alone.' || npm run dev)" in front window
-
-    -- Internal system's own frontend: 3002
-    do script "cd '$ROOT/frontend' && (lsof -nP -iTCP:3002 -sTCP:LISTEN >/dev/null 2>&1 && echo 'Already running on :3002, leaving it alone.' || npm run dev)" in front window
-
-    -- Main public website, web app: its own default dev port is 3000, which the identity frontend above
-    -- already owns in this stack, so this pins 3003 explicitly to avoid that collision.
-    do script "cd '$MAIN_WEBSITE/apps/web' && (lsof -nP -iTCP:3003 -sTCP:LISTEN >/dev/null 2>&1 && echo 'Already running on :3003, leaving it alone.' || npm run dev -- -p 3003)" in front window
-
-    -- Main public website, BFF: 4000
-    do script "cd '$MAIN_WEBSITE/apps/api' && (lsof -nP -iTCP:4000 -sTCP:LISTEN >/dev/null 2>&1 && echo 'Already running on :4000, leaving it alone.' || npm run dev)" in front window
-
-    -- Waits for the above to finish starting, then prints one status table for the whole stack.
-    do script "cd '$ROOT' && bash scripts/dev-status.sh" in front window
-end tell
-EOF
+echo
+echo "Waiting for services..."
+bash "$ROOT/scripts/dev-status.sh"

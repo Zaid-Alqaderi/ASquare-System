@@ -236,8 +236,8 @@ public static class ProfilesModuleExtensions
             return caller.Failure;
         }
 
-        // Same visibility as the profile itself: no avatar for someone who is not an active employee.
-        if (await directory.GetActiveAsync(employeeId, cancellationToken) is null)
+        // Active employees can have an avatar even before an employee_profiles row exists (avatar store is keyed by id).
+        if (!await directory.IsActiveEmployeeAsync(employeeId, cancellationToken))
         {
             return Results.NotFound();
         }

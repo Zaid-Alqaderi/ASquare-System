@@ -9,7 +9,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <WorkspaceLayout
       searchCatalog={SEARCH_CATALOG}
-      accountMenu={<ProfileMenu />}
+      accountMenu={<ProfileMenu key="account-menu" />}
     >
       {children}
     </WorkspaceLayout>

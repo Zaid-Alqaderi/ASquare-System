@@ -5,7 +5,10 @@ import { SEARCH_CATALOG } from "../search-catalog";
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <ChatLayout searchCatalog={SEARCH_CATALOG} accountMenu={<ProfileMenu />}>
+    <ChatLayout
+      searchCatalog={SEARCH_CATALOG}
+      accountMenu={<ProfileMenu key="account-menu" />}
+    >
       {children}
     </ChatLayout>
   );

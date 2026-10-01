@@ -68,6 +68,11 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
         return row;
     }
 
+    public Task<bool> IsActiveEmployeeAsync(Guid employeeId, CancellationToken cancellationToken = default) =>
+        database.Employees.AsNoTracking().AnyAsync(
+            employee => employee.Id == employeeId && employee.EmploymentStatus == EmploymentStatus.Active,
+            cancellationToken);
+
     private IQueryable<DirectoryRow> BuildDirectoryQuery(Guid? departmentId, string? search)
     {
         var activeMemberships = database.EmployeeDepartmentMemberships.AsNoTracking()

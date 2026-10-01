@@ -28,11 +28,28 @@ export function forgetCachedImage(key: string) {
 function lookup(key: string, load: () => Promise<Blob | null>): Promise<string | null> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.promise;
-  const promise = load()
-    .then((blob) => (blob ? URL.createObjectURL(blob) : null))
-    .catch(() => null);
-  cache.set(key, { promise, at: Date.now() });
-  return promise;
+
+  // Share one in-flight promise across callers, but only keep it after a settled success/404-null.
+  // Auth races and network blips must NOT poison the cache with a 5-minute "no image" result —
+  // that is what made chat avatars stick on initials.
+  let settle!: (value: string | null) => void;
+  const shared = new Promise<string | null>((resolve) => {
+    settle = resolve;
+  });
+  cache.set(key, { promise: shared, at: Date.now() });
+
+  void load()
+    .then((blob) => {
+      const url = blob ? URL.createObjectURL(blob) : null;
+      cache.set(key, { promise: Promise.resolve(url), at: Date.now() });
+      settle(url);
+    })
+    .catch(() => {
+      cache.delete(key);
+      settle(null);
+    });
+
+  return shared;
 }
 
 /**
@@ -60,7 +77,10 @@ export function useCachedImage(key: string | null, load: () => Promise<Blob | nu
   useEffect(() => {
     if (!key) return;
     let active = true;
-    void lookup(key, load).then((url) => active && setState({ key, version, url }));
+    void lookup(key, load).then((url) => {
+      if (!active) return;
+      setState({ key, version, url });
+    });
     return () => {
       active = false;
     };

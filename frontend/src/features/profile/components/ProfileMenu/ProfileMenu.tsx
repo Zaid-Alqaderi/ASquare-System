@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { MdKeyboardArrowDown } from "react-icons/md";
 import { UserAvatar } from "@/shared/components/ui";
 import {
@@ -29,7 +29,7 @@ export default function ProfileMenu() {
   }, []);
 
   return (
-    <Fragment key="account-menu">
+    <div className="relative flex items-center">
       <button
         ref={trigger}
         type="button"
@@ -57,6 +57,6 @@ export default function ProfileMenu() {
         />
       </button>
       <ProfileSidebar open={open} onClose={close} />
-    </Fragment>
+    </div>
   );
 }

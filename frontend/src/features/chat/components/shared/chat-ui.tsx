@@ -46,17 +46,21 @@ export function ChatAvatar({
   online?: boolean;
   /** Shows this employee's real profile picture when they have one (initials otherwise). */
   employeeId?: string;
-  /** Shows a group's custom picture when it has one (a generated group icon otherwise). */
+  /** Shows a group's custom picture when set (falls back to employeeId / initials otherwise). */
   groupPicture?: { conversationId: string; updatedAt: string | null };
 }) {
   const hue = hueFor(seed ?? name);
-  const personImage = useEmployeeAvatar(group ? undefined : employeeId);
+  // When a group has no custom picture, callers pass an employeeId so we show that member's real PFP.
+  const personImage = useEmployeeAvatar(employeeId);
   const groupImage = useGroupPicture(
     groupPicture?.conversationId,
     groupPicture?.updatedAt,
   );
-  const image = group ? groupImage : personImage;
+  const image = groupPicture ? groupImage : personImage;
   const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    setFailed(null);
+  }, [image]);
   const showImage = image !== null && failed !== image;
   return (
     <span className="relative inline-flex shrink-0">
@@ -67,15 +71,21 @@ export function ChatAvatar({
         className={`relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold text-white ${SIZES[size]} ${className}`}
         style={{ background: `hsl(${hue} 52% 40%)` }}
       >
-        <span aria-hidden className="flex items-center justify-center">
-          {group ? <FiUsers className="h-[45%] w-[45%]" /> : initialsOf(name)}
-        </span>
+        {!showImage && (
+          <span aria-hidden className="flex items-center justify-center">
+            {group && !employeeId ? (
+              <FiUsers className="h-[45%] w-[45%]" />
+            ) : (
+              initialsOf(name)
+            )}
+          </span>
+        )}
         {showImage && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={image}
             alt=""
-            className="absolute inset-0 size-full object-cover object-top"
+            className="absolute inset-0 z-[1] size-full object-cover object-top"
             onError={() => setFailed(image)}
           />
         )}

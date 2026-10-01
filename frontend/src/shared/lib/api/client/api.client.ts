@@ -259,7 +259,11 @@ export async function requestInternalBlob(
   path: string,
   options: RequestOptions = {},
 ): Promise<{ blob: Blob; headers: Headers }> {
-  const response = await requestInternalResponse(path, options);
+  const response = await requestInternalResponse(path, {
+    ...options,
+    // Override the JSON Accept default — avatars and file downloads are binary.
+    headers: { Accept: "*/*", ...options.headers },
+  });
 
   if (!response.ok) {
     throw await readApiError(response);

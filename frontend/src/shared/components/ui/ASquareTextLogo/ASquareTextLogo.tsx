@@ -34,10 +34,11 @@ const ASquareTextLogo = ({ size = "md" }: { size?: ASquareTextLogoSize }) => {
         unoptimized
         priority
         className={clsx(
-          "w-auto object-contain transition-all duration-100",
+          "object-contain transition-all duration-100",
           sizeClassName,
           isDark ? "hover:opacity-70" : "hover:brightness-75",
         )}
+        style={{ width: "auto" }}
       />
     </Link>
   );

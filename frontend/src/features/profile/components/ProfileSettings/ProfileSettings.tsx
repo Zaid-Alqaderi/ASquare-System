@@ -1,17 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { Panel } from "@/shared/components/ui";
 import { useThemeStore } from "@/shared/stores/theme.store";
 import { PROFILE_CONTENT } from "../../content";
-import { describeApiError } from "@/shared/lib/api";
-import {
-  desktopNotificationsSupported,
-  refreshNotificationPermission,
-  requestNotificationPermission,
-  useDesktopNotificationPreference,
-  useNotificationPermission,
-} from "@/features/chat/lib/desktop-notifications";
 
 interface ProfileSettingsProps {
   name: string;
@@ -75,27 +66,6 @@ export default function ProfileSettings({ name }: ProfileSettingsProps) {
   const theme = useThemeStore((state) => state.theme);
   const hydrated = useThemeStore((state) => state.hydrated);
   const toggleTheme = useThemeStore((state) => state.toggleTheme);
-  const chatNotifications = useDesktopNotificationPreference();
-  const notificationPermission = useNotificationPermission();
-  const [notificationBusy, setNotificationBusy] = useState(false);
-  const [notificationError, setNotificationError] = useState<string | null>(null);
-
-  const toggleChatNotifications = async () => {
-    setNotificationBusy(true);
-    setNotificationError(null);
-    try {
-      if (!chatNotifications.enabled) {
-        const permission = await requestNotificationPermission();
-        refreshNotificationPermission();
-        if (permission !== "granted") return;
-      }
-      await chatNotifications.update(!chatNotifications.enabled);
-    } catch (caught) {
-      setNotificationError(describeApiError(caught, "Chat notification preference could not be saved."));
-    } finally {
-      setNotificationBusy(false);
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -124,22 +94,11 @@ export default function ProfileSettings({ name }: ProfileSettingsProps) {
         <div className="border-t border-asquare-border">
           <Row title={notifications.chats} hint={notifications.chatsHint}>
             <Switch
-              checked={chatNotifications.enabled}
-              onChange={() => void toggleChatNotifications()}
+              checked={false}
               label={notifications.chats}
-              disabled={
-                notificationBusy ||
-                chatNotifications.loading ||
-                !desktopNotificationsSupported() ||
-                notificationPermission === "denied"
-              }
+              disabled
             />
           </Row>
-          {Boolean(notificationError || chatNotifications.error) && (
-            <p role="alert" className="px-5 pb-3 text-xs text-red-600">
-              {notificationError ?? "Chat notification preference could not be loaded."}
-            </p>
-          )}
         </div>
       </Panel>
     </div>

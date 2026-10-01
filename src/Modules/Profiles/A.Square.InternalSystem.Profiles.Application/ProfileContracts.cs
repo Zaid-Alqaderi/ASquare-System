@@ -48,6 +48,12 @@ public interface IProfileDirectoryService
     Task<ProfileListResult> ListAsync(ProfileListQuery query, CancellationToken cancellationToken = default);
 
     Task<ProfileDetailDto?> GetActiveAsync(Guid employeeId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// True when the employee exists and is Active. Used for avatar visibility — an uploaded picture must still
+    /// be readable even when the employee has no <c>employee_profiles</c> row yet.
+    /// </summary>
+    Task<bool> IsActiveEmployeeAsync(Guid employeeId, CancellationToken cancellationToken = default);
 }
 
 public interface IProfileUpdateService

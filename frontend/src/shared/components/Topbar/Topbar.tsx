@@ -55,7 +55,8 @@ export function Topbar({ onClick, searchCatalog, accountMenu }: TopbarProps) {
           <DarkThemeButton />
           <NotificationButton />
           <div className="mx-1 hidden h-6 w-px bg-asquare-border sm:block" />
-          {accountMenu}
+          {/* RSC slot: keep out of sibling list so React 19 does not warn for a missing key. */}
+          <div className="contents">{accountMenu}</div>
         </div>
       </div>
     </header>
