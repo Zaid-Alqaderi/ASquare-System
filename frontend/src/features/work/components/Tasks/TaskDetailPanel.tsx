@@ -14,6 +14,13 @@ import {
   humanize,
 } from "@/shared/components/data-panels/format";
 import { TaskFormModal } from "./TaskFormModal";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import {
+  canAssignAnyTaskEmployee,
+  canCancelTask,
+  canManageTask,
+  headDepartmentIds,
+} from "@/shared/lib/authorization";
 import {
   assignmentTone,
   canArchiveTask,
@@ -43,6 +50,15 @@ export function TaskDetailPanel({
   myEmployeeId: string | null;
   onChanged: (task: TaskDetail) => void;
 }) {
+  const permissions = useEffectivePermissions();
+  const canManage = canManageTask(permissions, task);
+  const canCancel = canCancelTask(permissions, task);
+  const departments = headDepartmentIds(permissions);
+  const assignablePeople = canAssignAnyTaskEmployee(permissions)
+    ? people
+    : people.filter(
+        (person) => person.department && departments.has(person.department.id),
+      );
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -123,7 +139,7 @@ export function TaskDetailPanel({
 
         {/* Task-level actions: these send the TASK's rowVersion. */}
         <div className="flex flex-wrap gap-2 border-y py-3">
-          {!closed && (
+          {!closed && canManage && (
             <button
               type="button"
               className={buttonClass}
@@ -132,7 +148,7 @@ export function TaskDetailPanel({
               Edit
             </button>
           )}
-          {!closed && (
+          {!closed && canCancel && (
             <button
               type="button"
               className={buttonClass}
@@ -152,7 +168,7 @@ export function TaskDetailPanel({
               {busy === "cancel" ? "Cancelling..." : "Cancel task"}
             </button>
           )}
-          {canArchiveTask(task) && (
+          {canManage && canArchiveTask(task) && (
             <button
               type="button"
               className={buttonClass}
@@ -166,7 +182,7 @@ export function TaskDetailPanel({
               {busy === "archive" ? "Archiving..." : "Archive"}
             </button>
           )}
-          {task.archivedAt && (
+          {canManage && task.archivedAt && (
             <button
               type="button"
               className={buttonClass}
@@ -193,6 +209,7 @@ export function TaskDetailPanel({
                 assignment={assignment}
                 nameOf={nameOf}
                 isMine={assignment.assigneeEmployeeId === myEmployeeId}
+                canManage={canManage}
                 taskClosed={closed}
                 busy={busy}
                 rejecting={rejecting === assignment.id}
@@ -206,7 +223,7 @@ export function TaskDetailPanel({
                 replacing={replacing === assignment.id}
                 replacementId={replacementId}
                 setReplacementId={setReplacementId}
-                people={people.filter(
+                people={assignablePeople.filter(
                   (person) =>
                     person.employeeId !== assignment.assigneeEmployeeId,
                 )}
@@ -275,7 +292,7 @@ export function TaskDetailPanel({
       {editing && (
         <TaskFormModal
           task={task}
-          people={people}
+          people={assignablePeople}
           onClose={() => setEditing(false)}
           onStale={reload}
           onSaved={(saved) => {
@@ -307,6 +324,7 @@ function AssignmentRow({
   assignment,
   nameOf,
   isMine,
+  canManage,
   taskClosed,
   busy,
   rejecting,
@@ -330,6 +348,7 @@ function AssignmentRow({
   assignment: TaskAssignment;
   nameOf: (employeeId: string | null | undefined) => string;
   isMine: boolean;
+  canManage: boolean;
   taskClosed: boolean;
   busy: string | null;
   rejecting: boolean;
@@ -454,7 +473,7 @@ function AssignmentRow({
                 : "Mark complete"}
             </button>
           )}
-          {active && (
+          {active && canManage && (
             <>
               <button
                 type="button"

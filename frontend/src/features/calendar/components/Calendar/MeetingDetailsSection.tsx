@@ -59,10 +59,12 @@ export function MeetingDetailsSection({
   entry,
   people,
   nameOf,
+  canManage,
 }: {
   entry: CalendarEntryDetail;
   people: ProfileListItem[];
   nameOf: (employeeId: string | null | undefined) => string;
+  canManage: boolean;
 }) {
   const [details, setDetails] = useState<MeetingDetails | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -92,7 +94,7 @@ export function MeetingDetailsSection({
     void load();
   }, [load]);
 
-  const canEdit = entry.status === "Scheduled";
+  const canEdit = canManage && entry.status === "Scheduled";
 
   const save = async () => {
     if (!draft) return;

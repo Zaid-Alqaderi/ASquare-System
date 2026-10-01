@@ -37,6 +37,11 @@ import { Notice } from "@/shared/components/data-panels/Notice";
 import { SEEDED_DEPARTMENTS } from "@/shared/components/data-panels/departments";
 import { formatDateOnly } from "@/shared/components/data-panels/format";
 import { useEmployeeDirectory } from "@/shared/components/data-panels/useEmployeeDirectory";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import {
+  canCreateAnyCalendarEntry,
+  canViewClientMeetings,
+} from "@/shared/lib/authorization";
 import { CalendarEntryDetailModal } from "./CalendarEntryDetailModal";
 import { CalendarEntryFormModal } from "./CalendarEntryFormModal";
 import {
@@ -89,6 +94,11 @@ export default function Calendar({
   createRequest?: number;
 }) {
   const directory = useEmployeeDirectory();
+  const permissions = useEffectivePermissions();
+  const canCreate = canCreateAnyCalendarEntry(permissions);
+  const visibleFilters = canViewClientMeetings(permissions)
+    ? CALENDAR_LIST_FILTERS
+    : CALENDAR_LIST_FILTERS.filter((value) => value !== "ClientMeetings");
   const today = useMemo(() => new Date(), []);
   const view = initialView;
   const [cursor, setCursor] = useState(
@@ -118,14 +128,22 @@ export default function Calendar({
 
   // "New ..." from the shell, and the legacy /calendar?create=1 deep link.
   useEffect(() => {
-    if (createRequest > 0) setCreating(true);
-  }, [createRequest]);
+    if (createRequest > 0 && canCreate) setCreating(true);
+  }, [canCreate, createRequest]);
   useEffect(() => {
+    if (!canCreate) return;
     if (new URLSearchParams(window.location.search).get("create") !== "1")
       return;
     setCreating(true);
     window.history.replaceState(null, "", window.location.pathname);
-  }, []);
+  }, [canCreate]);
+
+  useEffect(() => {
+    if (filter === "ClientMeetings" && !canViewClientMeetings(permissions)) {
+      setFilter("All");
+      setPage(1);
+    }
+  }, [filter, permissions]);
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -300,13 +318,15 @@ export default function Calendar({
               Meetings, events and projects from one calendar.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={startCreate}
-            className="inline-flex items-center gap-2 rounded-xl bg-asquare-tertiary px-4 py-2.5 text-sm font-semibold text-on-tertiary shadow-sm transition hover:bg-asquare-primary-100"
-          >
-            <FiPlus /> Create event
-          </button>
+          {canCreate ? (
+            <button
+              type="button"
+              onClick={startCreate}
+              className="inline-flex items-center gap-2 rounded-xl bg-asquare-tertiary px-4 py-2.5 text-sm font-semibold text-on-tertiary shadow-sm transition hover:bg-asquare-primary-100"
+            >
+              <FiPlus /> Create event
+            </button>
+          ) : null}
         </div>
         {view === "month" && (
           <div className="mt-7 grid gap-3 sm:grid-cols-3">
@@ -471,7 +491,7 @@ export default function Calendar({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {CALENDAR_LIST_FILTERS.map((value) => (
+            {visibleFilters.map((value) => (
               <button
                 type="button"
                 key={value}

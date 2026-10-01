@@ -324,7 +324,16 @@ export interface EmployeePermissionBreakdown {
 }
 
 /** `GET /api/v1/organization/me/permissions`. UI gating only; the backend enforces every rule itself. */
+export interface MyActiveRole {
+  roleCode: string;
+  scopeDepartmentId: string | null;
+}
+
 export interface MyPermissions {
+  employeeId: string;
   permissions: string[];
   roleCodes: string[];
+  activeDepartmentId: string | null;
+  roles: MyActiveRole[];
+  organizationalGroupCodes: string[];
 }

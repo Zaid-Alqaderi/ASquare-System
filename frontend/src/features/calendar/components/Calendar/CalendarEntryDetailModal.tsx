@@ -10,6 +10,11 @@ import { formatInstant } from "@/shared/components/data-panels/format";
 import { CalendarEntryFormModal } from "./CalendarEntryFormModal";
 import { MeetingDetailsSection } from "./MeetingDetailsSection";
 import { ParticipantsEditor } from "./ParticipantsEditor";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import {
+  canManageCalendarEntry,
+  canManageMeetingDetails,
+} from "@/shared/lib/authorization";
 import {
   ENTRY_TYPE_LABEL,
   LOCATION_LABEL,
@@ -42,7 +47,10 @@ export function CalendarEntryDetailModal({
   onClose: () => void;
   onChanged: (entry: CalendarEntryDetail) => void;
 }) {
+  const permissions = useEffectivePermissions();
   const [entry, setEntry] = useState(initial);
+  const mayManage = canManageCalendarEntry(permissions, entry);
+  const mayManageDetails = canManageMeetingDetails(permissions, entry);
   const [editing, setEditing] = useState(false);
   const [editingParticipants, setEditingParticipants] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -154,7 +162,7 @@ export function CalendarEntryDetailModal({
             </p>
           )}
 
-          <div className="flex flex-wrap gap-2 border-y py-3">
+          {mayManage ? <div className="flex flex-wrap gap-2 border-y py-3">
             {canEditEntry(entry) && (
               <button
                 type="button"
@@ -197,7 +205,7 @@ export function CalendarEntryDetailModal({
                 {busy === "restore" ? "Restoring..." : "Restore"}
               </button>
             )}
-          </div>
+          </div> : null}
 
           {!project && (
             <section className="space-y-2">
@@ -208,7 +216,7 @@ export function CalendarEntryDetailModal({
                     entry.externalParticipants.length}
                   )
                 </h4>
-                {canEditParticipants(entry) && !editingParticipants && (
+                {mayManage && canEditParticipants(entry) && !editingParticipants && (
                   <button
                     type="button"
                     className={buttonClass}
@@ -282,6 +290,7 @@ export function CalendarEntryDetailModal({
               entry={entry}
               people={people}
               nameOf={nameOf}
+              canManage={mayManageDetails}
             />
           )}
         </div>

@@ -9,6 +9,8 @@ import { MetadataSection } from "./MetadataSection";
 import { TogglesSection } from "./TogglesSection";
 import { primaryButtonClass, secondaryButtonClass } from "./ui";
 import { useWebsitePanel } from "./useWebsitePanel";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import { canAccessCms } from "@/shared/lib/authorization";
 
 /**
  * The single "Main Website" control panel: the public site's connection, metadata, availability and visibility toggles,
@@ -16,6 +18,7 @@ import { useWebsitePanel } from "./useWebsitePanel";
  */
 export default function Websites() {
   const panel = useWebsitePanel();
+  const permissions = useEffectivePermissions();
   const { draft, saved } = panel;
 
   return (
@@ -36,17 +39,19 @@ export default function Websites() {
                 ? WEBSITES_CONTENT.statusMaintenance
                 : WEBSITES_CONTENT.statusLive}
             </Badge>
-            <button
-              type="button"
-              className={secondaryButtonClass}
-              disabled={panel.cmsBusy}
-              onClick={() => void panel.openCms()}
-              data-testid="website-open-cms"
-            >
-              {panel.cmsBusy
-                ? WEBSITES_CONTENT.cmsOpening
-                : WEBSITES_CONTENT.cmsOpen}
-            </button>
+            {canAccessCms(permissions) ? (
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                disabled={panel.cmsBusy}
+                onClick={() => void panel.openCms()}
+                data-testid="website-open-cms"
+              >
+                {panel.cmsBusy
+                  ? WEBSITES_CONTENT.cmsOpening
+                  : WEBSITES_CONTENT.cmsOpen}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </header>

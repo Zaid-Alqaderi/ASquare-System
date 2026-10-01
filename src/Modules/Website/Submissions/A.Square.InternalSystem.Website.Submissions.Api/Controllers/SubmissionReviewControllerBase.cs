@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 using A.Square.InternalSystem.Website.Submissions.Application.Review;
 using A.Square.InternalSystem.Website.Submissions.Application.ServiceManagement;
 using Microsoft.AspNetCore.Http;
@@ -8,14 +9,23 @@ using Microsoft.Net.Http.Headers;
 namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
 
 /// <summary>
-/// Shared plumbing for the reviewer endpoints. Access rule: an authenticated, active employee. No role or
-/// department gating is applied.
+/// Shared plumbing for the reviewer endpoints. Reads are restricted to the CEO and active Administration
+/// Committee members; only the CEO may change workflow status (D-036).
 /// </summary>
 public abstract class SubmissionReviewControllerBase(
     IExternalRequestIdentityAccessor identityAccessor,
     ICurrentEmployeeContextResolver employeeResolver) : ControllerBase
 {
-    protected async Task<(ServiceActor? Actor, IActionResult? Failure)> RequireEmployeeAsync(
+    protected Task<(ServiceActor? Actor, IActionResult? Failure)> RequireReviewerAsync(
+        CancellationToken cancellationToken) =>
+        RequireAuthorizedEmployeeAsync(requireCeo: false, cancellationToken);
+
+    protected Task<(ServiceActor? Actor, IActionResult? Failure)> RequireStatusManagerAsync(
+        CancellationToken cancellationToken) =>
+        RequireAuthorizedEmployeeAsync(requireCeo: true, cancellationToken);
+
+    private async Task<(ServiceActor? Actor, IActionResult? Failure)> RequireAuthorizedEmployeeAsync(
+        bool requireCeo,
         CancellationToken cancellationToken)
     {
         var identity = await identityAccessor.ReadAsync(cancellationToken);
@@ -34,6 +44,20 @@ public abstract class SubmissionReviewControllerBase(
                 statusCode: StatusCodes.Status403Forbidden,
                 title: "ASQ-FORBIDDEN",
                 detail: "An active employee is required."));
+        }
+
+        var isCeo = employee.Roles.Any(role =>
+            string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal));
+        var isAdministrationCommitteeMember = employee.OrganizationalGroups.Any(group =>
+            string.Equals(group.GroupCode, OrganizationalGroupCodes.AdministrationCommittee, StringComparison.Ordinal));
+        if ((requireCeo && !isCeo) || (!requireCeo && !isCeo && !isAdministrationCommitteeMember))
+        {
+            return (null, Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "ASQ-FORBIDDEN",
+                detail: requireCeo
+                    ? "Only the CEO may change submission status."
+                    : "Submission review access is required."));
         }
 
         return (new ServiceActor(employee.EmployeeId, ReadCorrelationId()), null);

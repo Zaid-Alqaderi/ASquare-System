@@ -15,12 +15,13 @@ import {
   employeeDisplayName,
   useCurrentEmployee,
 } from "@/shared/hooks/useCurrentEmployee";
-import {
-  hasPermission,
-  hasRole,
-  useEffectivePermissions,
-} from "@/shared/hooks/useEffectivePermissions";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
 import { useVendorCapabilities } from "@/shared/hooks/useVendorCapabilities";
+import {
+  canAdministerCredentials,
+  canReviewSubmissions,
+  canViewEmployment,
+} from "@/shared/lib/authorization";
 import { useChatUnreadStore } from "@/shared/stores/chat-unread.store";
 import ASquareTextLogo from "../ui/ASquareTextLogo";
 
@@ -37,14 +38,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const employee = useCurrentEmployee();
   const name = employeeDisplayName(employee);
   const permissions = useEffectivePermissions();
-  // Hidden only once the answer is known, so a failed lookup never hides a page the backend would allow.
-  const hideEmployment =
-    permissions !== null &&
-    !hasRole(permissions, "CEO") &&
-    !hasPermission(permissions, "Employees.View");
   const vendorCapabilities = useVendorCapabilities();
-  const hideVendors =
-    vendorCapabilities !== null && !vendorCapabilities.canView;
 
   useEffect(() => {
     if (!open) return;
@@ -93,10 +87,22 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 {section}
               </p>
               {items.map((item) => {
-                if (item === "employment" && hideEmployment) {
+                if (item === "employment" && !canViewEmployment(permissions)) {
                   return null;
                 }
-                if (item === "vendors" && hideVendors) {
+                if (
+                  (item === "careers" || item === "services") &&
+                  !canReviewSubmissions(permissions)
+                ) {
+                  return null;
+                }
+                if (
+                  item === "api-ecosystem" &&
+                  !canAdministerCredentials(permissions)
+                ) {
+                  return null;
+                }
+                if (item === "vendors" && !vendorCapabilities?.canView) {
                   return null;
                 }
                 const href = PAGE_HREFS[item];

@@ -419,7 +419,26 @@ export function parseEmployeePermissionBreakdown(
 export function parseMyPermissions(payload: unknown): MyPermissions {
   const v = record(payload, "My permissions");
   return {
+    employeeId: requireGuid(v.employeeId, "employeeId"),
     permissions: parseCodes(v.permissions, "permissions"),
     roleCodes: parseCodes(v.roleCodes, "roleCodes"),
+    activeDepartmentId: requireNullableGuid(
+      v.activeDepartmentId,
+      "activeDepartmentId",
+    ),
+    roles: parseList(v.roles, "roles", (value) => {
+      const role = record(value, "Active role");
+      return {
+        roleCode: requireString(role.roleCode, "roleCode"),
+        scopeDepartmentId: requireNullableGuid(
+          role.scopeDepartmentId,
+          "scopeDepartmentId",
+        ),
+      };
+    }),
+    organizationalGroupCodes: parseCodes(
+      v.organizationalGroupCodes,
+      "organizationalGroupCodes",
+    ),
   };
 }

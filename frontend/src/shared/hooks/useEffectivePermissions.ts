@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { organizationApi, type MyPermissions } from "@/shared/lib/api";
+export { hasPermission, hasRole } from "@/shared/lib/authorization";
 
 /**
  * The caller's effective committee permission codes and role codes (D-042), shared so the shell asks once.
@@ -28,12 +29,4 @@ export function useEffectivePermissions() {
 /** Forget the cached answer, e.g. after the CEO changes committee grants. */
 export function invalidateEffectivePermissions() {
   inFlight = null;
-}
-
-export function hasPermission(value: MyPermissions | null, code: string) {
-  return value?.permissions.includes(code) ?? false;
-}
-
-export function hasRole(value: MyPermissions | null, roleCode: string) {
-  return value?.roleCodes.includes(roleCode) ?? false;
 }

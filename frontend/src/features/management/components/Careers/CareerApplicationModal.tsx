@@ -43,10 +43,12 @@ function Field({ label, value }: { label: string; value: string | null }) {
 
 export function CareerApplicationModal({
   initial,
+  canChangeStatus,
   onClose,
   onChanged,
 }: {
   initial: CareerApplicationDetail;
+  canChangeStatus: boolean;
   onClose: () => void;
   onChanged: (detail: CareerApplicationDetail) => void;
 }) {
@@ -190,7 +192,7 @@ export function CareerApplicationModal({
           )}
         </div>
 
-        <form
+        {canChangeStatus ? <form
           onSubmit={changeStatus}
           className="rounded-xl border border-asquare-border bg-asquare-muted p-4"
         >
@@ -234,7 +236,7 @@ export function CareerApplicationModal({
               {busy === "status" ? "Saving..." : "Update"}
             </button>
           </div>
-        </form>
+        </form> : null}
 
         <div>
           <h3 className="mb-2 font-semibold text-primary">History</h3>

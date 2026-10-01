@@ -28,6 +28,12 @@ import {
   localTimeZoneId,
 } from "@/shared/components/data-panels/format";
 import { ENTRY_TYPE_LABEL, LOCATION_LABEL, isProject } from "./calendar.utils";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import {
+  calendarCreateDepartmentIds,
+  canCreateCalendarEntryType,
+  canCreateCompanyWideCalendarProject,
+} from "@/shared/lib/authorization";
 
 const inputClass =
   "mt-1 w-full rounded border p-2 outline-none focus:border-asquare-primary";
@@ -329,9 +335,29 @@ export function CalendarEntryFormModal({
   onSaved: (entry: CalendarEntryDetail) => void;
   onStale?: () => Promise<void> | void;
 }) {
+  const permissions = useEffectivePermissions();
+  const allowedTypes = CALENDAR_ENTRY_TYPES.filter((type) =>
+    canCreateCalendarEntryType(permissions, type),
+  );
+  const authorizedInitialType = allowedTypes.includes(initialType)
+    ? initialType
+    : (allowedTypes[0] ?? initialType);
+  const initialDepartmentIds = calendarCreateDepartmentIds(
+    permissions,
+    authorizedInitialType,
+  );
   const initial = useMemo(
-    () =>
-      entry ? stateFromEntry(entry) : emptyState(initialType, defaultDate),
+    () => {
+      if (entry) return stateFromEntry(entry);
+      const state = emptyState(authorizedInitialType, defaultDate);
+      if (initialDepartmentIds !== null) {
+        state.departmentId =
+          SEEDED_DEPARTMENTS.find((department) =>
+            initialDepartmentIds.has(department.id),
+          )?.id ?? "";
+      }
+      return state;
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
@@ -342,6 +368,16 @@ export function CalendarEntryFormModal({
 
   const editing = entry !== undefined;
   const project = form.entryType === "Project";
+  const allowedDepartmentIds = calendarCreateDepartmentIds(
+    permissions,
+    form.entryType,
+  );
+  const allowedDepartments =
+    allowedDepartmentIds === null
+      ? SEEDED_DEPARTMENTS
+      : SEEDED_DEPARTMENTS.filter((department) =>
+          allowedDepartmentIds.has(department.id),
+        );
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
 
@@ -406,12 +442,27 @@ export function CalendarEntryFormModal({
             <select
               required
               value={form.entryType}
-              onChange={(event) =>
-                set("entryType", event.target.value as CalendarEntryType)
-              }
+              onChange={(event) => {
+                const entryType = event.target.value as CalendarEntryType;
+                const departmentIds = calendarCreateDepartmentIds(
+                  permissions,
+                  entryType,
+                );
+                const departmentId =
+                  departmentIds === null
+                    ? form.departmentId
+                    : (SEEDED_DEPARTMENTS.find((department) =>
+                        departmentIds.has(department.id),
+                      )?.id ?? "");
+                setForm((current) => ({
+                  ...current,
+                  entryType,
+                  departmentId,
+                }));
+              }}
               className={inputClass}
             >
-              {CALENDAR_ENTRY_TYPES.map((type) => (
+              {allowedTypes.map((type) => (
                 <option key={type} value={type}>
                   {ENTRY_TYPE_LABEL[type]}
                 </option>
@@ -457,7 +508,11 @@ export function CalendarEntryFormModal({
                     }
                     className={inputClass}
                   >
-                    {CALENDAR_PROJECT_SCOPES.map((scope) => (
+                    {CALENDAR_PROJECT_SCOPES.filter(
+                      (scope) =>
+                        scope !== "CompanyWide" ||
+                        canCreateCompanyWideCalendarProject(permissions),
+                    ).map((scope) => (
                       <option key={scope} value={scope}>
                         {scope === "CompanyWide"
                           ? "Company-wide"
@@ -470,6 +525,7 @@ export function CalendarEntryFormModal({
                   <DepartmentSelect
                     value={form.departmentId}
                     onChange={(value) => set("departmentId", value)}
+                    departments={allowedDepartments}
                   />
                 )}
               </div>
@@ -504,6 +560,7 @@ export function CalendarEntryFormModal({
               <DepartmentSelect
                 value={form.departmentId}
                 onChange={(value) => set("departmentId", value)}
+                departments={allowedDepartments}
               />
             )}
             {form.entryType === "ClientMeeting" && (
@@ -800,9 +857,11 @@ export function CalendarEntryFormModal({
 function DepartmentSelect({
   value,
   onChange,
+  departments,
 }: {
   value: string;
   onChange: (value: string) => void;
+  departments: readonly { id: string; label: string }[];
 }) {
   return (
     <label className="font-medium text-primary">
@@ -813,7 +872,7 @@ function DepartmentSelect({
         onChange={(event) => onChange(event.target.value)}
         className={inputClass}
       >
-        {SEEDED_DEPARTMENTS.map((department) => (
+        {departments.map((department) => (
           <option key={department.id} value={department.id}>
             {department.label}
           </option>

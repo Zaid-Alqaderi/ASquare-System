@@ -16,6 +16,8 @@ import {
 } from "@/shared/components/data-panels/format";
 import { categoryLabel, fileCategory } from "../../utils/repository-view.utils";
 import { FileTypeIcon } from "./FileTypeIcon";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import { canManageFile } from "@/shared/lib/authorization";
 import {
   canDownload,
   describeFileError,
@@ -67,7 +69,9 @@ export function FileDetailBody({
   onChanged: (file: RepositoryFile) => void;
   frame: (title: ReactNode, content: ReactNode) => ReactNode;
 }) {
+  const permissions = useEffectivePermissions();
   const [file, setFile] = useState(initial);
+  const mayManage = canManageFile(permissions, file);
   const [versions, setVersions] = useState<RepositoryFileVersion[] | null>(
     null,
   );
@@ -264,7 +268,7 @@ export function FileDetailBody({
               required
               maxLength={255}
               value={displayName}
-              disabled={file.isArchived}
+              disabled={!mayManage || file.isArchived}
               onChange={(event) => setDisplayName(event.target.value)}
               className={inputClass}
             />
@@ -275,12 +279,12 @@ export function FileDetailBody({
               rows={3}
               maxLength={4000}
               value={description}
-              disabled={file.isArchived}
+              disabled={!mayManage || file.isArchived}
               onChange={(event) => setDescription(event.target.value)}
               className={inputClass}
             />
           </label>
-          {!file.isArchived && (
+          {mayManage && !file.isArchived && (
             <button
               type="submit"
               disabled={!dirty || !idle}
@@ -294,7 +298,7 @@ export function FileDetailBody({
 
       <Section title="Actions">
         <div className="flex flex-wrap gap-2">
-          {!file.isArchived && (
+          {mayManage && !file.isArchived && (
             <>
               <input
                 ref={replaceInput}
@@ -340,7 +344,7 @@ export function FileDetailBody({
               </button>
             </>
           )}
-          {file.isArchived && (
+          {mayManage && file.isArchived && (
             <button
               type="button"
               className={buttonClass}

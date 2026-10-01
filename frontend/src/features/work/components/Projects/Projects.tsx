@@ -9,11 +9,8 @@ import { PROJECT_STATUSES } from "@/shared/lib/api/types/projects.types";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { SEEDED_DEPARTMENTS } from "@/shared/components/data-panels/departments";
 import { PROJECT_STATUS_LABEL } from "@/features/projects";
-import {
-  hasPermission,
-  hasRole,
-  useEffectivePermissions,
-} from "@/shared/hooks/useEffectivePermissions";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import { canCreateProjects } from "@/shared/lib/authorization";
 import { ProjectCard, ProjectCardSkeleton } from "./ProjectCard";
 import { ProjectRoadmap } from "./ProjectRoadmap";
 import { CreateProjectModal } from "./CreateProjectModal";
@@ -50,10 +47,7 @@ const controlClass =
 export default function Projects() {
   const router = useRouter();
   const permissions = useEffectivePermissions();
-  const canCreate =
-    hasRole(permissions, "CEO") ||
-    hasRole(permissions, "Administration") ||
-    hasPermission(permissions, "Projects.ManageAll");
+  const canCreate = canCreateProjects(permissions);
   // Fixed for the life of the page so every card agrees on what "today" is.
   const today = useMemo(() => new Date(), []);
 
@@ -180,14 +174,15 @@ export default function Projects() {
               when it lands.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={!canCreate}
-            onClick={() => setCreating(true)}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-white/20 px-4 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            New project
-          </button>
+          {canCreate ? (
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-white/20 px-4 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              New project
+            </button>
+          ) : null}
         </div>
 
         <div

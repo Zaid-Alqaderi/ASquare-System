@@ -45,10 +45,12 @@ function Field({ label, value }: { label: string; value: string | null }) {
 
 export function ServiceRequestModal({
   initial,
+  canChangeStatus,
   onClose,
   onChanged,
 }: {
   initial: ServiceRequestDetail;
+  canChangeStatus: boolean;
   onClose: () => void;
   onChanged: (detail: ServiceRequestDetail) => void;
 }) {
@@ -207,7 +209,7 @@ export function ServiceRequestModal({
           )}
         </div>
 
-        <form
+        {canChangeStatus ? <form
           onSubmit={changeStatus}
           className="rounded-xl border border-asquare-border bg-asquare-muted p-4"
         >
@@ -249,7 +251,7 @@ export function ServiceRequestModal({
               {busy === "status" ? "Saving..." : "Update"}
             </button>
           </div>
-        </form>
+        </form> : null}
 
         <div>
           <h3 className="mb-2 font-semibold text-primary">History</h3>

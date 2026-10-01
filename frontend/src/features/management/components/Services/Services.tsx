@@ -18,6 +18,11 @@ import { formatInstant } from "@/shared/components/data-panels/format";
 import { seededDepartmentLabel } from "@/shared/components/data-panels/departments";
 import { ServiceRequestModal } from "./ServiceRequestModal";
 import { statusLabel, statusTone } from "./service-requests.utils";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import {
+  canChangeSubmissionStatus,
+  canReviewSubmissions,
+} from "@/shared/lib/authorization";
 
 const PAGE_SIZE = 25;
 
@@ -26,6 +31,8 @@ const isAbort = (error: unknown) =>
 
 /** Service requests that visitors submitted through the public website. */
 export default function Services() {
+  const permissions = useEffectivePermissions();
+  const canReview = canReviewSubmissions(permissions);
   const [status, setStatus] = useState<ServiceRequestStatus | "">("");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<ServiceRequestListResult | null>(null);
@@ -36,6 +43,7 @@ export default function Services() {
   const [selected, setSelected] = useState<ServiceRequestDetail | null>(null);
 
   useEffect(() => {
+    if (!canReview) return;
     const controller = new AbortController();
     setLoading(true);
     api.submissions.serviceRequests
@@ -54,7 +62,7 @@ export default function Services() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [page, status, reloadKey]);
+  }, [canReview, page, status, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
@@ -92,6 +100,8 @@ export default function Services() {
   const totalPages = result
     ? Math.max(1, Math.ceil(result.totalCount / result.pageSize))
     : 1;
+
+  if (!canReview) return null;
 
   return (
     <div className="space-y-6">
@@ -262,6 +272,7 @@ export default function Services() {
         <ServiceRequestModal
           key={selected.id}
           initial={selected}
+          canChangeStatus={canChangeSubmissionStatus(permissions)}
           onClose={() => setSelected(null)}
           onChanged={patchRow}
         />

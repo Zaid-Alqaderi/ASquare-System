@@ -17,6 +17,11 @@ import { Notice } from "@/shared/components/data-panels/Notice";
 import { formatInstant } from "@/shared/components/data-panels/format";
 import { CareerApplicationModal } from "./CareerApplicationModal";
 import { statusLabel, statusTone } from "./career-applications.utils";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import {
+  canChangeSubmissionStatus,
+  canReviewSubmissions,
+} from "@/shared/lib/authorization";
 
 const PAGE_SIZE = 25;
 
@@ -25,6 +30,8 @@ const isAbort = (error: unknown) =>
 
 /** Career applications that visitors submitted through the public website. */
 export default function Careers() {
+  const permissions = useEffectivePermissions();
+  const canReview = canReviewSubmissions(permissions);
   const [status, setStatus] = useState<CareerApplicationStatus | "">("");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<CareerApplicationListResult | null>(
@@ -39,6 +46,7 @@ export default function Careers() {
   );
 
   useEffect(() => {
+    if (!canReview) return;
     const controller = new AbortController();
     setLoading(true);
     api.submissions.careerApplications
@@ -60,7 +68,7 @@ export default function Careers() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [page, status, reloadKey]);
+  }, [canReview, page, status, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
@@ -98,6 +106,8 @@ export default function Careers() {
   const totalPages = result
     ? Math.max(1, Math.ceil(result.totalCount / result.pageSize))
     : 1;
+
+  if (!canReview) return null;
 
   return (
     <div className="space-y-6">
@@ -263,6 +273,7 @@ export default function Careers() {
         <CareerApplicationModal
           key={selected.id}
           initial={selected}
+          canChangeStatus={canChangeSubmissionStatus(permissions)}
           onClose={() => setSelected(null)}
           onChanged={patchRow}
         />

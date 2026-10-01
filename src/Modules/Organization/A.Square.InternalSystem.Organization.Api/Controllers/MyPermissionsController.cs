@@ -28,9 +28,29 @@ public sealed class MyPermissionsController(
         }
 
         return Ok(new MyPermissionsResponse(
+            employee.EmployeeId,
             employee.Permissions.IsDefault ? [] : employee.Permissions.ToArray(),
-            employee.Roles.Select(role => role.RoleCode).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray()));
+            employee.Roles.Select(role => role.RoleCode).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(),
+            employee.ActiveDepartmentId,
+            employee.Roles
+                .OrderBy(role => role.RoleCode, StringComparer.Ordinal)
+                .ThenBy(role => role.ScopeDepartmentId)
+                .Select(role => new MyActiveRoleResponse(role.RoleCode, role.ScopeDepartmentId))
+                .ToArray(),
+            employee.OrganizationalGroups
+                .Select(group => group.GroupCode)
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToArray()));
     }
 }
 
-public sealed record MyPermissionsResponse(IReadOnlyList<string> Permissions, IReadOnlyList<string> RoleCodes);
+public sealed record MyPermissionsResponse(
+    Guid EmployeeId,
+    IReadOnlyList<string> Permissions,
+    IReadOnlyList<string> RoleCodes,
+    Guid? ActiveDepartmentId,
+    IReadOnlyList<MyActiveRoleResponse> Roles,
+    IReadOnlyList<string> OrganizationalGroupCodes);
+
+public sealed record MyActiveRoleResponse(string RoleCode, Guid? ScopeDepartmentId);

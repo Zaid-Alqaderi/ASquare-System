@@ -1,0 +1,259 @@
+import type {
+  CalendarEntryDetail,
+  CalendarEntryType,
+  MyPermissions,
+  RepositoryFile,
+  TaskDetail,
+} from "@/shared/lib/api";
+
+export const ROLE_CODES = {
+  ceo: "CEO",
+  administration: "Administration",
+  headOfDepartment: "HeadOfDepartment",
+} as const;
+
+export const PERMISSION_CODES = {
+  cmsEdit: "Cms.Edit",
+  cmsPublish: "Cms.Publish",
+  employeesView: "Employees.View",
+  calendarClientMeetingsView: "Calendar.ClientMeetings.View",
+  calendarProjectsManage: "Calendar.Projects.Manage",
+  tasksViewAll: "Tasks.ViewAll",
+  tasksAssignAny: "Tasks.AssignAny",
+  projectsViewAll: "Projects.ViewAll",
+  projectsManageAll: "Projects.ManageAll",
+  filesManageAll: "Files.ManageAll",
+  profilesEditAny: "Profiles.EditAny",
+  credentialsAdminister: "Credentials.Administer",
+} as const;
+
+export const ADMINISTRATION_COMMITTEE_CODE = "ADMINISTRATION_COMMITTEE";
+export const EVENTS_DEPARTMENT_ID = "10000000-0000-0000-0000-000000000003";
+
+export function hasPermission(value: MyPermissions | null, code: string) {
+  return value?.permissions.includes(code) ?? false;
+}
+
+export function hasRole(value: MyPermissions | null, roleCode: string) {
+  return value?.roleCodes.includes(roleCode) ?? false;
+}
+
+export function hasScopedRole(
+  value: MyPermissions | null,
+  roleCode: string,
+  departmentId: string,
+) {
+  return (
+    value?.roles.some(
+      (role) =>
+        role.roleCode === roleCode && role.scopeDepartmentId === departmentId,
+    ) ?? false
+  );
+}
+
+export const isCeo = (value: MyPermissions | null) =>
+  hasRole(value, ROLE_CODES.ceo);
+
+export const isGlobalAdministration = (value: MyPermissions | null) =>
+  value?.roles.some(
+    (role) =>
+      role.roleCode === ROLE_CODES.administration &&
+      role.scopeDepartmentId === null,
+  ) ?? false;
+
+export const isAdministrationCommitteeMember = (
+  value: MyPermissions | null,
+) =>
+  value?.organizationalGroupCodes.includes(ADMINISTRATION_COMMITTEE_CODE) ??
+  false;
+
+export const canViewEmployment = (value: MyPermissions | null) =>
+  isCeo(value) || hasPermission(value, PERMISSION_CODES.employeesView);
+
+export const canReviewSubmissions = (value: MyPermissions | null) =>
+  isCeo(value) || isAdministrationCommitteeMember(value);
+
+export const canChangeSubmissionStatus = (value: MyPermissions | null) =>
+  isCeo(value);
+
+export const canAdministerCredentials = (value: MyPermissions | null) =>
+  isCeo(value) ||
+  isGlobalAdministration(value) ||
+  hasPermission(value, PERMISSION_CODES.credentialsAdminister);
+
+export const canAccessCms = (value: MyPermissions | null) =>
+  isCeo(value) ||
+  isGlobalAdministration(value) ||
+  hasPermission(value, PERMISSION_CODES.cmsEdit) ||
+  hasPermission(value, PERMISSION_CODES.cmsPublish);
+
+export const headDepartmentIds = (value: MyPermissions | null) =>
+  new Set(
+    (value?.roles ?? [])
+      .filter(
+        (role) =>
+          role.roleCode === ROLE_CODES.headOfDepartment &&
+          role.scopeDepartmentId !== null,
+      )
+      .map((role) => role.scopeDepartmentId!),
+  );
+
+export const canCreateTasks = (value: MyPermissions | null) =>
+  isCeo(value) ||
+  isGlobalAdministration(value) ||
+  headDepartmentIds(value).size > 0 ||
+  hasPermission(value, PERMISSION_CODES.tasksAssignAny);
+
+export const canViewAllTasks = (value: MyPermissions | null) =>
+  isCeo(value) ||
+  isGlobalAdministration(value) ||
+  hasPermission(value, PERMISSION_CODES.tasksViewAll);
+
+export const canAssignAnyTaskEmployee = (value: MyPermissions | null) =>
+  isCeo(value) ||
+  isGlobalAdministration(value) ||
+  hasPermission(value, PERMISSION_CODES.tasksAssignAny);
+
+export function canManageTask(
+  value: MyPermissions | null,
+  task: TaskDetail,
+) {
+  if (isCeo(value) || isGlobalAdministration(value)) return true;
+  const departments = headDepartmentIds(value);
+  return (
+    task.assignments.length > 0 &&
+    task.assignments.every(
+      (assignment) =>
+        assignment.assigneeDepartmentIdSnapshot !== null &&
+        departments.has(assignment.assigneeDepartmentIdSnapshot),
+    )
+  );
+}
+
+export const canCancelTask = (
+  value: MyPermissions | null,
+  task: TaskDetail,
+) => isCeo(value) || value?.employeeId === task.createdByEmployeeId;
+
+export const canCreateProjects = (value: MyPermissions | null) =>
+  isCeo(value) ||
+  isGlobalAdministration(value) ||
+  hasPermission(value, PERMISSION_CODES.projectsManageAll);
+
+export const canManageFile = (
+  value: MyPermissions | null,
+  file: RepositoryFile,
+) =>
+  isCeo(value) ||
+  value?.employeeId === file.ownerEmployeeId ||
+  hasPermission(value, PERMISSION_CODES.filesManageAll);
+
+export const canViewClientMeetings = (value: MyPermissions | null) =>
+  isCeo(value) ||
+  isAdministrationCommitteeMember(value) ||
+  hasPermission(value, PERMISSION_CODES.calendarClientMeetingsView);
+
+const isEventsHead = (value: MyPermissions | null) =>
+  hasScopedRole(value, ROLE_CODES.headOfDepartment, EVENTS_DEPARTMENT_ID);
+
+export const canManageAnyCalendarProject = (value: MyPermissions | null) =>
+  isGlobalAdministration(value) ||
+  hasPermission(value, PERMISSION_CODES.calendarProjectsManage);
+
+export const canCreateCompanyWideCalendarProject = (
+  value: MyPermissions | null,
+) => isCeo(value) || canManageAnyCalendarProject(value);
+
+export function calendarCreateDepartmentIds(
+  value: MyPermissions | null,
+  entryType: CalendarEntryType,
+) {
+  if (
+    isCeo(value) ||
+    (entryType === "Project" && canManageAnyCalendarProject(value))
+  ) {
+    return null;
+  }
+  return headDepartmentIds(value);
+}
+
+export function canCreateCalendarEntryType(
+  value: MyPermissions | null,
+  entryType: CalendarEntryType,
+) {
+  if (isCeo(value)) return true;
+  switch (entryType) {
+    case "DepartmentMeeting":
+      return headDepartmentIds(value).size > 0;
+    case "EventDate":
+      return isEventsHead(value);
+    case "Project":
+      return headDepartmentIds(value).size > 0 || canManageAnyCalendarProject(value);
+    case "ClientMeeting":
+      return isAdministrationCommitteeMember(value);
+    case "OnSiteMeeting":
+      return false;
+  }
+}
+
+export const canCreateAnyCalendarEntry = (value: MyPermissions | null) =>
+  ([
+    "DepartmentMeeting",
+    "EventDate",
+    "Project",
+    "ClientMeeting",
+    "OnSiteMeeting",
+  ] as const).some((entryType) => canCreateCalendarEntryType(value, entryType));
+
+export function canManageCalendarEntry(
+  value: MyPermissions | null,
+  entry: CalendarEntryDetail,
+) {
+  if (isCeo(value)) return true;
+  const departmentId = entry.department?.id ?? null;
+  switch (entry.entryType) {
+    case "DepartmentMeeting":
+      return (
+        departmentId !== null &&
+        value?.employeeId === entry.createdBy.employeeId &&
+        hasScopedRole(value, ROLE_CODES.headOfDepartment, departmentId)
+      );
+    case "EventDate":
+      return isEventsHead(value);
+    case "Project":
+      return (
+        canManageAnyCalendarProject(value) ||
+        (departmentId !== null &&
+          hasScopedRole(value, ROLE_CODES.headOfDepartment, departmentId))
+      );
+    case "ClientMeeting":
+      return (
+        value?.employeeId === entry.createdBy.employeeId &&
+        isAdministrationCommitteeMember(value)
+      );
+    case "OnSiteMeeting":
+      return false;
+  }
+}
+
+export function canManageMeetingDetails(
+  value: MyPermissions | null,
+  entry: CalendarEntryDetail,
+) {
+  if (isCeo(value)) return true;
+  const departmentId = entry.department?.id ?? null;
+  switch (entry.entryType) {
+    case "DepartmentMeeting":
+      return (
+        departmentId !== null &&
+        hasScopedRole(value, ROLE_CODES.headOfDepartment, departmentId)
+      );
+    case "ClientMeeting":
+      return (
+        value?.employeeId === entry.createdBy.employeeId &&
+        isAdministrationCommitteeMember(value)
+      );
+    default:
+      return false;
+  }
+}

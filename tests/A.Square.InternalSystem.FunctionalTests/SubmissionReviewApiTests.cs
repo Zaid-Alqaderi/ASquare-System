@@ -71,11 +71,38 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
     }
 
     [Fact]
+    public async Task Active_employee_without_review_membership_is_forbidden()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var employee = await SeedEmployeeAsync();
+        using var client = Client(employee).CreateClient();
+
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await client.GetAsync($"{ListRoot}/career-applications", cancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Administration_committee_member_cannot_change_status()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var reviewer = await SeedEmployeeAsync(committeeMember: true);
+        using var client = Client(reviewer).CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            $"{ListRoot}/career-applications/{Guid.NewGuid():D}/status",
+            new { status = CareerApplicationBusinessStatuses.Shortlisted },
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Career_applications_list_filters_paginates_and_hides_unscanned_intake()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
-        var employee = await SeedEmployeeAsync();
+        var employee = await SeedEmployeeAsync(committeeMember: true);
         var marker = DateTimeOffset.UtcNow.AddYears(-5);
         var older = await SeedCareerApplicationAsync(marker, CareerApplicationBusinessStatuses.Submitted);
         var newer = await SeedCareerApplicationAsync(
@@ -128,7 +155,7 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
-        var employee = await SeedEmployeeAsync();
+        var employee = await SeedEmployeeAsync(committeeMember: true);
         var application = await SeedCareerApplicationAsync(DateTimeOffset.UtcNow, CareerApplicationBusinessStatuses.Submitted);
         var pending = await SeedCareerApplicationAsync(DateTimeOffset.UtcNow, businessStatus: null);
         using var client = Client(employee).CreateClient();
@@ -158,7 +185,7 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
-        var employee = await SeedEmployeeAsync();
+        var employee = await SeedEmployeeAsync(roleId: FoundationReferenceData.Roles.CeoId);
         var application = await SeedCareerApplicationAsync(DateTimeOffset.UtcNow, CareerApplicationBusinessStatuses.Submitted);
         using var client = Client(employee).CreateClient();
         var url = $"{ListRoot}/career-applications/{application.Id}/status";
@@ -232,7 +259,7 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
-        var employee = await SeedEmployeeAsync();
+        var employee = await SeedEmployeeAsync(roleId: FoundationReferenceData.Roles.CeoId);
         var pending = await SeedCareerApplicationAsync(DateTimeOffset.UtcNow, businessStatus: null);
         using var client = Client(employee).CreateClient();
 
@@ -249,7 +276,7 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
-        var employee = await SeedEmployeeAsync();
+        var employee = await SeedEmployeeAsync(committeeMember: true);
         var storageRoot = CreateTempStorageRoot();
         try
         {
@@ -305,7 +332,7 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
-        var employee = await SeedEmployeeAsync();
+        var employee = await SeedEmployeeAsync(roleId: FoundationReferenceData.Roles.CeoId);
         var storageRoot = CreateTempStorageRoot();
         try
         {
@@ -396,7 +423,7 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await factory.EnsureSchemaMigratedAsync(cancellationToken);
-        var employee = await SeedEmployeeAsync();
+        var employee = await SeedEmployeeAsync(roleId: FoundationReferenceData.Roles.CeoId);
         var marker = DateTimeOffset.UtcNow.AddYears(-7);
         var booking = await SeedMeetingBookingAsync(marker, MeetingBookingBusinessStatuses.Submitted);
         var hidden = await SeedMeetingBookingAsync(marker.AddDays(1), businessStatus: null, startTime: new TimeOnly(12, 0));
@@ -469,7 +496,10 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
         return await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
     }
 
-    private async Task<SeededEmployee> SeedEmployeeAsync(EmploymentStatus status = EmploymentStatus.Active)
+    private async Task<SeededEmployee> SeedEmployeeAsync(
+        EmploymentStatus status = EmploymentStatus.Active,
+        Guid? roleId = null,
+        bool committeeMember = false)
     {
         await factory.EnsureSchemaMigratedAsync(TestContext.Current.CancellationToken);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -489,6 +519,45 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
             RowVersion = Guid.NewGuid(),
         };
         database.Employees.Add(employee);
+        if (roleId is not null)
+        {
+            if (roleId == FoundationReferenceData.Roles.CeoId)
+            {
+                var existingCeos = await database.EmployeeRoleAssignments
+                    .Where(assignment =>
+                        assignment.RoleId == FoundationReferenceData.Roles.CeoId
+                        && assignment.EndedAt == null)
+                    .ToListAsync(TestContext.Current.CancellationToken);
+                foreach (var assignment in existingCeos)
+                {
+                    assignment.EndedAt = now;
+                }
+            }
+
+            database.EmployeeRoleAssignments.Add(new EmployeeRoleAssignment
+            {
+                Id = Guid.NewGuid(),
+                EmployeeId = employee.Id,
+                RoleId = roleId.Value,
+                StartedAt = now,
+                AssignedByEmployeeId = employee.Id,
+                CreatedAt = now,
+            });
+        }
+
+        if (committeeMember)
+        {
+            database.OrganizationalGroupMemberships.Add(new OrganizationalGroupMembership
+            {
+                Id = Guid.NewGuid(),
+                OrganizationalGroupId = FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId,
+                EmployeeId = employee.Id,
+                StartedAt = now,
+                AssignedByEmployeeId = employee.Id,
+                CreatedAt = now,
+            });
+        }
+
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);
         return new SeededEmployee(employee.Id, employee.Id.ToString("D"), employee.DisplayName);
     }

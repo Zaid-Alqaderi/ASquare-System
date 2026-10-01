@@ -23,6 +23,13 @@ import { TaskFormModal } from "./TaskFormModal";
 import { TaskCard, TaskCardSkeleton } from "./TaskCard";
 import { TasksBoardView } from "./TasksBoardView";
 import { TASK_GROUPS, groupOf } from "./tasks.utils";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import {
+  canAssignAnyTaskEmployee,
+  canCreateTasks,
+  canViewAllTasks,
+  headDepartmentIds,
+} from "@/shared/lib/authorization";
 
 type TasksView = "list" | "board";
 
@@ -40,6 +47,16 @@ export default function Tasks({
   createRequest?: number;
 }) {
   const directory = useEmployeeDirectory();
+  const permissions = useEffectivePermissions();
+  const canCreate = canCreateTasks(permissions);
+  const canViewAll = canViewAllTasks(permissions);
+  const assignablePeople = useMemo(() => {
+    if (canAssignAnyTaskEmployee(permissions)) return directory.people;
+    const departments = headDepartmentIds(permissions);
+    return directory.people.filter(
+      (person) => person.department && departments.has(person.department.id),
+    );
+  }, [directory.people, permissions]);
   const [priority, setPriority] = useState<TaskPriority | "">("");
   const [timeline, setTimeline] = useState<TaskTimelineStatus | "">("");
   const [assignmentStatus, setAssignmentStatus] = useState<
@@ -59,8 +76,12 @@ export default function Tasks({
   const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (createRequest > 0) setCreating(true);
-  }, [createRequest]);
+    if (createRequest > 0 && canCreate) setCreating(true);
+  }, [canCreate, createRequest]);
+
+  useEffect(() => {
+    if (permissions !== null && !canViewAll) setMineOnly(true);
+  }, [canViewAll, permissions]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -165,17 +186,19 @@ export default function Tasks({
               : "Assignments, deadlines and progress"}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="min-h-10 cursor-pointer rounded-lg bg-asquare-primary px-4 text-sm font-semibold text-on-primary transition-colors duration-200 hover:bg-asquare-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-primary focus-visible:ring-offset-2"
-        >
-          New task
-        </button>
+        {canCreate ? (
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="min-h-10 cursor-pointer rounded-lg bg-asquare-primary px-4 text-sm font-semibold text-on-primary transition-colors duration-200 hover:bg-asquare-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-primary focus-visible:ring-offset-2"
+          >
+            New task
+          </button>
+        ) : null}
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div
+        {canViewAll ? <div
           role="group"
           aria-label="Scope"
           className="flex rounded-lg border border-asquare-input p-0.5 text-xs font-semibold"
@@ -202,7 +225,7 @@ export default function Tasks({
               {option.label}
             </button>
           ))}
-        </div>
+        </div> : null}
         <div
           role="group"
           aria-label="View"
@@ -341,13 +364,15 @@ export default function Tasks({
               ? "Try loosening a filter."
               : "Create a task and assign it to someone to get started."}
           </p>
-          <button
-            type="button"
-            onClick={hasFilters ? clearFilters : () => setCreating(true)}
-            className="mt-4 min-h-10 cursor-pointer rounded-lg border border-asquare-input px-4 text-xs font-semibold text-primary hover:bg-asquare-primary/10"
-          >
-            {hasFilters ? "Clear filters" : "New task"}
-          </button>
+          {hasFilters || canCreate ? (
+            <button
+              type="button"
+              onClick={hasFilters ? clearFilters : () => setCreating(true)}
+              className="mt-4 min-h-10 cursor-pointer rounded-lg border border-asquare-input px-4 text-xs font-semibold text-primary hover:bg-asquare-primary/10"
+            >
+              {hasFilters ? "Clear filters" : "New task"}
+            </button>
+          ) : null}
         </div>
       )}
 
@@ -440,7 +465,7 @@ export default function Tasks({
 
       {creating && (
         <TaskFormModal
-          people={directory.people}
+          people={assignablePeople}
           onClose={() => setCreating(false)}
           onSaved={(created) => {
             setCreating(false);

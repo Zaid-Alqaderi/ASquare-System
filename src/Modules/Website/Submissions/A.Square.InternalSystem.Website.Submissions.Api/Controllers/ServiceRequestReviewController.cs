@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
 
-/// <summary>Reviewer endpoints for service requests. Any authenticated active employee may use them.</summary>
+/// <summary>Service request review for the CEO and Administration Committee; status changes are CEO-only.</summary>
 [ApiController]
 [Authorize(Policy = InternalAuthorizationPolicies.AuthenticatedInternalUser)]
 [Route("api/v1/submissions/service-requests")]
@@ -29,7 +29,7 @@ public sealed class ServiceRequestReviewController(
         [FromQuery] DateTimeOffset? to = null,
         CancellationToken cancellationToken = default)
     {
-        var caller = await RequireEmployeeAsync(cancellationToken);
+        var caller = await RequireReviewerAsync(cancellationToken);
         if (caller.Failure is not null)
         {
             return caller.Failure;
@@ -48,7 +48,7 @@ public sealed class ServiceRequestReviewController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var caller = await RequireEmployeeAsync(cancellationToken);
+        var caller = await RequireReviewerAsync(cancellationToken);
         if (caller.Failure is not null)
         {
             return caller.Failure;
@@ -65,7 +65,7 @@ public sealed class ServiceRequestReviewController(
         [FromBody] ChangeVersionedSubmissionStatusRequest request,
         CancellationToken cancellationToken = default)
     {
-        var caller = await RequireEmployeeAsync(cancellationToken);
+        var caller = await RequireStatusManagerAsync(cancellationToken);
         if (caller.Failure is not null)
         {
             return caller.Failure;
@@ -100,7 +100,7 @@ public sealed class ServiceRequestReviewController(
         Guid attachmentId,
         CancellationToken cancellationToken = default)
     {
-        var caller = await RequireEmployeeAsync(cancellationToken);
+        var caller = await RequireReviewerAsync(cancellationToken);
         if (caller.Failure is not null)
         {
             return caller.Failure;

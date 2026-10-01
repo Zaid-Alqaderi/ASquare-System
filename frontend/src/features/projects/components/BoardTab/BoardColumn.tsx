@@ -194,7 +194,7 @@ export function BoardColumn({
         </SortableContext>
       </div>
 
-      <div className="p-3 pt-1">
+      {canManage ? <div className="p-3 pt-1">
         {adding ? (
           <input
             autoFocus
@@ -223,7 +223,7 @@ export function BoardColumn({
             <span aria-hidden>+</span> Add task
           </button>
         )}
-      </div>
+      </div> : null}
     </div>
   );
 }
