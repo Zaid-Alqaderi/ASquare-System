@@ -22,6 +22,20 @@ public sealed class ChatEntityModelContributor : IInternalModelConfigurationCont
         ConfigureHiddenMessages(modelBuilder.Entity<ChatMessageHiddenEntity>());
         ConfigurePictures(modelBuilder.Entity<ChatConversationPictureEntity>());
         ConfigureMentions(modelBuilder.Entity<ChatMessageMentionEntity>());
+        ConfigureNotificationPreferences(modelBuilder.Entity<ChatNotificationPreferenceEntity>());
+    }
+
+    private static void ConfigureNotificationPreferences(EntityTypeBuilder<ChatNotificationPreferenceEntity> builder)
+    {
+        builder.ToTable("chat_notification_preferences");
+        builder.HasKey(entity => entity.EmployeeId).HasName("pk_chat_notification_preferences");
+        builder.Property(entity => entity.EmployeeId).HasColumnName("employee_id");
+        builder.Property(entity => entity.DesktopNotificationsEnabled)
+            .HasColumnName("desktop_notifications_enabled").HasDefaultValue(false).IsRequired();
+        builder.Property(entity => entity.UpdatedAt).HasColumnName("updated_at").IsRequired();
+        builder.Property(entity => entity.RowVersion).HasColumnName("row_version").IsConcurrencyToken().IsRequired();
+        builder.HasOne<Employee>().WithOne().HasForeignKey<ChatNotificationPreferenceEntity>(entity => entity.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_chat_notification_preferences_employee");
     }
 
     private static void ConfigureMentions(EntityTypeBuilder<ChatMessageMentionEntity> builder)

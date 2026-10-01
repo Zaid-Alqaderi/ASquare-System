@@ -14,11 +14,13 @@ import {
   parseProjectListResult,
   parseProjectMemberListResult,
   parseProjectOverview,
+  parseProjectSummary,
 } from "../parsers/projects.parse";
 import type {
   ProjectAddColumnInput,
   ProjectAddMemberInput,
   ProjectListQuery,
+  ProjectCreateInput,
   ProjectMoveTaskInput,
   ProjectRenameColumnInput,
   ProjectReorderColumnsInput,
@@ -40,6 +42,15 @@ function buildProjectListPath(query: ProjectListQuery = {}) {
 }
 
 export const projectsApi = {
+  create: async (input: ProjectCreateInput, signal?: AbortSignal) =>
+    parseProjectSummary(
+      await requestInternalJson(API_PATHS.projects.list, {
+        method: "POST",
+        body: jsonBody(input),
+        signal,
+      }),
+    ),
+
   list: async (query: ProjectListQuery = {}, signal?: AbortSignal) =>
     parseProjectListResult(
       await requestInternalJson(buildProjectListPath(query), { signal }),

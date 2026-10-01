@@ -7,6 +7,7 @@ public static class ProjectsAuditCodes
     public const int SnapshotSchemaVersion = 1;
 
     public const string ProjectRenamed = "ProjectRenamed";
+    public const string ProjectCreated = "ProjectCreated";
     public const string ProjectMemberAdded = "ProjectMemberAdded";
     public const string ProjectMemberRemoved = "ProjectMemberRemoved";
     public const string ProjectCardMoved = "ProjectCardMoved";

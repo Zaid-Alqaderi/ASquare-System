@@ -9,8 +9,14 @@ import { PROJECT_STATUSES } from "@/shared/lib/api/types/projects.types";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { SEEDED_DEPARTMENTS } from "@/shared/components/data-panels/departments";
 import { PROJECT_STATUS_LABEL } from "@/features/projects";
+import {
+  hasPermission,
+  hasRole,
+  useEffectivePermissions,
+} from "@/shared/hooks/useEffectivePermissions";
 import { ProjectCard, ProjectCardSkeleton } from "./ProjectCard";
 import { ProjectRoadmap } from "./ProjectRoadmap";
+import { CreateProjectModal } from "./CreateProjectModal";
 import {
   SORTS,
   compareProjects,
@@ -43,6 +49,11 @@ const controlClass =
 
 export default function Projects() {
   const router = useRouter();
+  const permissions = useEffectivePermissions();
+  const canCreate =
+    hasRole(permissions, "CEO") ||
+    hasRole(permissions, "Administration") ||
+    hasPermission(permissions, "Projects.ManageAll");
   // Fixed for the life of the page so every card agrees on what "today" is.
   const today = useMemo(() => new Date(), []);
 
@@ -60,6 +71,7 @@ export default function Projects() {
   const [scope, setScope] = useState<ScopeFilter>("All");
   const [sort, setSort] = useState<ProjectSort>("start");
   const [showRoadmap, setShowRoadmap] = useState(true);
+  const [creating, setCreating] = useState(false);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
@@ -170,11 +182,11 @@ export default function Projects() {
           </div>
           <button
             type="button"
-            disabled
-            title="Project creation isn't wired up yet for the new Projects module (D-041); this list already reads real projects once one exists."
-            className="inline-flex min-h-10 cursor-not-allowed items-center gap-2 rounded-xl bg-white/20 px-4 text-sm font-semibold text-on-primary/70 shadow-sm"
+            disabled={!canCreate}
+            onClick={() => setCreating(true)}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-white/20 px-4 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-50"
           >
-            New project (coming soon)
+            New project
           </button>
         </div>
 
@@ -382,7 +394,7 @@ export default function Projects() {
           <p className="mt-1 text-xs text-muted">
             {hasFilters
               ? "Try loosening a filter or clearing the search."
-              : "Project creation isn't wired up yet for the new Projects module."}
+              : "Create the first project to start planning the work."}
           </p>
           {hasFilters && (
             <button
@@ -409,6 +421,12 @@ export default function Projects() {
             />
           ))}
         </div>
+      )}
+      {creating && (
+        <CreateProjectModal
+          onClose={() => setCreating(false)}
+          onCreated={(project) => router.push(`/projects/${project.id}`)}
+        />
       )}
     </div>
   );

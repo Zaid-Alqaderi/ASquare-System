@@ -11,6 +11,11 @@ export const CHAT_MEMBERSHIP_ROLES = [
 ] as const;
 export type ChatMembershipRole = (typeof CHAT_MEMBERSHIP_ROLES)[number];
 
+export interface ChatNotificationPreference {
+  desktopNotificationsEnabled: boolean;
+  rowVersion: string | null;
+}
+
 export interface ChatParticipantRef {
   employeeId: string;
 }

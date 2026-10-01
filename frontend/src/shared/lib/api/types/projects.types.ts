@@ -48,6 +48,15 @@ export interface ProjectListQuery {
   includeArchived?: boolean;
 }
 
+export interface ProjectCreateInput {
+  name: string;
+  description: string | null;
+  ownerEmployeeId: string;
+  departmentId: string | null;
+  startDate: string | null;
+  endDate: string | null;
+}
+
 export interface ProjectListResult {
   items: ProjectSummary[];
   page: number;

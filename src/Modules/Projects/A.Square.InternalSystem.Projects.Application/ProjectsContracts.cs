@@ -32,6 +32,15 @@ public sealed record ProjectListQuery(
     Guid? DepartmentId,
     bool IncludeArchived);
 
+/// <summary>POST /api/v1/projects body. Identity, status, audit fields, board and row versions are server-owned.</summary>
+public sealed record ProjectCreateDocument(
+    string Name,
+    string? Description,
+    Guid OwnerEmployeeId,
+    Guid? DepartmentId,
+    DateOnly? StartDate,
+    DateOnly? EndDate);
+
 public sealed record ProjectMemberSummaryDto(Guid EmployeeId, string Name, string? Initials, string Role);
 
 public sealed record ProjectBoardColumnSummaryDto(Guid Id, string Name, int Order, int TaskCount, Guid RowVersion);
@@ -159,6 +168,15 @@ public abstract record ProjectMutationResult
     }
 }
 
+public abstract record ProjectCreateResult
+{
+    public sealed record Success(ProjectSummaryDto Project) : ProjectCreateResult;
+    public sealed record Denied : ProjectCreateResult;
+    public sealed record ValidationFailed(string Detail) : ProjectCreateResult;
+
+    private ProjectCreateResult() { }
+}
+
 public enum ProjectMutationKind
 {
     Rename,
@@ -249,6 +267,12 @@ public interface IProjectsQueryService
 
 public interface IProjectsCommandService
 {
+    Task<ProjectCreateResult> CreateAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        ProjectCreateDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Pre-checks rename/removeMember mutations, which are addressed by project id.</summary>
     Task<ProjectPreAuthResult> EvaluateProjectMutationAccessAsync(
         CurrentEmployeeAuthorizationContext caller,

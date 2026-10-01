@@ -36,6 +36,7 @@ public sealed class ProjectsAuthorizationTests
 
         Assert.False(ProjectsAuthorization.CanView(caller, membership: null));
         Assert.False(ProjectsAuthorization.CanManage(caller, membership: null));
+        Assert.False(ProjectsAuthorization.CanCreate(caller));
     }
 
     [Fact]
@@ -45,6 +46,7 @@ public sealed class ProjectsAuthorizationTests
 
         Assert.True(ProjectsAuthorization.CanView(caller, membership: null));
         Assert.True(ProjectsAuthorization.CanManage(caller, membership: null));
+        Assert.True(ProjectsAuthorization.CanCreate(caller));
     }
 
     [Fact]

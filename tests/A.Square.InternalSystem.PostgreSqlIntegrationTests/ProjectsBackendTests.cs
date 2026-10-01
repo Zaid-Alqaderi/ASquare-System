@@ -27,6 +27,44 @@ public sealed class ProjectsBackendTests(PostgreSqlFixture fixture) : IAsyncLife
         _testDatabase is null ? ValueTask.CompletedTask : _testDatabase.DisposeAsync();
 
     [Fact]
+    public async Task Create_persists_project_board_defaults_owner_membership_and_audit_atomically()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var creator = await SeedEmployeeAsync(database, "CEO Creator");
+        var owner = await SeedEmployeeAsync(database, "Project Owner");
+        var commands = new DatabaseProjectsCommandService(database, new SharedAuditEventWriter(database), TimeProvider.System);
+
+        var denied = await commands.CreateAsync(
+            Context(owner.Id),
+            new ProjectCreateDocument("Denied", null, owner.Id, null, null, null),
+            Guid.NewGuid(), TestContext.Current.CancellationToken);
+        Assert.IsType<ProjectCreateResult.Denied>(denied);
+
+        var result = await commands.CreateAsync(
+            Context(creator.Id, "CEO"),
+            new ProjectCreateDocument("  Launch project  ", "  Delivery plan  ", owner.Id, null,
+                new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31)),
+            Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        var created = Assert.IsType<ProjectCreateResult.Success>(result).Project;
+        Assert.Equal("Launch project", created.Name);
+        Assert.Equal(owner.Id, created.Owner.EmployeeId);
+        Assert.Equal(ProjectStatuses.Planning, created.Status);
+        var boardId = await database.ProjectBoards.Where(board => board.ProjectId == created.Id)
+            .Select(board => board.Id).SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(ProjectBoardColumnDefaults.Names,
+            await database.ProjectBoardColumns.Where(column => column.BoardId == boardId)
+                .OrderBy(column => column.Order).Select(column => column.Name)
+                .ToListAsync(TestContext.Current.CancellationToken));
+        Assert.True(await database.ProjectMembers.AnyAsync(member => member.ProjectId == created.Id &&
+            member.EmployeeId == owner.Id && member.Role == ProjectMemberRoles.Manager,
+            TestContext.Current.CancellationToken));
+        Assert.True(await database.SharedAuditEvents.AnyAsync(audit => audit.ResourceId == created.Id &&
+            audit.ActionCode == ProjectsAuditCodes.ProjectCreated,
+            TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task List_shows_every_project_to_ceo_but_only_membership_to_a_plain_employee()
     {
         await using var database = _testDatabase.CreateDbContext();

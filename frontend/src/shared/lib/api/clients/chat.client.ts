@@ -7,6 +7,7 @@ import {
   parseChatConversationList,
   parseChatMessage,
   parseChatMessageList,
+  parseChatNotificationPreference,
   parseMutualGroups,
   parseReactionSummaries,
   parseStaffPage,
@@ -106,6 +107,25 @@ async function post(path: string, body?: unknown, signal?: AbortSignal) {
 }
 
 export const chatApi = {
+  notificationPreference: {
+    get: async (signal?: AbortSignal) =>
+      parseChatNotificationPreference(
+        await requestInternalJson(API_PATHS.chat.notificationPreference, { signal }),
+      ),
+    update: async (
+      desktopNotificationsEnabled: boolean,
+      rowVersion: string | null,
+      signal?: AbortSignal,
+    ) =>
+      parseChatNotificationPreference(
+        await requestInternalJson(API_PATHS.chat.notificationPreference, {
+          method: "PUT",
+          body: jsonBody({ desktopNotificationsEnabled, rowVersion }),
+          signal,
+        }),
+      ),
+  },
+
   conversations: {
     list: async (includeArchived = false, signal?: AbortSignal) =>
       parseChatConversationList(

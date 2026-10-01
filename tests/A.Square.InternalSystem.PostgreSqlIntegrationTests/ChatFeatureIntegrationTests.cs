@@ -28,6 +28,41 @@ public sealed class ChatFeatureIntegrationTests(PostgreSqlFixture fixture) : IAs
         _testDatabase is null ? ValueTask.CompletedTask : _testDatabase.DisposeAsync();
 
     [Fact]
+    public async Task Notification_preference_defaults_off_and_enforces_employee_scope_and_concurrency()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var (alice, bob, _) = await SeedEmployeesAsync(database);
+        await using var services = CreateChatServices(database, TimeProvider.System);
+        using var scope = services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IChatRepository>();
+
+        var initial = await repository.GetNotificationPreferenceAsync(Actor(alice), TestContext.Current.CancellationToken);
+        Assert.True(initial.Succeeded);
+        Assert.False(initial.Value!.DesktopNotificationsEnabled);
+        Assert.Null(initial.Value.RowVersion);
+
+        var enabled = await repository.UpdateNotificationPreferenceAsync(
+            Actor(alice), new UpdateChatNotificationPreferenceCommand(true, null), TestContext.Current.CancellationToken);
+        Assert.True(enabled.Succeeded);
+        Assert.True(enabled.Value!.DesktopNotificationsEnabled);
+        Assert.NotNull(enabled.Value.RowVersion);
+
+        var bobPreference = await repository.GetNotificationPreferenceAsync(Actor(bob), TestContext.Current.CancellationToken);
+        Assert.False(bobPreference.Value!.DesktopNotificationsEnabled);
+        Assert.Null(bobPreference.Value.RowVersion);
+
+        var stale = await repository.UpdateNotificationPreferenceAsync(
+            Actor(alice), new UpdateChatNotificationPreferenceCommand(false, Guid.NewGuid()), TestContext.Current.CancellationToken);
+        Assert.Equal(ChatOperationStatus.Conflict, stale.Status);
+
+        var disabled = await repository.UpdateNotificationPreferenceAsync(
+            Actor(alice), new UpdateChatNotificationPreferenceCommand(false, enabled.Value.RowVersion), TestContext.Current.CancellationToken);
+        Assert.True(disabled.Succeeded);
+        Assert.False(disabled.Value!.DesktopNotificationsEnabled);
+        Assert.NotEqual(enabled.Value.RowVersion, disabled.Value.RowVersion);
+    }
+
+    [Fact]
     public async Task Private_conversations_hide_messages_and_unread_state_from_a_non_member_including_the_ceo()
     {
         await using var database = _testDatabase.CreateDbContext();

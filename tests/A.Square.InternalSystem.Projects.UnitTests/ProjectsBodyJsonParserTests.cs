@@ -6,6 +6,34 @@ namespace A.Square.InternalSystem.Projects.UnitTests;
 public sealed class ProjectsBodyJsonParserTests
 {
     [Fact]
+    public void Create_parses_required_and_optional_user_fields()
+    {
+        var ownerId = Guid.NewGuid();
+        var departmentId = Guid.NewGuid();
+        using var document = JsonDocument.Parse($$"""
+            {"name":"Launch","description":"Plan","ownerEmployeeId":"{{ownerId}}","departmentId":"{{departmentId}}","startDate":"2026-10-01","endDate":"2026-10-31"}
+            """);
+
+        var ok = ProjectsBodyJsonParser.TryParseCreate(document.RootElement, out var parsed, out var error);
+
+        Assert.True(ok);
+        Assert.Null(error);
+        Assert.Equal(ownerId, parsed!.OwnerEmployeeId);
+        Assert.Equal(departmentId, parsed.DepartmentId);
+        Assert.Equal(new DateOnly(2026, 10, 1), parsed.StartDate);
+    }
+
+    [Theory]
+    [InlineData("{\"name\":\"Launch\"}")]
+    [InlineData("{\"name\":\"Launch\",\"ownerEmployeeId\":\"not-a-uuid\"}")]
+    public void Create_rejects_missing_or_invalid_owner(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        Assert.False(ProjectsBodyJsonParser.TryParseCreate(document.RootElement, out _, out var error));
+        Assert.NotNull(error);
+    }
+
+    [Fact]
     public void Rename_parses_valid_body()
     {
         var rowVersion = Guid.NewGuid();

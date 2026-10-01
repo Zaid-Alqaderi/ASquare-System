@@ -1,18 +1,22 @@
 using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Projects.Application;
+using A.Square.InternalSystem.Projects.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
 
 namespace A.Square.InternalSystem.Persistence;
 
 /// <summary>
-/// D-041: Projects writes exactly three action codes today (rename, remove member, move card), all
+/// D-041: Projects writes only the allowlisted action codes below, all
 /// Succeeded-only, none of them carrying the free-text fields other modules also keep out of Shared Audit
 /// (a project's <c>name</c> never appears in a snapshot; a rename records only that "name" changed).
 /// </summary>
 internal static class SharedAuditProjectsSnapshotValidator
 {
     private static readonly HashSet<string> RenameBeforeKeys = new(StringComparer.Ordinal) { "id" };
+    private static readonly HashSet<string> CreatedAfterKeys = new(StringComparer.Ordinal)
+        { "id", "owner_employee_id", "department_id", "status" };
+    private static readonly HashSet<string> ProjectStatusCodes = new(ProjectStatuses.All, StringComparer.Ordinal);
     private static readonly HashSet<string> RenameAfterKeys = new(StringComparer.Ordinal) { "id", "changed_fields" };
     private static readonly HashSet<string> ChangedFieldCodes =
         new(ProjectsAuditSnapshots.ChangedFieldCodes, StringComparer.Ordinal);
@@ -57,6 +61,9 @@ internal static class SharedAuditProjectsSnapshotValidator
 
         switch (request.ActionCode)
         {
+            case ProjectsAuditCodes.ProjectCreated:
+                ValidateCreated(request);
+                break;
             case ProjectsAuditCodes.ProjectRenamed:
                 ValidateRenamed(request);
                 break;
@@ -84,6 +91,23 @@ internal static class SharedAuditProjectsSnapshotValidator
             default:
                 throw new ArgumentException($"Unsupported Projects audit action '{request.ActionCode}'.", nameof(request));
         }
+    }
+
+    private static void ValidateCreated(SharedAuditEventAppendRequest request)
+    {
+        EnsureSucceeded(request);
+        EnsureProjectResourceId(request, ProjectsAuditCodes.ProjectCreated);
+        if (request.BeforeSnapshot is not null || request.AfterSnapshot is null)
+            throw new ArgumentException("ProjectCreated requires only an after snapshot.", nameof(request));
+        var after = request.AfterSnapshot.RootElement;
+        SharedAuditJsonPrimitives.EnsureExactObjectKeys(after, CreatedAfterKeys, "project created after-snapshot");
+        SharedAuditJsonPrimitives.EnsureUuid(SharedAuditJsonPrimitives.RequireProperty(after, "id", "project created after-snapshot"), "project created after-snapshot.id");
+        SharedAuditJsonPrimitives.EnsureUuid(SharedAuditJsonPrimitives.RequireProperty(after, "owner_employee_id", "project created after-snapshot"), "project created after-snapshot.owner_employee_id");
+        SharedAuditJsonPrimitives.EnsureNullableUuid(SharedAuditJsonPrimitives.RequireProperty(after, "department_id", "project created after-snapshot"), "project created after-snapshot.department_id");
+        SharedAuditJsonPrimitives.EnsureStringAllowlist(
+            SharedAuditJsonPrimitives.RequireProperty(after, "status", "project created after-snapshot"),
+            "project created after-snapshot.status",
+            ProjectStatusCodes);
     }
 
     private static void ValidateRenamed(SharedAuditEventAppendRequest request)

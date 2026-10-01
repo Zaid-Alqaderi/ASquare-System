@@ -32,6 +32,8 @@ public static class ProjectsAuthorization
         IsActiveEmployee(caller) &&
         (IsCeoOrGlobalAdministration(caller) || caller.HasPermission(PermissionCodes.Projects.ManageAll));
 
+    public static bool CanCreate(CurrentEmployeeAuthorizationContext caller) => CanManageAll(caller);
+
     public static bool CanView(CurrentEmployeeAuthorizationContext caller, ProjectMember? membership)
     {
         if (!IsActiveEmployee(caller))

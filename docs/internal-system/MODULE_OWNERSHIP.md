@@ -35,7 +35,7 @@ The 11 shared-foundation table owners are ratified and implemented. Shared Audit
 | `tasks`, `task_assignments`, `task_assignment_status_history` | Task Management (D-013) | Same |
 | `vendors`, `vendor_contacts`, `vendor_service_offerings`, `vendor_links` | Vendor Directory (D-012) | Same |
 | `repository_files`, `repository_file_versions`, `repository_file_access_audit_events` | Files Repository (D-014) | Same |
-| `chat_conversations`, `chat_conversation_members`, `chat_messages`, `chat_message_events`, `chat_attachments` | Chat ([D-030](decisions/D-030-CHAT-MODULE-RATIFICATION.md)) | Same |
+| `chat_conversations`, `chat_conversation_members`, `chat_messages`, `chat_message_events`, `chat_attachments`, `chat_notification_preferences` | Chat ([D-030](decisions/D-030-CHAT-MODULE-RATIFICATION.md), [D-044](decisions/D-044-CHAT-NOTIFICATION-PREFERENCES.md)) | Same |
 | `projects`, `project_members`, `project_boards`, `project_board_columns`, `project_docs` | Projects ([D-040](decisions/D-040-PROJECTS-MODULE.md)) | Same |
 
 Dropped from this table: the "Public website migration stream" row. Under D-026 and D-027 the internal database is the source of truth for website content and submissions; the separate public-site stream is no longer a table owner.

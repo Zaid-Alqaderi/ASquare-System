@@ -26,8 +26,7 @@ import {
   desktopNotificationsSupported,
   refreshNotificationPermission,
   requestNotificationPermission,
-  setDesktopNotificationsEnabled,
-  useDesktopNotificationsEnabled,
+  useDesktopNotificationPreference,
   useNotificationPermission,
 } from "../lib/desktop-notifications";
 import {
@@ -434,26 +433,34 @@ function ConversationRow({
  * build on, and this covers the actual ask (turn it on, turn it off) without inventing a bigger feature.
  */
 function DesktopNotificationsToggle() {
-  const enabled = useDesktopNotificationsEnabled();
+  const preference = useDesktopNotificationPreference();
+  const enabled = preference.enabled;
   const permission = useNotificationPermission();
   const [busy, setBusy] = useState(false);
 
   if (!desktopNotificationsSupported()) return null;
 
   const toggle = async () => {
-    if (enabled) {
-      setDesktopNotificationsEnabled(false);
-      return;
-    }
     setBusy(true);
-    const result = await requestNotificationPermission();
-    refreshNotificationPermission();
-    setBusy(false);
-    if (result === "granted") setDesktopNotificationsEnabled(true);
+    try {
+      if (enabled) {
+        await preference.update(false);
+        return;
+      }
+      const result = await requestNotificationPermission();
+      refreshNotificationPermission();
+      if (result === "granted") await preference.update(true);
+    } catch {
+      // The persisted value remains unchanged; the next click retries.
+    } finally {
+      setBusy(false);
+    }
   };
 
   const label =
-    permission === "denied"
+    preference.error
+      ? "Chat notification preference could not be saved; try again"
+      : permission === "denied"
       ? "Desktop notifications are blocked in your browser's site settings"
       : enabled
         ? "Turn off desktop notifications"
@@ -463,7 +470,7 @@ function DesktopNotificationsToggle() {
     <IconButton
       label={label}
       aria-pressed={enabled}
-      disabled={busy || permission === "denied"}
+      disabled={busy || preference.loading || permission === "denied"}
       onClick={() => void toggle()}
       data-testid="desktop-notifications-toggle"
       className={enabled ? "text-asquare-primary" : undefined}

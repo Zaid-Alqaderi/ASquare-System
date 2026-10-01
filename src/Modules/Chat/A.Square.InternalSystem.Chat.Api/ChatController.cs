@@ -17,6 +17,26 @@ public sealed class ChatController(
     IChatReactionService reactionService,
     IChatActorResolver actorResolver) : ControllerBase
 {
+    [HttpGet("preferences/notifications")]
+    public async Task<ActionResult<ChatNotificationPreferenceDto>> GetNotificationPreference(CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.GetNotificationPreferenceAsync(actor, cancellationToken);
+        return result.Succeeded ? Ok(result.Value) : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
+    [HttpPut("preferences/notifications")]
+    public async Task<ActionResult<ChatNotificationPreferenceDto>> UpdateNotificationPreference(
+        [FromBody] UpdateChatNotificationPreferenceCommand command,
+        CancellationToken cancellationToken)
+    {
+        var actor = await ActorAsync(cancellationToken);
+        if (actor is null) return Unauthorized();
+        var result = await repository.UpdateNotificationPreferenceAsync(actor, command, cancellationToken);
+        return result.Succeeded ? Ok(result.Value) : Problem(statusCode: StatusFor(result.Status), title: result.ErrorCode);
+    }
+
     /// <summary>
     /// Text search over the caller's own visible messages: pass <c>conversationId</c> to search within one
     /// conversation, or leave it out to search every conversation the caller is currently a member of.

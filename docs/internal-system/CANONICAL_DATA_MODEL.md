@@ -88,7 +88,7 @@ Each table has one write owner. Other modules reference it through keys or appli
 | Vendors                   | vendors; contacts; offerings; links                                            | Events workflows                         |
 | File Storage              | stored_file_objects                                                            | Repository, Profiles (future photograph) and Chat |
 | Files Repository          | repository_files; versions; access audit                                       | All active employees                     |
-| Chat                      | conversations; memberships; messages; events; attachments                      | File Storage foundation                  |
+| Chat                      | conversations; memberships; messages; events; attachments; notification preferences | File Storage foundation              |
 | Shared audit/integration  | shared_audit_events (physical model owner-ratified (design) and implemented); notification outbox where applicable | Sensitive modules via contract-only writes |
 
 # 4. Shared organization and employment foundation
@@ -778,6 +778,8 @@ Metadata-only message audit and private clean attachments.
 | chat_attachments    | id, message_id, stored_file_object_id, original_file_name and created_at.                                          |
 
 ## 12.5 Locked Chat behavior
+
+The employee-level desktop-notification opt-in is stored in Chat-owned `chat_notification_preferences` as specified by [D-044](decisions/D-044-CHAT-NOTIFICATION-PREFERENCES.md). A missing row means disabled; per-conversation mute remains separate.
 
 - All active employees may create Direct and custom Group conversations.
 

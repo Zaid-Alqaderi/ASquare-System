@@ -2,6 +2,7 @@ using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Projects.Application;
 using A.Square.InternalSystem.Projects.Domain;
+using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,6 +19,96 @@ public sealed class DatabaseProjectsCommandService(
     };
 
     private const int MaxNameLength = 255;
+    private const int MaxDescriptionLength = 4000;
+
+    public async Task<ProjectCreateResult> CreateAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        ProjectCreateDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!ProjectsAuthorization.CanCreate(caller)) return new ProjectCreateResult.Denied();
+
+        var name = document.Name.Trim();
+        if (name.Length is 0 or > MaxNameLength)
+            return new ProjectCreateResult.ValidationFailed($"name must be nonempty and at most {MaxNameLength} characters.");
+
+        var description = string.IsNullOrWhiteSpace(document.Description) ? null : document.Description.Trim();
+        if (description?.Length > MaxDescriptionLength)
+            return new ProjectCreateResult.ValidationFailed($"description must be at most {MaxDescriptionLength} characters.");
+        if (document.StartDate is not null && document.EndDate is not null && document.EndDate < document.StartDate)
+            return new ProjectCreateResult.ValidationFailed("endDate must be on or after startDate.");
+
+        var owner = await database.Employees.AsNoTracking()
+            .SingleOrDefaultAsync(employee => employee.Id == document.OwnerEmployeeId, cancellationToken);
+        if (owner is null || owner.EmploymentStatus != EmploymentStatus.Active)
+            return new ProjectCreateResult.ValidationFailed("ownerEmployeeId must refer to an active employee.");
+
+        if (document.DepartmentId is not null)
+        {
+            var validDepartment = await database.Departments.AsNoTracking()
+                .AnyAsync(department => department.Id == document.DepartmentId && department.IsActive, cancellationToken);
+            if (!validDepartment)
+                return new ProjectCreateResult.ValidationFailed("departmentId must refer to an active department.");
+        }
+
+        var creator = caller.EmployeeId == owner.Id
+            ? owner
+            : await database.Employees.AsNoTracking().SingleAsync(employee => employee.Id == caller.EmployeeId, cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var projectId = Guid.NewGuid();
+        var project = new Project(projectId, name, description, owner.Id, document.DepartmentId, caller.EmployeeId,
+            document.StartDate, document.EndDate, now, Guid.NewGuid());
+        var board = new ProjectBoard(Guid.NewGuid(), projectId);
+
+        database.Projects.Add(project);
+        database.ProjectMembers.Add(new ProjectMember(projectId, owner.Id, ProjectMemberRoles.Manager));
+        database.ProjectBoards.Add(board);
+        database.ProjectBoardColumns.AddRange(board.CreateDefaultColumns(Guid.NewGuid));
+
+        await auditWriter.AppendAsync(
+            new SharedAuditEventAppendRequest(
+                correlationId,
+                caller.EmployeeId,
+                ProjectsAuditCodes.ModuleCode,
+                ProjectsAuditCodes.ProjectCreated,
+                ProjectsAuditCodes.ResourceTypeProject,
+                projectId,
+                SharedAuditOutcomes.Succeeded,
+                BeforeSnapshot: null,
+                AfterSnapshot: BuildSnapshot(new Dictionary<string, object?>
+                {
+                    ["id"] = projectId,
+                    ["owner_employee_id"] = owner.Id,
+                    ["department_id"] = document.DepartmentId,
+                    ["status"] = project.Status,
+                }),
+                ProjectsAuditCodes.SnapshotSchemaVersion,
+                now),
+            cancellationToken);
+
+        await database.SaveChangesAsync(cancellationToken);
+        return new ProjectCreateResult.Success(new ProjectSummaryDto(
+            project.Id,
+            project.Name,
+            project.Description,
+            project.Status,
+            Person(owner),
+            project.DepartmentId,
+            Person(creator),
+            project.StartDate,
+            project.EndDate,
+            project.CreatedAt,
+            project.ArchivedAt,
+            project.RowVersion));
+    }
+
+    private static ProjectPersonRefDto Person(Employee employee)
+    {
+        var initials = new string(employee.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Take(2).Select(part => char.ToUpperInvariant(part[0])).ToArray());
+        return new ProjectPersonRefDto(employee.Id, employee.DisplayName, initials.Length == 0 ? null : initials);
+    }
 
     public async Task<ProjectPreAuthResult> EvaluateProjectMutationAccessAsync(
         CurrentEmployeeAuthorizationContext caller,

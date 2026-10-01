@@ -2,6 +2,7 @@ import {
   requireArray,
   requireBoolean,
   requireGuid,
+  requireNullableGuid,
   requireNullableString,
   requireNumber,
   requireString,
@@ -13,6 +14,7 @@ import {
 } from "../types/chat.types";
 import type {
   ChatAttachment,
+  ChatNotificationPreference,
   ChatConversation,
   ChatConversationParticipant,
   ChatLastMessage,
@@ -28,6 +30,14 @@ import type {
   StaffPage,
 } from "../types/chat.types";
 import { parseNullable, requireObject, requireOneOf } from "./parse.helpers";
+
+export function parseChatNotificationPreference(value: unknown): ChatNotificationPreference {
+  const record = requireObject(value, "Chat notification preference");
+  return {
+    desktopNotificationsEnabled: requireBoolean(record.desktopNotificationsEnabled, "desktopNotificationsEnabled"),
+    rowVersion: requireNullableGuid(record.rowVersion, "rowVersion"),
+  };
+}
 
 /** `sender` arrives as `{ employeeId, isValid }`. */
 function parseSenderId(value: unknown): string {

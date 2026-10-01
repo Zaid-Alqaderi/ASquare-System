@@ -4,6 +4,14 @@ using A.Square.InternalSystem.FileStorage.Domain;
 
 namespace A.Square.InternalSystem.Chat.Persistence;
 
+internal sealed class ChatNotificationPreferenceEntity : IOptimisticallyConcurrent
+{
+    public Guid EmployeeId { get; set; }
+    public bool DesktopNotificationsEnabled { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public Guid RowVersion { get; set; }
+}
+
 internal sealed class ChatConversationEntity : IOptimisticallyConcurrent
 {
     public Guid Id { get; set; }

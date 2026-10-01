@@ -1009,6 +1009,33 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatNotificationPreferenceEntity", b =>
+                {
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<bool>("DesktopNotificationsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("desktop_notifications_enabled");
+
+                    b.Property<Guid>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("row_version");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("EmployeeId")
+                        .HasName("pk_chat_notification_preferences");
+
+                    b.ToTable("chat_notification_preferences", "internal");
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.FileStorage.Domain.StoredFileObject", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8248,6 +8275,16 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasConstraintName("fk_chat_message_reactions_message");
 
                     b.Navigation("Message");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Chat.Persistence.ChatNotificationPreferenceEntity", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithOne()
+                        .HasForeignKey("A.Square.InternalSystem.Chat.Persistence.ChatNotificationPreferenceEntity", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_notification_preferences_employee");
                 });
 
             modelBuilder.Entity("A.Square.InternalSystem.FilesRepository.Domain.RepositoryFile", b =>

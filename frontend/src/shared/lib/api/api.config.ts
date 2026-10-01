@@ -182,6 +182,7 @@ export const API_PATHS = {
       `/api/v1/employment/employees/${encodeURIComponent(employeeId)}/permissions`,
   },
   chat: {
+    notificationPreference: "/api/internal/v1/chat/preferences/notifications",
     conversations: "/api/internal/v1/chat/conversations",
     archive: (conversationId: string) =>
       `/api/internal/v1/chat/conversations/${encodeURIComponent(conversationId)}/archive`,

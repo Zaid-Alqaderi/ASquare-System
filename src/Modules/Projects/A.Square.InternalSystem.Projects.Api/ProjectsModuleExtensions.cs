@@ -20,6 +20,7 @@ public static class ProjectsModuleExtensions
     {
         var group = app.MapGroup("/api/v1/projects").RequireAuthorization(InternalAuthorizationPolicies.AuthenticatedInternalUser);
         group.MapGet(string.Empty, ListAsync);
+        group.MapPost(string.Empty, CreateAsync);
         group.MapGet("/{projectId:guid}/overview", GetOverviewAsync);
         group.MapGet("/{projectId:guid}/board", GetBoardAsync);
         group.MapPatch("/board/cards/{taskId:guid}/move", MoveCardAsync);
@@ -35,6 +36,32 @@ public static class ProjectsModuleExtensions
         group.MapGet("/{projectId:guid}/chat", GetChatAsync);
         group.MapPatch("/{projectId:guid}/rename", RenameAsync);
         return app;
+    }
+
+    private static async Task<IResult> CreateAsync(
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IProjectsCommandService commands,
+        CancellationToken cancellationToken)
+    {
+        var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
+        if (caller.Failure is not null) return caller.Failure;
+        if (!ProjectsAuthorization.CanCreate(caller.Context!)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+        var json = await ReadJsonAsync(request, cancellationToken);
+        if (json.FailureDetail is not null) return Results.BadRequest(new { detail = json.FailureDetail });
+        if (!ProjectsBodyJsonParser.TryParseCreate(json.Document!.RootElement, out var document, out var parseError) || document is null)
+            return Results.BadRequest(new { detail = parseError });
+
+        var result = await commands.CreateAsync(caller.Context!, document, ReadOrCreateCorrelationId(request), cancellationToken);
+        return result switch
+        {
+            ProjectCreateResult.Success success => Results.Created($"/api/v1/projects/{success.Project.Id}/overview", success.Project),
+            ProjectCreateResult.ValidationFailed failed => Results.BadRequest(new { detail = failed.Detail }),
+            ProjectCreateResult.Denied => Results.StatusCode(StatusCodes.Status403Forbidden),
+            _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
+        };
     }
 
     private static async Task<IResult> ListAsync(

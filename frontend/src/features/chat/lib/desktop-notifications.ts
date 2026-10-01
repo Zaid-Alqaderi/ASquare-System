@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { api } from "@/shared/lib/api";
 
 const STORAGE_KEY = "asquare.chat.desktop-notifications";
 const listeners = new Set<() => void>();
@@ -50,6 +51,46 @@ export function useDesktopNotificationsEnabled(): boolean {
     read,
     () => false,
   );
+}
+
+/** The server-backed employee preference, mirrored locally so message delivery can check it synchronously. */
+export function useDesktopNotificationPreference() {
+  const enabled = useDesktopNotificationsEnabled();
+  const [rowVersion, setRowVersion] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.chat.notificationPreference
+      .get(controller.signal)
+      .then((preference) => {
+        setDesktopNotificationsEnabled(preference.desktopNotificationsEnabled);
+        setRowVersion(preference.rowVersion);
+        setError(null);
+      })
+      .catch((caught) => {
+        if (!(caught instanceof DOMException && caught.name === "AbortError")) setError(caught);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const update = useCallback(async (next: boolean) => {
+    try {
+      const preference = await api.chat.notificationPreference.update(next, rowVersion);
+      setDesktopNotificationsEnabled(preference.desktopNotificationsEnabled);
+      setRowVersion(preference.rowVersion);
+      setError(null);
+    } catch (caught) {
+      setError(caught);
+      throw caught;
+    }
+  }, [rowVersion]);
+
+  return { enabled, loading, error, update };
 }
 
 /** Live browser permission state, so the toggle can explain a "denied" state instead of silently doing nothing. */

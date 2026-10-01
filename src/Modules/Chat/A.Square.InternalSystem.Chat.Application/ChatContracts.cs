@@ -293,6 +293,11 @@ public sealed record SetChatNicknameCommand(string? Nickname);
 
 public sealed record MarkChatDeliveredCommand(long Sequence);
 
+public sealed record ChatNotificationPreferenceDto(bool DesktopNotificationsEnabled, Guid? RowVersion);
+
+/// <summary>rowVersion is null only while creating the caller's first preference row.</summary>
+public sealed record UpdateChatNotificationPreferenceCommand(bool? DesktopNotificationsEnabled, Guid? RowVersion);
+
 /// <summary>
 /// <c>ReplyToMessageId</c> optionally quotes an earlier message of the SAME conversation (validated on send; the quote
 /// is resolved when messages are read, never stored).
@@ -611,6 +616,21 @@ public sealed class NoopChatEventPublisher : IChatEventPublisher
 
 public interface IChatRepository
 {
+    Task<ChatOperationResult<ChatNotificationPreferenceDto>> GetNotificationPreferenceAsync(
+        ChatActor actor,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(ChatOperationResult<ChatNotificationPreferenceDto>.Failure(
+            ChatOperationStatus.DependencyUnavailable,
+            "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
+
+    Task<ChatOperationResult<ChatNotificationPreferenceDto>> UpdateNotificationPreferenceAsync(
+        ChatActor actor,
+        UpdateChatNotificationPreferenceCommand command,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(ChatOperationResult<ChatNotificationPreferenceDto>.Failure(
+            ChatOperationStatus.DependencyUnavailable,
+            "ASQ-CHAT-PERSISTENCE-UNAVAILABLE"));
+
     Task<ChatOperationResult<ChatConversationDto>> FindDirectAsync(
         ChatParticipant first,
         ChatParticipant second,
@@ -744,6 +764,12 @@ public interface IChatRepository
 /// </summary>
 public sealed class UnavailableChatRepository : IChatRepository
 {
+    public Task<ChatOperationResult<ChatNotificationPreferenceDto>> GetNotificationPreferenceAsync(ChatActor actor, CancellationToken cancellationToken) =>
+        Unavailable<ChatNotificationPreferenceDto>();
+
+    public Task<ChatOperationResult<ChatNotificationPreferenceDto>> UpdateNotificationPreferenceAsync(ChatActor actor, UpdateChatNotificationPreferenceCommand command, CancellationToken cancellationToken) =>
+        Unavailable<ChatNotificationPreferenceDto>();
+
     public Task<ChatOperationResult<ChatConversationDto>> FindDirectAsync(ChatParticipant first, ChatParticipant second, CancellationToken cancellationToken) =>
         Task.FromResult(ChatOperationResult<ChatConversationDto>.Failure(
             ChatOperationStatus.DependencyUnavailable,

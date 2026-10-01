@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Globalization;
 using A.Square.InternalSystem.Projects.Application;
 
 namespace A.Square.InternalSystem.Projects.Api;
@@ -6,11 +7,86 @@ namespace A.Square.InternalSystem.Projects.Api;
 internal static class ProjectsBodyJsonParser
 {
     private static readonly HashSet<string> RenameProperties = new(StringComparer.Ordinal) { "name", "rowVersion" };
+    private static readonly HashSet<string> CreateProperties = new(StringComparer.Ordinal)
+        { "name", "description", "ownerEmployeeId", "departmentId", "startDate", "endDate" };
     private static readonly HashSet<string> MoveCardProperties = new(StringComparer.Ordinal) { "columnId", "position" };
     private static readonly HashSet<string> AddMemberProperties = new(StringComparer.Ordinal) { "employeeId", "role" };
     private static readonly HashSet<string> AddColumnProperties = new(StringComparer.Ordinal) { "name" };
     private static readonly HashSet<string> RenameColumnProperties = new(StringComparer.Ordinal) { "name", "rowVersion" };
     private static readonly HashSet<string> ReorderColumnsProperties = new(StringComparer.Ordinal) { "columnIds" };
+
+    public static bool TryParseCreate(JsonElement root, out ProjectCreateDocument? document, out string? error)
+    {
+        document = null;
+        if (!TryCollectAllowedProperties(root, CreateProperties, out error)) return false;
+
+        if (!root.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String)
+        {
+            error = "name must be a string.";
+            return false;
+        }
+
+        if (!TryReadRequiredGuid(root, "ownerEmployeeId", out var ownerId, out error) ||
+            !TryReadOptionalGuid(root, "departmentId", out var departmentId, out error) ||
+            !TryReadOptionalDate(root, "startDate", out var startDate, out error) ||
+            !TryReadOptionalDate(root, "endDate", out var endDate, out error)) return false;
+
+        string? description = null;
+        if (root.TryGetProperty("description", out var descriptionElement))
+        {
+            if (descriptionElement.ValueKind == JsonValueKind.String) description = descriptionElement.GetString();
+            else if (descriptionElement.ValueKind != JsonValueKind.Null)
+            {
+                error = "description must be a string or null.";
+                return false;
+            }
+        }
+
+        document = new ProjectCreateDocument(name.GetString()!, description, ownerId, departmentId, startDate, endDate);
+        return true;
+    }
+
+    private static bool TryReadRequiredGuid(JsonElement root, string property, out Guid value, out string? error)
+    {
+        value = Guid.Empty;
+        error = null;
+        if (!root.TryGetProperty(property, out var element) || element.ValueKind != JsonValueKind.String ||
+            !Guid.TryParse(element.GetString(), out value) || value == Guid.Empty)
+        {
+            error = $"{property} must be a non-empty UUID string.";
+            return false;
+        }
+        return true;
+    }
+
+    private static bool TryReadOptionalGuid(JsonElement root, string property, out Guid? value, out string? error)
+    {
+        value = null;
+        error = null;
+        if (!root.TryGetProperty(property, out var element) || element.ValueKind == JsonValueKind.Null) return true;
+        if (element.ValueKind != JsonValueKind.String || !Guid.TryParse(element.GetString(), out var parsed) || parsed == Guid.Empty)
+        {
+            error = $"{property} must be a non-empty UUID string or null.";
+            return false;
+        }
+        value = parsed;
+        return true;
+    }
+
+    private static bool TryReadOptionalDate(JsonElement root, string property, out DateOnly? value, out string? error)
+    {
+        value = null;
+        error = null;
+        if (!root.TryGetProperty(property, out var element) || element.ValueKind == JsonValueKind.Null) return true;
+        if (element.ValueKind != JsonValueKind.String ||
+            !DateOnly.TryParseExact(element.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+        {
+            error = $"{property} must be an ISO date (yyyy-MM-dd) or null.";
+            return false;
+        }
+        value = parsed;
+        return true;
+    }
 
     public static bool TryParseRename(JsonElement root, out ProjectRenameDocument? document, out string? error)
     {

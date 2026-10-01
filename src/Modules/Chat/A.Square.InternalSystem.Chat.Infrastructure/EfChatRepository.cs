@@ -26,6 +26,66 @@ internal sealed class EfChatRepository(
     private const string DeadlockDetected = "40P01";
     private const string GroupMinimumMembers = "ASQ-CHAT-GROUP-MINIMUM-MEMBERS";
 
+    public async Task<ChatOperationResult<ChatNotificationPreferenceDto>> GetNotificationPreferenceAsync(
+        ChatActor actor,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor)) return Validation<ChatNotificationPreferenceDto>("ASQ-CHAT-INVALID-ACTOR");
+        var preference = await db.Set<ChatNotificationPreferenceEntity>().AsNoTracking()
+            .SingleOrDefaultAsync(entity => entity.EmployeeId == actor.EmployeeId, cancellationToken);
+        return ChatOperationResult<ChatNotificationPreferenceDto>.Success(preference is null
+            ? new ChatNotificationPreferenceDto(false, null)
+            : new ChatNotificationPreferenceDto(preference.DesktopNotificationsEnabled, preference.RowVersion));
+    }
+
+    public async Task<ChatOperationResult<ChatNotificationPreferenceDto>> UpdateNotificationPreferenceAsync(
+        ChatActor actor,
+        UpdateChatNotificationPreferenceCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (!ValidActor(actor) || command.DesktopNotificationsEnabled is null)
+            return Validation<ChatNotificationPreferenceDto>("ASQ-CHAT-INVALID-NOTIFICATION-PREFERENCE");
+
+        var preference = await db.Set<ChatNotificationPreferenceEntity>()
+            .SingleOrDefaultAsync(entity => entity.EmployeeId == actor.EmployeeId, cancellationToken);
+        if (preference is null)
+        {
+            if (command.RowVersion is not null) return Conflict<ChatNotificationPreferenceDto>("ASQ-CHAT-STALE-NOTIFICATION-PREFERENCE");
+            preference = new ChatNotificationPreferenceEntity
+            {
+                EmployeeId = actor.EmployeeId,
+                DesktopNotificationsEnabled = command.DesktopNotificationsEnabled.Value,
+                UpdatedAt = timeProvider.GetUtcNow(),
+                RowVersion = Guid.NewGuid(),
+            };
+            db.Set<ChatNotificationPreferenceEntity>().Add(preference);
+        }
+        else
+        {
+            if (command.RowVersion is null || command.RowVersion != preference.RowVersion)
+                return Conflict<ChatNotificationPreferenceDto>("ASQ-CHAT-STALE-NOTIFICATION-PREFERENCE");
+            preference.DesktopNotificationsEnabled = command.DesktopNotificationsEnabled.Value;
+            preference.UpdatedAt = timeProvider.GetUtcNow();
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict<ChatNotificationPreferenceDto>("ASQ-CHAT-STALE-NOTIFICATION-PREFERENCE");
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException { SqlState: UniqueViolation })
+        {
+            return Conflict<ChatNotificationPreferenceDto>("ASQ-CHAT-STALE-NOTIFICATION-PREFERENCE");
+        }
+
+        return ChatOperationResult<ChatNotificationPreferenceDto>.Success(
+            new ChatNotificationPreferenceDto(preference.DesktopNotificationsEnabled, preference.RowVersion));
+    }
+
     public async Task<ChatOperationResult<ChatConversationDto>> FindDirectAsync(
         ChatParticipant first,
         ChatParticipant second,
