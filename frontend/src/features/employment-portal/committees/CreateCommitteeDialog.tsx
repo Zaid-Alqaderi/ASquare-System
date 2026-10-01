@@ -78,6 +78,7 @@ export function CreateCommitteeDialog({
       <form className="grid gap-4" onSubmit={submit}>
         <Field label="Code *" hint="Uppercase, e.g. MANAGEMENT_COMMITTEE">
           <input
+            required
             className={inputClass}
             value={code}
             maxLength={64}
@@ -86,6 +87,7 @@ export function CreateCommitteeDialog({
         </Field>
         <Field label="Name *">
           <input
+            required
             className={inputClass}
             value={displayName}
             maxLength={200}

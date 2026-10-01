@@ -188,15 +188,19 @@ function EditDialog({ employee, ...rest }: DialogProps) {
     >
       <Field label="Display name">
         <input
+          required
           className={inputClass}
+          maxLength={200}
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
         />
       </Field>
       <Field label="Work email">
         <input
+          required
           className={inputClass}
           type="email"
+          maxLength={320}
           value={workEmail}
           onChange={(e) => setWorkEmail(e.target.value)}
         />
@@ -238,7 +242,9 @@ function ReactivateDialog({ employee, ...rest }: DialogProps) {
     >
       <Field label="Job title *">
         <input
+          required
           className={inputClass}
+          maxLength={255}
           value={jobTitle}
           onChange={(e) => setJobTitle(e.target.value)}
         />
@@ -280,7 +286,9 @@ function PromoteDialog({ employee, ...rest }: DialogProps) {
     >
       <Field label="New job title *">
         <input
+          required
           className={inputClass}
+          maxLength={255}
           value={jobTitle}
           onChange={(e) => setJobTitle(e.target.value)}
         />
@@ -310,6 +318,7 @@ function TransferDialog({ employee, ...rest }: DialogProps) {
     >
       <Field label="Destination department *">
         <select
+          required
           className={inputClass}
           value={departmentId}
           onChange={(e) => setDepartmentId(e.target.value)}
@@ -363,6 +372,7 @@ function AssignRoleDialog({ employee, ...rest }: DialogProps) {
         hint="The CEO role can only be assigned through CEO handover."
       >
         <select
+          required
           className={inputClass}
           value={roleCode}
           onChange={(e) => setRoleCode(e.target.value as RoleCode | "")}

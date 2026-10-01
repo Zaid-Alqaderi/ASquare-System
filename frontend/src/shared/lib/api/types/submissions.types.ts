@@ -94,7 +94,7 @@ export interface ServiceRequestListResult {
 
 export interface ServiceRequestStatusInput {
   status: ServiceRequestStatus;
-  reason?: string;
+  reason: string;
   expectedWorkflowVersion: number;
 }
 
@@ -163,6 +163,6 @@ export interface CareerApplicationListResult {
 
 export interface CareerApplicationStatusInput {
   status: CareerApplicationStatus;
-  reason?: string;
+  reason: string;
   expectedWorkflowVersion: number;
 }

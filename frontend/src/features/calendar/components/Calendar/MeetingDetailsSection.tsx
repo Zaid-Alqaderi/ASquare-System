@@ -99,14 +99,19 @@ export function MeetingDetailsSection({
     setError(null);
     setNotice(null);
 
-    const points = draft.discussionPoints
-      .map((value) => value.trim())
-      .filter(Boolean);
-    const decisions = draft.decisions
-      .map((value) => value.trim())
-      .filter(Boolean);
+    if (draft.discussionPoints.some((value) => !value.trim())) {
+      return setError("Every discussion point needs content.");
+    }
+    if (draft.decisions.some((value) => !value.trim())) {
+      return setError("Every decision needs content.");
+    }
+    if (draft.actionItems.some((item) => !item.description.trim())) {
+      return setError("Every action item needs a description.");
+    }
+
+    const points = draft.discussionPoints.map((value) => value.trim());
+    const decisions = draft.decisions.map((value) => value.trim());
     const actionItems = draft.actionItems
-      .filter((item) => item.description.trim())
       .map((item) => ({
         description: item.description.trim(),
         ownerEmployeeId: item.ownerEmployeeId || null,
@@ -285,6 +290,7 @@ export function MeetingDetailsSection({
                 className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]"
               >
                 <input
+                  required
                   placeholder="What needs to happen"
                   maxLength={2000}
                   value={item.description}
@@ -438,6 +444,7 @@ function StringList({
       {values.map((value, index) => (
         <div key={index} className="flex gap-2">
           <input
+            required
             maxLength={2000}
             value={value}
             onChange={(event) =>

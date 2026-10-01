@@ -23,6 +23,7 @@ import { Notice } from "@/shared/components/data-panels/Notice";
 import { SEEDED_DEPARTMENTS } from "@/shared/components/data-panels/departments";
 import {
   instantToLocalInput,
+  isIanaTimeZoneId,
   localInputToInstant,
   localTimeZoneId,
 } from "@/shared/components/data-panels/format";
@@ -122,7 +123,9 @@ function validate(form: FormState, editing: boolean): string | null {
     if (new Date(form.endsAtLocal) <= new Date(form.startsAtLocal)) {
       return "The end time must be after the start time.";
     }
-    if (!form.timeZoneId.trim()) return "A time zone is required.";
+    if (!isIanaTimeZoneId(form.timeZoneId)) {
+      return "Enter a recognized IANA time zone, such as Asia/Amman or Etc/UTC.";
+    }
   }
 
   const needsText =
@@ -401,6 +404,7 @@ export function CalendarEntryFormModal({
           <label className="block font-medium text-primary">
             Type
             <select
+              required
               value={form.entryType}
               onChange={(event) =>
                 set("entryType", event.target.value as CalendarEntryType)
@@ -592,6 +596,7 @@ export function CalendarEntryFormModal({
             <label className="block font-medium text-primary">
               Location
               <select
+                required
                 value={form.locationType}
                 onChange={(event) =>
                   set(
@@ -803,6 +808,7 @@ function DepartmentSelect({
     <label className="font-medium text-primary">
       Department
       <select
+        required
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className={inputClass}

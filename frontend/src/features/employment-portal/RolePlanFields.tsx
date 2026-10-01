@@ -32,6 +32,9 @@ export function RolePlanFields({
         hint="Required for Employee / HeadOfDepartment; must be empty for Administration."
       >
         <select
+          required={roles.some(
+            (role) => role === "Employee" || role === "HeadOfDepartment",
+          )}
           className={inputClass}
           value={departmentId}
           onChange={(event) => onDepartmentChange(event.target.value)}

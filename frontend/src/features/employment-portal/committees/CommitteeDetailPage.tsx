@@ -408,6 +408,7 @@ function CommitteeInfoPanel({
             hint={committee.isSystem ? "A system committee cannot be renamed." : undefined}
           >
             <input
+              required
               className={inputClass}
               value={displayName}
               maxLength={200}

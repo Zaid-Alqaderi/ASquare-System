@@ -66,7 +66,7 @@ export function CareerApplicationModal({
 
   const changeStatus = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!nextStatus) return;
+    if (!nextStatus || !reason.trim()) return;
     setBusy("status");
     setError(null);
     setNotice(null);
@@ -199,6 +199,7 @@ export function CareerApplicationModal({
             <label className="font-medium text-primary">
               New status
               <select
+                required
                 value={nextStatus}
                 onChange={(event) =>
                   setNextStatus(
@@ -216,8 +217,9 @@ export function CareerApplicationModal({
               </select>
             </label>
             <label className="font-medium text-primary">
-              Reason (optional)
+              Reason
               <input
+                required
                 maxLength={1000}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
@@ -226,7 +228,7 @@ export function CareerApplicationModal({
             </label>
             <button
               type="submit"
-              disabled={!nextStatus || busy !== null}
+              disabled={!nextStatus || !reason.trim() || busy !== null}
               className="rounded-lg bg-asquare-primary px-4 py-2 font-semibold text-on-primary hover:bg-asquare-primary-600 disabled:opacity-50"
             >
               {busy === "status" ? "Saving..." : "Update"}

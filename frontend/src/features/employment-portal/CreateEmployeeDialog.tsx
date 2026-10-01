@@ -319,13 +319,16 @@ export function CreateEmployeeDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Employee number *">
                 <input
+                  required
                   className={inputClass}
+                  maxLength={32}
                   value={employeeNumber}
                   onChange={(e) => setEmployeeNumber(e.target.value)}
                 />
               </Field>
               <Field label="Hired at *">
                 <input
+                  required
                   className={inputClass}
                   type="datetime-local"
                   value={hiredAt}
@@ -338,7 +341,9 @@ export function CreateEmployeeDialog({
               hint="One full name; the backend does not store first and last name separately."
             >
               <input
+                required
                 className={inputClass}
+                maxLength={200}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 autoComplete="off"
@@ -346,15 +351,23 @@ export function CreateEmployeeDialog({
             </Field>
             <Field label="Work email *">
               <input
+                required
                 className={inputClass}
                 type="email"
+                maxLength={320}
                 value={workEmail}
                 onChange={(e) => setWorkEmail(e.target.value)}
                 autoComplete="off"
               />
             </Field>
             <Field label="Job title *">
-              <input className={inputClass} value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+              <input
+                required
+                className={inputClass}
+                maxLength={255}
+                value={jobTitle}
+                onChange={(e) => setJobTitle(e.target.value)}
+              />
             </Field>
           </>
         ) : null}
@@ -506,6 +519,7 @@ export function CreateEmployeeDialog({
             />
             <Field label="Reason *" hint="Recorded in the employee's audit history and on each committee membership.">
               <textarea
+                required
                 className={inputClass}
                 rows={2}
                 maxLength={1000}

@@ -53,9 +53,22 @@ export function humanize(value: string): string {
 
 export function localTimeZoneId(): string {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return timeZone && isIanaTimeZoneId(timeZone) ? timeZone : "Etc/UTC";
   } catch {
-    return "UTC";
+    return "Etc/UTC";
+  }
+}
+
+/** Matches the backend's IANA-only rule (bare `UTC` and Windows-style zone names are rejected). */
+export function isIanaTimeZoneId(value: string): boolean {
+  const timeZone = value.trim();
+  if (!timeZone || timeZone === "UTC" || !timeZone.includes("/")) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone }).format();
+    return true;
+  } catch {
+    return false;
   }
 }
 

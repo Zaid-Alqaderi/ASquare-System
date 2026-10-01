@@ -13,6 +13,7 @@
     "outDir": ".test-out"
   },
   "include": [
+    "src/shared/components/data-panels/format.test.ts",
     "src/shared/helpers/relative-time.helpers.test.ts",
     "src/shared/providers/sessionCheck.test.ts",
     "src/features/chat/lib/chat-state.test.ts",

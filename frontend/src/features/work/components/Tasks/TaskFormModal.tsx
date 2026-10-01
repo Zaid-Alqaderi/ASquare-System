@@ -12,6 +12,7 @@ import { Modal } from "@/shared/components/data-panels/Modal";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import {
   instantToLocalInput,
+  isIanaTimeZoneId,
   localInputToInstant,
   localTimeZoneId,
 } from "@/shared/components/data-panels/format";
@@ -74,6 +75,11 @@ export function TaskFormModal({
     setError(null);
     if (!title.trim()) return setError("A title is required.");
     if (!deadline) return setError("A deadline is required.");
+    if (!isIanaTimeZoneId(timeZoneId)) {
+      return setError(
+        "Enter a recognized IANA time zone, such as Asia/Amman or Etc/UTC.",
+      );
+    }
     if (!task && assigneeIds.length === 0) {
       return setError("Choose at least one assignee.");
     }
@@ -137,6 +143,7 @@ export function TaskFormModal({
           <label className="font-medium text-primary">
             Priority
             <select
+              required
               value={priority}
               onChange={(event) =>
                 setPriority(event.target.value as TaskPriority)

@@ -88,7 +88,7 @@ export const submissionsApi = {
             method: "POST",
             body: JSON.stringify({
               status: input.status,
-              reason: input.reason?.trim() ? input.reason.trim() : null,
+              reason: input.reason.trim(),
               expectedWorkflowVersion: input.expectedWorkflowVersion,
             }),
           },
@@ -140,7 +140,7 @@ export const submissionsApi = {
             method: "POST",
             body: JSON.stringify({
               status: input.status,
-              reason: input.reason?.trim() ? input.reason.trim() : null,
+              reason: input.reason.trim(),
               expectedWorkflowVersion: input.expectedWorkflowVersion,
             }),
           },

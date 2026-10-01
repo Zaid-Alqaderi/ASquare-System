@@ -92,6 +92,7 @@ export function ActionDialog({
           hint="Recorded in the employee's audit history."
         >
           <textarea
+            required
             className={inputClass}
             rows={3}
             value={reason}

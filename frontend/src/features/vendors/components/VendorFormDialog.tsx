@@ -51,6 +51,7 @@ function TextField({
       {required && <span className="text-asquare-destructive"> *</span>}
       {multiline ? (
         <textarea
+          required={required}
           rows={3}
           maxLength={maxLength}
           value={value}
@@ -59,6 +60,7 @@ function TextField({
         />
       ) : (
         <input
+          required={required}
           type={type}
           maxLength={maxLength}
           value={value}
@@ -195,6 +197,7 @@ export function VendorFormDialog({
           <label className="block font-medium text-primary">
             Status
             <select
+              required
               value={form.status}
               onChange={(event) =>
                 set("status", event.target.value as VendorStatus)

@@ -173,6 +173,7 @@ export function AddToCommitteeDialog({
       <form className="grid gap-4" onSubmit={submit}>
         <Field label="Committee *">
           <select
+            required
             className={inputClass}
             value={committeeId}
             disabled={locked || !committees || committees.length === 0}
@@ -219,6 +220,7 @@ export function AddToCommitteeDialog({
 
         <Field label="Reason *" hint="Recorded in the employee's audit history.">
           <textarea
+            required
             className={inputClass}
             rows={2}
             maxLength={1000}

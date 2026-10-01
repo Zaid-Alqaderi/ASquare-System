@@ -110,6 +110,7 @@ export function AddMemberDialog({ committee, onClose, onSaved }: DialogBase) {
         </Field>
         <Field label="Employee *">
           <select
+            required
             className={inputClass}
             value={employeeId}
             onChange={(e) => setEmployeeId(e.target.value)}
@@ -124,6 +125,7 @@ export function AddMemberDialog({ committee, onClose, onSaved }: DialogBase) {
         </Field>
         <Field label="Reason *">
           <input
+            required
             className={inputClass}
             value={reason}
             maxLength={1000}
@@ -197,6 +199,7 @@ export function RevokeMemberDialog({
       <form className="grid gap-4" onSubmit={submit}>
         <Field label="Reason *">
           <input
+            required
             className={inputClass}
             value={reason}
             maxLength={1000}
