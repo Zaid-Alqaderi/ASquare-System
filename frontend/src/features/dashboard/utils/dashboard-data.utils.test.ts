@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CalendarEntryListItem } from "../../../shared/lib/api/types/calendar.types";
+import type { ProjectSummary } from "../../../shared/lib/api/types/projects.types";
 import type {
   TaskAssignment,
   TaskDetail,
@@ -83,20 +84,22 @@ const entry = (
 
 const project = (
   id: string,
-  startDate: string,
-  endDate: string,
-  departmentId: string | null = IT,
-) =>
-  entry(id, {
-    entryType: "Project",
-    isAllDay: true,
-    startDate,
-    endDate,
-    startsAt: null,
-    endsAt: null,
-    timeZoneId: null,
-    department: departmentId ? { id: departmentId, name: "d" } : null,
-  });
+  status: ProjectSummary["status"],
+  archivedAt: string | null = null,
+): ProjectSummary => ({
+  id,
+  name: id,
+  description: null,
+  status,
+  owner: { employeeId: "e1", name: "Employee One", initials: "EO" },
+  departmentId: IT,
+  createdBy: { employeeId: "e0", name: "Employee Zero", initials: "EZ" },
+  startDate: "2026-09-01",
+  endDate: "2026-10-01",
+  createdAt: "2026-08-01T00:00:00Z",
+  archivedAt,
+  rowVersion: "v",
+});
 
 test("collectPages stops once every row is read", async () => {
   const pages: number[] = [];
@@ -161,9 +164,10 @@ test("metrics count real tasks and projects, and flag unavailable sources", () =
   const projects = {
     truncated: false,
     items: [
-      project("active", "2026-09-01", "2026-10-01"),
-      project("upcoming", "2026-10-05", "2026-11-01"),
-      project("finished", "2026-08-01", "2026-08-31"),
+      project("active", "Active"),
+      project("planning", "Planning"),
+      project("completed", "Completed"),
+      project("archived-active", "Active", "2026-09-15T00:00:00Z"),
     ],
   };
   const byLabel = (metrics: ReturnType<typeof buildMetrics>) =>
@@ -172,7 +176,7 @@ test("metrics count real tasks and projects, and flag unavailable sources", () =
     );
 
   assert.deepEqual(byLabel(buildMetrics({ tasks, projects }, NOW)), {
-    "Active projects": "1 | 1 upcoming",
+    "Active projects": "1 | 1 planning",
     "Pending tasks": "2 | 1 due today",
     "Completed tasks": "1 | 1 this month",
     "Overdue tasks": "1 | of 2 open",
@@ -196,7 +200,7 @@ test("upcoming meetings exclude projects, past and cancelled entries and sort by
     }),
     entry("cancelled", { status: "Cancelled" }),
     entry("event", { entryType: "EventDate" }),
-    project("project", "2026-09-01", "2026-10-01"),
+    entry("calendar-project", { entryType: "Project" }),
   ];
   assert.deepEqual(
     selectUpcomingMeetings(entries, NOW).map((e) => e.id),

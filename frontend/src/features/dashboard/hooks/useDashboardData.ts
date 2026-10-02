@@ -3,7 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useEmployeeDirectory } from "@/shared/components/data-panels/useEmployeeDirectory";
 import { api } from "@/shared/lib/api";
-import type { CalendarEntryListItem, TaskDetail } from "@/shared/lib/api";
+import type {
+  CalendarEntryListItem,
+  ProjectSummary,
+  TaskDetail,
+} from "@/shared/lib/api";
 import { DASHBOARD_MEETING_LIMIT, DASHBOARD_TASK_LIMIT } from "../config";
 import {
   DASHBOARD_MAX_PAGES,
@@ -17,7 +21,7 @@ import {
 
 interface Loaded {
   tasks: CollectedList<TaskDetail> | null;
-  projects: CollectedList<CalendarEntryListItem> | null;
+  projects: CollectedList<ProjectSummary> | null;
   meetings: CollectedList<CalendarEntryListItem> | null;
   /** Attendee counts by calendar entry id; a meeting missing here has no count to show. */
   attendees: Record<string, number>;
@@ -30,7 +34,7 @@ const isAbort = (error: unknown) =>
 const settled = <T>(result: PromiseSettledResult<T>): T | null =>
   result.status === "fulfilled" ? result.value : null;
 
-/** Everything the dashboard shows, read from the tasks and calendar services. */
+/** Everything the dashboard shows, read from the role-scoped Tasks, Projects, and Calendar services. */
 export function useDashboardData() {
   const directory = useEmployeeDirectory();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -47,17 +51,15 @@ export function useDashboardData() {
         collectPages(
           (page) =>
             api.tasks.list(
-              { page, pageSize: DASHBOARD_PAGE_SIZE, includeArchived: true },
+              { page, pageSize: DASHBOARD_PAGE_SIZE },
               signal,
             ),
           DASHBOARD_MAX_PAGES,
         ),
         collectPages(
           (page) =>
-            api.calendar.list(
+            api.projects.list(
               {
-                filter: "Projects",
-                status: "Scheduled",
                 page,
                 pageSize: DASHBOARD_PAGE_SIZE,
               },
@@ -126,8 +128,8 @@ export function useDashboardData() {
     return {
       loading,
       tasksFailed: loaded !== null && tasks === null,
-      calendarFailed:
-        loaded !== null && (projects === null || meetings === null),
+      projectsFailed: loaded !== null && projects === null,
+      calendarFailed: loaded !== null && meetings === null,
       metrics: buildMetrics({ tasks, projects }, now),
       attentionTasks: tasks
         ? selectAttentionTasks(tasks.items, DASHBOARD_TASK_LIMIT)

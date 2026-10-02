@@ -1,4 +1,5 @@
 import type { CalendarEntryListItem } from "@/shared/lib/api/types/calendar.types";
+import type { ProjectSummary } from "@/shared/lib/api/types/projects.types";
 import type {
   TaskAssignment,
   TaskDetail,
@@ -73,25 +74,12 @@ export function selectAttentionTasks(
     .slice(0, limit);
 }
 
-/** Projects are all-day calendar entries; active means today falls inside the date range. */
-export function isActiveProject(project: CalendarEntryListItem, today: string) {
-  if (project.status !== "Scheduled" || !project.startDate) return false;
-  return (
-    project.startDate <= today &&
-    today <= (project.endDate ?? project.startDate)
-  );
-}
+/** D-041: dashboard project totals come from the Projects aggregate, never Calendar's Project entry type. */
+export const isActiveProject = (project: ProjectSummary) =>
+  project.archivedAt === null && project.status === "Active";
 
-export function isUpcomingProject(
-  project: CalendarEntryListItem,
-  today: string,
-) {
-  return (
-    project.status === "Scheduled" &&
-    project.startDate !== null &&
-    project.startDate > today
-  );
-}
+export const isPlanningProject = (project: ProjectSummary) =>
+  project.archivedAt === null && project.status === "Planning";
 
 export function meetingStart(entry: CalendarEntryListItem): Date | null {
   if (entry.isAllDay)
@@ -164,7 +152,7 @@ const countLabel = (count: number, truncated: boolean) =>
 export interface DashboardMetricSources {
   /** null when the source could not be loaded. */
   tasks: CollectedList<TaskDetail> | null;
-  projects: CollectedList<CalendarEntryListItem> | null;
+  projects: CollectedList<ProjectSummary> | null;
 }
 
 export function buildMetrics(
@@ -177,10 +165,10 @@ export function buildMetrics(
   const projectMetric = projects
     ? {
         value: countLabel(
-          projects.items.filter((p) => isActiveProject(p, today)).length,
+          projects.items.filter(isActiveProject).length,
           projects.truncated,
         ),
-        delta: `${projects.items.filter((p) => isUpcomingProject(p, today)).length} upcoming`,
+        delta: `${projects.items.filter(isPlanningProject).length} planning`,
       }
     : unavailable;
 

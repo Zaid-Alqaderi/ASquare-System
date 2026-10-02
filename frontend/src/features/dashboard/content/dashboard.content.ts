@@ -18,6 +18,7 @@ export const DASHBOARD_CONTENT = {
   status: {
     loading: "Loading…",
     tasksError: "Tasks could not be loaded.",
+    projectsError: "Projects could not be loaded.",
     calendarError: "Calendar entries could not be loaded.",
     retry: "Retry",
   },

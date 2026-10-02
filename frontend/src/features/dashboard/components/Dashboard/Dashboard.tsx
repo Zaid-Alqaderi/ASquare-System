@@ -9,7 +9,8 @@ import { DashboardUpcomingMeetings } from "./DashboardUpcomingMeetings";
 
 export default function Dashboard() {
   const data = useDashboardData();
-  const { tasksError, calendarError } = DASHBOARD_CONTENT.status;
+  const { tasksError, projectsError, calendarError } =
+    DASHBOARD_CONTENT.status;
   const retryButton = (
     <button
       type="button"
@@ -22,11 +23,16 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      {(data.tasksFailed || data.calendarFailed) && (
+      {(data.tasksFailed || data.projectsFailed || data.calendarFailed) && (
         <div className="space-y-2">
           {data.tasksFailed && (
             <Notice tone="error" action={retryButton}>
               {tasksError}
+            </Notice>
+          )}
+          {data.projectsFailed && (
+            <Notice tone="error" action={retryButton}>
+              {projectsError}
             </Notice>
           )}
           {data.calendarFailed && (
