@@ -15,10 +15,12 @@ using A.Square.InternalSystem.Identity.Infrastructure;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Identity.Infrastructure.Security;
 using A.Square.InternalSystem.MeetingDetails.Api;
+using A.Square.InternalSystem.Notes.Api;
 using A.Square.InternalSystem.Organization.Infrastructure;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Profiles.Api;
 using A.Square.InternalSystem.Projects.Api;
+using A.Square.InternalSystem.Reports.Api;
 using A.Square.InternalSystem.TaskManagement.Api;
 using A.Square.InternalSystem.VendorDirectory.Api;
 using A.Square.InternalSystem.Website.Cms.Api;
@@ -68,6 +70,8 @@ builder.Services.AddTaskManagementModule();
 builder.Services.AddFilesRepositoryModule();
 builder.Services.AddProjectsModule();
 builder.Services.AddEmploymentPortalModule();
+builder.Services.AddReportsModule();
+builder.Services.AddNotesModule();
 
 var app = builder.Build();
 
@@ -116,6 +120,8 @@ app.MapTaskManagementEndpoints();
 app.MapFilesRepositoryEndpoints();
 app.MapProjectsEndpoints();
 app.MapEmploymentPortalEndpoints();
+app.MapReportsEndpoints();
+app.MapNotesEndpoints();
 
 await app.RunAsync();
 

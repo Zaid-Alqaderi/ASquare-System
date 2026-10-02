@@ -168,6 +168,10 @@ For each approved feature:
 9. Push and open a focused pull request.
 10. Merge only after CI and required reviews pass.
 
+## Checkpoint — Reports and Private Notes — implemented
+
+[D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md) is **Accepted / owner-directed**. Reports and Notes include backend modules, APIs, PostgreSQL mappings, additive migration `20261002025953_AddReportsAndPrivateNotes`, Next.js workspaces, dashboard/navigation integration, File Storage-backed report attachments, Shared Audit events, and authorization/concurrency coverage. No published migration was rewritten.
+
 # 5. Coordination rules
 
 - A teammate's unmerged branch is not a stable dependency.

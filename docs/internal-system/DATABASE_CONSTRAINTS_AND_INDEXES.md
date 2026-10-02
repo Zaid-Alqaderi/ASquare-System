@@ -922,3 +922,13 @@ Status: **Accepted / owner-ratified** via [D-014](decisions/D-014-FILES-REPOSITO
 - Supporting: `ix_repository_files_archived_at_updated_at`, `ix_repository_files_owner_archived_at`, `ix_repository_file_versions_file_uploaded_at`, `ix_repository_file_access_audit_file_accessed_at`, `ix_repository_file_access_audit_actor_accessed_at`, `ix_stored_file_objects_sha256_hash`, plus ratified EF FK supporting indexes listed in D-014.
 
 UUID `repository_files.row_version` protects the logical file. Versions and access-audit rows are immutable/append-only. Exact expressions and behavior are governed by D-014.
+
+# Reports and Private Notes constraints and indexes
+
+- PKs: `pk_reports`, `pk_report_recipients`, `pk_report_attachments`, `pk_personal_notes`.
+- Restrictive FKs: `fk_reports_author_employee`, `fk_report_recipients_report`, `fk_report_recipients_reviewer_employee`, `fk_report_attachments_report`, `fk_report_attachments_stored_file_object`, `fk_report_attachments_uploaded_by_employee`, `fk_personal_notes_owner_employee`.
+- Checks: normalized title/body constraints, `ck_reports_status`, `ck_reports_submission_number`, `ck_reports_chronology`, recipient kind/decision/submission/comment/review-pair constraints, attachment original-name constraint, and note chronology.
+- Unique indexes: `ux_report_recipients_submission_reviewer`, `ux_report_attachments_stored_object`.
+- Supporting indexes: `ix_reports_author_updated_at`, `ix_reports_status_updated_at`, `ix_report_recipients_reviewer_decision_assigned_at`, `ix_report_attachments_report_uploaded_at`, uploader FK support, and `ix_personal_notes_owner_archived_updated_at`.
+
+Exact expressions are ratified in [D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md) and materialized by migration `20261002025953_AddReportsAndPrivateNotes`.

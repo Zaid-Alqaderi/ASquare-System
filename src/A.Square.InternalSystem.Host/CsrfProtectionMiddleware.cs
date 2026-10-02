@@ -98,6 +98,7 @@ internal sealed partial class CsrfProtectionMiddleware(RequestDelegate next)
     // Files repository upload/replace, the caller's own avatar and the public submission forms with file parts (multipart).
     [GeneratedRegex(
         "^/api/(?:v1/files(?:/[0-9a-f-]{36}/replace)?"
+        + "|v1/reports/[0-9a-f-]{36}/attachments"
         + "|v1/profiles/me/avatar"
         + "|v1/service-requests"
         + "|v1/career-opportunities/[^/]+/applications)/?$",

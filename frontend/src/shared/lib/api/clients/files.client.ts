@@ -65,7 +65,7 @@ export function validateUploadFile(file: File): string | null {
  * Browsers report a `File.type` from the OS registry (e.g. `.csv` is often `application/vnd.ms-excel` on Windows),
  * which the backend rejects when it disagrees with the extension. Re-wrap the file with the type the backend expects.
  */
-function withBackendContentType(file: File): File {
+export function withBackendContentType(file: File): File {
   const expected = FILE_EXTENSION_CONTENT_TYPES[extensionOf(file.name)];
   return expected && file.type !== expected
     ? new File([file], file.name, {

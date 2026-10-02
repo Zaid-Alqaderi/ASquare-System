@@ -29,6 +29,8 @@
     <ProjectReference Include="..\Modules\TaskManagement\A.Square.InternalSystem.TaskManagement.Api\A.Square.InternalSystem.TaskManagement.Api.csproj" />
     <ProjectReference Include="..\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Api\A.Square.InternalSystem.FilesRepository.Api.csproj" />
     <ProjectReference Include="..\Modules\Projects\A.Square.InternalSystem.Projects.Api\A.Square.InternalSystem.Projects.Api.csproj" />
+    <ProjectReference Include="..\Modules\Reports\A.Square.InternalSystem.Reports.Api\A.Square.InternalSystem.Reports.Api.csproj" />
+    <ProjectReference Include="..\Modules\Notes\A.Square.InternalSystem.Notes.Api\A.Square.InternalSystem.Notes.Api.csproj" />
     <ProjectReference Include="..\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Infrastructure\A.Square.InternalSystem.FileStorage.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Api\A.Square.InternalSystem.Website.Content.Api.csproj" />
     <ProjectReference Include="..\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Infrastructure\A.Square.InternalSystem.Website.Content.Infrastructure.csproj" />

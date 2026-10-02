@@ -112,6 +112,10 @@ Employment Portal physical/behavior packet is **Accepted / owner-ratified** unde
 13. Employment Portal — physical/behavior packet **Accepted** ([D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)); backend **implemented**; migration `20260921153136_ExpandEmploymentPortalOperations`; module root `src/Modules/EmploymentPortal`; Bootstrap/D-011 remains under `src/Modules/Employment`
 14. Remaining modules according to their dependencies
 
+## Reports and Notes ownership addition
+
+Reports is the sole writer of `reports`, `report_recipients`, and `report_attachments`; it obtains stored objects through File Storage contracts and never writes `stored_file_objects`. Notes is the sole writer of `personal_notes`, and no other module has a Notes read contract. Central Persistence supplies both modules' command/query implementations, Shared Audit validation, and cross-module restrictive foreign keys. See [D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md).
+
 # 6. Change control
 
 Moving a table to another owner requires an approved decision record covering data migration, API/application-contract changes, deployment order and rollback. Convenience is not sufficient justification for cross-module writes.

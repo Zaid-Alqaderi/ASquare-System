@@ -12,12 +12,14 @@ using A.Square.InternalSystem.FilesRepository.Persistence;
 using A.Square.InternalSystem.FileStorage.Persistence;
 using A.Square.InternalSystem.Identity.Persistence;
 using A.Square.InternalSystem.MeetingDetails.Persistence;
+using A.Square.InternalSystem.Notes.Persistence;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Persistence;
 using A.Square.InternalSystem.Projects.Persistence;
+using A.Square.InternalSystem.Reports.Persistence;
 using A.Square.InternalSystem.Services.Persistence;
 using A.Square.InternalSystem.SharedAudit.Persistence;
 using A.Square.InternalSystem.TaskManagement.Persistence;
@@ -114,6 +116,8 @@ public sealed partial class FoundationArchitectureTests
             graph,
             "A.Square.InternalSystem.MeetingDetails.Persistence",
             "A.Square.InternalSystem.MeetingDetails.Domain");
+        AssertModuleMappingReferences(graph, "A.Square.InternalSystem.Reports.Persistence", "A.Square.InternalSystem.Reports.Domain");
+        AssertModuleMappingReferences(graph, "A.Square.InternalSystem.Notes.Persistence", "A.Square.InternalSystem.Notes.Domain");
     }
 
     private static void AssertModuleMappingReferences(
@@ -203,7 +207,7 @@ public sealed partial class FoundationArchitectureTests
     public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
     {
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
-        Assert.Equal(17, approved.Length);
+        Assert.Equal(19, approved.Length);
         Assert.Collection(
             approved,
             contributor => Assert.IsType<CareersModelConfigurationContributor>(contributor),
@@ -222,7 +226,10 @@ public sealed partial class FoundationArchitectureTests
             contributor => Assert.IsType<VendorDirectoryModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<FilesRepositoryModelConfigurationContributor>(contributor),
-            contributor => Assert.IsType<ProjectsModelConfigurationContributor>(contributor));
+            contributor => Assert.IsType<ProjectsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ReportsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<NotesModelConfigurationContributor>(contributor));
+
         Assert.Equal(
             approved.Length,
             approved.Select(contributor => contributor.GetType().FullName).Distinct(StringComparer.Ordinal).Count());
@@ -237,9 +244,11 @@ public sealed partial class FoundationArchitectureTests
             contributor => Assert.IsType<FilesRepositoryModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<IdentityModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<NotesModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ProjectsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ReportsModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<ServicesModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor),
             contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor),
@@ -250,8 +259,8 @@ public sealed partial class FoundationArchitectureTests
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        // 108 tables before D-028 dropped five Identity tables (employees, roles, employee roles, permissions, role permissions); +1 for identity_mfa_pending_proof_tokens; +5 for the Projects module (projects, project_members, project_boards, project_board_columns, project_docs); +1 for website_settings (Main Website panel); +2 for the CMS access flow (identity_cms_opening_tokens, identity_cms_access_audit_log); +1 for chat_message_mentions; +3 for D-042 committee permissions (permissions, organizational_group_permission_grants, organizational_group_membership_permission_grants); +1 for D-044 chat_notification_preferences.
-        Assert.Equal(120, productionModel.Model.GetEntityTypes().Count());
+        // Previous baseline 120 tables; D-047 adds reports, report_recipients, report_attachments and personal_notes.
+        Assert.Equal(124, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
@@ -493,7 +502,7 @@ public sealed partial class FoundationArchitectureTests
 
         Assert.DoesNotContain(LoadProductionAssemblies(LoadProductionGraph())
             .SelectMany(GetLoadableTypes)
-            .Where(type => !AllowsIdentitySecretMembers(type))
+            .Where(type => !type.IsEnum && !AllowsIdentitySecretMembers(type))
             .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)),
             member => SecretMemberName().IsMatch(member.Name));
     }

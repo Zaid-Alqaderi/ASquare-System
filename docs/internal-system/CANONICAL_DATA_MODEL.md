@@ -90,6 +90,8 @@ Each table has one write owner. Other modules reference it through keys or appli
 | Files Repository          | repository_files; versions; access audit                                       | All active employees                     |
 | Chat                      | conversations; memberships; messages; events; attachments; notification preferences | File Storage foundation              |
 | Shared audit/integration  | shared_audit_events (physical model owner-ratified (design) and implemented); notification outbox where applicable | Sensitive modules via contract-only writes |
+| Reports                   | reports; report_recipients; report_attachments                                 | Organization hierarchy; File Storage     |
+| Notes                     | personal_notes                                                                 | Active employee owner only               |
 
 # 4. Shared organization and employment foundation
 

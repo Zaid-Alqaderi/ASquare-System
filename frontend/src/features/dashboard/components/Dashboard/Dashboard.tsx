@@ -6,6 +6,7 @@ import { useDashboardData } from "@/features/dashboard/hooks";
 import { DashboardAttentionTasks } from "./DashboardAttentionTasks";
 import { DashboardMetrics } from "./DashboardMetrics";
 import { DashboardUpcomingMeetings } from "./DashboardUpcomingMeetings";
+import { DashboardPersonalWorkspaces } from "./DashboardPersonalWorkspaces";
 
 export default function Dashboard() {
   const data = useDashboardData();
@@ -43,6 +44,7 @@ export default function Dashboard() {
         </div>
       )}
       <DashboardMetrics metrics={data.metrics} loading={data.loading} />
+      <DashboardPersonalWorkspaces />
       <div className="grid gap-6 xl:grid-cols-[1.45fr_1fr] 2xl:gap-8">
         <DashboardAttentionTasks
           tasks={data.attentionTasks}

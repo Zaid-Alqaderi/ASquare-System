@@ -3,10 +3,12 @@ using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.FilesRepository.Domain;
 using A.Square.InternalSystem.FileStorage.Domain;
 using A.Square.InternalSystem.MeetingDetails.Domain;
+using A.Square.InternalSystem.Notes.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using A.Square.InternalSystem.Profiles.Domain;
 using A.Square.InternalSystem.Projects.Domain;
+using A.Square.InternalSystem.Reports.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
 using A.Square.InternalSystem.TaskManagement.Domain;
 using A.Square.InternalSystem.VendorDirectory.Domain;
@@ -62,6 +64,10 @@ public sealed class InternalSystemDbContext(
     public DbSet<ProjectBoard> ProjectBoards => Set<ProjectBoard>();
     public DbSet<ProjectBoardColumn> ProjectBoardColumns => Set<ProjectBoardColumn>();
     public DbSet<ProjectDoc> ProjectDocs => Set<ProjectDoc>();
+    public DbSet<Report> Reports => Set<Report>();
+    public DbSet<ReportRecipient> ReportRecipients => Set<ReportRecipient>();
+    public DbSet<ReportAttachment> ReportAttachments => Set<ReportAttachment>();
+    public DbSet<PersonalNote> PersonalNotes => Set<PersonalNote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

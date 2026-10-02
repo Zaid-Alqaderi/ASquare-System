@@ -92,6 +92,18 @@
     <Project Path="src/Modules/Projects/A.Square.InternalSystem.Projects.Infrastructure/A.Square.InternalSystem.Projects.Infrastructure.csproj" />
     <Project Path="src/Modules/Projects/A.Square.InternalSystem.Projects.Persistence/A.Square.InternalSystem.Projects.Persistence.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Reports/">
+    <Project Path="src/Modules/Reports/A.Square.InternalSystem.Reports.Api/A.Square.InternalSystem.Reports.Api.csproj" />
+    <Project Path="src/Modules/Reports/A.Square.InternalSystem.Reports.Application/A.Square.InternalSystem.Reports.Application.csproj" />
+    <Project Path="src/Modules/Reports/A.Square.InternalSystem.Reports.Domain/A.Square.InternalSystem.Reports.Domain.csproj" />
+    <Project Path="src/Modules/Reports/A.Square.InternalSystem.Reports.Persistence/A.Square.InternalSystem.Reports.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Notes/">
+    <Project Path="src/Modules/Notes/A.Square.InternalSystem.Notes.Api/A.Square.InternalSystem.Notes.Api.csproj" />
+    <Project Path="src/Modules/Notes/A.Square.InternalSystem.Notes.Application/A.Square.InternalSystem.Notes.Application.csproj" />
+    <Project Path="src/Modules/Notes/A.Square.InternalSystem.Notes.Domain/A.Square.InternalSystem.Notes.Domain.csproj" />
+    <Project Path="src/Modules/Notes/A.Square.InternalSystem.Notes.Persistence/A.Square.InternalSystem.Notes.Persistence.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Services/">
     <Project Path="src/Modules/Services/A.Square.InternalSystem.Services.Domain/A.Square.InternalSystem.Services.Domain.csproj" />
     <Project Path="src/Modules/Services/A.Square.InternalSystem.Services.Persistence/A.Square.InternalSystem.Services.Persistence.csproj" />
@@ -153,6 +165,8 @@
     <Project Path="tests/A.Square.InternalSystem.PostgreSqlIntegrationTests/A.Square.InternalSystem.PostgreSqlIntegrationTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Profiles.UnitTests/A.Square.InternalSystem.Profiles.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Projects.UnitTests/A.Square.InternalSystem.Projects.UnitTests.csproj" />
+    <Project Path="tests/A.Square.InternalSystem.Reports.UnitTests/A.Square.InternalSystem.Reports.UnitTests.csproj" />
+    <Project Path="tests/A.Square.InternalSystem.Notes.UnitTests/A.Square.InternalSystem.Notes.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.TaskManagement.UnitTests/A.Square.InternalSystem.TaskManagement.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.VendorDirectory.UnitTests/A.Square.InternalSystem.VendorDirectory.UnitTests.csproj" />
   </Folder>

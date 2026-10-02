@@ -50,6 +50,10 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "meeting_decisions",
             "meeting_details",
             "meeting_discussion_points",
+            "personal_notes",
+            "report_attachments",
+            "report_recipients",
+            "reports",
             "organizational_group_memberships",
             "organizational_groups",
             "repository_file_access_audit_events",
@@ -142,6 +146,20 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
             "ux_meeting_decisions_active_order",
             "ux_meeting_action_items_active_order",
             "ck_meeting_details_updated_at_order",
+            "pk_personal_notes",
+            "ck_personal_notes_chronology",
+            "ix_personal_notes_owner_archived_updated_at",
+            "pk_reports",
+            "ck_reports_status",
+            "ck_reports_lifecycle",
+            "ck_reports_submission_number",
+            "ix_reports_author_updated_at",
+            "pk_report_recipients",
+            "ck_report_recipients_review_pair",
+            "ux_report_recipients_submission_reviewer",
+            "pk_report_attachments",
+            "ux_report_attachments_stored_object",
+            "fk_report_attachments_stored_file_object",
             "fk_meeting_details_calendar_entry",
             "fk_meeting_details_recorded_by_employee",
             "fk_meeting_action_items_owner_employee",
@@ -215,7 +233,8 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
         // (net 0 for that pair) plus MachineClient secret-management additions from a concurrent session's Identity work.
         // +1: ck_website_settings_booking_horizon_days. +22: D-042 committee permissions (permissions pk + check; each
         // grant table pk, revocation check, 4 fks, 3 fk indexes and the filtered active unique index).
-        Assert.Equal(847, names.Count);
+        // D-047 adds four tables and 36 named PK/FK/CHECK/index objects.
+        Assert.Equal(883, names.Count);
 
         var migrationHistory = await ReadSingleTextColumn(
             database,
@@ -259,6 +278,9 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20260928095048_ExtendMachineClientForSecretManagement",
                 "20260928161257_AddWebsiteBookingHorizon",
                 "20260929134114_AddCommitteePermissions",
+                "20261001012738_AddChatNotificationPreferences",
+                "20261002020128_AddCareersManagementPermission",
+                "20261002025953_AddReportsAndPrivateNotes",
             ],
             migrationHistory);
 

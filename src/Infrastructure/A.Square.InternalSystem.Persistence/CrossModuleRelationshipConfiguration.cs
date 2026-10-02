@@ -2,9 +2,11 @@ using A.Square.InternalSystem.Calendar.Domain;
 using A.Square.InternalSystem.FilesRepository.Domain;
 using A.Square.InternalSystem.FileStorage.Domain;
 using A.Square.InternalSystem.MeetingDetails.Domain;
+using A.Square.InternalSystem.Notes.Domain;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Profiles.Domain;
 using A.Square.InternalSystem.Projects.Domain;
+using A.Square.InternalSystem.Reports.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
 using A.Square.InternalSystem.TaskManagement.Domain;
 using A.Square.InternalSystem.VendorDirectory.Domain;
@@ -259,5 +261,40 @@ internal static class CrossModuleRelationshipConfiguration
             .HasForeignKey(doc => doc.CreatedBy)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_project_docs_created_by");
+
+        modelBuilder.Entity<Report>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(report => report.AuthorEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_reports_author_employee");
+
+        modelBuilder.Entity<ReportRecipient>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(recipient => recipient.ReviewerEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_report_recipients_reviewer_employee");
+
+        modelBuilder.Entity<ReportAttachment>()
+            .HasOne<StoredFileObject>()
+            .WithMany()
+            .HasForeignKey(attachment => attachment.StoredFileObjectId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_report_attachments_stored_file_object");
+
+        modelBuilder.Entity<ReportAttachment>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(attachment => attachment.UploadedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_report_attachments_uploaded_by_employee");
+
+        modelBuilder.Entity<PersonalNote>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(note => note.OwnerEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_personal_notes_owner_employee");
     }
 }

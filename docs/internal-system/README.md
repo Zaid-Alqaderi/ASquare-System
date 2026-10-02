@@ -119,6 +119,10 @@ The internal system covers:
 - The internal foundation has one `InternalSystemDbContext` and one migration stream. Vendor Directory adds four owned tables under `internal` and route group `/api/v1/vendors`; central Persistence owns its query/command services and Shared Audit validator.
 - Public-site reconciliation must be approved before any overlapping public integration or migration is created.
 
+## Reports and Private Notes (2026-10-02)
+
+Reports and Private Notes are fully implemented under [D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md). This includes `/api/v1/reports`, `/api/v1/notes`, four dedicated-internal tables, migration `20261002025953_AddReportsAndPrivateNotes`, File Storage-backed private report attachments, Next.js workspaces at `/work/reports` and `/work/notes`, navigation/dashboard entry points, and automated coverage. See [REPORTS_AND_PRIVATE_NOTES.md](REPORTS_AND_PRIVATE_NOTES.md).
+
 ## Immediate next checkpoint
 
 1. Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory + Task Management + Files Repository backends are **implemented**. Files Repository physical/behavior packet is **Accepted / owner-ratified** under [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md); automated validation complete; manual acceptance pending. Employment Portal physical/behavior packet is **Accepted / owner-ratified** under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md); backend **implemented**; automated validation complete; manual acceptance pending. Do **not** implement photograph or skills (D-008 deferral). Do **not** implement recurrence.

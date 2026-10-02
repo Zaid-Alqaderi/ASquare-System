@@ -2353,6 +2353,62 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.Notes.Domain.PersonalNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("OwnerEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_employee_id");
+
+                    b.Property<Guid>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_personal_notes");
+
+                    b.HasIndex("OwnerEmployeeId", "ArchivedAt", "UpdatedAt")
+                        .HasDatabaseName("ix_personal_notes_owner_archived_updated_at");
+
+                    b.ToTable("personal_notes", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_personal_notes_body", "body = btrim(body, E' \\t\\n\\r') AND char_length(body) BETWEEN 1 AND 20000");
+
+                            t.HasCheckConstraint("ck_personal_notes_chronology", "updated_at >= created_at AND (archived_at IS NULL OR archived_at >= created_at)");
+
+                            t.HasCheckConstraint("ck_personal_notes_title", "title = btrim(title, E' \\t\\n\\r') AND char_length(title) BETWEEN 1 AND 255");
+                        });
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.Department", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3655,6 +3711,201 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.ToTable("project_members", "internal", t =>
                         {
                             t.HasCheckConstraint("ck_project_members_role", "role IN ('Manager', 'Member', 'Viewer')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Reports.Domain.Report", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_employee_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("SubmissionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("submission_number");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reports");
+
+                    b.HasIndex("AuthorEmployeeId", "UpdatedAt")
+                        .HasDatabaseName("ix_reports_author_updated_at");
+
+                    b.HasIndex("Status", "UpdatedAt")
+                        .HasDatabaseName("ix_reports_status_updated_at");
+
+                    b.ToTable("reports", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_reports_body", "body = btrim(body, E' \\t\\n\\r') AND char_length(body) BETWEEN 1 AND 20000");
+
+                            t.HasCheckConstraint("ck_reports_chronology", "updated_at >= created_at AND (submitted_at IS NULL OR submitted_at >= created_at) AND (completed_at IS NULL OR completed_at >= created_at)");
+
+                            t.HasCheckConstraint("ck_reports_lifecycle", "(status = 'Draft' AND submission_number = 0 AND submitted_at IS NULL AND completed_at IS NULL) OR (status = 'Submitted' AND submission_number > 0 AND submitted_at IS NOT NULL AND completed_at IS NULL) OR (status IN ('Returned', 'Approved') AND submission_number > 0 AND submitted_at IS NOT NULL AND completed_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_reports_status", "status IN ('Draft', 'Submitted', 'Returned', 'Approved')");
+
+                            t.HasCheckConstraint("ck_reports_submission_number", "submission_number >= 0");
+
+                            t.HasCheckConstraint("ck_reports_title", "title = btrim(title, E' \\t\\n\\r') AND char_length(title) BETWEEN 1 AND 255");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Reports.Domain.ReportAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_file_name");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.Property<Guid>("StoredFileObjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stored_file_object_id");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<Guid>("UploadedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by_employee_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_report_attachments");
+
+                    b.HasIndex("StoredFileObjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_report_attachments_stored_object");
+
+                    b.HasIndex("UploadedByEmployeeId")
+                        .HasDatabaseName("ix_report_attachments_uploaded_by_employee_id");
+
+                    b.HasIndex("ReportId", "UploadedAt")
+                        .HasDatabaseName("ix_report_attachments_report_uploaded_at");
+
+                    b.ToTable("report_attachments", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_attachments_original_name", "length(btrim(original_file_name, E' \\t\\n\\r')) BETWEEN 1 AND 255");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Reports.Domain.ReportRecipient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("comment");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("decision");
+
+                    b.Property<string>("RecipientKind")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("recipient_kind");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid>("ReviewerEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewer_employee_id");
+
+                    b.Property<int>("SubmissionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("submission_number");
+
+                    b.HasKey("Id")
+                        .HasName("pk_report_recipients");
+
+                    b.HasIndex("ReportId", "SubmissionNumber", "ReviewerEmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_report_recipients_submission_reviewer");
+
+                    b.HasIndex("ReviewerEmployeeId", "Decision", "AssignedAt")
+                        .HasDatabaseName("ix_report_recipients_reviewer_decision_assigned_at");
+
+                    b.ToTable("report_recipients", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_recipients_comment", "comment IS NULL OR (comment = btrim(comment, E' \\t\\n\\r') AND char_length(comment) BETWEEN 1 AND 4000)");
+
+                            t.HasCheckConstraint("ck_report_recipients_decision", "decision IN ('Pending', 'Approved', 'Returned')");
+
+                            t.HasCheckConstraint("ck_report_recipients_kind", "recipient_kind IN ('DepartmentHead', 'Administration', 'CEO')");
+
+                            t.HasCheckConstraint("ck_report_recipients_review_pair", "(decision = 'Pending' AND reviewed_at IS NULL AND comment IS NULL) OR (decision = 'Approved' AND reviewed_at IS NOT NULL) OR (decision = 'Returned' AND reviewed_at IS NOT NULL AND comment IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_report_recipients_submission_number", "submission_number > 0");
                         });
                 });
 
@@ -8571,6 +8822,16 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasConstraintName("fk_meeting_discussion_points_meeting_details");
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.Notes.Domain.PersonalNote", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_personal_notes_owner_employee");
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.Employee", b =>
                 {
                     b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
@@ -8870,6 +9131,57 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_project_members_project");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Reports.Domain.Report", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reports_author_employee");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Reports.Domain.ReportAttachment", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Reports.Domain.Report", null)
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_report_attachments_report");
+
+                    b.HasOne("A.Square.InternalSystem.FileStorage.Domain.StoredFileObject", null)
+                        .WithMany()
+                        .HasForeignKey("StoredFileObjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_report_attachments_stored_file_object");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_report_attachments_uploaded_by_employee");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Reports.Domain.ReportRecipient", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Reports.Domain.Report", null)
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_report_recipients_report");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewerEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_report_recipients_reviewer_employee");
                 });
 
             modelBuilder.Entity("A.Square.InternalSystem.Services.Domain.Service", b =>

@@ -56,6 +56,12 @@
     <ProjectReference Include="..\..\Modules\Projects\A.Square.InternalSystem.Projects.Domain\A.Square.InternalSystem.Projects.Domain.csproj" />
     <ProjectReference Include="..\..\Modules\Projects\A.Square.InternalSystem.Projects.Application\A.Square.InternalSystem.Projects.Application.csproj" />
     <ProjectReference Include="..\..\Modules\Projects\A.Square.InternalSystem.Projects.Persistence\A.Square.InternalSystem.Projects.Persistence.csproj" />
+    <ProjectReference Include="..\..\Modules\Reports\A.Square.InternalSystem.Reports.Application\A.Square.InternalSystem.Reports.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\Reports\A.Square.InternalSystem.Reports.Domain\A.Square.InternalSystem.Reports.Domain.csproj" />
+    <ProjectReference Include="..\..\Modules\Reports\A.Square.InternalSystem.Reports.Persistence\A.Square.InternalSystem.Reports.Persistence.csproj" />
+    <ProjectReference Include="..\..\Modules\Notes\A.Square.InternalSystem.Notes.Application\A.Square.InternalSystem.Notes.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\Notes\A.Square.InternalSystem.Notes.Domain\A.Square.InternalSystem.Notes.Domain.csproj" />
+    <ProjectReference Include="..\..\Modules\Notes\A.Square.InternalSystem.Notes.Persistence\A.Square.InternalSystem.Notes.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Services\A.Square.InternalSystem.Services.Persistence\A.Square.InternalSystem.Services.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Website\Cms\A.Square.InternalSystem.Website.Cms.Persistence\A.Square.InternalSystem.Website.Cms.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Persistence\A.Square.InternalSystem.Website.Content.Persistence.csproj" />

@@ -38,6 +38,10 @@ Careers | Services | Website.Content | Website.Submissions
 | Careers | Create (adapted) | Careers |
 | Career/service submissions, meetings, outbox | Create (adapted) | Website.Submissions |
 
+## Dedicated-internal Reports and Notes classification
+
+Reports, report recipients, report attachments, and personal notes are exclusively internal. They do not recreate, adapt, reference, or write public Website Content, Careers, Services, or Submissions tables. Report bytes use the internal File Storage foundation. Migration `20261002025953_AddReportsAndPrivateNotes` has no public-site schema overlap.
+
 # 5. Remaining follow-ups
 
 - Port Application/API handlers to System Host (not in D-026 persistence phase).

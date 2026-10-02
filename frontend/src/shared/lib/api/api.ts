@@ -4,6 +4,8 @@ import { careersApi } from "./clients/careers.client";
 import { chatApi } from "./clients/chat.client";
 import { filesApi } from "./clients/files.client";
 import { projectsApi } from "./clients/projects.client";
+import { reportsApi } from "./clients/reports.client";
+import { notesApi } from "./clients/notes.client";
 import { secretsApi } from "./clients/secrets.client";
 import { submissionsApi } from "./clients/submissions.client";
 import { tasksApi } from "./clients/tasks.client";
@@ -156,6 +158,8 @@ export const api = {
   tasks: tasksApi,
   files: filesApi,
   projects: projectsApi,
+  reports: reportsApi,
+  notes: notesApi,
   website: websiteApi,
   secrets: secretsApi,
   vendors: vendorsApi,

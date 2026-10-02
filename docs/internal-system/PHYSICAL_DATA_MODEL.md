@@ -725,3 +725,16 @@ Status: **Accepted / owner-ratified** via [D-014](decisions/D-014-FILES-REPOSITO
 `repository_file_versions` are immutable, uniquely numbered per file, and each references exactly one stored object (`stored_file_object_id` UNIQUE). `repository_file_access_audit_events` are append-only download outcomes.
 
 Exact columns, constraints, indexes, FKs, lifecycle, API, authorization, storage providers, allow-list, scanning, concurrency, Shared Audit, and access-audit contracts are governed by D-014.
+
+---
+
+# Reports and Private Notes physical model (Accepted / implemented)
+
+Status: **Accepted / owner-directed** via [D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md); migration `20261002025953_AddReportsAndPrivateNotes`.
+
+- `internal.reports`: UUID PK/author, normalized title/body, status, submission number, lifecycle timestamps, UUID row version.
+- `internal.report_recipients`: immutable submission assignment plus mutable one-time decision/comment/review timestamp; one reviewer per report submission.
+- `internal.report_attachments`: report/stored-object/uploader references, original filename and upload timestamp; stored object is unique.
+- `internal.personal_notes`: UUID PK/owner, normalized title/body, created/updated/archive timestamps and UUID row version.
+
+Reports owns the first three tables; Notes owns `personal_notes`; File Storage owns referenced `stored_file_objects`. Central Persistence owns cross-module employee/stored-object FKs. Exact columns and behavior are in D-047 and [REPORTS_AND_PRIVATE_NOTES.md](REPORTS_AND_PRIVATE_NOTES.md).

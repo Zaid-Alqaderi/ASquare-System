@@ -88,6 +88,22 @@ export const API_PATHS = {
     download: (repositoryFileId: string) =>
       `/api/v1/files/${encodeURIComponent(repositoryFileId)}/download`,
   },
+  reports: {
+    list: "/api/v1/reports",
+    capabilities: "/api/v1/reports/capabilities",
+    byId: (reportId: string) => `/api/v1/reports/${encodeURIComponent(reportId)}`,
+    submit: (reportId: string) => `/api/v1/reports/${encodeURIComponent(reportId)}/submit`,
+    review: (reportId: string) => `/api/v1/reports/${encodeURIComponent(reportId)}/review`,
+    attachments: (reportId: string) => `/api/v1/reports/${encodeURIComponent(reportId)}/attachments`,
+    attachment: (reportId: string, attachmentId: string) =>
+      `/api/v1/reports/${encodeURIComponent(reportId)}/attachments/${encodeURIComponent(attachmentId)}/download`,
+  },
+  notes: {
+    list: "/api/v1/notes",
+    byId: (noteId: string) => `/api/v1/notes/${encodeURIComponent(noteId)}`,
+    archive: (noteId: string) => `/api/v1/notes/${encodeURIComponent(noteId)}/archive`,
+    restore: (noteId: string) => `/api/v1/notes/${encodeURIComponent(noteId)}/restore`,
+  },
   // Provisional: the Projects module's Application/Api layer does not exist yet (schema-only as of
   // docs/internal-system/decisions/D-040-PROJECTS-MODULE.md). These paths document the intended contract.
   projects: {

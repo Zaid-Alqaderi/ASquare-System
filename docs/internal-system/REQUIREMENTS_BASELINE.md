@@ -664,5 +664,15 @@ The internal backend does not store employee passwords.
 |-----------------------|-----------|--------------|------------|
 |                       |           |              |            |
 |                       |           |              |            |
+
+## 14. Reports and private notes amendment (D-047)
+
+- Every active employee may create reports. Employee submissions route to the active Head of the current department; Head submissions route to the active CEO and active global Administration role holders; Administration role holders and Administration Committee members route to the active CEO. The CEO has no higher submission recipient.
+- Assigned reviewers approve or return with a required comment. A return immediately reopens the report; final approval requires all recipients in the current submission. Resubmission creates a new immutable recipient/review history.
+- Authors edit content and attach files only in Draft or Returned. Submitted and Approved report content is immutable. File Storage provides scan/store/download; only the author, a historical recipient, or the CEO may read attachments.
+- Every active employee has owner-only private notes with title/body, archive/restore, no hard delete, and optimistic concurrency. No authority grants access to another employee's notes.
+- Both workspaces are visible to active employees; review controls appear only for callers eligible to receive reports.
+
+The exact API, physical model, and behavior are in [D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md) and [REPORTS_AND_PRIVATE_NOTES.md](REPORTS_AND_PRIVATE_NOTES.md).
 |                       |           |              |            |
 |                       |           |              |            |
