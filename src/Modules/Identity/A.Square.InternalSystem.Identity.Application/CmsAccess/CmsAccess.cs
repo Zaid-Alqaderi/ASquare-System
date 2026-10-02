@@ -1,3 +1,4 @@
+using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Identity.Application.MachineClients.AuthenticateMachineClient;
 using A.Square.InternalSystem.Identity.Application.MachineClients.WebsiteApiClient;
 using System.Security.Cryptography;
@@ -202,4 +203,76 @@ public sealed class RedeemCmsOpeningTokenHandler(
 
     private static IdentityResult<RedeemedCmsAccess> Denied() =>
         IdentityResult<RedeemedCmsAccess>.Failure(IdentityErrorCodes.Unauthorized, "CMS access denied.");
+}
+
+/// <summary>What Express gets when a CMS browser credential is still valid for page access.</summary>
+public sealed record ValidatedCmsAccess(Guid EmployeeId);
+
+public interface IValidateCmsAccessCredential
+{
+    /// <summary>
+    /// Server-to-server: authenticates the calling machine client, validates the CMS access JWT (expiry/signature),
+    /// then re-checks that the named employee is still Active and allowed CMS. Every failure looks the same.
+    /// </summary>
+    Task<IdentityResult<ValidatedCmsAccess>> ExecuteAsync(
+        string clientId,
+        string clientSecret,
+        string accessToken,
+        CancellationToken cancellationToken);
+}
+
+public sealed class ValidateCmsAccessCredentialHandler(
+    IAuthenticateMachineClient authenticate,
+    ICmsAccessTokenValidator accessTokens,
+    ICurrentEmployeeContextResolver employeeResolver,
+    TimeProvider timeProvider) : IValidateCmsAccessCredential
+{
+    private const int MaxTokenLength = 8_192;
+
+    public async Task<IdentityResult<ValidatedCmsAccess>> ExecuteAsync(
+        string clientId,
+        string clientSecret,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        if (!string.Equals(clientId, ManageWebsiteApiClientHandler.ClientId, StringComparison.Ordinal))
+        {
+            return Denied();
+        }
+
+        var authenticated = await authenticate.ExecuteAsync(
+            new AuthenticateMachineClientCommand(clientId, clientSecret),
+            cancellationToken);
+        if (!authenticated.Succeeded)
+        {
+            return Denied();
+        }
+
+        if (string.IsNullOrWhiteSpace(accessToken) || accessToken.Length > MaxTokenLength)
+        {
+            return Denied();
+        }
+
+        var validated = accessTokens.Validate(accessToken, timeProvider.GetUtcNow());
+        if (!validated.Succeeded || validated.Value is null)
+        {
+            return Denied();
+        }
+
+        var identity = new ExternalRequestIdentity(
+            true,
+            HumanAccess.TemporaryProvider,
+            null,
+            validated.Value.EmployeeId.ToString("D"));
+        var employee = await employeeResolver.ResolveAsync(identity, cancellationToken);
+        if (employee is null || !CmsContentAccess.CanAccessWebsiteContent(employee))
+        {
+            return Denied();
+        }
+
+        return IdentityResult<ValidatedCmsAccess>.Success(new ValidatedCmsAccess(employee.EmployeeId));
+    }
+
+    private static IdentityResult<ValidatedCmsAccess> Denied() =>
+        IdentityResult<ValidatedCmsAccess>.Failure(IdentityErrorCodes.Unauthorized, "CMS access denied.");
 }

@@ -127,9 +127,11 @@ export const filesApi = {
     ),
 
   /**
-   * multipart/form-data with exactly `file`, `displayName`, `description` (the backend rejects any other field).
+   * multipart/form-data with `file`, optional `displayName` / `description` / `projectId`
+   * (the backend rejects any other field).
    * The API client leaves Content-Type unset for FormData so the browser adds the multipart boundary.
-   * Failure statuses to expect: 400 validation, 413 too large, 422 content rejected, 503 scanner unavailable.
+   * Failure statuses to expect: 400 validation, 403 project denied, 404 project missing, 413 too large,
+   * 422 content rejected, 503 scanner unavailable.
    */
   upload: async (input: RepositoryFileUploadInput, signal?: AbortSignal) => {
     const form = new FormData();
@@ -139,6 +141,9 @@ export const filesApi = {
     }
     if (input.description?.trim()) {
       form.append("description", input.description.trim());
+    }
+    if (input.projectId?.trim()) {
+      form.append("projectId", input.projectId.trim());
     }
     return parseRepositoryFile(
       await requestInternalJson(API_PATHS.files.upload, {

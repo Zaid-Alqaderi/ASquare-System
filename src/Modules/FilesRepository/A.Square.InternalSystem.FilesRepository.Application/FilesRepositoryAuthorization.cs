@@ -19,12 +19,35 @@ public static class FilesRepositoryAuthorization
         IsActiveEmployee(caller) &&
         (caller.EmployeeId == ownerEmployeeId || IsCeo(caller) || caller.HasPermission(PermissionCodes.Files.ManageAll));
 
+    /// <summary>
+    /// Project-linked files are visible only to people who can see that project (membership / Projects.ViewAll).
+    /// Company-wide files (<c>project_id</c> null) stay visible to every active employee (D-014).
+    /// Pass <paramref name="canViewProject"/> as null when the caller can view every project.
+    /// </summary>
+    public static bool CanViewProjectLinkedFile(
+        RepositoryFile file,
+        Func<Guid, bool>? canViewProject)
+    {
+        if (file.ProjectId is null)
+        {
+            return true;
+        }
+
+        return canViewProject is null || canViewProject(file.ProjectId.Value);
+    }
+
     public static bool CanViewFileMetadata(
         CurrentEmployeeAuthorizationContext caller,
         RepositoryFile file,
-        bool includeArchivedContext)
+        bool includeArchivedContext,
+        Func<Guid, bool>? canViewProject = null)
     {
         if (!IsActiveEmployee(caller))
+        {
+            return false;
+        }
+
+        if (!CanViewProjectLinkedFile(file, canViewProject))
         {
             return false;
         }
@@ -37,9 +60,17 @@ public static class FilesRepositoryAuthorization
         return includeArchivedContext && CanManage(caller, file.OwnerEmployeeId);
     }
 
-    public static bool IsVisibleForMutationPreCheck(CurrentEmployeeAuthorizationContext caller, RepositoryFile file)
+    public static bool IsVisibleForMutationPreCheck(
+        CurrentEmployeeAuthorizationContext caller,
+        RepositoryFile file,
+        Func<Guid, bool>? canViewProject = null)
     {
         if (!IsActiveEmployee(caller))
+        {
+            return false;
+        }
+
+        if (!CanViewProjectLinkedFile(file, canViewProject))
         {
             return false;
         }

@@ -20,6 +20,7 @@ export function CredentialsTabPanel({ category }: { category: SecretCategory }) 
   const copy = SECRET_MANAGEMENT_CONTENT;
   const tab = copy.tabs[category];
   const panel = useCredentialsPanel(category);
+  const canRevoke = category !== "InternalWorker";
 
   const [creatingOpen, setCreatingOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
@@ -82,7 +83,11 @@ export function CredentialsTabPanel({ category }: { category: SecretCategory }) 
           onView={setViewing}
           onAudit={setAuditing}
           onRotate={(credential) => setConfirm({ kind: "rotate", credential })}
-          onRevoke={(credential) => setConfirm({ kind: "revoke", credential })}
+          onRevoke={
+            canRevoke
+              ? (credential) => setConfirm({ kind: "revoke", credential })
+              : undefined
+          }
         />
       ) : null}
 

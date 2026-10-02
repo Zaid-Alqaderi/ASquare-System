@@ -30,7 +30,9 @@ export default function ProfileStatChips({
   summary,
   loading,
 }: ProfileStatChipsProps) {
-  const unreadChats = useChatUnreadStore((state) => state.items.length);
+  const unreadChats = useChatUnreadStore(
+    (state) => state.items.filter((item) => !item.read).length,
+  );
   const labels = PROFILE_CONTENT.stats;
   const chips = [
     {

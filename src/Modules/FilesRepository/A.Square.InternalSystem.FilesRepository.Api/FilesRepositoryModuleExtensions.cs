@@ -20,6 +20,7 @@ public static class FilesRepositoryModuleExtensions
         "file",
         "displayName",
         "description",
+        "projectId",
     };
 
     private static readonly HashSet<string> ReplaceFormFields = new(StringComparer.Ordinal)
@@ -155,6 +156,21 @@ public static class FilesRepositoryModuleExtensions
             return Results.BadRequest(new { detail = "file is required and must not be empty." });
         }
 
+        Guid? projectId = null;
+        if (form.TryGetValue("projectId", out var projectIdValue))
+        {
+            var raw = projectIdValue.ToString();
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                if (!Guid.TryParse(raw, out var parsed) || parsed == Guid.Empty)
+                {
+                    return Results.BadRequest(new { detail = "projectId must be a non-empty UUID." });
+                }
+
+                projectId = parsed;
+            }
+        }
+
         await using var stream = file.OpenReadStream();
         var document = new RepositoryFileUploadDocument(
             form.TryGetValue("displayName", out var displayName) ? displayName.ToString() : null,
@@ -162,7 +178,8 @@ public static class FilesRepositoryModuleExtensions
             file.FileName,
             file.ContentType,
             file.Length,
-            stream);
+            stream,
+            projectId);
 
         var correlationId = ReadOrCreateCorrelationId(request);
         var result = await commands.UploadAsync(caller.Context!, document, correlationId, cancellationToken);
@@ -174,6 +191,8 @@ public static class FilesRepositoryModuleExtensions
             FilesRepositoryUploadResult.ValidationFailed failed => Results.BadRequest(new { detail = failed.Detail }),
             FilesRepositoryUploadResult.RejectedContent rejected => Results.UnprocessableEntity(new { detail = rejected.Detail }),
             FilesRepositoryUploadResult.Unavailable => Results.StatusCode(StatusCodes.Status503ServiceUnavailable),
+            FilesRepositoryUploadResult.Denied => Results.StatusCode(StatusCodes.Status403Forbidden),
+            FilesRepositoryUploadResult.NotFound => Results.NotFound(),
             _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
         };
     }

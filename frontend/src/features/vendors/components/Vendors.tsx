@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Panel } from "@/shared/components/ui";
+import { Badge, ForbiddenPage, Panel } from "@/shared/components/ui";
 import { api, describeApiError, isForbiddenError } from "@/shared/lib/api";
 import type {
   VendorDetail,
@@ -96,14 +96,10 @@ export default function Vendors() {
 
   if (!canView || forbidden) {
     return (
-      <Panel title="Vendors">
-        <div className="p-6">
-          <Notice tone="info">
-            You do not have access to the vendor directory. Ask the CEO for a
-            committee permission if you need it.
-          </Notice>
-        </div>
-      </Panel>
+      <ForbiddenPage
+        title="Forbidden"
+        message="You do not have access to the vendor directory. Ask the CEO for a committee permission if you need it."
+      />
     );
   }
 

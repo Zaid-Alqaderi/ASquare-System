@@ -27,9 +27,12 @@ const ALLOWED = Object.keys(FILE_EXTENSION_CONTENT_TYPES)
 export function UploadFileDialog({
   onClose,
   onUploaded,
+  projectId = null,
 }: {
   onClose: () => void;
   onUploaded: (file: RepositoryFile, message: string) => void;
+  /** When set, the upload is attached to this project in the file repository. */
+  projectId?: string | null;
 }) {
   const [picked, setPicked] = useState<File | null>(null);
   const [title, setTitle] = useState("");
@@ -63,6 +66,7 @@ export function UploadFileDialog({
         file: picked,
         displayName: title,
         description,
+        projectId,
       });
       onUploaded(
         created,
@@ -78,7 +82,10 @@ export function UploadFileDialog({
   };
 
   return (
-    <Modal title="Upload file" onClose={uploading ? () => undefined : onClose}>
+    <Modal
+      title={projectId ? "Upload to this project" : "Upload file"}
+      onClose={uploading ? () => undefined : onClose}
+    >
       <form onSubmit={submit} className="mt-4 space-y-4 text-xs">
         <div
           onDragOver={(event) => {

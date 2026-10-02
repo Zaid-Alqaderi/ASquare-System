@@ -47,6 +47,9 @@ builder.Services.Configure<CeoBootstrapOptions>(builder.Configuration.GetSection
 builder.Services.AddWebsiteContentInfrastructure();
 builder.Services.AddWebsiteCmsInfrastructure();
 builder.Services.AddScoped<CmsContentAuthorizationFilter>();
+builder.Services.AddScoped<WebsiteSettingsAuthorizationFilter>();
+builder.Services.AddScoped<WebsitePanelAuthorizationFilter>();
+builder.Services.AddScoped<CmsAccessAuthorizationFilter>();
 builder.Services.AddCareersInfrastructure();
 builder.Services.AddWebsiteSubmissionsInfrastructure(builder.Configuration);
 builder.Services.AddInternalChatInfrastructure(builder.Configuration, builder.Environment);

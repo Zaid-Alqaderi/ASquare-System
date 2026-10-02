@@ -77,6 +77,14 @@ export const canReviewSubmissions = (value: MyPermissions | null) =>
 export const canChangeSubmissionStatus = (value: MyPermissions | null) =>
   isCeo(value);
 
+/** SERVICES sidebar (Websites, API Ecosystem): CEO or company-wide Administration only. */
+export const canAccessServicesSection = (value: MyPermissions | null) =>
+  isCeo(value) || isGlobalAdministration(value);
+
+export const canAccessWebsites = (value: MyPermissions | null) =>
+  canAccessServicesSection(value);
+
+/** API Ecosystem secrets surface is CEO-only on the backend (D-045). */
 export const canAccessApiEcosystem = (value: MyPermissions | null) =>
   isCeo(value);
 

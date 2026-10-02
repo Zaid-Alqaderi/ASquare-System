@@ -44,6 +44,10 @@ export function useProjectBoard(projectId: string) {
   const nextMoveId = useRef(0);
   // A reload of an already-rendered board keeps it mounted (no skeleton swap, no lost scroll position).
   const loadedProjectId = useRef<string | null>(null);
+  // Read current columns outside setState updaters — React Strict Mode double-invokes updaters in dev, and an
+  // API call inside one would fire twice (two PATCHes → DbUpdateConcurrencyException on the loser).
+  const columnsRef = useRef(columns);
+  columnsRef.current = columns;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -146,63 +150,62 @@ export function useProjectBoard(projectId: string) {
   const moveTask = useCallback(
     (taskId: string, targetColumnId: string, targetIndex: number) => {
       if (isPendingTaskId(taskId)) return;
-      setColumns((current) => {
-        if (!current) return current;
 
-        const sourceColumn = current.find((column) =>
-          column.tasks.some((task) => task.id === taskId),
-        );
-        const task = sourceColumn?.tasks.find((t) => t.id === taskId);
-        if (!sourceColumn || !task) return current;
+      const current = columnsRef.current;
+      if (!current) return;
 
-        const targetColumn = current.find((column) => column.id === targetColumnId);
-        if (!targetColumn) return current;
+      const sourceColumn = current.find((column) =>
+        column.tasks.some((task) => task.id === taskId),
+      );
+      const task = sourceColumn?.tasks.find((t) => t.id === taskId);
+      if (!sourceColumn || !task) return;
 
-        const targetSiblings = targetColumn.tasks.filter((t) => t.id !== taskId);
-        const position = computeDropPosition(
-          targetSiblings.map((t) => t.position ?? 0),
-          targetIndex,
-        );
-        const movedTask: TaskDetail = { ...task, columnId: targetColumnId, position };
+      const targetColumn = current.find((column) => column.id === targetColumnId);
+      if (!targetColumn) return;
 
-        const previous = current;
-        const moveId = ++nextMoveId.current;
-        snapshots.current.set(moveId, previous);
+      const targetSiblings = targetColumn.tasks.filter((t) => t.id !== taskId);
+      const position = computeDropPosition(
+        targetSiblings.map((t) => t.position ?? 0),
+        targetIndex,
+      );
+      const movedTask: TaskDetail = { ...task, columnId: targetColumnId, position };
 
-        const next = current.map((column) => {
-          if (column.id === sourceColumn.id && column.id === targetColumn.id) {
-            const withoutMoved = column.tasks.filter((t) => t.id !== taskId);
-            withoutMoved.splice(targetIndex, 0, movedTask);
-            return { ...column, tasks: withoutMoved };
-          }
-          if (column.id === sourceColumn.id) {
-            return { ...column, tasks: column.tasks.filter((t) => t.id !== taskId) };
-          }
-          if (column.id === targetColumn.id) {
-            const withMoved = [...column.tasks];
-            withMoved.splice(targetIndex, 0, movedTask);
-            return { ...column, tasks: withMoved };
-          }
-          return column;
-        });
+      const moveId = ++nextMoveId.current;
+      snapshots.current.set(moveId, current);
 
-        api.projects
-          .moveCard(taskId, { columnId: targetColumnId, position })
-          .catch((caught) => {
-            if (isAbort(caught)) return;
-            const rollback = snapshots.current.get(moveId);
-            if (rollback) setColumns(rollback);
-            showToast(
-              describeApiError(caught, "Could not move that task. It has been put back."),
-              "error",
-            );
-          })
-          .finally(() => {
-            snapshots.current.delete(moveId);
-          });
-
-        return next;
+      const next = current.map((column) => {
+        if (column.id === sourceColumn.id && column.id === targetColumn.id) {
+          const withoutMoved = column.tasks.filter((t) => t.id !== taskId);
+          withoutMoved.splice(targetIndex, 0, movedTask);
+          return { ...column, tasks: withoutMoved };
+        }
+        if (column.id === sourceColumn.id) {
+          return { ...column, tasks: column.tasks.filter((t) => t.id !== taskId) };
+        }
+        if (column.id === targetColumn.id) {
+          const withMoved = [...column.tasks];
+          withMoved.splice(targetIndex, 0, movedTask);
+          return { ...column, tasks: withMoved };
+        }
+        return column;
       });
+
+      setColumns(next);
+
+      api.projects
+        .moveCard(taskId, { columnId: targetColumnId, position })
+        .catch((caught) => {
+          if (isAbort(caught)) return;
+          const rollback = snapshots.current.get(moveId);
+          if (rollback) setColumns(rollback);
+          showToast(
+            describeApiError(caught, "Could not move that task. It has been put back."),
+            "error",
+          );
+        })
+        .finally(() => {
+          snapshots.current.delete(moveId);
+        });
     },
     [showToast],
   );

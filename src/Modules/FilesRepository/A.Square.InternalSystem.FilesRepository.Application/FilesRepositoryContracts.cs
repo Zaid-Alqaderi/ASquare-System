@@ -54,7 +54,10 @@ public sealed record RepositoryFileUploadDocument(
     string OriginalFileName,
     string ContentType,
     long? DeclaredSizeBytes,
-    Stream Content);
+    Stream Content,
+    // When set, the file is attached to that project (D-041 `repository_files.project_id`) and only visible
+    // to people who can view the project — not the whole company.
+    Guid? ProjectId = null);
 
 public sealed record RepositoryFileReplaceDocument(
     Guid RowVersion,
@@ -110,6 +113,8 @@ public abstract record FilesRepositoryUploadResult
     public sealed record TooLarge : FilesRepositoryUploadResult;
     public sealed record RejectedContent(string Detail) : FilesRepositoryUploadResult;
     public sealed record Unavailable : FilesRepositoryUploadResult;
+    public sealed record Denied : FilesRepositoryUploadResult;
+    public sealed record NotFound : FilesRepositoryUploadResult;
 }
 
 public abstract record FilesRepositoryDownloadResult

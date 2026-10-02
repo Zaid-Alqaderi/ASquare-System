@@ -1,5 +1,9 @@
-import { Websites } from "@/features/services";
+import { ServicesAccessGate, Websites } from "@/features/services";
 
 export default function Page() {
-  return <Websites />;
+  return (
+    <ServicesAccessGate kind="websites">
+      <Websites />
+    </ServicesAccessGate>
+  );
 }

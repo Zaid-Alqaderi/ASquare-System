@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { FiUpload } from "react-icons/fi";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { RelativeTime } from "@/shared/components/ui";
 import { useEmployeeDirectory } from "@/shared/components/data-panels/useEmployeeDirectory";
 import { FileDetailModal } from "@/features/files/components/Repository/FileDetailModal";
+import { UploadFileDialog } from "@/features/files/components/Repository/UploadFileDialog";
 import { api, collectPages, describeApiError } from "@/shared/lib/api";
 import type { RepositoryFile } from "@/shared/lib/api";
+import { useToast } from "@/shared/providers";
 
 const isAbort = (error: unknown) =>
   error instanceof DOMException && error.name === "AbortError";
@@ -17,14 +20,18 @@ const FILE_PAGE_SIZE = 100;
 const FILE_MAX_PAGES = 20;
 
 /** Files here are real `repository_files` rows filtered by `project_id`; clicking one opens the SAME
- * `FileDetailModal` the global Files Repository feature uses (D-041 Part 5), not a project-local viewer. */
+ * `FileDetailModal` the global Files Repository feature uses (D-041 Part 5), not a project-local viewer.
+ * Upload from this tab writes into the company file repo with `projectId` set, so the file also appears under
+ * that project's folder in Files — and only to people who can view the project. */
 export function FilesTab({ projectId }: { projectId: string }) {
   const directory = useEmployeeDirectory();
+  const { show: showToast } = useToast();
   const [items, setItems] = useState<RepositoryFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -74,6 +81,17 @@ export function FilesTab({ projectId }: { projectId: string }) {
 
   return (
     <>
+      <div className="mb-3 flex items-center justify-end">
+        <button
+          type="button"
+          onClick={() => setUploading(true)}
+          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-asquare-primary px-3 text-xs font-semibold text-on-primary transition-colors duration-200 hover:bg-asquare-primary-600"
+        >
+          <FiUpload aria-hidden />
+          Upload file
+        </button>
+      </div>
+
       {directory.failed && (
         <Notice tone="warning">
           The employee directory could not be loaded, so uploader names may be
@@ -88,7 +106,8 @@ export function FilesTab({ projectId }: { projectId: string }) {
       )}
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-asquare-border px-4 py-10 text-center text-xs text-subtle">
-          No files attached to this project yet.
+          No files attached to this project yet. Upload one to add it to this
+          project&apos;s folder in the file repository.
         </p>
       ) : (
         <ul className="divide-y divide-asquare-border rounded-xl border border-asquare-border bg-asquare-panel shadow-card">
@@ -112,6 +131,18 @@ export function FilesTab({ projectId }: { projectId: string }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {uploading && (
+        <UploadFileDialog
+          projectId={projectId}
+          onClose={() => setUploading(false)}
+          onUploaded={(file, message) => {
+            setItems((current) => [file, ...current.filter((item) => item.id !== file.id)]);
+            setUploading(false);
+            showToast(message, "success");
+          }}
+        />
       )}
 
       {openFile && (

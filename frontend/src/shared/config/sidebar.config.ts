@@ -21,8 +21,8 @@ export const SIDEBAR_NAV = [
   ["PEOPLE", ["employment"]],
   ["COMMUNICATION", ["chat"]],
   ["MANAGEMENT", ["careers", "services", "vendors"]],
-  ["FILES", ["files"]],
   ["SERVICES", ["websites", "api-ecosystem"]],
+  ["FILES", ["files"]],
 ] as const;
 
 export type SidebarPage = (typeof SIDEBAR_NAV)[number][1][number];
@@ -80,9 +80,3 @@ export const PAGE_ICONS: Record<SidebarPage, IconType> = {
   websites: MdLanguage,
   "api-ecosystem": MdApi,
 };
-
-export const SIDEBAR_ADMIN_PAGES: readonly SidebarPage[] = [];
-
-export function isSidebarAdminPage(page: SidebarPage) {
-  return (SIDEBAR_ADMIN_PAGES as readonly SidebarPage[]).includes(page);
-}

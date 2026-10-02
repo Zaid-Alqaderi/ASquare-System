@@ -15,8 +15,14 @@ public static class CmsAccessRateLimitingPolicyNames
     /// <summary>Issuing an opening token: per signed-in employee.</summary>
     public const string Issue = "cms-access-issue";
 
-    /// <summary>The server-to-server verify call: per source (socket) address.</summary>
+    /// <summary>The server-to-server verify (opening-token redeem) call: per source (socket) address.</summary>
     public const string Verify = "cms-token-verify";
+
+    /// <summary>
+    /// Express page-gate / session introspection: per source address. Much higher than verify — every CMS page
+    /// hop may ask once, and must not starve opening-token redemption.
+    /// </summary>
+    public const string Validate = "cms-token-validate";
 }
 
 public sealed class CmsAccessRateLimitingOptions
@@ -32,6 +38,11 @@ public sealed class CmsAccessRateLimitingOptions
     public int VerifyLimitPerSourceIp { get; set; } = 20;
 
     public int VerifyWindowSeconds { get; set; } = 60;
+
+    /// <summary>Page-gate validation is frequent (Express → Host on CMS navigations). Keep verify's limit separate.</summary>
+    public int ValidateLimitPerSourceIp { get; set; } = 600;
+
+    public int ValidateWindowSeconds { get; set; } = 60;
 }
 
 internal abstract class CmsAccessRateLimiterPolicy(IOptions<CmsAccessRateLimitingOptions> options) : IRateLimiterPolicy<string>
@@ -93,6 +104,16 @@ internal sealed class CmsTokenVerifyRateLimiterPolicy(IOptions<CmsAccessRateLimi
         Window($"ip:{httpContext.Connection.RemoteIpAddress}", Settings.VerifyLimitPerSourceIp, Settings.VerifyWindowSeconds);
 }
 
+internal sealed class CmsTokenValidateRateLimiterPolicy(IOptions<CmsAccessRateLimitingOptions> options)
+    : CmsAccessRateLimiterPolicy(options)
+{
+    public override RateLimitPartition<string> GetPartition(HttpContext httpContext) =>
+        Window(
+            $"validate-ip:{httpContext.Connection.RemoteIpAddress}",
+            Settings.ValidateLimitPerSourceIp,
+            Settings.ValidateWindowSeconds);
+}
+
 public static class CmsAccessRateLimitingServiceCollectionExtensions
 {
     public static IServiceCollection AddCmsAccessRateLimiting(this IServiceCollection services, IConfiguration configuration)
@@ -106,6 +127,7 @@ public static class CmsAccessRateLimitingServiceCollectionExtensions
         {
             options.AddPolicy<string, CmsAccessIssueRateLimiterPolicy>(CmsAccessRateLimitingPolicyNames.Issue);
             options.AddPolicy<string, CmsTokenVerifyRateLimiterPolicy>(CmsAccessRateLimitingPolicyNames.Verify);
+            options.AddPolicy<string, CmsTokenValidateRateLimiterPolicy>(CmsAccessRateLimitingPolicyNames.Validate);
         });
         return services;
     }

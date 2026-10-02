@@ -29,7 +29,8 @@ export function CredentialTable({
   busyId: string | null;
   onView: (credential: SecretCredentialSummary) => void;
   onRotate: (credential: SecretCredentialSummary) => void;
-  onRevoke: (credential: SecretCredentialSummary) => void;
+  /** Omit for Internal / Workers — those identities cannot be revoked from this UI. */
+  onRevoke?: (credential: SecretCredentialSummary) => void;
   onAudit: (credential: SecretCredentialSummary) => void;
 }) {
   const copy = SECRET_MANAGEMENT_CONTENT;
@@ -113,14 +114,16 @@ export function CredentialTable({
                     >
                       {copy.actions.rotate}
                     </button>
-                    <button
-                      type="button"
-                      className={dangerButtonClass}
-                      disabled={busy || !active}
-                      onClick={() => onRevoke(credential)}
-                    >
-                      {copy.actions.revoke}
-                    </button>
+                    {onRevoke ? (
+                      <button
+                        type="button"
+                        className={dangerButtonClass}
+                        disabled={busy || !active}
+                        onClick={() => onRevoke(credential)}
+                      >
+                        {copy.actions.revoke}
+                      </button>
+                    ) : null}
                   </div>
                 </td>
               </tr>

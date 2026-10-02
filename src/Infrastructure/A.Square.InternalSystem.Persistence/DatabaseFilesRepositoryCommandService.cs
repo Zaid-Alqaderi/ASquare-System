@@ -3,6 +3,7 @@ using A.Square.InternalSystem.FilesRepository.Application;
 using A.Square.InternalSystem.FilesRepository.Domain;
 using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.FileStorage.Domain;
+using A.Square.InternalSystem.Projects.Application;
 using A.Square.InternalSystem.SharedAudit.Domain;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -27,7 +28,8 @@ public sealed class DatabaseFilesRepositoryCommandService(
         var file = await database.RepositoryFiles
             .AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == repositoryFileId, cancellationToken);
-        if (file is null || !FilesRepositoryAuthorization.IsVisibleForMutationPreCheck(caller, file))
+        var canViewProject = await ResolveProjectVisibilityAsync(caller, cancellationToken);
+        if (file is null || !FilesRepositoryAuthorization.IsVisibleForMutationPreCheck(caller, file, canViewProject))
         {
             return new FilesRepositoryPreAuthResult.NotFound();
         }
@@ -56,6 +58,28 @@ public sealed class DatabaseFilesRepositoryCommandService(
         if (!FilesRepositoryAuthorization.CanViewCompanyWide(caller))
         {
             return new FilesRepositoryUploadResult.ValidationFailed("Caller is not authorized to upload.");
+        }
+
+        if (document.ProjectId is Guid projectId)
+        {
+            var projectExists = await database.Projects.AsNoTracking()
+                .AnyAsync(project => project.Id == projectId, cancellationToken);
+            if (!projectExists)
+            {
+                return new FilesRepositoryUploadResult.NotFound();
+            }
+
+            if (!ProjectsAuthorization.CanViewAll(caller))
+            {
+                var isMember = await database.ProjectMembers.AsNoTracking()
+                    .AnyAsync(
+                        member => member.ProjectId == projectId && member.EmployeeId == caller.EmployeeId,
+                        cancellationToken);
+                if (!isMember)
+                {
+                    return new FilesRepositoryUploadResult.Denied();
+                }
+            }
         }
 
         var (validated, error, tooLarge) = await FilesRepositoryContentValidator.ValidateUploadAsync(
@@ -99,6 +123,7 @@ public sealed class DatabaseFilesRepositoryCommandService(
                     versionId,
                     storedObjectId,
                     blobKey,
+                    document.ProjectId,
                     now,
                     cancellationToken);
             }
@@ -136,7 +161,8 @@ public sealed class DatabaseFilesRepositoryCommandService(
     {
         _ = correlationId;
         var file = await LoadTrackedAsync(repositoryFileId, cancellationToken);
-        if (file is null || !FilesRepositoryAuthorization.IsVisibleForMutationPreCheck(caller, file))
+        var canViewProject = await ResolveProjectVisibilityAsync(caller, cancellationToken);
+        if (file is null || !FilesRepositoryAuthorization.IsVisibleForMutationPreCheck(caller, file, canViewProject))
         {
             return new FilesRepositoryMutationResult.NotFound();
         }
@@ -312,7 +338,8 @@ public sealed class DatabaseFilesRepositoryCommandService(
         _ = correlationId;
         ValidatedUploadContent? validated = null;
         var file = await LoadTrackedAsync(repositoryFileId, cancellationToken);
-        if (file is null || !FilesRepositoryAuthorization.IsVisibleForMutationPreCheck(caller, file))
+        var canViewProject = await ResolveProjectVisibilityAsync(caller, cancellationToken);
+        if (file is null || !FilesRepositoryAuthorization.IsVisibleForMutationPreCheck(caller, file, canViewProject))
         {
             return new FilesRepositoryMutationResult.NotFound();
         }
@@ -472,7 +499,8 @@ public sealed class DatabaseFilesRepositoryCommandService(
         CancellationToken cancellationToken)
     {
         var file = await LoadTrackedAsync(repositoryFileId, cancellationToken);
-        if (file is null || !FilesRepositoryAuthorization.IsVisibleForMutationPreCheck(caller, file))
+        var canViewProject = await ResolveProjectVisibilityAsync(caller, cancellationToken);
+        if (file is null || !FilesRepositoryAuthorization.IsVisibleForMutationPreCheck(caller, file, canViewProject))
         {
             return new FilesRepositoryMutationResult.NotFound();
         }
@@ -554,6 +582,7 @@ public sealed class DatabaseFilesRepositoryCommandService(
         Guid versionId,
         Guid storedObjectId,
         string blobKey,
+        Guid? projectId,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -582,7 +611,10 @@ public sealed class DatabaseFilesRepositoryCommandService(
             ownerEmployeeId,
             versionId,
             now,
-            Guid.NewGuid());
+            Guid.NewGuid())
+        {
+            ProjectId = projectId,
+        };
 
         await storedFileObjects.RegisterAsync(
             new RegisterStoredFileObjectRequest(
@@ -689,6 +721,27 @@ public sealed class DatabaseFilesRepositoryCommandService(
                 timeProvider.GetUtcNow()),
             cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// null predicate = caller can see every project's files (CEO / Projects.ViewAll / ManageAll).
+    /// Otherwise returns a predicate over project ids the caller is an active member of.
+    /// </summary>
+    private async Task<Func<Guid, bool>?> ResolveProjectVisibilityAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        CancellationToken cancellationToken)
+    {
+        if (ProjectsAuthorization.CanViewAll(caller))
+        {
+            return null;
+        }
+
+        var memberProjectIds = await database.ProjectMembers.AsNoTracking()
+            .Where(member => member.EmployeeId == caller.EmployeeId)
+            .Select(member => member.ProjectId)
+            .ToListAsync(cancellationToken);
+        var set = memberProjectIds.ToHashSet();
+        return set.Contains;
     }
 
     private async Task<RepositoryFile?> LoadTrackedAsync(Guid repositoryFileId, CancellationToken cancellationToken) =>

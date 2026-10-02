@@ -39,7 +39,7 @@ export default function Websites() {
                 ? WEBSITES_CONTENT.statusMaintenance
                 : WEBSITES_CONTENT.statusLive}
             </Badge>
-            {canAccessCms(permissions) ? (
+            {canAccessCms(permissions) && (
               <button
                 type="button"
                 className={secondaryButtonClass}
@@ -51,7 +51,7 @@ export default function Websites() {
                   ? WEBSITES_CONTENT.cmsOpening
                   : WEBSITES_CONTENT.cmsOpen}
               </button>
-            ) : null}
+            )}
           </div>
         ) : null}
       </header>

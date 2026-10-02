@@ -10,6 +10,7 @@ export { Panel } from "./Panel";
 export { DepartmentDot } from "./DepartmentDot";
 export { Metric } from "./Metric";
 export { PanelLink } from "./PanelLink";
+export { ForbiddenPage } from "./ForbiddenPage";
 
 export { PageIcon } from "./PageIcon";
 export { PageTitle } from "./PageTitle";

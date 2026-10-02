@@ -52,11 +52,13 @@ export interface RepositoryFileListQuery {
   projectId?: string | null;
 }
 
-/** multipart/form-data; the backend rejects any field other than these three. */
+/** multipart/form-data; optional `projectId` attaches the file to a project (D-041). */
 export interface RepositoryFileUploadInput {
   file: File;
   displayName?: string;
   description?: string;
+  /** When set, the file is stored under that project and only visible to its members. */
+  projectId?: string | null;
 }
 
 /** multipart/form-data; exactly `file` and `rowVersion`. */

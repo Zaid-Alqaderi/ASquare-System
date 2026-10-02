@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.CmsAccess;
 using A.Square.InternalSystem.Identity.Application.MachineClients.RotateCredential;
@@ -280,7 +281,8 @@ public sealed class CmsAccessApiTests(InternalSystemWebApplicationFactory factor
                 ["Website:Cms:RateLimiting:IssueLimitPerUser"] = "2",
             })));
         var alice = await SeedEmployeeAsync(host, ceo: true);
-        var bob = await SeedEmployeeAsync(host, ceo: false);
+        // Second issuer uses Cms.Edit — seeding another CEO would end Alice's sole CEO seat.
+        var bob = await SeedEmployeeAsync(host, ceo: false, cmsEdit: true);
 
         using var aliceClient = HumanClient(host, alice);
         using var bobClient = HumanClient(host, bob);
@@ -289,6 +291,18 @@ public sealed class CmsAccessApiTests(InternalSystemWebApplicationFactory factor
         using var limited = await aliceClient.PostAsync(Issue, null, ct);
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await bobClient.PostAsync(Issue, null, ct)).StatusCode); // its own budget
+    }
+
+    [Fact]
+    public async Task Issuing_requires_CMS_access_permission()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var host = CmsHost();
+        var plain = await SeedEmployeeAsync(host, ceo: false);
+        using var client = HumanClient(host, plain);
+
+        using var response = await client.PostAsync(Issue, null, ct);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
@@ -302,7 +316,7 @@ public sealed class CmsAccessApiTests(InternalSystemWebApplicationFactory factor
         var ceo = await SeedEmployeeAsync(host, ceo: true);
         var ceoToken = await RedeemAsync(host, secret, ceo);
         var other = await SeedEmployeeAsync(host, ceo: false);
-        var otherToken = await RedeemAsync(host, secret, other);
+        var otherToken = await RedeemSeededOpeningTokenAsync(host, secret, other);
 
         using var ceoClient = host.CreateClient();
         ceoClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ceoToken);
@@ -360,6 +374,37 @@ public sealed class CmsAccessApiTests(InternalSystemWebApplicationFactory factor
         return json.RootElement.GetProperty("accessToken").GetString()!;
     }
 
+    /// <summary>
+    /// Seeds an opening token for an employee who cannot call the issue endpoint (no CMS panel permission),
+    /// then redeems it so content-route authorization can still be tested independently of issuance.
+    /// </summary>
+    private static async Task<string> RedeemSeededOpeningTokenAsync(
+        WebApplicationFactory<Program> host,
+        string secret,
+        Employee employee)
+    {
+        var raw = CmsOpeningTokens.NewRaw();
+        var issued = DateTimeOffset.UtcNow;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+            db.Set<CmsOpeningToken>().Add(new CmsOpeningToken
+            {
+                Id = Guid.NewGuid(),
+                TokenHash = CmsOpeningTokens.Hash(raw),
+                EmployeeId = employee.Id,
+                IssuedAt = issued,
+                ExpiresAt = issued.AddSeconds(60),
+            });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        using var response = await VerifyAsync(host, secret, raw);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return json.RootElement.GetProperty("accessToken").GetString()!;
+    }
+
     /// <summary>A token that was valid and simply ran out: issued two minutes ago with the 60 second life.</summary>
     private static async Task<string> SeedExpiredTokenAsync(WebApplicationFactory<Program> host, Employee employee)
     {
@@ -411,7 +456,10 @@ public sealed class CmsAccessApiTests(InternalSystemWebApplicationFactory factor
         return client;
     }
 
-    private async Task<Employee> SeedEmployeeAsync(WebApplicationFactory<Program> host, bool ceo)
+    private async Task<Employee> SeedEmployeeAsync(
+        WebApplicationFactory<Program> host,
+        bool ceo,
+        bool cmsEdit = false)
     {
         await factory.EnsureIdentitySeedAsync(TestContext.Current.CancellationToken);
         await using var scope = host.Services.CreateAsyncScope();
@@ -456,6 +504,42 @@ public sealed class CmsAccessApiTests(InternalSystemWebApplicationFactory factor
                 AssignedByEmployeeId = employee.Id,
                 CreatedAt = now,
             });
+        }
+
+        if (cmsEdit)
+        {
+            var groupCode = $"CMS_ACCESS_EDIT_{Guid.NewGuid():N}";
+            var group = new OrganizationalGroup
+            {
+                Id = Guid.NewGuid(),
+                Code = groupCode,
+                NormalizedCode = groupCode,
+                DisplayName = "CMS access edit grant",
+                IsActive = true,
+                CreatedAt = now,
+                UpdatedAt = now,
+                RowVersion = Guid.NewGuid(),
+            };
+            var membership = new OrganizationalGroupMembership
+            {
+                Id = Guid.NewGuid(),
+                OrganizationalGroupId = group.Id,
+                EmployeeId = employee.Id,
+                StartedAt = now,
+                AssignedByEmployeeId = employee.Id,
+                CreatedAt = now,
+            };
+            database.OrganizationalGroups.Add(group);
+            database.OrganizationalGroupMemberships.Add(membership);
+            database.OrganizationalGroupMembershipPermissionGrants.Add(
+                new OrganizationalGroupMembershipPermissionGrant
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationalGroupMembershipId = membership.Id,
+                    PermissionCode = PermissionCodes.Cms.Edit,
+                    GrantedAt = now,
+                    GrantedByEmployeeId = employee.Id,
+                });
         }
 
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);

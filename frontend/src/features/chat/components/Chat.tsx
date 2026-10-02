@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FiArrowLeft, FiInfo, FiMessageSquare, FiPlus } from "react-icons/fi";
 import { useChat } from "../hooks/ChatProvider";
 import { conversationTitle, participantName } from "../lib/chat-format";
@@ -202,7 +202,7 @@ export default function ChatShell() {
       <Suspense fallback={null}>
         <DeepLinkWatcher
           conversationsLoaded={state.conversationsLoaded}
-          hasConversation={(id) => Boolean(state.conversations[id])}
+          conversations={state.conversations}
           onFound={actions.select}
         />
       </Suspense>
@@ -217,18 +217,41 @@ export default function ChatShell() {
  */
 function DeepLinkWatcher({
   conversationsLoaded,
-  hasConversation,
+  conversations,
   onFound,
 }: {
   conversationsLoaded: boolean;
-  hasConversation: (conversationId: string) => boolean;
+  conversations: Record<string, unknown>;
   onFound: (conversationId: string) => void;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const wantedConversationId = useSearchParams().get("c");
+  const handledRef = useRef<string | null>(null);
+  const onFoundRef = useRef(onFound);
+  onFoundRef.current = onFound;
+
   useEffect(() => {
     if (!wantedConversationId || !conversationsLoaded) return;
-    if (hasConversation(wantedConversationId)) onFound(wantedConversationId);
-    window.history.replaceState(null, "", window.location.pathname);
-  }, [wantedConversationId, conversationsLoaded, hasConversation, onFound]);
+    // Already applied this deep link. history.replaceState does not clear useSearchParams; without this guard,
+    // select → re-render → effect → select loops until "Maximum update depth exceeded".
+    if (handledRef.current === wantedConversationId) return;
+    if (!conversations[wantedConversationId]) return;
+
+    handledRef.current = wantedConversationId;
+    onFoundRef.current(wantedConversationId);
+    router.replace(pathname, { scroll: false });
+  }, [
+    wantedConversationId,
+    conversationsLoaded,
+    conversations,
+    router,
+    pathname,
+  ]);
+
+  useEffect(() => {
+    if (!wantedConversationId) handledRef.current = null;
+  }, [wantedConversationId]);
+
   return null;
 }

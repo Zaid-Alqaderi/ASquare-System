@@ -13,10 +13,12 @@ namespace A.Square.InternalSystem.Identity.Api.Controllers;
 public sealed record CmsAccessResponse(string Url, DateTimeOffset ExpiresAt);
 
 /// <summary>
-/// Main Website panel: "Open CMS". Issues a one-time, 60-second token for the signed-in employee and returns the address
+/// Main Website panel: "Open CMS". Issues a one-time, 60-second token for an authorized employee and returns the address
 /// that redeems it on the CMS deployment. The address is for the browser to open, never to display or store.
+/// Authorization matches frontend <c>canAccessCms</c> (CEO, global Administration, Cms.Edit, or Cms.Publish).
 /// </summary>
 [Authorize]
+[ServiceFilter(typeof(CmsAccessAuthorizationFilter))]
 [ApiController]
 [Route("api/internal/v1/website/cms-access")]
 public sealed class CmsAccessController(IIssueCmsOpeningToken issue) : ControllerBase
@@ -51,16 +53,21 @@ public sealed record VerifyCmsTokenRequest(string? Token);
 
 public sealed record VerifyCmsTokenResponse(Guid UserId, string Name, string AccessToken, DateTimeOffset ExpiresAt);
 
+public sealed record ValidateCmsTokenRequest(string? AccessToken);
+
+public sealed record ValidateCmsTokenResponse(bool Valid, Guid EmployeeId);
+
 /// <summary>
-/// Server-to-server only: the CMS deployment's BFF redeems an opening token here. Never for browsers. Layers: only the
-/// configured networks are answered at all, the caller must authenticate as the public site's machine client, and every
-/// failure gives the same answer, so the response never reveals whether a token was unknown, expired or already used.
+/// Server-to-server only: the CMS deployment's BFF redeems an opening token here, and later asks whether a CMS browser
+/// credential is still valid for page access. Never for browsers. Layers: only the configured networks are answered at
+/// all, the caller must authenticate as the public site's machine client, and every failure gives the same answer.
 /// </summary>
 [AllowAnonymous]
 [ApiController]
 [Route("internal/v1/cms-tokens")]
 public sealed class CmsTokensController(
     IRedeemCmsOpeningToken redeem,
+    IValidateCmsAccessCredential validate,
     ICmsAccessSettings settings,
     ILogger<CmsTokensController> logger) : ControllerBase
 {
@@ -99,5 +106,38 @@ public sealed class CmsTokensController(
         var access = result.Value!;
         logger.LogInformation("CMS opened by employee {EmployeeId}.", access.EmployeeId);
         return Ok(new VerifyCmsTokenResponse(access.EmployeeId, access.Name, access.AccessToken, access.ExpiresAt));
+    }
+
+    /// <summary>
+    /// Express asks here whether the HttpOnly <c>asq_cms</c> credential (the CMS access JWT) is still valid for the
+    /// employee. Express enforces; this Host remains the authority.
+    /// </summary>
+    [HttpPost("validate")]
+    [EnableRateLimiting(CmsAccessRateLimitingPolicyNames.Validate)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult> ValidateAsync(
+        [FromBody] ValidateCmsTokenRequest? body,
+        [FromHeader(Name = "X-Client-Id")] string? clientId,
+        [FromHeader(Name = "X-Client-Secret")] string? clientSecret,
+        CancellationToken cancellationToken)
+    {
+        var callerIp = HttpContext.Connection.RemoteIpAddress;
+        if (!settings.IsCallerAllowed(callerIp))
+        {
+            logger.LogWarning("CMS token validate refused for a caller outside the allowed networks ({CallerIp}).", callerIp);
+            return NotFound();
+        }
+
+        var result = await validate.ExecuteAsync(
+            clientId ?? string.Empty,
+            clientSecret ?? string.Empty,
+            body?.AccessToken ?? string.Empty,
+            cancellationToken);
+        if (!result.Succeeded)
+        {
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "ASQ-CMS-ACCESS-DENIED");
+        }
+
+        return Ok(new ValidateCmsTokenResponse(true, result.Value!.EmployeeId));
     }
 }

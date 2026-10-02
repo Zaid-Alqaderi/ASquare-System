@@ -9,6 +9,8 @@ import {
   ADMINISTRATION_COMMITTEE_CODE,
   canAccessApiEcosystem,
   canAccessCareers,
+  canAccessServicesSection,
+  canAccessWebsites,
   canCancelTask,
   canChangeSubmissionStatus,
   canCreateCalendarEntryType,
@@ -77,7 +79,7 @@ test("career navigation supports reviewers, scoped heads and additive managers",
   assert.equal(canAccessCareers(manager), true);
 });
 
-test("API ecosystem access is CEO-only and cannot be granted", () => {
+test("SERVICES section is CEO or global Administration; API ecosystem stays CEO-only", () => {
   const ceo = context({
     roleCodes: ["CEO"],
     roles: [{ roleCode: "CEO", scopeDepartmentId: null }],
@@ -86,10 +88,21 @@ test("API ecosystem access is CEO-only and cannot be granted", () => {
     roleCodes: ["Administration"],
     roles: [{ roleCode: "Administration", scopeDepartmentId: null }],
   });
+  const scopedAdministration = context({
+    roleCodes: ["Administration"],
+    roles: [
+      { roleCode: "Administration", scopeDepartmentId: marketingId },
+    ],
+  });
   const permissionHolder = context({
     permissions: ["Credentials.Administer"],
   });
 
+  assert.equal(canAccessServicesSection(ceo), true);
+  assert.equal(canAccessServicesSection(administration), true);
+  assert.equal(canAccessServicesSection(scopedAdministration), false);
+  assert.equal(canAccessServicesSection(context()), false);
+  assert.equal(canAccessWebsites(administration), true);
   assert.equal(canAccessApiEcosystem(ceo), true);
   assert.equal(canAccessApiEcosystem(administration), false);
   assert.equal(canAccessApiEcosystem(permissionHolder), false);

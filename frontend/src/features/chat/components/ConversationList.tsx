@@ -222,11 +222,15 @@ export function ConversationList({ onNew }: { onNew: () => void }) {
                       key: "mark-read",
                       label: "Mark as read",
                       icon: <FiCheckCircle />,
-                      // Reads up to the newest message; if only my "unread" flag was set, that re-acknowledges the cursor.
+                      // Re-ack at least the known cursor so a "marked unread" flag clears even when latestSequence
+                      // is behind lastReadSequence (otherwise markRead used to no-op and the row stayed unread).
                       onSelect: () =>
                         actions.markRead(
                           conversation.id,
-                          conversation.latestSequence,
+                          Math.max(
+                            conversation.latestSequence,
+                            conversation.lastReadSequence,
+                          ),
                         ),
                     }
                   : {

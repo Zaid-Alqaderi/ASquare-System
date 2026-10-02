@@ -105,6 +105,7 @@ public static class IdentityInfrastructureServiceCollectionExtensions
         services.AddScoped<ICmsAccessAuditStore, CmsAccessAuditStore>();
         services.AddScoped<IIssueCmsOpeningToken, IssueCmsOpeningTokenHandler>();
         services.AddScoped<IRedeemCmsOpeningToken, RedeemCmsOpeningTokenHandler>();
+        services.AddScoped<IValidateCmsAccessCredential, ValidateCmsAccessCredentialHandler>();
         services.AddSingleton<ISignedProofIssuer>(provider => provider.GetRequiredService<RsaSignedProofService>());
         services.AddSingleton<ISignedProofValidator>(provider => provider.GetRequiredService<RsaSignedProofService>());
         services.AddSingleton<IActivationUrlBuilder, ActivationUrlBuilder>();

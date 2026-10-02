@@ -18,6 +18,11 @@ import {
 const actionButtonClass =
   "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted transition-colors duration-200 hover:bg-asquare-muted hover:text-asquare-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted";
 
+const rowClass = (unread: boolean) =>
+  `flex min-w-0 flex-1 items-start gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-asquare-muted ${
+    unread ? "bg-asquare-primary/8" : "bg-transparent"
+  }`;
+
 export function NotificationButton() {
   const panelId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -25,9 +30,11 @@ export function NotificationButton() {
 
   const notifications = useNotificationStore((s) => s.notifications);
   const notificationUnread = useNotificationStore(selectUnreadCount);
-  // Unread chat messages are listed first, one row per conversation; they clear by being read in the chat.
+  // Chat rows stay after open/read; only unread ones feed the badge count.
   const messageItems = useChatUnreadStore((s) => s.items);
   const messageUnread = useChatUnreadStore((s) => s.total);
+  const markConversationRead = useChatUnreadStore((s) => s.markConversationRead);
+  const clearReadChat = useChatUnreadStore((s) => s.clearRead);
   const unreadCount = notificationUnread + messageUnread;
   const markAsRead = useNotificationStore((s) => s.markAsRead);
   const markAllAsRead = useNotificationStore((s) => s.markAllAsRead);
@@ -39,7 +46,7 @@ export function NotificationButton() {
   const label =
     unreadCount > 0
       ? `Notifications, ${unreadCount} unread`
-      : "Notifications, no new notifications";
+      : "Notifications, no unread notifications";
 
   useEffect(() => {
     if (!open) return;
@@ -96,58 +103,97 @@ export function NotificationButton() {
 
           {hasAnything ? (
             <ul className="max-h-80 divide-y divide-asquare-border overflow-y-auto">
-              {messageItems.slice(0, 8).map((item) => (
-                <li
-                  key={`chat-${item.conversationId}`}
-                  className="flex items-start gap-1 pr-2"
-                >
-                  <Link
-                    href={`/communication/chat?c=${item.conversationId}`}
-                    onClick={() => setOpen(false)}
-                    data-testid="notification-message"
-                    className="flex min-w-0 flex-1 items-start gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-asquare-muted"
+              {messageItems.slice(0, 8).map((item) => {
+                const unread = !item.read;
+                return (
+                  <li
+                    key={`chat-${item.conversationId}`}
+                    className="flex items-start gap-1 pr-2"
                   >
-                    <span
-                      aria-hidden
-                      className="mt-1.5 size-2 shrink-0 rounded-full bg-asquare-destructive"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-primary">
-                        {item.title}
+                    <Link
+                      href={`/communication/chat?c=${item.conversationId}`}
+                      onClick={() => {
+                        markConversationRead(item.conversationId);
+                        setOpen(false);
+                      }}
+                      data-testid="notification-message"
+                      data-read={item.read ? "true" : "false"}
+                      className={rowClass(unread)}
+                    >
+                      <span
+                        aria-hidden
+                        className={`mt-1.5 size-2 shrink-0 rounded-full ${
+                          unread
+                            ? "bg-asquare-destructive"
+                            : "bg-asquare-border"
+                        }`}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={`block truncate text-sm ${
+                            unread
+                              ? "font-semibold text-primary"
+                              : "font-medium text-muted"
+                          }`}
+                        >
+                          {item.title}
+                        </span>
+                        <span
+                          className={`block truncate text-xs ${
+                            unread ? "text-subtle" : "text-muted"
+                          }`}
+                        >
+                          {item.preview}
+                        </span>
                       </span>
-                      <span className="block truncate text-xs text-subtle">
-                        {item.preview}
-                      </span>
-                    </span>
-                    <span className="mt-0.5 shrink-0 rounded-full bg-asquare-destructive px-1.5 py-0.5 text-[10px] font-bold text-on-primary">
-                      {item.unread > 99 ? "99+" : item.unread}
-                    </span>
-                  </Link>
-                </li>
-              ))}
+                      {unread ? (
+                        <span className="mt-0.5 shrink-0 rounded-full bg-asquare-destructive px-1.5 py-0.5 text-[10px] font-bold text-on-primary">
+                          {item.unread > 99 ? "99+" : item.unread}
+                        </span>
+                      ) : (
+                        <span className="mt-0.5 shrink-0 text-[10px] font-medium uppercase tracking-wide text-muted">
+                          Read
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
               {notifications.map((item) => {
+                const unread = !item.read;
                 const content = (
                   <>
                     <span
                       aria-hidden
                       className={`mt-1.5 size-2 shrink-0 rounded-full ${
-                        item.read ? "bg-transparent" : "bg-asquare-accent"
+                        unread ? "bg-asquare-accent" : "bg-asquare-border"
                       }`}
                     />
                     <span className="min-w-0 flex-1">
                       <span
                         className={`block truncate text-sm ${
-                          item.read ? "text-muted" : "font-medium text-primary"
+                          unread
+                            ? "font-semibold text-primary"
+                            : "font-medium text-muted"
                         }`}
                       >
                         {item.title}
                       </span>
                       {item.description ? (
-                        <span className="block truncate text-xs text-subtle">
+                        <span
+                          className={`block truncate text-xs ${
+                            unread ? "text-subtle" : "text-muted"
+                          }`}
+                        >
                           {item.description}
                         </span>
                       ) : null}
                     </span>
+                    {!unread ? (
+                      <span className="mt-0.5 shrink-0 text-[10px] font-medium uppercase tracking-wide text-muted">
+                        Read
+                      </span>
+                    ) : null}
                   </>
                 );
                 return (
@@ -159,7 +205,7 @@ export function NotificationButton() {
                           markAsRead(item.id);
                           setOpen(false);
                         }}
-                        className="flex min-w-0 flex-1 items-start gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-asquare-muted"
+                        className={rowClass(unread)}
                       >
                         {content}
                       </Link>
@@ -167,7 +213,7 @@ export function NotificationButton() {
                       <button
                         type="button"
                         onClick={() => markAsRead(item.id)}
-                        className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 px-3 py-2.5 text-left transition-colors duration-200 hover:bg-asquare-muted"
+                        className={`${rowClass(unread)} cursor-pointer text-left`}
                       >
                         {content}
                       </button>
@@ -194,7 +240,7 @@ export function NotificationButton() {
                 <MdNotificationsNone className="size-5" aria-hidden />
               </span>
               <p className="text-sm font-medium text-primary">
-                No new notifications
+                No notifications
               </p>
               <p className="text-xs text-muted">
                 You&apos;re all caught up. New updates will show up here.
@@ -206,7 +252,7 @@ export function NotificationButton() {
             <button
               type="button"
               onClick={markAllAsRead}
-              disabled={unreadCount === 0}
+              disabled={notificationUnread === 0}
               className={actionButtonClass}
             >
               <MdDoneAll className="size-4" aria-hidden />
@@ -214,8 +260,11 @@ export function NotificationButton() {
             </button>
             <button
               type="button"
-              onClick={clearAll}
-              disabled={!hasNotifications}
+              onClick={() => {
+                clearAll();
+                clearReadChat();
+              }}
+              disabled={!hasNotifications && !messageItems.some((i) => i.read)}
               className={actionButtonClass}
             >
               <MdOutlineDeleteSweep className="size-4" aria-hidden />

@@ -48,9 +48,11 @@
      must also not be routed through the public tunnel/edge.
    - **The session carries a CMS-scoped System token** (30 min, audience `internal-host-cms`) that the System accepts **only on `/api/v1/cms/*`**;
      the BFF forwards it on CMS calls so the System (not the BFF) still authorizes the editor. The BFF's own machine credentials cannot do that.
-   - **CMS deployment** (`NEXT_PUBLIC_CMS_PREVIEW`): `proxy.ts` checks the cookie on every request. Valid: CMS shell (the layout trusts only the header
-     `proxy.ts` sets after verifying, and discards any inbound copy). Missing, expired or invalid: `401`, a plain "access expired or invalid" page, no CMS
-     chrome and no redirect. Without `CMS_SESSION_SECRET` the deployment is closed (`503`), never open. After 30 minutes the next request loses CMS mode.
+   - **CMS mode:** authorized by a verified `asq_cms` session (minted after opening-token exchange), not by an env “CMS on” flag.
+     Express may use `CMS_GATE_ENABLED` as **infrastructure** to refuse page proxying without a session; that flag does not grant access.
+     Next `proxy.ts` verifies the cookie and sets `x-cms-session` for the layout when valid. Missing session → public site in Next;
+     hard deny of ungated CMS deployments is Express’s job when the page gate is on. Without `CMS_SESSION_SECRET` sessions cannot be verified.
+     After 30 minutes the next request loses CMS mode.
    - **Rate limits:** issuance 5 per employee per 5 min; verify 20 per source IP per minute (System, the ASP.NET limiter); exchange 10 per IP per
      minute (BFF, in-memory fixed window: no new library).
    - **Audit:** `identity_cms_access_audit_log` records every attempt: outcome, employee (success), token-hash **prefix (8 chars)**, visitor IP, time and

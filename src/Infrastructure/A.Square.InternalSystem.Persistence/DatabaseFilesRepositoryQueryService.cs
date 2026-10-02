@@ -3,6 +3,7 @@ using A.Square.InternalSystem.FilesRepository.Application;
 using A.Square.InternalSystem.FilesRepository.Domain;
 using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.FileStorage.Domain;
+using A.Square.InternalSystem.Projects.Application;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Persistence;
@@ -21,6 +22,16 @@ public sealed class DatabaseFilesRepositoryQueryService(
             return new RepositoryFileListResult([], query.Page, query.PageSize, 0);
         }
 
+        var canViewProject = await ResolveProjectVisibilityAsync(caller, cancellationToken);
+
+        if (query.ProjectId is Guid scopedProjectId)
+        {
+            if (canViewProject is not null && !canViewProject(scopedProjectId))
+            {
+                return new RepositoryFileListResult([], query.Page, query.PageSize, 0);
+            }
+        }
+
         var filesQuery = database.RepositoryFiles.AsNoTracking().AsQueryable();
         if (query.ProjectId is Guid projectId)
         {
@@ -33,7 +44,9 @@ public sealed class DatabaseFilesRepositoryQueryService(
             .ToListAsync(cancellationToken);
 
         var visible = files
-            .Where(file => FilesRepositoryAuthorization.MatchesListArchiveRule(caller, file, query.IncludeArchived))
+            .Where(file =>
+                FilesRepositoryAuthorization.CanViewProjectLinkedFile(file, canViewProject) &&
+                FilesRepositoryAuthorization.MatchesListArchiveRule(caller, file, query.IncludeArchived))
             .ToArray();
 
         var totalCount = visible.Length;
@@ -63,8 +76,9 @@ public sealed class DatabaseFilesRepositoryQueryService(
         var file = await database.RepositoryFiles
             .AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == repositoryFileId, cancellationToken);
+        var canViewProject = await ResolveProjectVisibilityAsync(caller, cancellationToken);
         if (file is null ||
-            !FilesRepositoryAuthorization.CanViewFileMetadata(caller, file, includeArchivedContext: true))
+            !FilesRepositoryAuthorization.CanViewFileMetadata(caller, file, includeArchivedContext: true, canViewProject))
         {
             return new FilesRepositoryGetResult.NotFound();
         }
@@ -83,8 +97,9 @@ public sealed class DatabaseFilesRepositoryQueryService(
         var file = await database.RepositoryFiles
             .AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == repositoryFileId, cancellationToken);
+        var canViewProject = await ResolveProjectVisibilityAsync(caller, cancellationToken);
         if (file is null ||
-            !FilesRepositoryAuthorization.CanViewFileMetadata(caller, file, includeArchivedContext: true))
+            !FilesRepositoryAuthorization.CanViewFileMetadata(caller, file, includeArchivedContext: true, canViewProject))
         {
             return new FilesRepositoryVersionsResult.NotFound();
         }
@@ -108,7 +123,8 @@ public sealed class DatabaseFilesRepositoryQueryService(
             return new FilesRepositoryDownloadResult.NotFound();
         }
 
-        if (!FilesRepositoryAuthorization.CanViewFileMetadata(caller, file, includeArchivedContext: true))
+        var canViewProject = await ResolveProjectVisibilityAsync(caller, cancellationToken);
+        if (!FilesRepositoryAuthorization.CanViewFileMetadata(caller, file, includeArchivedContext: true, canViewProject))
         {
             return new FilesRepositoryDownloadResult.NotFound();
         }
@@ -218,5 +234,26 @@ public sealed class DatabaseFilesRepositoryQueryService(
                 correlationId,
                 DateTimeOffset.UtcNow));
         await database.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// null predicate = caller can see every project's files (CEO / Projects.ViewAll / ManageAll).
+    /// Otherwise returns a predicate over project ids the caller is an active member of.
+    /// </summary>
+    private async Task<Func<Guid, bool>?> ResolveProjectVisibilityAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        CancellationToken cancellationToken)
+    {
+        if (ProjectsAuthorization.CanViewAll(caller))
+        {
+            return null;
+        }
+
+        var memberProjectIds = await database.ProjectMembers.AsNoTracking()
+            .Where(member => member.EmployeeId == caller.EmployeeId)
+            .Select(member => member.ProjectId)
+            .ToListAsync(cancellationToken);
+        var set = memberProjectIds.ToHashSet();
+        return set.Contains;
     }
 }

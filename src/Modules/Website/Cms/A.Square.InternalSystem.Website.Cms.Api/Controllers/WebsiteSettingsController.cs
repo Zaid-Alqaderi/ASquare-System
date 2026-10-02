@@ -6,9 +6,10 @@ namespace A.Square.InternalSystem.Website.Cms.Api.Controllers;
 
 /// <summary>
 /// The Main Website control panel's settings (intake gates, maintenance, SEO and branding, availability schedule).
-/// Requires a signed-in employee only: role-based access to the panel is deferred project-wide.
+/// Restricted to the active CEO or company-wide Administration.
 /// </summary>
 [Authorize]
+[ServiceFilter(typeof(WebsiteSettingsAuthorizationFilter))]
 [ApiController]
 [Route("api/internal/v1/website/settings")]
 public sealed class WebsiteSettingsController(IWebsiteSettingsAdmin settings) : ControllerBase

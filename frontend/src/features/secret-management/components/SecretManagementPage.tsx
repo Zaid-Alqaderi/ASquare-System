@@ -6,8 +6,6 @@ import { useId, type KeyboardEvent } from "react";
 import type { SecretCategory } from "@/shared/lib/api";
 import { SECRET_MANAGEMENT_CONTENT } from "../content";
 import { CredentialsTabPanel } from "./CredentialsTabPanel";
-import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
-import { canAccessApiEcosystem } from "@/shared/lib/authorization";
 
 const DEFAULT_CATEGORY: SecretCategory = "ApiKey";
 const CATEGORIES: SecretCategory[] = ["ApiKey", "InternalWorker", "Website"];
@@ -105,11 +103,10 @@ function SecretManagementTabs() {
  * Secret / API Key Management: three tabs (API Keys default, Internal/Workers, Websites) over the same underlying
  * credential lifecycle — create, rotate, revoke, one-time reveal, audit history. Tab state lives in the URL
  * (`?tab=`), so `useSearchParams` requires this to render inside a `<Suspense>` boundary.
+ * Page access is gated by `ServicesAccessGate` (fresh Organization permissions check).
  */
 export function SecretManagementPage() {
   const copy = SECRET_MANAGEMENT_CONTENT;
-  const permissions = useEffectivePermissions();
-  if (!canAccessApiEcosystem(permissions)) return null;
 
   return (
     <div className="space-y-6">

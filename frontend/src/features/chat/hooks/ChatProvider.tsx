@@ -202,6 +202,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const connectionRef = useRef<ChatConnection | null>(null);
   const listTimer = useRef<number | null>(null);
   const readSent = useRef<Map<string, number>>(new Map());
+  /** Ignores a late "marked unread" push after we already cleared the flag (mark-unread / mark-read race). */
+  const ignoreMarkedUnreadUntil = useRef<Map<string, number>>(new Map());
   const urlCache = useRef<Map<string, Promise<string>>>(new Map());
   const threadInFlight = useRef<Set<string>>(new Set());
 
@@ -401,13 +403,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           reactions: event.reactions,
         }),
       onUnread: (event) => {
-        if (event.employeeId === myIdRef.current) {
-          dispatch({
-            type: "unreadChanged",
-            conversationId: event.conversationId,
-            isMarkedUnread: event.isMarkedUnread,
-          });
+        if (event.employeeId !== myIdRef.current) return;
+        if (event.isMarkedUnread) {
+          const until =
+            ignoreMarkedUnreadUntil.current.get(event.conversationId) ?? 0;
+          if (Date.now() < until) return;
+        } else {
+          ignoreMarkedUnreadUntil.current.delete(event.conversationId);
         }
+        dispatch({
+          type: "unreadChanged",
+          conversationId: event.conversationId,
+          isMarkedUnread: event.isMarkedUnread,
+        });
       },
       onPresence: (event) =>
         dispatch({
@@ -714,29 +722,31 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       },
       markRead: (conversationId, sequence) => {
         const conversation = findMember(conversationId);
+        if (!conversation) return;
         const known = Math.max(
           readSent.current.get(conversationId) ?? 0,
-          conversation?.lastReadSequence ?? 0,
+          conversation.lastReadSequence ?? 0,
         );
-        // Re-acknowledging the current cursor is normally a no-op, except when I marked the chat unread: that is how
-        // opening it dismisses the flag (the server clears it on a re-acknowledge, since the cursor cannot advance).
-        if (
-          !conversation ||
-          sequence < known ||
-          (sequence === known && !conversation.isMarkedUnread)
-        )
-          return;
-        readSent.current.set(conversationId, sequence);
+        // Always re-ack at least the known cursor so a "mark as unread" flag can clear even when the list's
+        // latestSequence is stale/behind (previously `sequence < known` returned early and the flag stuck forever).
+        const target = Math.max(sequence, known);
+        if (target === known && !conversation.isMarkedUnread) return;
+
+        readSent.current.set(conversationId, target);
+        if (conversation.isMarkedUnread) {
+          ignoreMarkedUnreadUntil.current.set(conversationId, Date.now() + 3000);
+        }
         dispatch({
           type: "readLocal",
           conversationId,
-          sequence,
+          sequence: target,
           employeeId: myIdRef.current ?? "",
           isMe: true,
         });
-        api.chat.messages.markRead(conversationId, sequence).catch(() => {
+        api.chat.messages.markRead(conversationId, target).catch(() => {
           // e.g. the cursor was ahead of what the server has: forget it and re-read the truth.
           readSent.current.delete(conversationId);
+          ignoreMarkedUnreadUntil.current.delete(conversationId);
           scheduleListRefresh(300);
         });
       },
@@ -844,6 +854,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         if (!conversation) return ok;
         // Optimistic, and undone if the server refuses.
         const wasMarked = conversation.isMarkedUnread;
+        ignoreMarkedUnreadUntil.current.delete(conversationId);
         dispatch({
           type: "unreadChanged",
           conversationId,
@@ -947,7 +958,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, [state.conversations, state.status, myEmployeeId]);
 
   // Publish unread conversations for the shell (sidebar dot, notification bell). Muted ones stay quiet.
+  // Opening a chat marks it read in the store without removing the row — the bell keeps read items with muted colors.
   const publishUnread = useChatUnreadStore((s) => s.set);
+  const clearUnread = useChatUnreadStore((s) => s.clear);
   useEffect(() => {
     publishUnread(
       Object.values(state.conversations)
@@ -963,7 +976,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         .sort((a, b) => b.at.localeCompare(a.at)),
     );
   }, [state.conversations, myEmployeeId, publishUnread]);
-  useEffect(() => () => publishUnread([]), [publishUnread]);
+  useEffect(() => () => clearUnread(), [clearUnread]);
 
   // Publish every non-archived conversation for the shell's global Ctrl/Cmd+K search ("jump to chat").
   const publishSearch = useChatSearchStore((s) => s.set);
