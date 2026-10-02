@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -9,18 +10,13 @@ using Microsoft.Extensions.Hosting;
 namespace A.Square.InternalSystem.Identity.Api;
 
 /// <summary>
-/// Authorization policies for the Secret Management HTTP surface. Every policy resolves to "authenticated employee"
-/// today, matching the same interim state as every other employee-facing Identity endpoint (see
-/// <c>WebsiteApiClientController</c>: role-based access is deferred project-wide). Named separately per spec so
-/// real RBAC can be layered in later without touching call sites.
+/// Authorization policy for the API Ecosystem / Secret Management HTTP surface. D-045 limits every operation,
+/// including metadata reads, to the active CEO. This authority is role-derived and is never grantable through
+/// <c>Credentials.Administer</c> or another committee permission.
 /// </summary>
-public static class SecretsApiPolicies
+public static class ApiEcosystemPolicies
 {
-    public const string Read = "Secret.Read";
-    public const string Create = "Secret.Create";
-    public const string Rotate = "Secret.Rotate";
-    public const string Revoke = "Secret.Revoke";
-    public const string Reveal = "Secret.Reveal";
+    public const string CeoOnly = "Secret.CeoOnly";
 }
 
 /// <summary>Authorization policies for the Identity HTTP surface.</summary>
@@ -46,15 +42,11 @@ public static class IdentityApiAuthorizationExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton<IAuthorizationHandler, WorkerAuthenticatedHandler>();
-        services.AddSingleton<IAuthorizationHandler, AuthenticatedEmployeeHandler>();
+        services.AddScoped<IAuthorizationHandler, ActiveCeoHandler>();
         services.AddAuthorizationBuilder()
             .AddPolicy(IdentityApiPolicies.Worker, policy => policy.AddRequirements(new WorkerAuthenticatedRequirement()))
             .AddPolicy(IdentityApiPolicies.NotExposed, policy => policy.RequireAssertion(_ => false))
-            .AddPolicy(SecretsApiPolicies.Read, policy => policy.AddRequirements(new AuthenticatedEmployeeRequirement()))
-            .AddPolicy(SecretsApiPolicies.Create, policy => policy.AddRequirements(new AuthenticatedEmployeeRequirement()))
-            .AddPolicy(SecretsApiPolicies.Rotate, policy => policy.AddRequirements(new AuthenticatedEmployeeRequirement()))
-            .AddPolicy(SecretsApiPolicies.Revoke, policy => policy.AddRequirements(new AuthenticatedEmployeeRequirement()))
-            .AddPolicy(SecretsApiPolicies.Reveal, policy => policy.AddRequirements(new AuthenticatedEmployeeRequirement()));
+            .AddPolicy(ApiEcosystemPolicies.CeoOnly, policy => policy.AddRequirements(new ActiveCeoRequirement()));
         return services;
     }
 }
@@ -77,18 +69,19 @@ internal sealed class WorkerAuthenticatedHandler(IHttpContextAccessor httpContex
     }
 }
 
-/// <summary>Succeeds when <see cref="IExternalRequestIdentityAccessor"/> reports a verified identity (any signed-in employee).</summary>
-internal sealed class AuthenticatedEmployeeRequirement : IAuthorizationRequirement;
+internal sealed class ActiveCeoRequirement : IAuthorizationRequirement;
 
-internal sealed class AuthenticatedEmployeeHandler(IExternalRequestIdentityAccessor identityAccessor)
-    : AuthorizationHandler<AuthenticatedEmployeeRequirement>
+internal sealed class ActiveCeoHandler(ICurrentEmployeeAccessor currentEmployee)
+    : AuthorizationHandler<ActiveCeoRequirement>
 {
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
-        AuthenticatedEmployeeRequirement requirement)
+        ActiveCeoRequirement requirement)
     {
-        var identity = await identityAccessor.ReadAsync();
-        if (identity.IsAuthenticated)
+        var employee = await currentEmployee.GetAsync();
+        if (employee is not null
+            && string.Equals(employee.EmploymentStatus, "Active", StringComparison.Ordinal)
+            && employee.Roles.Any(role => string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal)))
         {
             context.Succeed(requirement);
         }

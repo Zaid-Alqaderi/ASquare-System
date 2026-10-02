@@ -76,10 +76,8 @@ export const canReviewSubmissions = (value: MyPermissions | null) =>
 export const canChangeSubmissionStatus = (value: MyPermissions | null) =>
   isCeo(value);
 
-export const canAdministerCredentials = (value: MyPermissions | null) =>
-  isCeo(value) ||
-  isGlobalAdministration(value) ||
-  hasPermission(value, PERMISSION_CODES.credentialsAdminister);
+export const canAccessApiEcosystem = (value: MyPermissions | null) =>
+  isCeo(value);
 
 export const canAccessCms = (value: MyPermissions | null) =>
   isCeo(value) ||

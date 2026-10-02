@@ -16,6 +16,7 @@ namespace A.Square.InternalSystem.Identity.Api.Controllers;
 /// in the response to Create or Rotate; list/detail endpoints return metadata and a masked prefix only.
 /// </summary>
 [ApiController]
+[Authorize(Policy = ApiEcosystemPolicies.CeoOnly)]
 [Route("api/internal/v1/secrets")]
 public sealed class ManagedCredentialsController(
     IExternalRequestIdentityAccessor identityAccessor,
@@ -28,7 +29,6 @@ public sealed class ManagedCredentialsController(
     IGetManagedCredentialAuditHistory auditHistory) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = SecretsApiPolicies.Read)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult> ListAsync(
         [FromQuery] MachineClientCategory category,
@@ -37,13 +37,11 @@ public sealed class ManagedCredentialsController(
         this.From(await list.ExecuteAsync(new ListManagedCredentialsQuery(category, search), cancellationToken));
 
     [HttpGet("{id:guid}")]
-    [Authorize(Policy = SecretsApiPolicies.Read)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult> GetAsync(Guid id, CancellationToken cancellationToken) =>
         this.From(await get.ExecuteAsync(new GetManagedCredentialQuery(id), cancellationToken));
 
     [HttpGet("{id:guid}/audit")]
-    [Authorize(Policy = SecretsApiPolicies.Read)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult> GetAuditHistoryAsync(Guid id, CancellationToken cancellationToken) =>
         this.From(await auditHistory.ExecuteAsync(new GetManagedCredentialAuditHistoryQuery(id), cancellationToken));
@@ -53,7 +51,6 @@ public sealed class ManagedCredentialsController(
     /// layered on top since creation and the one-time reveal are the same moment for a brand-new credential.
     /// </summary>
     [HttpPost]
-    [Authorize(Policy = SecretsApiPolicies.Create)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult> CreateAsync(CreateManagedCredentialRequest request, CancellationToken cancellationToken)
     {
@@ -77,7 +74,6 @@ public sealed class ManagedCredentialsController(
 
     /// <summary>Rotates a credential (revoking every prior version immediately) and returns the new secret exactly once.</summary>
     [HttpPost("{id:guid}/rotate")]
-    [Authorize(Policy = SecretsApiPolicies.Rotate)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult> RotateAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -93,7 +89,6 @@ public sealed class ManagedCredentialsController(
     }
 
     [HttpPost("{id:guid}/revoke")]
-    [Authorize(Policy = SecretsApiPolicies.Revoke)]
     public async Task<ActionResult> RevokeAsync(Guid id, CancellationToken cancellationToken)
     {
         var (employeeId, failure) = await ResolveCurrentEmployeeIdAsync(cancellationToken);

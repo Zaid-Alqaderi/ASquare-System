@@ -18,7 +18,7 @@ import {
 import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
 import { useVendorCapabilities } from "@/shared/hooks/useVendorCapabilities";
 import {
-  canAdministerCredentials,
+  canAccessApiEcosystem,
   canReviewSubmissions,
   canViewEmployment,
 } from "@/shared/lib/authorization";
@@ -98,7 +98,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 }
                 if (
                   item === "api-ecosystem" &&
-                  !canAdministerCredentials(permissions)
+                  !canAccessApiEcosystem(permissions)
                 ) {
                   return null;
                 }

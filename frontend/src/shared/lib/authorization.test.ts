@@ -7,6 +7,7 @@ import type {
 } from "./api";
 import {
   ADMINISTRATION_COMMITTEE_CODE,
+  canAccessApiEcosystem,
   canCancelTask,
   canChangeSubmissionStatus,
   canCreateCalendarEntryType,
@@ -54,6 +55,24 @@ test("additive grants reveal only their matching capabilities", () => {
   const employeeViewer = context({ permissions: ["Employees.View"] });
   assert.equal(canViewEmployment(employeeViewer), true);
   assert.equal(canReviewSubmissions(employeeViewer), false);
+});
+
+test("API ecosystem access is CEO-only and cannot be granted", () => {
+  const ceo = context({
+    roleCodes: ["CEO"],
+    roles: [{ roleCode: "CEO", scopeDepartmentId: null }],
+  });
+  const administration = context({
+    roleCodes: ["Administration"],
+    roles: [{ roleCode: "Administration", scopeDepartmentId: null }],
+  });
+  const permissionHolder = context({
+    permissions: ["Credentials.Administer"],
+  });
+
+  assert.equal(canAccessApiEcosystem(ceo), true);
+  assert.equal(canAccessApiEcosystem(administration), false);
+  assert.equal(canAccessApiEcosystem(permissionHolder), false);
 });
 
 test("head task management requires every assignment snapshot in scope", () => {

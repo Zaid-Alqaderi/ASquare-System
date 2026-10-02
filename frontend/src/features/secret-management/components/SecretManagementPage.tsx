@@ -7,7 +7,7 @@ import type { SecretCategory } from "@/shared/lib/api";
 import { SECRET_MANAGEMENT_CONTENT } from "../content";
 import { CredentialsTabPanel } from "./CredentialsTabPanel";
 import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
-import { canAdministerCredentials } from "@/shared/lib/authorization";
+import { canAccessApiEcosystem } from "@/shared/lib/authorization";
 
 const DEFAULT_CATEGORY: SecretCategory = "ApiKey";
 const CATEGORIES: SecretCategory[] = ["ApiKey", "InternalWorker", "Website"];
@@ -109,7 +109,7 @@ function SecretManagementTabs() {
 export function SecretManagementPage() {
   const copy = SECRET_MANAGEMENT_CONTENT;
   const permissions = useEffectivePermissions();
-  if (!canAdministerCredentials(permissions)) return null;
+  if (!canAccessApiEcosystem(permissions)) return null;
 
   return (
     <div className="space-y-6">

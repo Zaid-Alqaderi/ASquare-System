@@ -146,6 +146,7 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 | Vendors             | Events employees + committee + CEO                 | Events Head + CEO                             | Events Head + CEO           |
 | Files               | All active employees (company-wide V1; no per-file scopes) | All upload; uploader/CEO manage | Soft archive per D-014 |
 | Employment Portal   | Active CEO only                                    | Active CEO only                               | Active CEO only; generic 403 + Shared Audit denial for active non-CEO per D-015 |
+| API Ecosystem       | Active CEO only                                    | Active CEO only                               | Active CEO only; authority is not grantable ([D-045](decisions/D-045-API-ECOSYSTEM-CEO-ONLY.md)) |
 | Chat                | Conversation members only                          | Active employees                              | Sender/member rules         |
 
 # 5. Public content, careers, services and submissions
