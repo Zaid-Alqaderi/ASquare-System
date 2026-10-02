@@ -53,6 +53,11 @@ public static class PermissionCodes
         public const string ManageAll = "Services.ManageAll";
     }
 
+    public static class Careers
+    {
+        public const string ManageAll = "Careers.ManageAll";
+    }
+
     public static class Profiles
     {
         public const string EditAny = "Profiles.EditAny";
@@ -79,6 +84,7 @@ public static class PermissionCodes
         new(Projects.ManageAll, "Projects", "Manage all projects", "View and manage every project."),
         new(Files.ManageAll, "Files", "Manage all files", "Manage and see archived repository files of any owner."),
         new(Services.ManageAll, "Services", "Manage all services", "Manage the service catalog of any department."),
+        new(Careers.ManageAll, "Careers", "Manage all careers", "Create and manage career opportunities for any department."),
         new(Profiles.EditAny, "Profiles", "Edit any profile", "Edit any employee's permitted profile fields."),
         new(AccountSecurity.Administer, "Credentials", "Administer credentials", "Suspend or restore credentials of employees who are not CEO or Administration."),
     ];

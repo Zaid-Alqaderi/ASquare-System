@@ -141,6 +141,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/A.Square.InternalSystem.ArchitectureTests/A.Square.InternalSystem.ArchitectureTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Bootstrap.Cli.UnitTests/A.Square.InternalSystem.Bootstrap.Cli.UnitTests.csproj" />
+    <Project Path="tests/A.Square.InternalSystem.Careers.UnitTests/A.Square.InternalSystem.Careers.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Calendar.UnitTests/A.Square.InternalSystem.Calendar.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Chat.UnitTests/A.Square.InternalSystem.Chat.UnitTests.csproj" />
     <Project Path="tests/A.Square.InternalSystem.Employment.UnitTests/A.Square.InternalSystem.Employment.UnitTests.csproj" />

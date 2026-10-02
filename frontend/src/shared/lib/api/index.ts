@@ -29,6 +29,7 @@ export {
   getInternalApiBaseUrl,
 } from "./client/api-client.helpers";
 export {
+  CAREER_ENGAGEMENT_TYPES,
   CAREER_APPLICATION_STATUSES,
   EMPLOYMENT_STATUSES,
   ROLE_CODES,

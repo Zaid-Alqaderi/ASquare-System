@@ -62,6 +62,7 @@ members, and allow per-member extra permissions, all managed from the Employment
 | `Projects.ManageAll` | Projects | View and manage every project |
 | `Files.ManageAll` | Files Repository | Manage (and see archived) files of any owner |
 | `Services.ManageAll` | Organization services | Manage the service catalog of any department |
+| `Careers.ManageAll` | Careers | Create and manage career opportunities for any department |
 | `Profiles.EditAny` | Profiles | Edit any employee's permitted profile fields |
 | `Credentials.Administer` | Identity | Suspend/restore credentials of non-protected employees |
 

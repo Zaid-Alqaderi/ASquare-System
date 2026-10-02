@@ -23,6 +23,7 @@ export const PERMISSION_CODES = {
   projectsViewAll: "Projects.ViewAll",
   projectsManageAll: "Projects.ManageAll",
   filesManageAll: "Files.ManageAll",
+  careersManageAll: "Careers.ManageAll",
   profilesEditAny: "Profiles.EditAny",
   credentialsAdminister: "Credentials.Administer",
 } as const;
@@ -95,6 +96,14 @@ export const headDepartmentIds = (value: MyPermissions | null) =>
       )
       .map((role) => role.scopeDepartmentId!),
   );
+
+export const canManageCareers = (value: MyPermissions | null) =>
+  isCeo(value) ||
+  headDepartmentIds(value).size > 0 ||
+  hasPermission(value, PERMISSION_CODES.careersManageAll);
+
+export const canAccessCareers = (value: MyPermissions | null) =>
+  canReviewSubmissions(value) || canManageCareers(value);
 
 export const canCreateTasks = (value: MyPermissions | null) =>
   isCeo(value) ||

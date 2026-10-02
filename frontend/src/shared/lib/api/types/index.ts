@@ -12,3 +12,4 @@ export * from "./submissions.types";
 export * from "./website.types";
 export * from "./secrets.types";
 export * from "./vendors.types";
+export * from "./careers.types";

@@ -3290,6 +3290,13 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         },
                         new
                         {
+                            Code = "Careers.ManageAll",
+                            Description = "Create and manage career opportunities for any department.",
+                            DisplayName = "Manage all careers",
+                            Module = "Careers"
+                        },
+                        new
+                        {
                             Code = "Profiles.EditAny",
                             Description = "Edit any employee's permitted profile fields.",
                             DisplayName = "Edit any profile",

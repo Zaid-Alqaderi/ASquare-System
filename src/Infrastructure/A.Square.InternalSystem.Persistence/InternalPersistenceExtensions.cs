@@ -1,5 +1,6 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Calendar.Application;
+using A.Square.InternalSystem.Careers.Application;
 using A.Square.InternalSystem.Employment.Application;
 using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.FilesRepository.Application;
@@ -72,6 +73,7 @@ public static class InternalPersistenceExtensions
         services.AddScoped<ICalendarCommandService, DatabaseCalendarCommandService>();
         services.AddScoped<ICalendarMeetingDetailsParentAccess, DatabaseCalendarMeetingDetailsParentAccess>();
         services.AddScoped<ICalendarBusyTimeReader, DatabaseCalendarBusyTimeReader>();
+        services.AddScoped<ICareerOpportunityManagementService, DatabaseCareerOpportunityManagementService>();
         services.AddScoped<IMeetingDetailsQueryService, DatabaseMeetingDetailsQueryService>();
         services.AddScoped<IMeetingDetailsCommandService, DatabaseMeetingDetailsCommandService>();
         services.AddScoped<IVendorDirectoryQueryService, DatabaseVendorDirectoryQueryService>();

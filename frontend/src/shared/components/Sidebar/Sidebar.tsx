@@ -19,6 +19,7 @@ import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions"
 import { useVendorCapabilities } from "@/shared/hooks/useVendorCapabilities";
 import {
   canAccessApiEcosystem,
+  canAccessCareers,
   canReviewSubmissions,
   canViewEmployment,
 } from "@/shared/lib/authorization";
@@ -90,10 +91,10 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 if (item === "employment" && !canViewEmployment(permissions)) {
                   return null;
                 }
-                if (
-                  (item === "careers" || item === "services") &&
-                  !canReviewSubmissions(permissions)
-                ) {
+                if (item === "careers" && !canAccessCareers(permissions)) {
+                  return null;
+                }
+                if (item === "services" && !canReviewSubmissions(permissions)) {
                   return null;
                 }
                 if (

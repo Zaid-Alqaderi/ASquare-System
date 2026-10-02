@@ -1,5 +1,6 @@
 import { API_PATHS } from "./api.config";
 import { calendarApi } from "./clients/calendar.client";
+import { careersApi } from "./clients/careers.client";
 import { chatApi } from "./clients/chat.client";
 import { filesApi } from "./clients/files.client";
 import { projectsApi } from "./clients/projects.client";
@@ -149,6 +150,7 @@ export const api = {
     }),
   },
   calendar: calendarApi,
+  careers: careersApi,
   chat: chatApi,
   submissions: submissionsApi,
   tasks: tasksApi,

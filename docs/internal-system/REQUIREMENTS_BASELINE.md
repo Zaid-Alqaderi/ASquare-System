@@ -27,7 +27,7 @@ This document consolidates the functional behavior and authorization decisions a
 
 - The combined `a2mbyd/ASquare-System` repository contains the Next.js frontend under `frontend/` and the shared ASP.NET Core foundation under the root solution, `src/`, and `tests/` structure.
 
-- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory backends are **implemented**. Vendor Directory is governed by Accepted D-012; approved post-migration inventory is **6 / 6 / 1 / 1 / 1**. Task Management is governed by Accepted D-013 (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository is governed by Accepted D-014 (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). Employment Portal is governed by Accepted D-015 (backend **implemented**; automated validation complete; manual acceptance pending). Other business features remain unimplemented unless explicitly updated.
+- The root `features/` directory contains coordination documentation only. Shared Audit + Profiles V1 + Calendar + Meeting Details + Vendor Directory backends and Careers create-and-publish management are **implemented**. Careers management is governed by Accepted D-046 (permission-only migration `20261002020128_AddCareersManagementPermission`). Vendor Directory is governed by Accepted D-012; approved post-migration inventory is **6 / 6 / 1 / 1 / 1**. Task Management is governed by Accepted D-013 (backend **implemented**; migration `20260920005925_AddTaskManagement`). Files Repository is governed by Accepted D-014 (backend **implemented**; migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). Employment Portal is governed by Accepted D-015 (backend **implemented**; automated validation complete; manual acceptance pending). Other business features remain unimplemented unless explicitly updated.
 
 - An exported snapshot of the public website backend has been inspected and includes `PublicWebsiteDbContext`, its EF Core migration history and the Departments, Services, Careers, Company Content, Portfolio and Submissions modules.
 
@@ -131,7 +131,7 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 | **Feature**         | **Visibility**                                     | **Create / manage**                           | **Status / approval**       |
 |---------------------|----------------------------------------------------|-----------------------------------------------|-----------------------------|
 | Website content     | Public when published                              | CEO + global administrators                   | Same managers               |
-| Careers             | Published careers: public                          | CEO; Head for own department                  | Same managers               |
+| Careers             | Published careers: public                          | CEO; Head for own department; `Careers.ManageAll` permission holder ([D-046](decisions/D-046-CAREERS-MANAGEMENT-AND-COMMITTEE-PERMISSION.md)) | Same managers               |
 | Career submissions  | CEO + all five committee members                   | Public applicant creates                      | CEO only                    |
 | Services            | Published services: public                         | CEO; Head for own department                  | Same managers               |
 | Service requests    | CEO + all five committee members                   | Public client creates                         | CEO only                    |
@@ -174,7 +174,7 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 
 - The CEO may create and manage careers for every department.
 
-- The two global administrators cannot create or manage careers.
+- The two global administrators cannot create or manage careers by role alone. An active employee, including a global administrator, may manage careers for every department only when the CEO has granted the additive `Careers.ManageAll` permission through the committee permission system (D-042 and D-046).
 
 - Only published careers accepting applications appear publicly.
 

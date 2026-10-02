@@ -10,6 +10,11 @@ export const API_PATHS = {
   organization: {
     myPermissions: "/api/v1/organization/me/permissions",
   },
+  careers: {
+    publicList: "/api/v1/career-opportunities",
+    management: "/api/v1/careers/opportunities",
+    capabilities: "/api/v1/careers/opportunities/capabilities",
+  },
   profiles: {
     list: "/api/v1/profiles",
     me: "/api/v1/profiles/me",

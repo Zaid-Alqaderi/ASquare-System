@@ -8,6 +8,7 @@ import type {
 import {
   ADMINISTRATION_COMMITTEE_CODE,
   canAccessApiEcosystem,
+  canAccessCareers,
   canCancelTask,
   canChangeSubmissionStatus,
   canCreateCalendarEntryType,
@@ -55,6 +56,25 @@ test("additive grants reveal only their matching capabilities", () => {
   const employeeViewer = context({ permissions: ["Employees.View"] });
   assert.equal(canViewEmployment(employeeViewer), true);
   assert.equal(canReviewSubmissions(employeeViewer), false);
+  assert.equal(canAccessCareers(employeeViewer), false);
+});
+
+test("career navigation supports reviewers, scoped heads and additive managers", () => {
+  const committee = context({
+    organizationalGroupCodes: [ADMINISTRATION_COMMITTEE_CODE],
+  });
+  const head = context({
+    roleCodes: ["HeadOfDepartment"],
+    roles: [
+      { roleCode: "HeadOfDepartment", scopeDepartmentId: marketingId },
+    ],
+  });
+  const manager = context({ permissions: ["Careers.ManageAll"] });
+
+  assert.equal(canAccessCareers(context()), false);
+  assert.equal(canAccessCareers(committee), true);
+  assert.equal(canAccessCareers(head), true);
+  assert.equal(canAccessCareers(manager), true);
 });
 
 test("API ecosystem access is CEO-only and cannot be granted", () => {

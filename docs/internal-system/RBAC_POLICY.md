@@ -91,7 +91,7 @@ Client-supplied role, department, committee or ownership claims are never suffic
 | Feature/resource | View | Create | Update/archive/restore or workflow |
 |---|---|---|---|
 | Website content | Published content is public | CEO and global administrators | CEO and global administrators |
-| Careers | Published careers are public | CEO; matching Head for own department | Same scope as create |
+| Careers | Published careers are public | CEO; matching Head for own department; `Careers.ManageAll` permission holder | Same scope as create |
 | Career submissions | CEO and all active Administration Committee members | Public applicant through public API | CEO only changes status, notes or assignment |
 | Services | Published services are public | CEO; matching Head for own department | Same scope as create |
 | Service requests | CEO and all active Administration Committee members | Public client through public API | CEO only changes status, notes or assignment |
@@ -109,7 +109,7 @@ Client-supplied role, department, committee or ownership claims are never suffic
 | API Ecosystem | Active CEO only | Active CEO only | Active CEO only; authority is not grantable ([D-045](decisions/D-045-API-ECOSYSTEM-CEO-ONLY.md)) |
 | Chat | Explicit active conversation members | All active employees may create Direct/Group conversations | Membership, sender and owner/administrator rules; no CEO override to content |
 
-**Permission extensions ([D-042](decisions/D-042-COMMITTEE-PERMISSIONS.md)).** In addition to the rules above: Website content edit `Cms.Edit`, publish `Cms.Publish`; Services manage any department `Services.ManageAll`; Project entries view/create/manage `Calendar.Projects.Manage`; Client meetings view `Calendar.ClientMeetings.View`; Profiles edit any `Profiles.EditAny`; Tasks view all `Tasks.ViewAll`, assign any active employee `Tasks.AssignAny`; Vendors list `Vendors.View`, open detail `Vendors.Open`, create/update/archive `Vendors.Edit`; Repository files manage any `Files.ManageAll`; Projects view all `Projects.ViewAll`, manage all `Projects.ManageAll`; Employment Portal read-only list/detail `Employees.View` (mutations remain CEO-only); credential suspend/restore of non-protected employees `Credentials.Administer`.
+**Permission extensions ([D-042](decisions/D-042-COMMITTEE-PERMISSIONS.md), [D-046](decisions/D-046-CAREERS-MANAGEMENT-AND-COMMITTEE-PERMISSION.md)).** In addition to the rules above: Website content edit `Cms.Edit`, publish `Cms.Publish`; Services manage any department `Services.ManageAll`; Careers manage any department `Careers.ManageAll`; Project entries view/create/manage `Calendar.Projects.Manage`; Client meetings view `Calendar.ClientMeetings.View`; Profiles edit any `Profiles.EditAny`; Tasks view all `Tasks.ViewAll`, assign any active employee `Tasks.AssignAny`; Vendors list `Vendors.View`, open detail `Vendors.Open`, create/update/archive `Vendors.Edit`; Repository files manage any `Files.ManageAll`; Projects view all `Projects.ViewAll`, manage all `Projects.ManageAll`; Employment Portal read-only list/detail `Employees.View` (mutations remain CEO-only); credential suspend/restore of non-protected employees `Credentials.Administer`.
 
 # 8. Profiles
 

@@ -4,5 +4,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\A.Square.InternalSystem.Careers.Application\A.Square.InternalSystem.Careers.Application.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
   </ItemGroup>
 </Project>
