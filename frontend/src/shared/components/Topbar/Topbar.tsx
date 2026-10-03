@@ -1,36 +1,28 @@
 "use client";
 
 import { MdMenu } from "react-icons/md";
-import { useMemo } from "react";
+import { useState } from "react";
 import { DarkThemeButton } from "./DarkThemeButton";
 import { NotificationButton } from "./NotificationButton";
 import type { ReactNode } from "react";
-import type { SearchItem } from "@/shared/types";
-import { PAGE_HREFS } from "@/shared/config";
+import { useRecentSearches } from "@/shared/hooks/useRecentSearches";
+import { useWorkspaceSearch } from "@/shared/hooks/useWorkspaceSearch";
 import { useChatSearchStore } from "@/shared/stores/chat-search.store";
 import { SearchBar } from "./SearchBar";
 
 interface TopbarProps {
   onClick: () => void;
-  searchCatalog: SearchItem[];
   accountMenu: ReactNode;
 }
 
-export function Topbar({ onClick, searchCatalog, accountMenu }: TopbarProps) {
-  // Conversations are live (loaded by the chat feature, not this static catalog), so they're merged in here rather
-  // than baked into search-catalog.ts.
+export function Topbar({ onClick, accountMenu }: TopbarProps) {
   const chatItems = useChatSearchStore((s) => s.items);
-  const catalog = useMemo<SearchItem[]>(
-    () => [
-      ...searchCatalog,
-      ...chatItems.map((item) => ({
-        id: item.conversationId,
-        type: "Chat" as const,
-        name: item.title,
-        href: `${PAGE_HREFS.chat}?c=${encodeURIComponent(item.conversationId)}`,
-      })),
-    ],
-    [searchCatalog, chatItems],
+  const [query, setQuery] = useState("");
+  const recent = useRecentSearches();
+  const search = useWorkspaceSearch(
+    query,
+    recent.recentSearches,
+    chatItems,
   );
 
   return (
@@ -49,7 +41,17 @@ export function Topbar({ onClick, searchCatalog, accountMenu }: TopbarProps) {
           <MdMenu className="size-5" aria-hidden />
         </button>
 
-        <SearchBar catalog={catalog} />
+        <SearchBar
+          results={search.results}
+          recentSearches={search.validatedRecentSearches}
+          loading={search.loading}
+          failed={search.failed}
+          truncated={search.truncated}
+          onQueryChange={setQuery}
+          onRemember={recent.rememberSearch}
+          onForget={recent.forgetSearch}
+          onClearRecent={recent.clearSearches}
+        />
 
         <div className="ml-auto flex items-center gap-2">
           <DarkThemeButton />

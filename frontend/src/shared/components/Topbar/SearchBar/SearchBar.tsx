@@ -14,24 +14,39 @@ import {
 import { MdClose, MdSearch, MdSearchOff } from "react-icons/md";
 import { SEARCH_META, SEARCH_SHORTCUT_HINT } from "@/shared/config";
 import { isSearchShortcut } from "@/shared/helpers/keyboard.helpers";
+import { searchItemKey } from "@/shared/helpers/workspace-search.helpers";
 import { usePlatform } from "@/shared/hooks/usePlatform";
-import { useRecentSearches } from "@/shared/hooks/useRecentSearches";
 import type { SearchItem } from "@/shared/types";
 
 interface SearchBarProps {
-  catalog: SearchItem[];
+  results: SearchItem[];
+  recentSearches: SearchItem[];
+  loading: boolean;
+  failed: boolean;
+  truncated: boolean;
+  onQueryChange: (query: string) => void;
+  onRemember: (item: SearchItem) => void;
+  onForget: (item: Pick<SearchItem, "id" | "type">) => void;
+  onClearRecent: () => void;
 }
 
-export function SearchBar({ catalog }: SearchBarProps) {
+export function SearchBar({
+  results: searchResults,
+  recentSearches,
+  loading,
+  failed,
+  truncated,
+  onQueryChange,
+  onRemember,
+  onForget,
+  onClearRecent,
+}: SearchBarProps) {
   const router = useRouter();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const platform = usePlatform();
   const shortcut = platform ? SEARCH_SHORTCUT_HINT[platform] : null;
-  const { recentSearches, rememberSearch, forgetSearch, clearSearches } =
-    useRecentSearches(catalog);
-
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -45,24 +60,30 @@ export function SearchBar({ catalog }: SearchBarProps) {
     return recentSearches.filter((item) => item.name.toLowerCase().includes(q));
   }, [deferredSearch, isDefaultSearch, recentSearches]);
 
-  const results = useMemo(() => {
+  const visibleResults = useMemo(() => {
     if (deferredSearch.length < 2) return [];
     const q = deferredSearch.toLowerCase();
-    return catalog
+    return searchResults
       .filter(
         (item) =>
           item.name.toLowerCase().includes(q) &&
-          !recentMatches.some((recent) => recent.id === item.id),
+          !recentMatches.some(
+            (recent) => searchItemKey(recent) === searchItemKey(item),
+          ),
       )
       .slice(0, 6);
-  }, [catalog, deferredSearch, recentMatches]);
+  }, [deferredSearch, recentMatches, searchResults]);
 
   const panelItems = useMemo(
-    () => (isDefaultSearch ? recentSearches : [...recentMatches, ...results]),
-    [isDefaultSearch, recentSearches, recentMatches, results],
+    () =>
+      isDefaultSearch
+        ? recentSearches
+        : [...recentMatches, ...visibleResults],
+    [isDefaultSearch, recentSearches, recentMatches, visibleResults],
   );
   const recentCount = recentMatches.length;
-  const showQueryPanel = deferredSearch.length > 1 || recentCount > 0;
+  const showQueryPanel =
+    deferredSearch.length > 1 || recentCount > 0 || loading || failed;
   const showRecentPanel = isDefaultSearch && recentSearches.length > 0;
   const showPanel =
     open && (showRecentPanel || (!isDefaultSearch && showQueryPanel));
@@ -98,9 +119,10 @@ export function SearchBar({ catalog }: SearchBarProps) {
   }, []);
 
   const goToResult = (item: SearchItem) => {
-    rememberSearch(item);
+    onRemember(item);
     setOpen(false);
     setSearch("");
+    onQueryChange("");
     router.push(item.href);
   };
 
@@ -121,12 +143,13 @@ export function SearchBar({ catalog }: SearchBarProps) {
         aria-controls={listId}
         aria-activedescendant={
           showPanel && panelItems[activeIndex]
-            ? `${listId}-${panelItems[activeIndex].id}`
+            ? `${listId}-${searchItemKey(panelItems[activeIndex])}`
             : undefined
         }
         value={search}
         onChange={(event) => {
           setSearch(event.target.value);
+          onQueryChange(event.target.value);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
@@ -134,6 +157,7 @@ export function SearchBar({ catalog }: SearchBarProps) {
           if (event.key === "Escape") {
             if (search) {
               setSearch("");
+              onQueryChange("");
             } else {
               setOpen(false);
               inputRef.current?.blur();
@@ -159,13 +183,14 @@ export function SearchBar({ catalog }: SearchBarProps) {
           }
         }}
         className="w-full rounded-xl border border-asquare-border bg-asquare-muted/80 py-2 pl-10 pr-16 text-sm text-primary placeholder:text-subtle outline-none transition-colors duration-200 hover:border-asquare-border-strong focus:border-asquare-border-strong focus:bg-asquare-panel focus:ring-2 focus:ring-asquare-ring/40"
-        placeholder="Search tasks, people, projects…"
+        placeholder="Search tasks, projects, meetings, chats…"
       />
       {search ? (
         <button
           type="button"
           onClick={() => {
             setSearch("");
+            onQueryChange("");
             inputRef.current?.focus();
           }}
           className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-0.5 text-subtle transition-colors duration-200 hover:bg-asquare-input hover:text-asquare-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring"
@@ -197,7 +222,7 @@ export function SearchBar({ catalog }: SearchBarProps) {
               const active = index === activeIndex;
               const isRecent = index < recentCount;
               return (
-                <Fragment key={item.id}>
+                <Fragment key={searchItemKey(item)}>
                   {index === 0 && isRecent ? (
                     <div className="flex items-center justify-between px-3 pb-1 pt-2.5">
                       <p className="text-[10px] font-semibold uppercase tracking-wide text-subtle">
@@ -206,7 +231,7 @@ export function SearchBar({ catalog }: SearchBarProps) {
                       <button
                         type="button"
                         onClick={() => {
-                          clearSearches();
+                          onClearRecent();
                           inputRef.current?.focus();
                         }}
                         className="cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-subtle transition-colors duration-200 hover:bg-asquare-input hover:text-asquare-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring"
@@ -229,15 +254,16 @@ export function SearchBar({ catalog }: SearchBarProps) {
                     }`}
                   >
                     <Link
-                      id={`${listId}-${item.id}`}
+                      id={`${listId}-${searchItemKey(item)}`}
                       role="option"
                       aria-selected={active}
                       href={item.href}
                       onMouseEnter={() => setActiveIndex(index)}
                       onClick={() => {
-                        rememberSearch(item);
+                        onRemember(item);
                         setOpen(false);
                         setSearch("");
+                        onQueryChange("");
                       }}
                       className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2.5"
                     >
@@ -258,7 +284,7 @@ export function SearchBar({ catalog }: SearchBarProps) {
                     {isRecent ? (
                       <button
                         type="button"
-                        onClick={() => forgetSearch(item.id)}
+                        onClick={() => onForget(item)}
                         className="ml-1 cursor-pointer rounded-md p-0.5 text-subtle transition-colors duration-200 hover:bg-asquare-input hover:text-asquare-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring"
                         aria-label={`Remove ${item.name} from recent searches`}
                       >
@@ -269,6 +295,15 @@ export function SearchBar({ catalog }: SearchBarProps) {
                 </Fragment>
               );
             })
+          ) : loading ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-3 px-4 py-5 text-sm text-muted"
+            >
+              <span className="size-4 animate-spin rounded-full border-2 border-asquare-border border-t-asquare-accent" />
+              Searching your workspace…
+            </div>
           ) : (
             <div
               role="status"
@@ -279,14 +314,26 @@ export function SearchBar({ catalog }: SearchBarProps) {
                 <MdSearchOff className="size-4" aria-hidden />
               </span>
               <p>
-                No matches for{" "}
+                {failed
+                  ? "Search could not be fully loaded for "
+                  : "No matches for "}
                 <span className="font-medium text-primary">
                   “{deferredSearch}”
                 </span>
-                . Try a name, task, or project.
+                .{" "}
+                {failed
+                  ? "Try again."
+                  : "Try a task, project, meeting, or chat."}
               </p>
             </div>
           )}
+          {panelItems.length > 0 && (failed || truncated) ? (
+            <p className="border-t border-asquare-border px-3 py-2 text-[11px] text-subtle">
+              {failed
+                ? "Some workspace results could not be loaded."
+                : "Task or project results are limited to the first 1,000 visible records."}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

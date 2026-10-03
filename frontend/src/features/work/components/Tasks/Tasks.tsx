@@ -80,6 +80,7 @@ export default function Tasks({
   const [notice, setNotice] = useState<string | null>(null);
   const [view, setView] = useState<TasksView>("list");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [deepLinkedTask, setDeepLinkedTask] = useState<TaskDetail | null>(null);
 
   useEffect(() => {
     if (createRequest > 0 && canCreate) setCreating(true);
@@ -88,6 +89,31 @@ export default function Tasks({
   useEffect(() => {
     if (permissions !== null && !canViewAll) setMineOnly(true);
   }, [canViewAll, permissions]);
+
+  useEffect(() => {
+    const taskId = new URLSearchParams(window.location.search).get("task");
+    if (!taskId) return;
+
+    const controller = new AbortController();
+    setOpenId(taskId);
+    api.tasks
+      .byId(taskId, controller.signal)
+      .then((task) => {
+        if (task) {
+          setDeepLinkedTask(task);
+        } else {
+          setOpenId(null);
+          setNotice("That task no longer exists or is not visible to you.");
+        }
+      })
+      .catch((caught) => {
+        if (!isAbort(caught)) {
+          setOpenId(null);
+          setNotice(describeApiError(caught, "That task could not be opened."));
+        }
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -154,6 +180,9 @@ export default function Tasks({
           }
         : current,
     );
+    setDeepLinkedTask((current) =>
+      current?.id === updated.id ? updated : current,
+    );
   }, []);
 
   const totalPages = result
@@ -178,7 +207,21 @@ export default function Tasks({
     })).filter((group) => group.tasks.length > 0);
   }, [result]);
 
-  const openTask = result?.items.find((task) => task.id === openId) ?? null;
+  const openTask =
+    result?.items.find((task) => task.id === openId) ?? deepLinkedTask;
+
+  const closeOpenTask = () => {
+    setOpenId(null);
+    setDeepLinkedTask(null);
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("task")) return;
+    url.searchParams.delete("task");
+    window.history.replaceState(
+      null,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  };
 
   const clearFilters = () => {
     setPriority("");
@@ -417,7 +460,14 @@ export default function Tasks({
         }
       >
         {view === "board" ? (
-          <TasksBoardView groups={grouped} nameOf={directory.nameOf} onOpen={setOpenId} />
+          <TasksBoardView
+            groups={grouped}
+            nameOf={directory.nameOf}
+            onOpen={(id) => {
+              setDeepLinkedTask(null);
+              setOpenId(id);
+            }}
+          />
         ) : (
           grouped.map((group) => (
             <section
@@ -458,8 +508,8 @@ export default function Tasks({
         )}
       </div>
 
-      {view === "board" && openTask && (
-        <SidePanel title={openTask.title} onClose={() => setOpenId(null)}>
+      {openId && openTask && (
+        <SidePanel title={openTask.title} onClose={closeOpenTask}>
           <TaskDetailPanel
             task={openTask}
             people={directory.people}

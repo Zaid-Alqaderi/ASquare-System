@@ -9,25 +9,25 @@ import {
 } from "@/shared/helpers/search.helpers";
 import type { SearchItem } from "@/shared/types";
 
-export function useRecentSearches(catalog: SearchItem[]) {
+export function useRecentSearches() {
   const [recentSearches, setRecentSearches] = useState<SearchItem[]>([]);
 
   useEffect(() => {
-    setRecentSearches(readRecentSearches(catalog));
-  }, [catalog]);
+    setRecentSearches(readRecentSearches());
+  }, []);
 
   const rememberSearch = useCallback(
     (item: SearchItem) => {
-      setRecentSearches(writeRecentSearch(item, catalog));
+      setRecentSearches(writeRecentSearch(item));
     },
-    [catalog],
+    [],
   );
 
   const forgetSearch = useCallback(
-    (id: string) => {
-      setRecentSearches(removeRecentSearch(id, catalog));
+    (item: Pick<SearchItem, "id" | "type">) => {
+      setRecentSearches(removeRecentSearch(item));
     },
-    [catalog],
+    [],
   );
 
   const clearSearches = useCallback(() => {

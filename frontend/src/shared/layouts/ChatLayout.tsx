@@ -3,11 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { Sidebar } from "@/shared/components/Sidebar";
 import { Topbar } from "@/shared/components/Topbar";
-import type { SearchItem } from "@/shared/types";
 
 interface ChatLayoutProps {
   children: ReactNode;
-  searchCatalog: SearchItem[];
   /** The signed-in person's menu, supplied by the app so the shell does not depend on a feature. */
   accountMenu: ReactNode;
 }
@@ -16,7 +14,6 @@ interface ChatLayoutProps {
 // rest of the screen edge to edge, with no page padding and no footer.
 export function ChatLayout({
   children,
-  searchCatalog,
   accountMenu,
 }: ChatLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -28,7 +25,6 @@ export function ChatLayout({
       <main className="flex h-screen flex-col md:ml-64">
         <Topbar
           onClick={() => setSidebarOpen((open) => !open)}
-          searchCatalog={searchCatalog}
           accountMenu={accountMenu}
         />
         <div className="flex min-h-0 w-full flex-1 flex-col">{children}</div>

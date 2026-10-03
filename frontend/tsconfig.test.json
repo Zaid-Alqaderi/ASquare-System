@@ -29,6 +29,7 @@
     "src/features/projects/utils/board-dnd.utils.test.ts",
     "src/features/employment-portal/utils/permission-sources.utils.test.ts",
     "src/features/files/utils/repository-view.utils.test.ts",
-    "src/shared/lib/authorization.test.ts"
+    "src/shared/lib/authorization.test.ts",
+    "src/shared/helpers/workspace-search.helpers.test.ts"
   ]
 }

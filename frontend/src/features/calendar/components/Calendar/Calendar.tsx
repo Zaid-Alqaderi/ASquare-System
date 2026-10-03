@@ -125,6 +125,26 @@ export default function Calendar({
   const [notice, setNotice] = useState<string | null>(null);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  const openEntry = useCallback(
+    async (id: string) => {
+      setOpening(true);
+      setError(null);
+      try {
+        const detail = await api.calendar.byId(id);
+        if (detail) {
+          setSelected(detail);
+        } else {
+          setError("That entry no longer exists or is not visible to you.");
+          reload();
+        }
+      } catch (caught) {
+        setError(describeApiError(caught, "The entry could not be opened."));
+      } finally {
+        setOpening(false);
+      }
+    },
+    [reload],
+  );
 
   // "New ..." from the shell, and the legacy /calendar?create=1 deep link.
   useEffect(() => {
@@ -137,6 +157,11 @@ export default function Calendar({
     setCreating(true);
     window.history.replaceState(null, "", window.location.pathname);
   }, [canCreate]);
+
+  useEffect(() => {
+    const entryId = new URLSearchParams(window.location.search).get("entry");
+    if (entryId) void openEntry(entryId);
+  }, [openEntry]);
 
   useEffect(() => {
     if (filter === "ClientMeetings" && !canViewClientMeetings(permissions)) {
@@ -267,24 +292,6 @@ export default function Calendar({
       .sort((a, b) => a.days[0].localeCompare(b.days[0]));
     return upcoming[0];
   }, [monthEntries, todayKey]);
-
-  const openEntry = async (id: string) => {
-    setOpening(true);
-    setError(null);
-    try {
-      const detail = await api.calendar.byId(id);
-      if (detail) {
-        setSelected(detail);
-      } else {
-        setError("That entry no longer exists or is not visible to you.");
-        reload();
-      }
-    } catch (caught) {
-      setError(describeApiError(caught, "The entry could not be opened."));
-    } finally {
-      setOpening(false);
-    }
-  };
 
   const shiftMonth = (delta: number) => {
     const next = new Date(cursor.getFullYear(), cursor.getMonth() + delta, 1);
@@ -726,6 +733,15 @@ export default function Calendar({
           myEmployeeId={directory.myEmployeeId}
           onClose={() => {
             setSelected(null);
+            const url = new URL(window.location.href);
+            if (url.searchParams.has("entry")) {
+              url.searchParams.delete("entry");
+              window.history.replaceState(
+                null,
+                "",
+                `${url.pathname}${url.search}${url.hash}`,
+              );
+            }
             reload();
           }}
           onChanged={() => reload()}
