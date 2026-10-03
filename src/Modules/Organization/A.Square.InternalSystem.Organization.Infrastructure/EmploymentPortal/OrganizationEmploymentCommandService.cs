@@ -137,14 +137,6 @@ public sealed class OrganizationEmploymentCommandService(
                     return new EmploymentPortalMutationResult.ValidationFailed(error);
                 }
 
-                var administrationGate = await EnsureAdministrationCapacityAsync(
-                    roles.Count(role => role.RoleCode == RoleCodes.Administration),
-                    cancellationToken);
-                if (administrationGate is not null)
-                {
-                    return administrationGate;
-                }
-
                 var headRole = roles.FirstOrDefault(role => role.RoleCode == RoleCodes.HeadOfDepartment);
                 if (headRole is not null
                     && headRole.ScopeDepartmentId is Guid headScope
@@ -630,14 +622,6 @@ public sealed class OrganizationEmploymentCommandService(
                     return new EmploymentPortalMutationResult.ValidationFailed(error);
                 }
 
-                var administrationGate = await EnsureAdministrationCapacityAsync(
-                    roles.Count(role => role.RoleCode == RoleCodes.Administration),
-                    cancellationToken);
-                if (administrationGate is not null)
-                {
-                    return administrationGate;
-                }
-
                 var headRole = roles.FirstOrDefault(role => role.RoleCode == RoleCodes.HeadOfDepartment);
                 if (headRole is not null
                     && headRole.ScopeDepartmentId is Guid headScope
@@ -1085,7 +1069,8 @@ public sealed class OrganizationEmploymentCommandService(
 
                 var assignFingerprint = EmploymentPortalCorrelationFingerprint.BuildAssignRole(
                     roleCode,
-                    document.ScopeDepartmentId);
+                    document.ScopeDepartmentId,
+                    document.DepartmentId);
                 var replay = await TryCorrelationReplayAsync(
                     correlationId,
                     EmploymentPortalOperationTypes.AssignRole,
@@ -1104,23 +1089,53 @@ public sealed class OrganizationEmploymentCommandService(
                     return new EmploymentPortalMutationResult.Conflict("The employee was modified by another request.");
                 }
 
-                var departmentId = await database.Set<EmployeeDepartmentMembership>().AsNoTracking()
+                var currentDepartmentId = await database.Set<EmployeeDepartmentMembership>().AsNoTracking()
                     .Where(membership => membership.EmployeeId == employeeId && membership.EndedAt == null)
                     .Select(membership => (Guid?)membership.DepartmentId)
                     .SingleOrDefaultAsync(cancellationToken);
 
-                var plan = new[] { new EmploymentPortalRoleAssignmentInput(roleCode, document.ScopeDepartmentId) };
+                var requestedDepartmentId = document.DepartmentId
+                    ?? (roleCode == RoleCodes.HeadOfDepartment ? document.ScopeDepartmentId : null);
+                if (requestedDepartmentId is Guid requestedDepartment)
+                {
+                    var departmentExists = await database.Set<Department>().AsNoTracking()
+                        .AnyAsync(
+                            department => department.Id == requestedDepartment && department.IsActive,
+                            cancellationToken);
+                    if (!departmentExists)
+                    {
+                        return new EmploymentPortalMutationResult.ValidationFailed("The department is invalid.");
+                    }
+
+                    if (currentDepartmentId is Guid currentDepartment && currentDepartment != requestedDepartment)
+                    {
+                        return new EmploymentPortalMutationResult.ValidationFailed(
+                            "Transfer the employee before assigning a role in another department.");
+                    }
+                }
+
+                var effectiveDepartmentId = currentDepartmentId ?? requestedDepartmentId;
+                var mayRemainGlobalEmployee = roleCode == RoleCodes.Employee
+                    && effectiveDepartmentId is null
+                    && await HasAdministrationOrCeoRoleAsync(employeeId, cancellationToken);
+
+                var requestedScope = roleCode == RoleCodes.HeadOfDepartment ? effectiveDepartmentId : null;
+                var plan = new[] { new EmploymentPortalRoleAssignmentInput(roleCode, requestedScope) };
                 if (!EmploymentPortalAggregateValidation.TryValidateRolePlan(
                         plan,
-                        departmentId,
+                        effectiveDepartmentId,
                         allowCeoRole: false,
                         out var normalized,
                         out error))
                 {
                     // Administration/CEO forbid department; Employee/Head require it — validate against current membership.
-                    if (roleCode is RoleCodes.Administration)
+                    if (mayRemainGlobalEmployee)
                     {
-                        if (departmentId is not null || document.ScopeDepartmentId is not null)
+                        normalized = plan;
+                    }
+                    else if (roleCode is RoleCodes.Administration)
+                    {
+                        if (effectiveDepartmentId is not null || document.ScopeDepartmentId is not null)
                         {
                             return new EmploymentPortalMutationResult.ValidationFailed(
                                 "Administration must not have an active department or scope.");
@@ -1128,7 +1143,7 @@ public sealed class OrganizationEmploymentCommandService(
                     }
                     else if (roleCode is RoleCodes.Employee or RoleCodes.HeadOfDepartment)
                     {
-                        if (departmentId is null)
+                        if (effectiveDepartmentId is null)
                         {
                             return new EmploymentPortalMutationResult.ValidationFailed(
                                 "Employee and HeadOfDepartment require an active department.");
@@ -1136,7 +1151,7 @@ public sealed class OrganizationEmploymentCommandService(
 
                         if (roleCode == RoleCodes.HeadOfDepartment
                             && document.ScopeDepartmentId is Guid scope
-                            && scope != departmentId)
+                            && scope != effectiveDepartmentId)
                         {
                             return new EmploymentPortalMutationResult.ValidationFailed(
                                 "HeadOfDepartment scope must equal the active department.");
@@ -1168,17 +1183,8 @@ public sealed class OrganizationEmploymentCommandService(
                     return new EmploymentPortalMutationResult.Invalid("The role is already active for this employee.");
                 }
 
-                if (roleCode == RoleCodes.Administration)
-                {
-                    var administrationGate = await EnsureAdministrationCapacityAsync(1, cancellationToken);
-                    if (administrationGate is not null)
-                    {
-                        return administrationGate;
-                    }
-                }
-
                 var scopeDepartmentId = normalized[0].ScopeDepartmentId
-                    ?? (roleCode == RoleCodes.HeadOfDepartment ? departmentId : null);
+                    ?? (roleCode == RoleCodes.HeadOfDepartment ? effectiveDepartmentId : null);
                 if (roleCode == RoleCodes.HeadOfDepartment
                     && scopeDepartmentId is Guid headScope
                     && await HasActiveHeadForDepartmentAsync(headScope, excludingEmployeeId: null, cancellationToken))
@@ -1189,6 +1195,24 @@ public sealed class OrganizationEmploymentCommandService(
 
                 var before = await EmploymentPortalMapping.BuildSnapshotAsync(database, employeeId, cancellationToken);
                 var now = timeProvider.GetUtcNow();
+                await using var transaction = currentDepartmentId is null && effectiveDepartmentId is not null
+                    ? await database.Database.BeginTransactionAsync(cancellationToken)
+                    : null;
+                if (currentDepartmentId is null && effectiveDepartmentId is Guid newDepartmentId)
+                {
+                    database.Set<EmployeeDepartmentMembership>().Add(new EmployeeDepartmentMembership
+                    {
+                        Id = Guid.NewGuid(),
+                        EmployeeId = employeeId,
+                        DepartmentId = newDepartmentId,
+                        StartedAt = now,
+                        AssignedByEmployeeId = caller.EmployeeId,
+                        ChangeReason = reason,
+                        CreatedAt = now,
+                    });
+                    await database.SaveChangesAsync(cancellationToken);
+                }
+
                 database.Set<EmployeeRoleAssignment>().Add(new EmployeeRoleAssignment
                 {
                     Id = Guid.NewGuid(),
@@ -1202,7 +1226,7 @@ public sealed class OrganizationEmploymentCommandService(
                     CreatedAt = now,
                 });
                 employee.UpdatedAt = now;
-                return await CommitMutationAsync(
+                var result = await CommitMutationAsync(
                     employeeId,
                     EmploymentPortalOperationTypes.AssignRole,
                     caller.EmployeeId,
@@ -1212,6 +1236,20 @@ public sealed class OrganizationEmploymentCommandService(
                     now,
                     cancellationToken,
                     fingerprint: assignFingerprint);
+                if (transaction is not null)
+                {
+                    if (result is EmploymentPortalMutationResult.Success)
+                    {
+                        await transaction.CommitAsync(cancellationToken);
+                    }
+                    else
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        database.ChangeTracker.Clear();
+                    }
+                }
+
+                return result;
             },
             cancellationToken);
 
@@ -1582,28 +1620,6 @@ public sealed class OrganizationEmploymentCommandService(
                 if (!roleCatalog.TryGetValue(RoleCodes.CEO, out var ceoRoleId))
                 {
                     return new EmploymentPortalMutationResult.ValidationFailed("CEO role catalog entry is missing.");
-                }
-
-                var outgoingGetsAdministration = outgoingRoles.Count(
-                    role => role.RoleCode == RoleCodes.Administration);
-                if (outgoingGetsAdministration > 0)
-                {
-                    var currentAdminHolders = await CountActiveAdministrationHoldersAsync(cancellationToken);
-                    var incomingHasAdministration = await (
-                        from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
-                        join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
-                        where assignment.EmployeeId == incoming.Id
-                              && assignment.EndedAt == null
-                              && role.Code == RoleCodes.Administration
-                        select assignment.Id).AnyAsync(cancellationToken);
-                    var projected = currentAdminHolders
-                        - (incomingHasAdministration ? 1 : 0)
-                        + outgoingGetsAdministration;
-                    if (projected > EmploymentPortalCorrelationFingerprint.MaxActiveAdministrationHolders)
-                    {
-                        return new EmploymentPortalMutationResult.Invalid(
-                            "At most two active Administration role holders are allowed.");
-                    }
                 }
 
                 var outgoingHead = outgoingRoles.FirstOrDefault(
@@ -2349,33 +2365,6 @@ public sealed class OrganizationEmploymentCommandService(
             roleCodes,
             groupIds.OrderBy(id => id).ToArray());
     }
-
-    private async Task<EmploymentPortalMutationResult?> EnsureAdministrationCapacityAsync(
-        int additionalAssignments,
-        CancellationToken cancellationToken)
-    {
-        if (additionalAssignments <= 0)
-        {
-            return null;
-        }
-
-        var current = await CountActiveAdministrationHoldersAsync(cancellationToken);
-        if (EmploymentPortalCorrelationFingerprint.WouldExceedAdministrationCap(current, additionalAssignments))
-        {
-            return new EmploymentPortalMutationResult.Invalid(
-                "At most two active Administration role holders are allowed.");
-        }
-
-        return null;
-    }
-
-    private async Task<int> CountActiveAdministrationHoldersAsync(CancellationToken cancellationToken) =>
-        await (
-            from assignment in database.Set<EmployeeRoleAssignment>().AsNoTracking()
-            join role in database.Set<Role>().AsNoTracking() on assignment.RoleId equals role.Id
-            where assignment.EndedAt == null
-                  && role.Code == RoleCodes.Administration
-            select assignment.Id).CountAsync(cancellationToken);
 
     private async Task<bool> HasActiveHeadForDepartmentAsync(
         Guid departmentId,

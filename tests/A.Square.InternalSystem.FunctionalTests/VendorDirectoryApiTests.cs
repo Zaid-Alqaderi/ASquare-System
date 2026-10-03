@@ -52,7 +52,7 @@ public sealed class VendorDirectoryApiTests(InternalSystemWebApplicationFactory 
     }
 
     [Fact]
-    public async Task Events_employee_and_committee_member_can_view_but_administration_role_alone_cannot()
+    public async Task Events_employee_committee_and_global_administration_can_view()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var ceo = await SeedEmployeeAsync("Vendor View CEO", roleId: FoundationReferenceData.Roles.CeoId);
@@ -78,10 +78,10 @@ public sealed class VendorDirectoryApiTests(InternalSystemWebApplicationFactory 
 
         using var administrationClient = Client(administration);
         Assert.Equal(
-            HttpStatusCode.Forbidden,
+            HttpStatusCode.OK,
             (await administrationClient.GetAsync("/api/v1/vendors", cancellationToken)).StatusCode);
         Assert.Equal(
-            HttpStatusCode.NotFound,
+            HttpStatusCode.OK,
             (await administrationClient.GetAsync($"/api/v1/vendors/{vendor.Id}", cancellationToken)).StatusCode);
     }
 
@@ -108,7 +108,7 @@ public sealed class VendorDirectoryApiTests(InternalSystemWebApplicationFactory 
             (await SeedEmployeeAsync("Caps Committee Member", committeeMember: true), true, true, false),
             (await SeedEmployeeAsync(
                 "Caps Administration Role",
-                roleId: FoundationReferenceData.Roles.AdministrationId), false, false, false),
+                roleId: FoundationReferenceData.Roles.AdministrationId), true, true, true),
             (await SeedEmployeeAsync(
                 "Caps Marketing Employee",
                 departmentId: FoundationReferenceData.Departments.MarketingId), false, false, false),

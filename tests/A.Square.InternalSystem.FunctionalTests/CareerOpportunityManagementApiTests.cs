@@ -129,6 +129,41 @@ public sealed class CareerOpportunityManagementApiTests(InternalSystemWebApplica
         Assert.Equal(HttpStatusCode.OK, publicDetail.StatusCode);
     }
 
+    [Fact]
+    public async Task Global_administration_publishes_for_any_department_by_default()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
+        var administrator = await SeedEmployeeAsync(
+            "Global Careers Administrator",
+            FoundationReferenceData.Departments.MarketingId,
+            FoundationReferenceData.Roles.AdministrationId,
+            cancellationToken);
+        using var client = Client(administrator);
+
+        using var capabilities = await client.GetAsync(
+            "/api/v1/careers/opportunities/capabilities",
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, capabilities.StatusCode);
+        using var capabilityJson = JsonDocument.Parse(
+            await capabilities.Content.ReadAsStringAsync(cancellationToken));
+        Assert.True(capabilityJson.RootElement.GetProperty("canCreate").GetBoolean());
+        Assert.True(capabilityJson.RootElement.GetProperty("canManageAllDepartments").GetBoolean());
+
+        var slug = $"administration-career-{Guid.NewGuid():N}";
+        using var created = await CreateAsync(
+            client,
+            FoundationReferenceData.Departments.EventsId,
+            slug,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var publicDetail = await client.GetAsync(
+            $"/api/v1/career-opportunities/{slug}",
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, publicDetail.StatusCode);
+    }
+
     private static async Task<HttpResponseMessage> CreateAsync(
         HttpClient client,
         Guid departmentId,

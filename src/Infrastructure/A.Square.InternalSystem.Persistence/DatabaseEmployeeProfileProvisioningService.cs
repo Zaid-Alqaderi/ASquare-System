@@ -18,8 +18,7 @@ public sealed class DatabaseEmployeeProfileProvisioningService(InternalSystemDbC
             .AnyAsync(profile => profile.EmployeeId == employeeId, cancellationToken);
         if (exists)
         {
-            throw new InvalidOperationException(
-                $"An employee profile already exists for employee '{employeeId}'.");
+            return;
         }
 
         var now = DateTimeOffset.UtcNow;

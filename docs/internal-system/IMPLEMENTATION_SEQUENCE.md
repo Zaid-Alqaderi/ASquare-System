@@ -170,7 +170,7 @@ For each approved feature:
 
 ## Checkpoint — Reports and Private Notes — implemented
 
-[D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md) is **Accepted / owner-directed**. Reports and Notes include backend modules, APIs, PostgreSQL mappings, additive migration `20261002025953_AddReportsAndPrivateNotes`, Next.js workspaces, dashboard/navigation integration, File Storage-backed report attachments, Shared Audit events, and authorization/concurrency coverage. No published migration was rewritten.
+[D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md) is **Accepted / owner-directed** and is amended by [D-048](decisions/D-048-MANUAL-ACCEPTANCE-AUTHORITY-AND-WORKFLOW.md). Reports and Notes include backend modules, APIs, PostgreSQL mappings, additive migrations `20261002025953_AddReportsAndPrivateNotes` and `20261002193015_ExtendReportRecipientCascade`, Next.js workspaces, dashboard/navigation integration, File Storage-backed report attachments, Shared Audit events, and authorization/concurrency coverage. No published migration was rewritten.
 
 # 5. Coordination rules
 
@@ -206,6 +206,8 @@ For each approved feature:
 ## Checkpoint 9 — Files Repository / File Storage — implemented
 
 [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified**; migration `20260920151313_AddFilesRepository`. Inventory **8 / 8 / 1 / 1 / 1**. Automated validation complete. Manual acceptance pending.
+
+Owner-directed manual-acceptance amendments are tracked in [D-049](decisions/D-049-PARTICIPANT-VISIBILITY-ADMINISTRATION-AND-PROJECT-WORKFLOW.md): ClientMeeting participant visibility, global Administration management for Careers/Service Requests/Vendors, project lifecycle/setup UX, Calendar department reconciliation, and Task department filtering. These changes add no migration and do not alter the checkpoint order.
 
 Delivered:
 

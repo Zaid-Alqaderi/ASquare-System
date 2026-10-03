@@ -13,7 +13,7 @@ The Administration Committee is represented by `organizational_groups` and dated
 ## Consequences
 
 - The three Heads may be committee members without receiving the global `Administration` role.
-- The two global administrators receive the `Administration` role and may have no department.
+- Global administrators receive the `Administration` role, may have no department, and have no fixed holder-count limit (as amended by D-048).
 - Submission visibility and client-meeting access check explicit committee membership.
 - Temporary committee vacancies are permitted.
 - Role and committee changes may occur in one CEO transaction but remain separate writes and histories.

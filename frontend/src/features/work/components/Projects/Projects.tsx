@@ -420,7 +420,9 @@ export default function Projects() {
       {creating && (
         <CreateProjectModal
           onClose={() => setCreating(false)}
-          onCreated={(project) => router.push(`/projects/${project.id}`)}
+          onCreated={(project) =>
+            router.push(`/projects/${project.id}?tab=members&setup=1`)
+          }
         />
       )}
     </div>

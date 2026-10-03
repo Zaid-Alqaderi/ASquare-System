@@ -27,7 +27,7 @@ public sealed class DatabaseProjectsCommandService(
         Guid correlationId,
         CancellationToken cancellationToken = default)
     {
-        if (!ProjectsAuthorization.CanCreate(caller)) return new ProjectCreateResult.Denied();
+        if (!ProjectsAuthorization.CanCreate(caller, document.DepartmentId)) return new ProjectCreateResult.Denied();
 
         var name = document.Name.Trim();
         if (name.Length is 0 or > MaxNameLength)
@@ -43,6 +43,24 @@ public sealed class DatabaseProjectsCommandService(
             .SingleOrDefaultAsync(employee => employee.Id == document.OwnerEmployeeId, cancellationToken);
         if (owner is null || owner.EmploymentStatus != EmploymentStatus.Active)
             return new ProjectCreateResult.ValidationFailed("ownerEmployeeId must refer to an active employee.");
+
+        var headDepartments = ProjectsAuthorization.HeadDepartmentIds(caller);
+        var headScopedCreate = !ProjectsAuthorization.CanManageAll(caller);
+        if (headScopedCreate)
+        {
+            if (document.DepartmentId is not Guid headDepartmentId || !headDepartments.Contains(headDepartmentId))
+                return new ProjectCreateResult.Denied();
+
+            var ownerInDepartment = await database.EmployeeDepartmentMemberships.AsNoTracking()
+                .AnyAsync(membership =>
+                    membership.EmployeeId == owner.Id &&
+                    membership.DepartmentId == headDepartmentId &&
+                    membership.EndedAt == null,
+                    cancellationToken);
+            if (!ownerInDepartment)
+                return new ProjectCreateResult.ValidationFailed(
+                    "A HeadOfDepartment must choose an owner from the project's department.");
+        }
 
         if (document.DepartmentId is not null)
         {
@@ -63,6 +81,8 @@ public sealed class DatabaseProjectsCommandService(
 
         database.Projects.Add(project);
         database.ProjectMembers.Add(new ProjectMember(projectId, owner.Id, ProjectMemberRoles.Manager));
+        if (caller.EmployeeId != owner.Id)
+            database.ProjectMembers.Add(new ProjectMember(projectId, caller.EmployeeId, ProjectMemberRoles.Manager));
         database.ProjectBoards.Add(board);
         database.ProjectBoardColumns.AddRange(board.CreateDefaultColumns(Guid.NewGuid));
 
@@ -202,6 +222,122 @@ public sealed class DatabaseProjectsCommandService(
                     ["id"] = projectId,
                     ["changed_fields"] = ProjectsAuditSnapshots.ChangedFieldCodes,
                 }),
+                ProjectsAuditCodes.SnapshotSchemaVersion,
+                now),
+            cancellationToken);
+
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new ProjectMutationResult.ConcurrencyConflict();
+        }
+
+        return new ProjectMutationResult.Success();
+    }
+
+    public Task<ProjectMutationResult> CancelAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid projectId,
+        ProjectLifecycleDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default) =>
+        ChangeLifecycleAsync(caller, projectId, document, correlationId, ProjectLifecycleAction.Cancel, cancellationToken);
+
+    public Task<ProjectMutationResult> ArchiveAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid projectId,
+        ProjectLifecycleDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default) =>
+        ChangeLifecycleAsync(caller, projectId, document, correlationId, ProjectLifecycleAction.Archive, cancellationToken);
+
+    public Task<ProjectMutationResult> RestoreAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid projectId,
+        ProjectLifecycleDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default) =>
+        ChangeLifecycleAsync(caller, projectId, document, correlationId, ProjectLifecycleAction.Restore, cancellationToken);
+
+    private async Task<ProjectMutationResult> ChangeLifecycleAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid projectId,
+        ProjectLifecycleDocument document,
+        Guid correlationId,
+        ProjectLifecycleAction action,
+        CancellationToken cancellationToken)
+    {
+        var project = await database.Projects.SingleOrDefaultAsync(item => item.Id == projectId, cancellationToken);
+        if (project is null)
+        {
+            return new ProjectMutationResult.NotFound();
+        }
+
+        var membership = await FindMembershipAsync(caller.EmployeeId, projectId, cancellationToken);
+        if (!ProjectsAuthorization.CanManage(caller, membership))
+        {
+            return new ProjectMutationResult.Denied();
+        }
+
+        if (project.RowVersion != document.RowVersion)
+        {
+            return new ProjectMutationResult.ConcurrencyConflict();
+        }
+
+        var now = timeProvider.GetUtcNow();
+        string actionCode;
+        Dictionary<string, object?> before;
+        Dictionary<string, object?> after;
+        switch (action)
+        {
+            case ProjectLifecycleAction.Cancel:
+                if (string.Equals(project.Status, ProjectStatuses.Cancelled, StringComparison.Ordinal))
+                {
+                    return new ProjectMutationResult.DomainConflict("The project is already cancelled.");
+                }
+                before = new Dictionary<string, object?> { ["status"] = project.Status };
+                project.Cancel();
+                after = new Dictionary<string, object?> { ["status"] = project.Status };
+                actionCode = ProjectsAuditCodes.ProjectCancelled;
+                break;
+            case ProjectLifecycleAction.Archive:
+                if (project.IsArchived)
+                {
+                    return new ProjectMutationResult.DomainConflict("The project is already archived.");
+                }
+                before = new Dictionary<string, object?> { ["archived_at"] = null };
+                project.Archive(now);
+                after = new Dictionary<string, object?> { ["archived_at"] = FormatInstant(project.ArchivedAt) };
+                actionCode = ProjectsAuditCodes.ProjectArchived;
+                break;
+            case ProjectLifecycleAction.Restore:
+                if (!project.IsArchived)
+                {
+                    return new ProjectMutationResult.DomainConflict("The project is not archived.");
+                }
+                before = new Dictionary<string, object?> { ["archived_at"] = FormatInstant(project.ArchivedAt) };
+                project.Restore();
+                after = new Dictionary<string, object?> { ["archived_at"] = null };
+                actionCode = ProjectsAuditCodes.ProjectRestored;
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(action), action, null);
+        }
+
+        await auditWriter.AppendAsync(
+            new SharedAuditEventAppendRequest(
+                correlationId,
+                caller.EmployeeId,
+                ProjectsAuditCodes.ModuleCode,
+                actionCode,
+                ProjectsAuditCodes.ResourceTypeProject,
+                projectId,
+                SharedAuditOutcomes.Succeeded,
+                BuildSnapshot(before),
+                BuildSnapshot(after),
                 ProjectsAuditCodes.SnapshotSchemaVersion,
                 now),
             cancellationToken);
@@ -723,4 +859,11 @@ public sealed class DatabaseProjectsCommandService(
     // that exact-match parse whenever a timestamp's fractional seconds happen to end in zero.
     private static string? FormatInstant(DateTimeOffset? value) =>
         value?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'");
+
+    private enum ProjectLifecycleAction
+    {
+        Cancel,
+        Archive,
+        Restore,
+    }
 }

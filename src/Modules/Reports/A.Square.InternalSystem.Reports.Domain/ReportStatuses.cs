@@ -28,8 +28,9 @@ public static class ReportRecipientKinds
     public const string DepartmentHead = "DepartmentHead";
     public const string Administration = "Administration";
     public const string Ceo = "CEO";
+    public const string Employee = "Employee";
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
-        DepartmentHead, Administration, Ceo,
+        DepartmentHead, Administration, Ceo, Employee,
     };
 }

@@ -135,6 +135,12 @@ export const API_PATHS = {
       `/api/v1/projects/${encodeURIComponent(projectId)}/chat`,
     rename: (projectId: string) =>
       `/api/v1/projects/${encodeURIComponent(projectId)}/rename`,
+    cancel: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/cancel`,
+    archive: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/archive`,
+    restore: (projectId: string) =>
+      `/api/v1/projects/${encodeURIComponent(projectId)}/restore`,
   },
   submissions: {
     serviceRequests: {

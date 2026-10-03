@@ -14,10 +14,6 @@ public sealed class DatabaseCareerOpportunityManagementService(
     ISharedAuditEventWriter auditWriter,
     TimeProvider timeProvider) : ICareerOpportunityManagementService
 {
-    private const string ModuleCode = "Careers";
-    private const string ResourceType = "CareerOpportunity";
-    private const int SnapshotSchemaVersion = 1;
-
     public async Task<CareerManagementCapabilitiesDto> GetCapabilitiesAsync(
         CurrentEmployeeAuthorizationContext caller,
         CancellationToken cancellationToken = default)
@@ -86,9 +82,9 @@ public sealed class DatabaseCareerOpportunityManagementService(
                 new SharedAuditEventAppendRequest(
                     correlationId,
                     caller.EmployeeId,
-                    ModuleCode,
-                    "CareerOpportunityCreateDenied",
-                    ResourceType,
+                    CareerOpportunityAuditCodes.ModuleCode,
+                    CareerOpportunityAuditCodes.CareerOpportunityCreateDenied,
+                    CareerOpportunityAuditCodes.ResourceType,
                     ResourceId: null,
                     SharedAuditOutcomes.Denied,
                     BeforeSnapshot: null,
@@ -162,31 +158,25 @@ public sealed class DatabaseCareerOpportunityManagementService(
 
         using var afterSnapshot = JsonSerializer.SerializeToDocument(new
         {
-            opportunity.Id,
-            opportunity.DepartmentId,
-            opportunity.Title,
-            opportunity.Slug,
-            opportunity.Summary,
-            opportunity.Description,
-            opportunity.EngagementType,
-            opportunity.Status,
-            opportunity.PublishedAt,
-            opportunity.Deadline,
-            opportunity.DisplayOrder,
-            Skills = input.Skills,
+            id = opportunity.Id,
+            department_id = opportunity.DepartmentId,
+            status = opportunity.Status,
+            display_order = opportunity.DisplayOrder,
+            skill_count = input.Skills.Count,
+            has_deadline = opportunity.Deadline is not null,
         });
         await auditWriter.AppendAsync(
             new SharedAuditEventAppendRequest(
                 correlationId,
                 caller.EmployeeId,
-                ModuleCode,
-                "CareerOpportunityPublished",
-                ResourceType,
+                CareerOpportunityAuditCodes.ModuleCode,
+                CareerOpportunityAuditCodes.CareerOpportunityPublished,
+                CareerOpportunityAuditCodes.ResourceType,
                 opportunityId,
                 SharedAuditOutcomes.Succeeded,
                 BeforeSnapshot: null,
                 afterSnapshot,
-                SnapshotSchemaVersion,
+                CareerOpportunityAuditCodes.SnapshotSchemaVersion,
                 now),
             cancellationToken);
 

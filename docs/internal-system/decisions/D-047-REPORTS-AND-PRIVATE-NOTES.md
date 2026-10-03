@@ -4,6 +4,7 @@
 - Date: 2026-10-02
 - Owner: Reports (report, recipient and attachment tables); Notes (personal-note table); File Storage (`stored_file_objects`)
 - Related: [D-006](D-006-CEO-AUTHORITY-AND-PRIVACY.md), [D-007](D-007-INTERNAL-DATABASE-AND-MIGRATION-BOUNDARY.md), [D-014](D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md), [D-016](D-016-PERSISTENCE-PROJECT-LAYOUT.md), [D-034](D-034-WRITE-OWNERSHIP-PER-TABLE.md)
+- Amended by: [D-048](D-048-MANUAL-ACCEPTANCE-AUTHORITY-AND-WORKFLOW.md), which supersedes the CEO terminal-submission rule and adds downward cascade recipients.
 
 ## Context and owner direction
 
@@ -25,7 +26,7 @@ The owner confirmed this hierarchy and lifecycle on 2026-10-02:
 
 ### Reports behavior
 
-- Every active non-CEO employee may create a draft. The CEO may create and edit drafts but has no higher recipient, so submission returns `422`.
+- Every active employee may create and submit a draft. CEO-authored reports use the downward cascade defined by D-048.
 - A report has a required title (1–255 Unicode scalar values) and body (1–20,000 Unicode scalar values), canonical-edge trimmed.
 - Submission resolves recipients from current trusted Organization data. Client-selected recipients, roles, departments and scopes are forbidden.
 - A regular employee requires an active department and one active matching Head. A Head submits to every active global Administration holder and the active CEO. An Administration holder or non-Head Administration Committee member submits to the active CEO.
@@ -109,7 +110,7 @@ Indexes: `ix_reports_author_updated_at`, `ix_reports_status_updated_at`.
 | `report_id` | `uuid` | FK → reports, RESTRICT |
 | `submission_number` | `integer` | `> 0` |
 | `reviewer_employee_id` | `uuid` | FK → employees, RESTRICT |
-| `recipient_kind` | `varchar(24)` | `DepartmentHead`, `Administration`, `CEO` |
+| `recipient_kind` | `varchar(24)` | `DepartmentHead`, `Administration`, `CEO`, `Employee` |
 | `decision` | `varchar(16)` | `Pending`, `Approved`, `Returned` |
 | `comment` | `varchar(4000)` null | Required for Returned |
 | `assigned_at`, `reviewed_at` | `timestamptz` | UTC; reviewed pair matches decision |
@@ -156,5 +157,5 @@ Index: `ix_personal_notes_owner_archived_updated_at` (`owner_employee_id`, `arch
 
 - Routes: `/work/reports` and `/work/notes`.
 - Both appear for every active employee in the Work navigation and dashboard.
-- Reports shows a review inbox only when capabilities report `canReview`; CEO draft UI clearly indicates that the CEO has no higher submission target.
+- Reports shows a review inbox only when capabilities report `canReview`; CEO submissions start the downward cascade defined by D-048.
 - Notes never exposes another employee selector or owner identifier.

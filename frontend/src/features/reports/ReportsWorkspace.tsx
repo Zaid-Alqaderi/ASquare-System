@@ -219,7 +219,7 @@ export function ReportsWorkspace() {
               <button
                 key={item.id}
                 onClick={() => void open(item.id)}
-                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left hover:bg-asquare-muted"
+                className="flex w-full items-start justify-between gap-4 px-5 py-4 text-left hover:bg-asquare-muted"
               >
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-primary">
@@ -229,6 +229,11 @@ export function ReportsWorkspace() {
                     Updated {new Date(item.updatedAt).toLocaleString()} ·{" "}
                     {item.attachmentCount} files
                   </span>
+                  {item.status === "Returned" && item.latestReturnComment ? (
+                    <span className="mt-2 block line-clamp-2 text-xs text-asquare-destructive">
+                      Returned: {item.latestReturnComment}
+                    </span>
+                  ) : null}
                 </span>
                 <Badge tone={tone(item.status)} dot>
                   {item.status}

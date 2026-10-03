@@ -83,6 +83,11 @@ public sealed class Project : IOptimisticallyConcurrent
 
     public bool IsArchived => ArchivedAt is not null;
 
+    public void Cancel()
+    {
+        Status = ProjectStatuses.Cancelled;
+    }
+
     public void Archive(DateTimeOffset archivedAt)
     {
         ArchivedAt ??= archivedAt;

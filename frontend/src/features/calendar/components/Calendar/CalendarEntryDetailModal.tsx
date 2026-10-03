@@ -162,6 +162,28 @@ export function CalendarEntryDetailModal({
             </p>
           )}
 
+          {hasMeetingDetails(entry) && (
+            <button
+              type="button"
+              onClick={() =>
+                document
+                  .getElementById(`meeting-details-${entry.id}`)
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+              className="flex w-full items-center justify-between rounded-lg border border-asquare-primary/30 bg-asquare-primary/10 px-4 py-3 text-left text-primary hover:bg-asquare-primary/15"
+            >
+              <span>
+                <span className="block text-sm font-semibold">Meeting details</span>
+                <span className="mt-0.5 block text-xs text-muted">
+                  View the summary, discussion points, decisions and action items.
+                </span>
+              </span>
+              <span className="text-xs font-semibold text-asquare-accent">
+                {mayManageDetails && entry.status === "Scheduled" ? "View or add" : "View"}
+              </span>
+            </button>
+          )}
+
           {mayManage ? <div className="flex flex-wrap gap-2 border-y py-3">
             {canEditEntry(entry) && (
               <button

@@ -21,6 +21,8 @@ Careers | Services | Website.Content | Website.Submissions
 
 **Amended 2026-09-25 ([D-036](decisions/D-036-PUBLIC-SITE-UI-AND-SUBMISSIONS-REVIEW.md)):** the gate is **closed for persistence source of truth**. Public content is edited in the public site's CMS inspector through `/api/v1/cms/*` at launch; the public forms live only on the public website (the internal copies are deleted); public submissions are reviewed through an internal review screen delivered before launch (committee members list/view, CEO-only transitions with a required note, status history, shared audit event, outbox e-mail).
 
+**Amended 2026-10-03 ([D-049](decisions/D-049-PARTICIPANT-VISIBILITY-ADMINISTRATION-AND-PROJECT-WORKFLOW.md)):** active global Administration may also list, view, and change status for Career Applications and Service Requests. Meeting Booking transitions remain CEO-only.
+
 # 3. Department classification
 
 | Object | Classification | Notes |

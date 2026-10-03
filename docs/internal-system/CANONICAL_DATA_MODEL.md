@@ -230,7 +230,7 @@ Explicit organizational membership, kept separate from RBAC role assignments. Th
 | assigned_by_employee_id              | CEO actor.                                               |
 | reason, created_at                   | Optional reason and insertion time.                      |
 
-Normal committee composition is three active Department Heads and two active global administrators. Explicit rows are authoritative; temporary vacancies remain possible so deactivation is never blocked. Under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md), Employment Portal may change Administration Committee membership only through an Organization-owned application contract and must not map or own organizational-group entities.
+Normal committee composition includes the active Department Heads and designated active global administrators. Explicit rows are authoritative; role assignment never implies membership, and temporary vacancies remain possible so deactivation is never blocked. Under [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md), Employment Portal may change Administration Committee membership only through an Organization-owned application contract and must not map or own organizational-group entities.
 
 ## 4.8 Committee permissions ([D-042](decisions/D-042-COMMITTEE-PERMISSIONS.md))
 
@@ -297,12 +297,12 @@ Writes are **contract-only**. Profiles must not write Employment-owned audit/his
 
 # 6. Calendar
 
-| **Physical ratification gate:** Calendar physical tables and V1 behavior clarifications (including ClientMeeting manage = CEO or creator-while-active-committee, matrix-only visibility, inclusive all-day semantics, and D-009 decisions G (all-day and Project entries store `time_zone_id = NULL`) and M (external participant `removed_at` soft-removal history)) are **Accepted / owner-ratified** in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md). Exact CHECKs and indexes are Accepted in [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md). Calendar backend is **implemented**. Meeting Details backend is **implemented** under Accepted D-010 (migration `20260910165614_AddMeetingDetails`); recurrence remains deferred. | |
+| **Physical ratification gate:** Calendar physical tables and V1 behavior clarifications are Accepted in [D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md), with active global Administration authority amended by [D-048](decisions/D-048-MANUAL-ACCEPTANCE-AUTHORITY-AND-WORKFLOW.md). Exact CHECKs and indexes are Accepted in [`DATABASE_CONSTRAINTS_AND_INDEXES.md`](DATABASE_CONSTRAINTS_AND_INDEXES.md). Calendar and Meeting Details backends are implemented; recurrence remains deferred. | |
 |---|---|
 
 ## 6.1 calendar_entries
 
-One aggregate supports DepartmentMeeting, EventDate, Project, ClientMeeting and OnSiteMeeting without storing a user-selected visibility role.
+One aggregate supports DepartmentMeeting, EventDate, Project, ClientMeeting and OnSiteMeeting without storing a user-selected visibility role. Under D-049, an active internal participant relationship contributes read visibility to its ClientMeeting while remaining separate from management authority.
 
 **Owner:** Calendar
 
@@ -364,13 +364,13 @@ Optional external attendees, primarily for client meetings; they are not employe
 
 | **Entry type**     | **Create**                  | **View**                    | **Modify/archive**              |
 |--------------------|-----------------------------|-----------------------------|---------------------------------|
-| Department meeting | Matching Head; CEO          | All active employees        | Creating Head within scope; CEO |
-| Event date         | Events Head; CEO            | All active employees        | Events Head; CEO                |
+| Department meeting | Matching Head; global Administration; CEO | All active employees | Creating Head within scope; global Administration; CEO |
+| Event date         | Events Head; global Administration; CEO | All active employees | Events Head; global Administration; CEO |
 | Project            | Matching Head for own Department scope; active global `Administration` role holders and CEO for either scope | Department: CEO, active global `Administration` role holders and current active department members; CompanyWide: every active employee | Matching Head for own Department scope; active global `Administration` role holders and CEO for either scope |
-| Client meeting     | Five committee members; CEO | Five committee members; CEO | CEO; creator only while the creator remains an active Administration Committee member (D-009 decision A) |
-| On-site meeting    | CEO                         | All active employees        | CEO                             |
+| Client meeting     | Active committee members; global Administration; CEO | Active committee members; global Administration; CEO | Global Administration; CEO; creator only while the creator remains an active Administration Committee member |
+| On-site meeting    | Global Administration; CEO  | All active employees        | Global Administration; CEO      |
 
-For Project entries, manage means create, edit, reschedule and cancel. Cancellation preserves history; ordinary hard deletion is unavailable. A Head cannot manage CompanyWide Projects, Employee alone cannot manage Projects, and global administrator authority comes from an active global `Administration` role assignment held by one of the two global administrators—not from Administration Committee membership.
+For Project entries, manage means create, edit, reschedule and cancel. Cancellation preserves history; ordinary hard deletion is unavailable. A Head cannot manage CompanyWide Projects, Employee alone cannot manage Projects, and global administrator authority comes from an active global `Administration` role assignment—not from Administration Committee membership.
 
 Department Project visibility uses the employee's current active department only. Other-department Employee or Head roles, committee membership and historical department membership grant no visibility. CompanyWide Projects are visible to every active employee; inactive or former employees have no normal Calendar access.
 
@@ -702,7 +702,7 @@ Atomic audit envelope for related hiring, promotion, transfer, role, committee, 
 
 - Role and committee changes are separate authoritative writes that the CEO interface may submit together in one transaction. Committee membership writes go through the Organization-owned application contract; Shared Organization remains sole write owner of `organizational_group_memberships`.
 
-- Normal committee composition is three active Heads and two active global administrators, while temporary vacancies are permitted.
+- Normal committee composition includes the active Heads and designated active global administrators, while explicit membership and temporary vacancies are permitted.
 
 - Deactivation ends active job, role, department and committee memberships but preserves every historical reference. The active CEO cannot be deactivated; handover must occur first.
 

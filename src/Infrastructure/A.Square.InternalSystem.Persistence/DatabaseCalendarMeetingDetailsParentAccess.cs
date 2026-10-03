@@ -29,7 +29,7 @@ public sealed class DatabaseCalendarMeetingDetailsParentAccess(
         CurrentEmployeeAuthorizationContext caller) =>
         database.CalendarEntries
             .Where(entry => entry.Id == calendarEntryId)
-            .WhereVisibleTo(caller)
+            .WhereVisibleTo(caller, database.CalendarEntryParticipants)
             .Select(entry => new CalendarMeetingDetailsParentDto(
                 entry.Id,
                 entry.EntryType,

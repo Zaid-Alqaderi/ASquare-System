@@ -188,6 +188,7 @@ export interface EmploymentAssignRoleInput {
   rowVersion: string;
   roleCode: RoleCode;
   scopeDepartmentId?: string | null;
+  departmentId?: string | null;
   reason: string;
 }
 

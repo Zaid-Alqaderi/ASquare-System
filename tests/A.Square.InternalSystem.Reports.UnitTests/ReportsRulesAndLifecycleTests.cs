@@ -18,7 +18,7 @@ public sealed class ReportsRulesAndLifecycleTests
     }
 
     [Fact]
-    public void Authority_helpers_honor_scope_and_ceo_terminal_rule()
+    public void Authority_helpers_honor_scope_and_allow_active_ceo_submission()
     {
         var department = Guid.NewGuid();
         var head = Context(department, new ActiveRoleGrant("HeadOfDepartment", department));
@@ -28,7 +28,7 @@ public sealed class ReportsRulesAndLifecycleTests
         Assert.True(ReportsRules.IsHead(head));
         Assert.False(ReportsRules.IsHead(wrongScope));
         Assert.True(ReportsRules.IsCommitteeMember(committee));
-        Assert.False(ReportsRules.CanSubmit(ceo));
+        Assert.True(ReportsRules.CanSubmit(ceo));
     }
 
     [Fact]
@@ -38,9 +38,10 @@ public sealed class ReportsRulesAndLifecycleTests
         var report = new Report(Guid.NewGuid(), Guid.NewGuid(), "Title", "Body", now, Guid.NewGuid());
         Assert.Equal(1, report.Submit(now.AddMinutes(1)));
         Assert.Throws<InvalidOperationException>(() => report.Edit("Changed", "Changed", now.AddMinutes(2)));
+        Assert.Equal(2, report.AdvanceCascade(now.AddMinutes(2)));
         report.MarkReturned(now.AddMinutes(2));
         report.Edit("Changed", "Changed", now.AddMinutes(3));
-        Assert.Equal(2, report.Submit(now.AddMinutes(4)));
+        Assert.Equal(3, report.Submit(now.AddMinutes(4)));
         report.MarkApproved(now.AddMinutes(5));
         Assert.Equal(ReportStatuses.Approved, report.Status);
     }

@@ -73,9 +73,10 @@ public sealed class MeetingDetailsAuthorizationTests
     }
 
     [Fact]
-    public void OnSiteMeeting_manage_is_ceo_only()
+    public void OnSiteMeeting_manage_is_ceo_or_global_administration()
     {
         var ceo = Context(CreatorId, roles: [new ActiveRoleGrant("CEO", null)]);
+        var administration = Context(Guid.NewGuid(), roles: [new ActiveRoleGrant("Administration", null)]);
         var head = Context(
             SuccessorId,
             roles: [new ActiveRoleGrant("HeadOfDepartment", MarketingId)]);
@@ -85,10 +86,30 @@ public sealed class MeetingDetailsAuthorizationTests
             MeetingDetailsAuthorization.OnSiteMeeting,
             null,
             CreatorId));
+        Assert.True(MeetingDetailsAuthorization.CanManage(
+            administration,
+            MeetingDetailsAuthorization.OnSiteMeeting,
+            null,
+            CreatorId));
         Assert.False(MeetingDetailsAuthorization.CanManage(
             head,
             MeetingDetailsAuthorization.OnSiteMeeting,
             null,
+            CreatorId));
+    }
+
+    [Theory]
+    [InlineData(MeetingDetailsAuthorization.DepartmentMeeting)]
+    [InlineData(MeetingDetailsAuthorization.ClientMeeting)]
+    [InlineData(MeetingDetailsAuthorization.OnSiteMeeting)]
+    public void Global_administration_can_manage_every_eligible_parent(string entryType)
+    {
+        var administration = Context(Guid.NewGuid(), roles: [new ActiveRoleGrant("Administration", null)]);
+
+        Assert.True(MeetingDetailsAuthorization.CanManage(
+            administration,
+            entryType,
+            MarketingId,
             CreatorId));
     }
 

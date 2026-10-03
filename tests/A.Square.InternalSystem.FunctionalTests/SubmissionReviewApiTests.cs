@@ -98,6 +98,45 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
     }
 
     [Fact]
+    public async Task Global_administration_can_manage_career_and_service_submissions_but_not_meeting_bookings()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
+        var administrator = await SeedEmployeeAsync(roleId: FoundationReferenceData.Roles.AdministrationId);
+        var application = await SeedCareerApplicationAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-2),
+            CareerApplicationBusinessStatuses.Submitted);
+        var serviceRequest = await SeedServiceRequestAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-1),
+            ServiceRequestBusinessStatuses.Submitted,
+            factory,
+            Encoding.UTF8.GetBytes("administration-service-request"));
+        using var client = Client(administrator).CreateClient();
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await client.GetAsync($"{ListRoot}/career-applications", cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await client.PostAsJsonAsync(
+                $"{ListRoot}/career-applications/{application.Id}/status",
+                new { status = CareerApplicationBusinessStatuses.UnderReview },
+                cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await client.GetAsync($"{ListRoot}/service-requests", cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await client.PostAsJsonAsync(
+                $"{ListRoot}/service-requests/{serviceRequest.Id}/status",
+                new { status = ServiceRequestBusinessStatuses.InReview },
+                cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await client.GetAsync($"{ListRoot}/meeting-bookings", cancellationToken)).StatusCode);
+    }
+
+    [Fact]
     public async Task Career_applications_list_filters_paginates_and_hides_unscanned_intake()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

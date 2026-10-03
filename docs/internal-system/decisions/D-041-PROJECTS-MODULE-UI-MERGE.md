@@ -60,6 +60,11 @@ every environment checked before this migration):
 
 ## Consequences
 
+**D-049 amendment (2026-10-03):** the implemented Projects API now exposes audited cancel, archive and restore
+operations using the existing status, `archived_at`, and row-version fields. Creation opens a members-first guided
+setup before board tasks, files, and dates. The current Docs navigation tab is removed because it duplicated the
+Files upload experience; `project_docs` and its API remain intact for a future distinct editor. No schema is removed.
+
 - `MODULE_OWNERSHIP.md`'s Projects row and Calendar cross-reference are updated to reflect the merge and the new
   columns.
 - The Calendar `Project` entry type, `calendar_entries` and D-009 are unchanged; only their *presentation* at

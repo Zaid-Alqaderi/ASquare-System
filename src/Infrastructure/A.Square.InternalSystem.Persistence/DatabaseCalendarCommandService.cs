@@ -821,7 +821,7 @@ public sealed class DatabaseCalendarCommandService(
         }
 
         var entry = await database.CalendarEntries
-            .WhereVisibleTo(caller)
+            .WhereVisibleTo(caller, database.CalendarEntryParticipants)
             .SingleOrDefaultAsync(item => item.Id == entryId, cancellationToken);
         if (entry is null)
         {

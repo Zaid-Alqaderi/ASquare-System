@@ -3901,7 +3901,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_report_recipients_decision", "decision IN ('Pending', 'Approved', 'Returned')");
 
-                            t.HasCheckConstraint("ck_report_recipients_kind", "recipient_kind IN ('DepartmentHead', 'Administration', 'CEO')");
+                            t.HasCheckConstraint("ck_report_recipients_kind", "recipient_kind IN ('DepartmentHead', 'Administration', 'CEO', 'Employee')");
 
                             t.HasCheckConstraint("ck_report_recipients_review_pair", "(decision = 'Pending' AND reviewed_at IS NULL AND comment IS NULL) OR (decision = 'Approved' AND reviewed_at IS NOT NULL) OR (decision = 'Returned' AND reviewed_at IS NOT NULL AND comment IS NOT NULL)");
 

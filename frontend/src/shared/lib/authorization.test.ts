@@ -38,10 +38,14 @@ const context = (
   ...changes,
 });
 
-test("submission navigation is committee/CEO-only and status is CEO-only", () => {
+test("submission access includes global Administration while committee access remains read-only", () => {
   const regular = context();
   const committee = context({
     organizationalGroupCodes: [ADMINISTRATION_COMMITTEE_CODE],
+  });
+  const administration = context({
+    roleCodes: ["Administration"],
+    roles: [{ roleCode: "Administration", scopeDepartmentId: null }],
   });
   const ceo = context({
     roleCodes: ["CEO"],
@@ -51,6 +55,8 @@ test("submission navigation is committee/CEO-only and status is CEO-only", () =>
   assert.equal(canReviewSubmissions(regular), false);
   assert.equal(canReviewSubmissions(committee), true);
   assert.equal(canChangeSubmissionStatus(committee), false);
+  assert.equal(canReviewSubmissions(administration), true);
+  assert.equal(canChangeSubmissionStatus(administration), true);
   assert.equal(canChangeSubmissionStatus(ceo), true);
 });
 

@@ -7,6 +7,7 @@ namespace A.Square.InternalSystem.Projects.Api;
 internal static class ProjectsBodyJsonParser
 {
     private static readonly HashSet<string> RenameProperties = new(StringComparer.Ordinal) { "name", "rowVersion" };
+    private static readonly HashSet<string> LifecycleProperties = new(StringComparer.Ordinal) { "rowVersion" };
     private static readonly HashSet<string> CreateProperties = new(StringComparer.Ordinal)
         { "name", "description", "ownerEmployeeId", "departmentId", "startDate", "endDate" };
     private static readonly HashSet<string> MoveCardProperties = new(StringComparer.Ordinal) { "columnId", "position" };
@@ -108,6 +109,19 @@ internal static class ProjectsBodyJsonParser
         }
 
         document = new ProjectRenameDocument(nameElement.GetString()!, rowVersion);
+        return true;
+    }
+
+    public static bool TryParseLifecycle(JsonElement root, out ProjectLifecycleDocument? document, out string? error)
+    {
+        document = null;
+        if (!TryCollectAllowedProperties(root, LifecycleProperties, out error) ||
+            !TryReadRowVersion(root, out var rowVersion, out error))
+        {
+            return false;
+        }
+
+        document = new ProjectLifecycleDocument(rowVersion);
         return true;
     }
 

@@ -3,7 +3,7 @@
 - Status: **Accepted / owner-ratified**
 - Date: 2026-09-25
 - Owner: Website.Submissions
-- Related: [D-026](D-026-WEBSITE-SOT-IN-INTERNAL-DATABASE.md), [D-027](D-027-WEBSITE-MODULE-OWNERSHIP-REFACTOR.md), [D-033](D-033-MIGRATION-HISTORY-REGENERATION.md), [D-034](D-034-WRITE-OWNERSHIP-PER-TABLE.md), [D-036](D-036-PUBLIC-SITE-UI-AND-SUBMISSIONS-REVIEW.md)
+- Related: [D-026](D-026-WEBSITE-SOT-IN-INTERNAL-DATABASE.md), [D-027](D-027-WEBSITE-MODULE-OWNERSHIP-REFACTOR.md), [D-033](D-033-MIGRATION-HISTORY-REGENERATION.md), [D-034](D-034-WRITE-OWNERSHIP-PER-TABLE.md), [D-036](D-036-PUBLIC-SITE-UI-AND-SUBMISSIONS-REVIEW.md), [D-049](D-049-PARTICIPANT-VISIBILITY-ADMINISTRATION-AND-PROJECT-WORKFLOW.md)
 - Decision label in the Phase 0 brief: **D2 (Website.Submissions)**
 
 ## Context
@@ -17,7 +17,7 @@ For launch, Website.Submissions is ratified with this scope:
 - **Career applications**, **service requests**, **meeting bookings**, **meeting types** and the **status history** tables of each.
 - **Both background workers**: the attachment-scan worker and the notification-outbox worker.
 - **The notification outbox** (`notification_outbox`), with Chat enqueueing into it (D-034).
-- The **internal review API is added before launch** (D-036): list and view for Administration Committee members, status transitions for the CEO only.
+- The **internal review API is added before launch** (D-036): Administration Committee members can list and view; the CEO can transition all submission types. D-049 additionally gives active global Administration list, view, and transition authority for career applications and service requests; meeting-booking transitions remain CEO-only.
 
 Intake stays as built: anonymous `POST` endpoints with the `X-ASQ-Turnstile-Token` header, idempotency keys, privacy-consent capture, and an outbox e-mail receipt.
 

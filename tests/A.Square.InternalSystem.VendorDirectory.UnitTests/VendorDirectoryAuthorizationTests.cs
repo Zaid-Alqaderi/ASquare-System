@@ -66,13 +66,14 @@ public sealed class VendorDirectoryAuthorizationTests
     }
 
     [Fact]
-    public void Administration_role_alone_does_not_grant_view()
+    public void Global_administration_can_view_open_and_manage()
     {
         var caller = Context(roles: [new ActiveRoleGrant("Administration", null)]);
 
         Assert.False(VendorDirectoryAuthorization.IsAdministrationCommitteeMember(caller));
-        Assert.False(VendorDirectoryAuthorization.CanView(caller));
-        Assert.False(VendorDirectoryAuthorization.CanManage(caller));
+        Assert.True(VendorDirectoryAuthorization.CanView(caller));
+        Assert.True(VendorDirectoryAuthorization.CanOpen(caller));
+        Assert.True(VendorDirectoryAuthorization.CanManage(caller));
     }
 
     [Theory]

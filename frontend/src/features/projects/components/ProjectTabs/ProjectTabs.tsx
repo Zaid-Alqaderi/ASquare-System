@@ -20,6 +20,7 @@ export function ProjectTabs({
   const base = useId();
 
   const requested = searchParams.get("tab");
+  const showSetupGuide = searchParams.get("setup") === "1";
   const activeTab =
     PROJECT_TABS.find((tab) => tab.id === requested) ?? PROJECT_TABS[0];
 
@@ -59,6 +60,14 @@ export function ProjectTabs({
 
   return (
     <div>
+      {showSetupGuide && (
+        <div className="mb-4 rounded-xl border border-asquare-primary/30 bg-asquare-primary/10 p-4 text-sm text-primary">
+          <p className="font-semibold">Project setup: 1. Add members 2. Create and assign board tasks 3. Add files and dates</p>
+          <p className="mt-1 text-xs text-muted">
+            Start here with the project team. The Board will then limit assignment choices to those members.
+          </p>
+        </div>
+      )}
       <div
         role="tablist"
         aria-label="Project sections"

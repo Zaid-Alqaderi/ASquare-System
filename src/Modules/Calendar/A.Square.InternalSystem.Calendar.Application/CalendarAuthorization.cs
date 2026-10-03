@@ -42,7 +42,7 @@ public static class CalendarAuthorization
         string? projectScope,
         Guid? departmentId)
     {
-        if (IsCeo(caller))
+        if (IsCeo(caller) || HasActiveAdministrationRole(caller))
         {
             return true;
         }
@@ -78,7 +78,7 @@ public static class CalendarAuthorization
         string? projectScope,
         Guid? departmentId)
     {
-        if (IsCeo(caller))
+        if (IsCeo(caller) || HasActiveAdministrationRole(caller))
         {
             return true;
         }
@@ -111,7 +111,7 @@ public static class CalendarAuthorization
         Guid? departmentId,
         Guid createdByEmployeeId)
     {
-        if (IsCeo(caller))
+        if (IsCeo(caller) || HasActiveAdministrationRole(caller))
         {
             return true;
         }

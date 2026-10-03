@@ -281,6 +281,7 @@ public sealed class FoundationPersistenceTests(PostgreSqlFixture fixture) : IAsy
                 "20261001012738_AddChatNotificationPreferences",
                 "20261002020128_AddCareersManagementPermission",
                 "20261002025953_AddReportsAndPrivateNotes",
+                "20261002193015_ExtendReportRecipientCascade",
             ],
             migrationHistory);
 

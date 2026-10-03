@@ -251,7 +251,7 @@ Preserve all existing database invariants, including:
 - one active Head per department;
 - Head scope equals active department;
 - exactly one active CEO after any CEO handover;
-- at most two active global Administration role holders;
+- no fixed limit on active global Administration role holders (D-048 supersedes the former two-holder cap);
 - Administration and CEO have no active department;
 - organizational committee membership is explicit and never inferred from roles;
 - history is retained;

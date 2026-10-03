@@ -50,7 +50,7 @@ public sealed class DatabaseReportsCommandService(
         var report = await database.Reports.SingleOrDefaultAsync(item => item.Id == reportId && item.AuthorEmployeeId == caller.EmployeeId, cancellationToken);
         if (report is null) return new ReportMutationResult.NotFound();
         if (report.RowVersion != rowVersion) return new ReportMutationResult.Conflict();
-        if (!ReportsRules.CanSubmit(caller)) return new ReportMutationResult.InvalidLifecycle("The CEO has no higher report recipient.");
+        if (!ReportsRules.CanSubmit(caller)) return new ReportMutationResult.InvalidLifecycle("Only active employees can submit reports.");
         if (report.Status is not (ReportStatuses.Draft or ReportStatuses.Returned)) return new ReportMutationResult.InvalidLifecycle("Only draft or returned reports can be submitted.");
 
         var recipients = await ResolveRecipientsAsync(caller, cancellationToken);
@@ -86,8 +86,32 @@ public sealed class DatabaseReportsCommandService(
         else
         {
             var anyPendingOther = await database.ReportRecipients.AsNoTracking().AnyAsync(item => item.ReportId == report.Id && item.SubmissionNumber == report.SubmissionNumber && item.Id != recipient.Id && item.Decision == ReportDecisions.Pending, cancellationToken);
-            if (anyPendingOther) report.Touch(now); else report.MarkApproved(now);
-            action = "ReportApproved";
+            if (anyPendingOther)
+            {
+                report.Touch(now);
+                action = "ReportReviewApproved";
+            }
+            else if (await IsDownwardCascadeAsync(report.Id, cancellationToken))
+            {
+                var nextRecipients = await ResolveNextDownwardRecipientsAsync(recipient.RecipientKind, cancellationToken);
+                if (nextRecipients.Count == 0)
+                {
+                    report.MarkApproved(now);
+                    action = "ReportApproved";
+                }
+                else
+                {
+                    var nextSubmission = report.AdvanceCascade(now);
+                    foreach (var nextRecipient in nextRecipients.DistinctBy(item => item.EmployeeId))
+                        database.ReportRecipients.Add(new ReportRecipient(Guid.NewGuid(), report.Id, nextSubmission, nextRecipient.EmployeeId, nextRecipient.Kind, now));
+                    action = "ReportCascadeAdvanced";
+                }
+            }
+            else
+            {
+                report.MarkApproved(now);
+                action = "ReportApproved";
+            }
         }
         await AuditAsync(caller.EmployeeId, report.Id, action, now, cancellationToken);
         return await SaveAndMapAsync(report, cancellationToken);
@@ -138,6 +162,11 @@ public sealed class DatabaseReportsCommandService(
 
     private async Task<List<(Guid EmployeeId, string Kind)>> ResolveRecipientsAsync(CurrentEmployeeAuthorizationContext caller, CancellationToken cancellationToken)
     {
+        if (ReportsRules.IsCeo(caller))
+        {
+            var administrators = await ActiveEmployeesWithRoleAsync([RoleCodes.Administration], cancellationToken);
+            return administrators.Select(item => (item.EmployeeId, ReportRecipientKinds.Administration)).ToList();
+        }
         if (ReportsRules.IsHead(caller))
         {
             var upper = await ActiveEmployeesWithRoleAsync([RoleCodes.Administration, RoleCodes.CEO], cancellationToken);
@@ -154,6 +183,54 @@ public sealed class DatabaseReportsCommandService(
             .Join(database.Roles.AsNoTracking().Where(role => role.Code == RoleCodes.HeadOfDepartment), assignment => assignment.RoleId, role => role.Id, (assignment, role) => assignment.EmployeeId)
             .Join(database.Employees.AsNoTracking().Where(employee => employee.EmploymentStatus == EmploymentStatus.Active), employeeId => employeeId, employee => employee.Id, (employeeId, employee) => new ValueTuple<Guid, string>(employeeId, ReportRecipientKinds.DepartmentHead))
             .ToListAsync(cancellationToken);
+    }
+
+    private async Task<bool> IsDownwardCascadeAsync(Guid reportId, CancellationToken cancellationToken)
+    {
+        var firstSubmissionKinds = await database.ReportRecipients.AsNoTracking()
+            .Where(item => item.ReportId == reportId && item.SubmissionNumber == 1)
+            .Select(item => item.RecipientKind)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return firstSubmissionKinds.Count == 1 && firstSubmissionKinds[0] == ReportRecipientKinds.Administration;
+    }
+
+    private async Task<List<(Guid EmployeeId, string Kind)>> ResolveNextDownwardRecipientsAsync(string currentKind, CancellationToken cancellationToken)
+    {
+        var nextKind = currentKind switch
+        {
+            ReportRecipientKinds.Administration => ReportRecipientKinds.DepartmentHead,
+            ReportRecipientKinds.DepartmentHead => ReportRecipientKinds.Employee,
+            _ => null,
+        };
+
+        while (nextKind is not null)
+        {
+            var recipients = await ActiveEmployeesAtDownwardLevelAsync(nextKind, cancellationToken);
+            if (recipients.Count > 0) return recipients;
+            nextKind = nextKind == ReportRecipientKinds.DepartmentHead ? ReportRecipientKinds.Employee : null;
+        }
+
+        return [];
+    }
+
+    private async Task<List<(Guid EmployeeId, string Kind)>> ActiveEmployeesAtDownwardLevelAsync(string recipientKind, CancellationToken cancellationToken)
+    {
+        var roleRows = await database.EmployeeRoleAssignments.AsNoTracking()
+            .Where(assignment => assignment.EndedAt == null)
+            .Join(database.Roles.AsNoTracking(), assignment => assignment.RoleId, role => role.Id, (assignment, role) => new { assignment.EmployeeId, role.Code })
+            .Join(database.Employees.AsNoTracking().Where(employee => employee.EmploymentStatus == EmploymentStatus.Active), item => item.EmployeeId, employee => employee.Id, (item, employee) => item)
+            .ToListAsync(cancellationToken);
+
+        if (recipientKind == ReportRecipientKinds.DepartmentHead)
+            return roleRows.Where(item => item.Code == RoleCodes.HeadOfDepartment)
+                .Select(item => (item.EmployeeId, ReportRecipientKinds.DepartmentHead)).Distinct().ToList();
+
+        var elevatedRoles = new[] { RoleCodes.CEO, RoleCodes.Administration, RoleCodes.HeadOfDepartment };
+        return roleRows.GroupBy(item => item.EmployeeId)
+            .Where(group => group.Any(item => item.Code == RoleCodes.Employee) && group.All(item => !elevatedRoles.Contains(item.Code)))
+            .Select(group => (group.Key, ReportRecipientKinds.Employee))
+            .ToList();
     }
 
     private async Task<List<(Guid EmployeeId, string RoleCode)>> ActiveEmployeesWithRoleAsync(string[] codes, CancellationToken cancellationToken) =>

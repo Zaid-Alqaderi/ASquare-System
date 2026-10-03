@@ -5,7 +5,7 @@ namespace A.Square.InternalSystem.Reports.Application;
 public sealed record ReportCapabilitiesDto(bool CanCreate, bool CanSubmit, bool CanReview);
 public sealed record ReportRecipientDto(Guid Id, int SubmissionNumber, Guid ReviewerEmployeeId, string RecipientKind, string Decision, string? Comment, DateTimeOffset AssignedAt, DateTimeOffset? ReviewedAt);
 public sealed record ReportAttachmentDto(Guid Id, string OriginalFileName, string ContentType, long SizeBytes, DateTimeOffset UploadedAt, Guid UploadedByEmployeeId);
-public sealed record ReportSummaryDto(Guid Id, Guid AuthorEmployeeId, string Title, string Status, int SubmissionNumber, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? SubmittedAt, DateTimeOffset? CompletedAt, Guid RowVersion, int AttachmentCount, int PendingReviewCount);
+public sealed record ReportSummaryDto(Guid Id, Guid AuthorEmployeeId, string Title, string Status, int SubmissionNumber, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? SubmittedAt, DateTimeOffset? CompletedAt, Guid RowVersion, int AttachmentCount, int PendingReviewCount, string? LatestReturnComment);
 public sealed record ReportDetailDto(Guid Id, Guid AuthorEmployeeId, string Title, string Body, string Status, int SubmissionNumber, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? SubmittedAt, DateTimeOffset? CompletedAt, Guid RowVersion, IReadOnlyList<ReportRecipientDto> Recipients, IReadOnlyList<ReportAttachmentDto> Attachments);
 public sealed record ReportListResult(IReadOnlyList<ReportSummaryDto> Items, int Page, int PageSize, int TotalCount);
 public sealed record ReportListQuery(string View, string? Status, int Page, int PageSize);

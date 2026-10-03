@@ -18,6 +18,11 @@ public static class VendorDirectoryAuthorization
         caller.Roles.Any(role =>
             string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal));
 
+    public static bool IsGlobalAdministration(CurrentEmployeeAuthorizationContext caller) =>
+        caller.Roles.Any(role =>
+            string.Equals(role.RoleCode, RoleCodes.Administration, StringComparison.Ordinal) &&
+            role.ScopeDepartmentId is null);
+
     public static bool IsEventsEmployee(CurrentEmployeeAuthorizationContext caller) =>
         caller.ActiveDepartmentId == VendorDirectoryKnownIds.EventsDepartmentId;
 
@@ -33,6 +38,7 @@ public static class VendorDirectoryAuthorization
     private static bool HasBaselineView(CurrentEmployeeAuthorizationContext caller) =>
         string.Equals(caller.EmploymentStatus, "Active", StringComparison.Ordinal) &&
         (IsCeo(caller) ||
+         IsGlobalAdministration(caller) ||
          IsEventsEmployee(caller) ||
          IsEventsHead(caller) ||
          IsAdministrationCommitteeMember(caller));
@@ -50,6 +56,6 @@ public static class VendorDirectoryAuthorization
 
     public static bool CanManage(CurrentEmployeeAuthorizationContext caller) =>
         (string.Equals(caller.EmploymentStatus, "Active", StringComparison.Ordinal) &&
-         (IsCeo(caller) || IsEventsHead(caller))) ||
+         (IsCeo(caller) || IsGlobalAdministration(caller) || IsEventsHead(caller))) ||
         caller.HasPermission(PermissionCodes.Vendors.Edit);
 }

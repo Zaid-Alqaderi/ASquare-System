@@ -175,7 +175,10 @@ export function MeetingDetailsSection({
     setDraft((current) => (current ? { ...current, [key]: values } : current));
 
   return (
-    <section className="space-y-3">
+    <section
+      id={`meeting-details-${entry.id}`}
+      className="scroll-mt-24 space-y-3 rounded-xl border border-asquare-border bg-asquare-panel p-4"
+    >
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-semibold text-primary">Meeting details</h4>
         {canEdit && !draft && loaded && (
@@ -199,8 +202,9 @@ export function MeetingDetailsSection({
       {loaded && !details && !draft && (
         <p className="text-xs text-subtle">
           No discussion points, decisions or action items recorded yet.
-          {!canEdit &&
-            " Details can only be added while the meeting is Scheduled."}
+          {canEdit
+            ? " Use Add details above to record them."
+            : " Details can only be added by an authorized manager while the meeting is Scheduled."}
         </p>
       )}
 

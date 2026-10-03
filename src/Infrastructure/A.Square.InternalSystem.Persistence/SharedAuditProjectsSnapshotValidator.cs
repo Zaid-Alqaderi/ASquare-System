@@ -18,6 +18,8 @@ internal static class SharedAuditProjectsSnapshotValidator
         { "id", "owner_employee_id", "department_id", "status" };
     private static readonly HashSet<string> ProjectStatusCodes = new(ProjectStatuses.All, StringComparer.Ordinal);
     private static readonly HashSet<string> RenameAfterKeys = new(StringComparer.Ordinal) { "id", "changed_fields" };
+    private static readonly HashSet<string> StatusLifecycleKeys = new(StringComparer.Ordinal) { "status" };
+    private static readonly HashSet<string> ArchiveLifecycleKeys = new(StringComparer.Ordinal) { "archived_at" };
     private static readonly HashSet<string> ChangedFieldCodes =
         new(ProjectsAuditSnapshots.ChangedFieldCodes, StringComparer.Ordinal);
 
@@ -66,6 +68,15 @@ internal static class SharedAuditProjectsSnapshotValidator
                 break;
             case ProjectsAuditCodes.ProjectRenamed:
                 ValidateRenamed(request);
+                break;
+            case ProjectsAuditCodes.ProjectCancelled:
+                ValidateCancelled(request);
+                break;
+            case ProjectsAuditCodes.ProjectArchived:
+                ValidateArchiveLifecycle(request, expectArchivedAfter: true);
+                break;
+            case ProjectsAuditCodes.ProjectRestored:
+                ValidateArchiveLifecycle(request, expectArchivedAfter: false);
                 break;
             case ProjectsAuditCodes.ProjectMemberAdded:
                 ValidateMemberAdded(request);
@@ -141,6 +152,49 @@ internal static class SharedAuditProjectsSnapshotValidator
         if (changed.Count == 0)
         {
             throw new ArgumentException("ProjectRenamed after snapshot requires nonempty changed_fields.");
+        }
+    }
+
+    private static void ValidateCancelled(SharedAuditEventAppendRequest request)
+    {
+        EnsureSucceeded(request);
+        EnsureProjectResourceId(request, ProjectsAuditCodes.ProjectCancelled);
+        EnsureBeforeAndAfter(request, ProjectsAuditCodes.ProjectCancelled);
+        var before = request.BeforeSnapshot!.RootElement;
+        var after = request.AfterSnapshot!.RootElement;
+        SharedAuditJsonPrimitives.EnsureExactObjectKeys(before, StatusLifecycleKeys, "project cancel before-snapshot");
+        SharedAuditJsonPrimitives.EnsureExactObjectKeys(after, StatusLifecycleKeys, "project cancel after-snapshot");
+        SharedAuditJsonPrimitives.EnsureStringAllowlist(
+            SharedAuditJsonPrimitives.RequireProperty(before, "status", "project cancel before-snapshot"),
+            "project cancel before-snapshot.status",
+            ProjectStatusCodes);
+        var afterStatus = SharedAuditJsonPrimitives.RequireProperty(after, "status", "project cancel after-snapshot");
+        SharedAuditJsonPrimitives.EnsureStringAllowlist(afterStatus, "project cancel after-snapshot.status", ProjectStatusCodes);
+        if (!string.Equals(afterStatus.GetString(), ProjectStatuses.Cancelled, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("ProjectCancelled after status must be Cancelled.", nameof(request));
+        }
+    }
+
+    private static void ValidateArchiveLifecycle(
+        SharedAuditEventAppendRequest request,
+        bool expectArchivedAfter)
+    {
+        EnsureSucceeded(request);
+        EnsureProjectResourceId(request, request.ActionCode);
+        EnsureBeforeAndAfter(request, request.ActionCode);
+        var before = request.BeforeSnapshot!.RootElement;
+        var after = request.AfterSnapshot!.RootElement;
+        SharedAuditJsonPrimitives.EnsureExactObjectKeys(before, ArchiveLifecycleKeys, "project archive before-snapshot");
+        SharedAuditJsonPrimitives.EnsureExactObjectKeys(after, ArchiveLifecycleKeys, "project archive after-snapshot");
+        var beforeValue = SharedAuditJsonPrimitives.RequireProperty(before, "archived_at", "project archive before-snapshot");
+        var afterValue = SharedAuditJsonPrimitives.RequireProperty(after, "archived_at", "project archive after-snapshot");
+        SharedAuditJsonPrimitives.EnsureNullableUtcInstant(beforeValue, "project archive before-snapshot.archived_at");
+        SharedAuditJsonPrimitives.EnsureNullableUtcInstant(afterValue, "project archive after-snapshot.archived_at");
+        if ((expectArchivedAfter && (beforeValue.ValueKind != JsonValueKind.Null || afterValue.ValueKind == JsonValueKind.Null)) ||
+            (!expectArchivedAfter && (beforeValue.ValueKind == JsonValueKind.Null || afterValue.ValueKind != JsonValueKind.Null)))
+        {
+            throw new ArgumentException("Project archive lifecycle snapshots do not describe the requested transition.", nameof(request));
         }
     }
 

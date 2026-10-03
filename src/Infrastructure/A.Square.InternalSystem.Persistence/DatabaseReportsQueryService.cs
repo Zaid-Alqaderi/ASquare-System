@@ -49,7 +49,12 @@ public sealed class DatabaseReportsQueryService(
                 report.CompletedAt,
                 report.RowVersion,
                 database.ReportAttachments.Count(attachment => attachment.ReportId == report.Id),
-                database.ReportRecipients.Count(recipient => recipient.ReportId == report.Id && recipient.SubmissionNumber == report.SubmissionNumber && recipient.Decision == ReportDecisions.Pending)))
+                database.ReportRecipients.Count(recipient => recipient.ReportId == report.Id && recipient.SubmissionNumber == report.SubmissionNumber && recipient.Decision == ReportDecisions.Pending),
+                database.ReportRecipients
+                    .Where(recipient => recipient.ReportId == report.Id && recipient.Decision == ReportDecisions.Returned)
+                    .OrderByDescending(recipient => recipient.ReviewedAt)
+                    .Select(recipient => recipient.Comment)
+                    .FirstOrDefault()))
             .ToListAsync(cancellationToken);
         return new ReportListResult(rows, query.Page, query.PageSize, count);
     }

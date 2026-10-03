@@ -287,6 +287,7 @@ public sealed record EmploymentPortalAssignRoleDocument(
     Guid RowVersion,
     string RoleCode,
     Guid? ScopeDepartmentId,
+    Guid? DepartmentId,
     string Reason);
 
 public sealed record EmploymentPortalCommitteeAssignDocument(

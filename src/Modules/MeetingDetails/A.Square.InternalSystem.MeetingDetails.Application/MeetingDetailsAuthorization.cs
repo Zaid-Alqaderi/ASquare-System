@@ -30,7 +30,8 @@ public static class MeetingDetailsAuthorization
         Guid? departmentId,
         Guid createdByEmployeeId)
     {
-        if (CalendarAuthorization.IsCeo(caller))
+        if (CalendarAuthorization.IsCeo(caller) ||
+            CalendarAuthorization.HasActiveAdministrationRole(caller))
         {
             return true;
         }

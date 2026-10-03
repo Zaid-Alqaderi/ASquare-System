@@ -30,7 +30,7 @@ Roles are capability labels. A role alone must not replace resource-level checks
 |---|---|---|
 | `Employee` | Company | Active internal user baseline |
 | `HeadOfDepartment` | One department | Department-scoped management capability |
-| `Administration` | Global | One of the two non-department global administrators |
+| `Administration` | Global | Non-department global administrator; no fixed holder-count limit |
 | `CEO` | Global | Highest business authority; one active assignment |
 
 Do not rename a stable code after it has been published without an approved migration and compatibility plan.
@@ -46,12 +46,12 @@ Do not rename a stable code after it has been published without an approved migr
 
 ## 4.2 Administration Committee
 
-The Administration Committee is an explicit organizational group with normally five active members:
+The Administration Committee is an explicit organizational group. Its membership is managed independently of role assignments and normally includes:
 
 - IT Solutions Head
 - Marketing Head
 - Events Head
-- Two global administrators
+- Designated global administrators
 
 Committee membership is authoritative only through active `organizational_group_memberships` rows. It is not calculated from roles. Temporary vacancies are allowed.
 
@@ -95,17 +95,17 @@ Client-supplied role, department, committee or ownership claims are never suffic
 | Career submissions | CEO and all active Administration Committee members | Public applicant through public API | CEO only changes status, notes or assignment |
 | Services | Published services are public | CEO; matching Head for own department | Same scope as create |
 | Service requests | CEO and all active Administration Committee members | Public client through public API | CEO only changes status, notes or assignment |
-| Department meetings | All active employees | CEO; matching Head | CEO; creating Head within department scope |
-| Event dates | All active employees | CEO; Events Head | CEO; Events Head |
+| Department meetings | All active employees | CEO; global administrator; matching Head | CEO; global administrator; creating Head within department scope |
+| Event dates | All active employees | CEO; global administrator; Events Head | CEO; global administrator; Events Head |
 | Project entries | Department: current department members, active global `Administration` role holders and CEO; CompanyWide: all active employees | CEO and active global `Administration` role holders for either scope; matching Head for own Department scope | Same scope as create; cancel preserves history |
-| Client meetings | CEO and active Administration Committee members | CEO and active Administration Committee members | CEO; original creator |
-| On-site meetings | All active employees | CEO only | CEO only |
+| Client meetings | CEO, global administrators and active Administration Committee members | Same as view | CEO; global administrator; original creator while still an active committee member |
+| On-site meetings | All active employees | CEO; global administrator | CEO; global administrator |
 | Meeting Details | Whoever can view the parent calendar entry | Parent-specific manager | Parent-specific manager |
 | Profiles | Active employee directory | Created with employee onboarding | Employee edits permitted own fields; CEO any profile; employment fields CEO-only |
 | Tasks | Assignee own tasks (including historical); Head by non-null assignment department snapshot or personal assignment; global administrator and CEO all tasks | CEO/global administrator globally; Head only when every assignment has a non-null snapshot inside Head scope | Assignee controls own assignment lifecycle; creators manage within scope; cancellation original creator or CEO; archive/restore per [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) |
 | Vendors | Events employees, active committee members and CEO | Events Head and CEO | Events Head and CEO |
 | Repository files | All active employees (company-wide; no per-file scopes) | All active employees upload | Original uploader and CEO manage logical file; archive inclusion per [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) |
-| Reports | Author, assigned current/historical recipients, and CEO; inbox contains only the caller's assignments | All active employees draft; Employee → department Head, Head → global Administration + CEO, Administration/committee → CEO | Author edits/attaches only in Draft/Returned; only assigned current recipients approve/return; all current recipients must approve |
+| Reports | Author, assigned current/historical recipients, and CEO; inbox contains only the caller's assignments | All active employees; upward: Employee to Head, Head to Administration + CEO, Administration/committee to CEO; downward: CEO to Administration, then Heads, then Employees | Author edits/attaches only in Draft/Returned; only assigned current recipients approve/return; every current stage recipient must approve before downward advancement |
 | Private notes | Owner only, including against CEO and administrators | Every active employee for self | Owner only edit/archive/restore; no hard delete |
 | Employment Portal | Active CEO only | Active CEO only | Active CEO only; generic 403 for active non-CEO with one privacy-safe Shared Audit denial and no employment change set ([D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md)) |
 | API Ecosystem | Active CEO only | Active CEO only | Active CEO only; authority is not grantable ([D-045](decisions/D-045-API-ECOSYSTEM-CEO-ONLY.md)) |
@@ -151,21 +151,22 @@ An employee may not edit their own name, work email, job title, department, role
 ## 9.2 EventDate
 
 - The Events department context is required.
-- Events Head and CEO may create or manage.
+- Events Head, active global Administration and CEO may create or manage.
 - All active employees may view.
 
 ## 9.3 ClientMeeting
 
-- Active Administration Committee members and CEO may create and view.
-- Only the original creator and CEO may modify/archive.
+- Active Administration Committee members, active global Administration and CEO may create and view.
+- Active internal participants may view the specific ClientMeeting while their participant row remains active; this does not grant manage authority (D-049).
+- Active global Administration, the CEO, or the original creator while still an active committee member may modify/archive.
 - Unauthorized employees must not discover the meeting through direct lookup, search, counts, filters, participants, exports or Meeting Details.
 
-| **Clarification ([D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md), Accepted / owner-ratified):** ClientMeeting manage is `CEO OR (original creator AND active Administration Committee membership)`. Internal participant rows do not grant visibility. This clarification governs manage authority for Calendar V1. |
+| **Clarification ([D-009](decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md), amended by [D-048](decisions/D-048-MANUAL-ACCEPTANCE-AUTHORITY-AND-WORKFLOW.md) and [D-049](decisions/D-049-PARTICIPANT-VISIBILITY-ADMINISTRATION-AND-PROJECT-WORKFLOW.md)):** ClientMeeting manage is `CEO OR active global Administration OR (original creator AND active Administration Committee membership)`. Active internal participant rows add read visibility only. |
 |---|
 
 ## 9.4 OnSiteMeeting
 
-- CEO alone creates or manages.
+- Active global Administration and CEO create or manage.
 - All active employees may view.
 
 ## 9.5 Project
@@ -192,13 +193,13 @@ Visibility is inherited exclusively from the parent calendar entry.
 
 | Parent type | Manage details | View details |
 |---|---|---|
-| `DepartmentMeeting` | Corresponding authorized Head and CEO | Anyone allowed to view parent |
-| `ClientMeeting` | CEO OR (parent ClientMeeting creator while that creator remains an active Administration Committee member) (D-009 decision A) | Anyone allowed to view parent |
-| `OnSiteMeeting` | CEO | Anyone allowed to view parent |
+| `DepartmentMeeting` | Corresponding authorized Head, active global Administration, and CEO | Anyone allowed to view parent |
+| `ClientMeeting` | Active global Administration; CEO; or parent creator while still an active Administration Committee member | Anyone allowed to view parent, including active internal participants |
+| `OnSiteMeeting` | Active global Administration and CEO | Anyone allowed to view parent |
 | `EventDate` | Ineligible | Ineligible |
 | `Project` | Ineligible | Ineligible |
 
-| **Accepted D-010:** DepartmentMeeting details manage is **CEO or any current active Head of the parent department** (not Calendar creating-Head-only). ClientMeeting **view** remains CEO or active Administration Committee only per [D-005](decisions/D-005-CALENDAR-AND-MEETING-VISIBILITY.md) and the governing Calendar visibility matrix; participants grant no view. ClientMeeting **manage** remains CEO or creator-while-active-committee per D-009 decision A. OnSiteMeeting manage remains CEO only. Action-item ownership grants no visibility. Hidden/nonexistent parents return identical empty 404. Visible `EventDate`/`Project` → 409. Full lifecycle, API, locking, and audit: [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`). |
+| **Accepted D-010 as amended by D-048 and D-049:** active global Administration shares Calendar-derived Meeting Details view/manage authority with the CEO. Active internal ClientMeeting participants inherit view only; action-item ownership grants no visibility. Hidden/nonexistent parents return identical empty 404. Visible `EventDate`/`Project` → 409. |
 |---|
 
 # 11. Vendor Directory

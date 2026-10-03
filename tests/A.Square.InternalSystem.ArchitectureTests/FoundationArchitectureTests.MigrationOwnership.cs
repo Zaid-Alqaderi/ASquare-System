@@ -62,6 +62,7 @@ public sealed partial class FoundationArchitectureTests
         "20261001012738_AddChatNotificationPreferences",
         "20261002020128_AddCareersManagementPermission",
         "20261002025953_AddReportsAndPrivateNotes",
+        "20261002193015_ExtendReportRecipientCascade",
     ];
 
     // Known-gap pins. B-02 / O-07 (the phantom StoredFileObjectEntity mapping) is fixed, so both lists are empty;

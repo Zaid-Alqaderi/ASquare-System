@@ -53,7 +53,7 @@ public sealed class DatabaseCalendarQueryService(
         var today = DateOnly.FromDateTime(now.UtcDateTime);
 
         var entries = database.CalendarEntries.AsNoTracking()
-            .WhereVisibleTo(caller)
+            .WhereVisibleTo(caller, database.CalendarEntryParticipants)
             .WhereProductFilter(query.Filter);
 
         if (!string.Equals(query.Status, CalendarStatusFilters.Any, StringComparison.Ordinal))
@@ -145,7 +145,7 @@ public sealed class DatabaseCalendarQueryService(
             ?? throw new InvalidOperationException("An active authenticated caller is required for calendar detail.");
 
         var visible = await database.CalendarEntries.AsNoTracking()
-            .WhereVisibleTo(caller)
+            .WhereVisibleTo(caller, database.CalendarEntryParticipants)
             .Where(entry => entry.Id == entryId)
             .Select(entry => entry.Id)
             .SingleOrDefaultAsync(cancellationToken);

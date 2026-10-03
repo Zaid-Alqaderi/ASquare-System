@@ -32,7 +32,18 @@ public static class ProjectsAuthorization
         IsActiveEmployee(caller) &&
         (IsCeoOrGlobalAdministration(caller) || caller.HasPermission(PermissionCodes.Projects.ManageAll));
 
-    public static bool CanCreate(CurrentEmployeeAuthorizationContext caller) => CanManageAll(caller);
+    public static IReadOnlySet<Guid> HeadDepartmentIds(CurrentEmployeeAuthorizationContext caller) =>
+        caller.Roles
+            .Where(role =>
+                string.Equals(role.RoleCode, RoleCodes.HeadOfDepartment, StringComparison.Ordinal) &&
+                role.ScopeDepartmentId is not null)
+            .Select(role => role.ScopeDepartmentId!.Value)
+            .ToHashSet();
+
+    public static bool CanCreate(CurrentEmployeeAuthorizationContext caller, Guid? departmentId) =>
+        CanManageAll(caller) ||
+        (IsActiveEmployee(caller) && departmentId is Guid scopedDepartmentId &&
+         HeadDepartmentIds(caller).Contains(scopedDepartmentId));
 
     public static bool CanView(CurrentEmployeeAuthorizationContext caller, ProjectMember? membership)
     {

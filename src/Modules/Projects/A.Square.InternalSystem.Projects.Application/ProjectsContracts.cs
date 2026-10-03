@@ -109,6 +109,9 @@ public sealed record ProjectChatLinkDto(Guid? ConversationId);
 /// <summary>PATCH /api/v1/projects/{id}/rename body.</summary>
 public sealed record ProjectRenameDocument(string Name, Guid RowVersion);
 
+/// <summary>POST project lifecycle body (cancel/archive/restore).</summary>
+public sealed record ProjectLifecycleDocument(Guid RowVersion);
+
 /// <summary>POST /api/v1/projects/{id}/members body.</summary>
 public sealed record ProjectAddMemberDocument(Guid EmployeeId, string Role);
 
@@ -180,6 +183,9 @@ public abstract record ProjectCreateResult
 public enum ProjectMutationKind
 {
     Rename,
+    Cancel,
+    Archive,
+    Restore,
     AddMember,
     RemoveMember,
     MoveCard,
@@ -290,6 +296,27 @@ public interface IProjectsCommandService
         CurrentEmployeeAuthorizationContext caller,
         Guid projectId,
         ProjectRenameDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
+    Task<ProjectMutationResult> CancelAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid projectId,
+        ProjectLifecycleDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
+    Task<ProjectMutationResult> ArchiveAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid projectId,
+        ProjectLifecycleDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
+    Task<ProjectMutationResult> RestoreAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid projectId,
+        ProjectLifecycleDocument document,
         Guid correlationId,
         CancellationToken cancellationToken = default);
 

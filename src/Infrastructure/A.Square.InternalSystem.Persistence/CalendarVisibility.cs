@@ -18,9 +18,11 @@ internal static class CalendarVisibility
 {
     public static IQueryable<CalendarEntry> WhereVisibleTo(
         this IQueryable<CalendarEntry> entries,
-        CurrentEmployeeAuthorizationContext caller)
+        CurrentEmployeeAuthorizationContext caller,
+        IQueryable<CalendarEntryParticipant> participants)
     {
-        if (CalendarAuthorization.IsCeo(caller))
+        if (CalendarAuthorization.IsCeo(caller) ||
+            CalendarAuthorization.HasActiveAdministrationRole(caller))
         {
             return entries;
         }
@@ -39,7 +41,11 @@ internal static class CalendarVisibility
              entry.ProjectScope == CalendarProjectScopes.Department &&
              (hasAdministrationRole ||
               (activeDepartmentId != null && entry.DepartmentId == activeDepartmentId))) ||
-            (entry.EntryType == CalendarEntryTypes.ClientMeeting && isCommittee));
+            (entry.EntryType == CalendarEntryTypes.ClientMeeting &&
+             (isCommittee || participants.Any(participant =>
+                 participant.CalendarEntryId == entry.Id &&
+                 participant.EmployeeId == caller.EmployeeId &&
+                 participant.RemovedAt == null))));
     }
 
     public static IQueryable<CalendarEntry> WhereProductFilter(

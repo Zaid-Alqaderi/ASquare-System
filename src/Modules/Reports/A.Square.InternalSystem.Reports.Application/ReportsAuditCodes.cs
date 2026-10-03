@@ -6,6 +6,7 @@ public static class ReportsAuditCodes
     public const string ResourceType = "Report";
     public static readonly IReadOnlySet<string> Actions = new HashSet<string>(StringComparer.Ordinal)
     {
-        "ReportCreated", "ReportUpdated", "ReportSubmitted", "ReportApproved", "ReportReturned", "ReportAttachmentAdded",
+        "ReportCreated", "ReportUpdated", "ReportSubmitted", "ReportReviewApproved", "ReportCascadeAdvanced",
+        "ReportApproved", "ReportReturned", "ReportAttachmentAdded",
     };
 }

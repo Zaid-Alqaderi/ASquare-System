@@ -36,6 +36,6 @@ public static class ReportsRules
     public static bool IsHead(CurrentEmployeeAuthorizationContext caller) => caller.ActiveDepartmentId is not null && caller.Roles.Any(role => role.RoleCode == "HeadOfDepartment" && role.ScopeDepartmentId == caller.ActiveDepartmentId);
     public static bool IsAdministration(CurrentEmployeeAuthorizationContext caller) => caller.Roles.Any(role => role.RoleCode == "Administration" && role.ScopeDepartmentId is null);
     public static bool IsCommitteeMember(CurrentEmployeeAuthorizationContext caller) => caller.OrganizationalGroups.Any(group => group.GroupCode == "ADMINISTRATION_COMMITTEE");
-    public static bool CanSubmit(CurrentEmployeeAuthorizationContext caller) => caller.EmploymentStatus == "Active" && !IsCeo(caller);
-    public static bool CanReview(CurrentEmployeeAuthorizationContext caller) => caller.EmploymentStatus == "Active" && (IsHead(caller) || IsAdministration(caller) || IsCeo(caller));
+    public static bool CanSubmit(CurrentEmployeeAuthorizationContext caller) => caller.EmploymentStatus == "Active";
+    public static bool CanReview(CurrentEmployeeAuthorizationContext caller) => caller.EmploymentStatus == "Active";
 }

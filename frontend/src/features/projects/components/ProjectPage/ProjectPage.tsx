@@ -6,7 +6,6 @@ import { useProjectOverview } from "../../hooks";
 import { BoardTab } from "../BoardTab/BoardTab";
 import { CalendarTab } from "../CalendarTab/CalendarTab";
 import { ChatTab } from "../ChatTab/ChatTab";
-import { DocsTab } from "../DocsTab/DocsTab";
 import { FilesTab } from "../FilesTab/FilesTab";
 import { MembersTab } from "../MembersTab/MembersTab";
 import { OverviewTab } from "../OverviewTab/OverviewTab";
@@ -30,9 +29,9 @@ function ProjectPageSkeleton() {
   );
 }
 
-/** The project viewing page: sticky header + Overview/Board/Docs/Files/Chat/Members tabs, tab state in the URL. */
+/** The project viewing page: sticky header + guided Members/Board/Files/Calendar workflow. */
 export function ProjectPage({ projectId }: { projectId: string }) {
-  const { overview, notFound, loading, error, reload, patch } =
+  const { overview, notFound, loading, error, reload } =
     useProjectOverview(projectId);
 
   if (loading) return <ProjectPageSkeleton />;
@@ -70,19 +69,13 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     <div className="space-y-6">
       <ProjectHeader
         overview={overview}
-        onRenamed={(name, rowVersion) =>
-          patch((current) => ({
-            ...current,
-            project: { ...current.project, name, rowVersion },
-          }))
-        }
+        onChanged={reload}
       />
       <Suspense fallback={<div className="h-10" aria-hidden />}>
         <ProjectTabs
           panels={{
             overview: <OverviewTab overview={overview} />,
             board: <BoardTab projectId={projectId} canManage={canManage} />,
-            docs: <DocsTab projectId={projectId} />,
             files: <FilesTab projectId={projectId} />,
             calendar: <CalendarTab projectId={projectId} />,
             chat: <ChatTab projectId={projectId} />,

@@ -9,7 +9,7 @@ export function parseReportCapabilities(value: unknown): ReportCapabilities {
 }
 function summary(value: unknown): ReportSummary {
   const r = requireObject(value, "Report");
-  return { id: requireGuid(r.id,"id"), authorEmployeeId: requireGuid(r.authorEmployeeId,"authorEmployeeId"), title: requireString(r.title,"title"), status: requireOneOf(r.status, REPORT_STATUSES,"status"), submissionNumber: requireNumber(r.submissionNumber,"submissionNumber"), createdAt: requireString(r.createdAt,"createdAt"), updatedAt: requireString(r.updatedAt,"updatedAt"), submittedAt: nullableDate(r.submittedAt,"submittedAt"), completedAt: nullableDate(r.completedAt,"completedAt"), rowVersion: requireGuid(r.rowVersion,"rowVersion"), attachmentCount: requireNumber(r.attachmentCount,"attachmentCount"), pendingReviewCount: requireNumber(r.pendingReviewCount,"pendingReviewCount") };
+  return { id: requireGuid(r.id,"id"), authorEmployeeId: requireGuid(r.authorEmployeeId,"authorEmployeeId"), title: requireString(r.title,"title"), status: requireOneOf(r.status, REPORT_STATUSES,"status"), submissionNumber: requireNumber(r.submissionNumber,"submissionNumber"), createdAt: requireString(r.createdAt,"createdAt"), updatedAt: requireString(r.updatedAt,"updatedAt"), submittedAt: nullableDate(r.submittedAt,"submittedAt"), completedAt: nullableDate(r.completedAt,"completedAt"), rowVersion: requireGuid(r.rowVersion,"rowVersion"), attachmentCount: requireNumber(r.attachmentCount,"attachmentCount"), pendingReviewCount: requireNumber(r.pendingReviewCount,"pendingReviewCount"), latestReturnComment: requireNullableString(r.latestReturnComment,"latestReturnComment") };
 }
 function recipient(value: unknown): ReportRecipient {
   const r = requireObject(value,"Report recipient");
@@ -21,7 +21,8 @@ function attachment(value: unknown): ReportAttachment {
 }
 export function parseReportDetail(value: unknown): ReportDetail {
   const r = requireObject(value,"Report");
-  const base = summary({ ...r, attachmentCount: requireArray(r.attachments,"attachments").length, pendingReviewCount: requireArray(r.recipients,"recipients").filter((x) => requireObject(x,"recipient").decision === "Pending").length });
+  const returned = requireArray(r.recipients,"recipients").map(recipient).filter((item) => item.decision === "Returned" && item.comment !== null).sort((a,b) => (b.reviewedAt ?? "").localeCompare(a.reviewedAt ?? ""));
+  const base = summary({ ...r, attachmentCount: requireArray(r.attachments,"attachments").length, pendingReviewCount: requireArray(r.recipients,"recipients").filter((x) => requireObject(x,"recipient").decision === "Pending").length, latestReturnComment: returned[0]?.comment ?? null });
   return { ...base, body: requireString(r.body,"body"), recipients: requireArray(r.recipients,"recipients").map(recipient), attachments: requireArray(r.attachments,"attachments").map(attachment) };
 }
 export function parseReportList(value: unknown): ReportListResult {

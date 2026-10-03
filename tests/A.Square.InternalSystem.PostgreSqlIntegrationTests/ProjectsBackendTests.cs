@@ -234,6 +234,41 @@ public sealed class ProjectsBackendTests(PostgreSqlFixture fixture) : IAsyncLife
         Assert.DoesNotContain(member.Id, remaining);
     }
 
+    [Fact]
+    public async Task Cancel_archive_and_restore_preserve_project_and_write_audit_events()
+    {
+        await using var database = _testDatabase.CreateDbContext();
+        var owner = await SeedEmployeeAsync(database, "Lifecycle Owner");
+        var project = await SeedProjectAsync(database, owner.Id);
+        database.ProjectMembers.Add(new ProjectMember(project.Id, owner.Id, ProjectMemberRoles.Manager));
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var commands = new DatabaseProjectsCommandService(database, new SharedAuditEventWriter(database), TimeProvider.System);
+        var manager = Context(owner.Id);
+
+        Assert.IsType<ProjectMutationResult.Success>(await commands.CancelAsync(
+            manager, project.Id, new ProjectLifecycleDocument(project.RowVersion), Guid.NewGuid(),
+            TestContext.Current.CancellationToken));
+        Assert.Equal(ProjectStatuses.Cancelled, project.Status);
+
+        Assert.IsType<ProjectMutationResult.Success>(await commands.ArchiveAsync(
+            manager, project.Id, new ProjectLifecycleDocument(project.RowVersion), Guid.NewGuid(),
+            TestContext.Current.CancellationToken));
+        Assert.NotNull(project.ArchivedAt);
+
+        Assert.IsType<ProjectMutationResult.Success>(await commands.RestoreAsync(
+            manager, project.Id, new ProjectLifecycleDocument(project.RowVersion), Guid.NewGuid(),
+            TestContext.Current.CancellationToken));
+        Assert.Null(project.ArchivedAt);
+
+        var actionCodes = await database.SharedAuditEvents
+            .Where(item => item.ResourceId == project.Id)
+            .Select(item => item.ActionCode)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Contains(ProjectsAuditCodes.ProjectCancelled, actionCodes);
+        Assert.Contains(ProjectsAuditCodes.ProjectArchived, actionCodes);
+        Assert.Contains(ProjectsAuditCodes.ProjectRestored, actionCodes);
+    }
+
     private static CurrentEmployeeAuthorizationContext Context(Guid employeeId, string? globalRoleCode = null) =>
         new(
             employeeId,

@@ -9,8 +9,9 @@ using Microsoft.Net.Http.Headers;
 namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
 
 /// <summary>
-/// Shared plumbing for the reviewer endpoints. Reads are restricted to the CEO and active Administration
-/// Committee members; only the CEO may change workflow status (D-036).
+/// Shared plumbing for the reviewer endpoints. Career applications and service requests additionally grant active
+/// global Administration the full review/status-management authority ratified by D-049; meeting bookings retain
+/// the CEO/Administration-Committee read and CEO-only status rules.
 /// </summary>
 public abstract class SubmissionReviewControllerBase(
     IExternalRequestIdentityAccessor identityAccessor,
@@ -18,14 +19,23 @@ public abstract class SubmissionReviewControllerBase(
 {
     protected Task<(ServiceActor? Actor, IActionResult? Failure)> RequireReviewerAsync(
         CancellationToken cancellationToken) =>
-        RequireAuthorizedEmployeeAsync(requireCeo: false, cancellationToken);
+        RequireAuthorizedEmployeeAsync(requireCeo: false, allowGlobalAdministration: false, cancellationToken);
+
+    protected Task<(ServiceActor? Actor, IActionResult? Failure)> RequireBusinessSubmissionReviewerAsync(
+        CancellationToken cancellationToken) =>
+        RequireAuthorizedEmployeeAsync(requireCeo: false, allowGlobalAdministration: true, cancellationToken);
+
+    protected Task<(ServiceActor? Actor, IActionResult? Failure)> RequireBusinessSubmissionManagerAsync(
+        CancellationToken cancellationToken) =>
+        RequireAuthorizedEmployeeAsync(requireCeo: true, allowGlobalAdministration: true, cancellationToken);
 
     protected Task<(ServiceActor? Actor, IActionResult? Failure)> RequireStatusManagerAsync(
         CancellationToken cancellationToken) =>
-        RequireAuthorizedEmployeeAsync(requireCeo: true, cancellationToken);
+        RequireAuthorizedEmployeeAsync(requireCeo: true, allowGlobalAdministration: false, cancellationToken);
 
     private async Task<(ServiceActor? Actor, IActionResult? Failure)> RequireAuthorizedEmployeeAsync(
         bool requireCeo,
+        bool allowGlobalAdministration,
         CancellationToken cancellationToken)
     {
         var identity = await identityAccessor.ReadAsync(cancellationToken);
@@ -50,13 +60,21 @@ public abstract class SubmissionReviewControllerBase(
             string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal));
         var isAdministrationCommitteeMember = employee.OrganizationalGroups.Any(group =>
             string.Equals(group.GroupCode, OrganizationalGroupCodes.AdministrationCommittee, StringComparison.Ordinal));
-        if ((requireCeo && !isCeo) || (!requireCeo && !isCeo && !isAdministrationCommitteeMember))
+        var isGlobalAdministration = employee.Roles.Any(role =>
+            string.Equals(role.RoleCode, RoleCodes.Administration, StringComparison.Ordinal) &&
+            role.ScopeDepartmentId is null);
+        var allowed = isCeo ||
+            (allowGlobalAdministration && isGlobalAdministration) ||
+            (!requireCeo && isAdministrationCommitteeMember);
+        if (!allowed)
         {
             return (null, Problem(
                 statusCode: StatusCodes.Status403Forbidden,
                 title: "ASQ-FORBIDDEN",
                 detail: requireCeo
-                    ? "Only the CEO may change submission status."
+                    ? allowGlobalAdministration
+                        ? "Only the CEO or active global Administration may change this submission status."
+                        : "Only the CEO may change submission status."
                     : "Submission review access is required."));
         }
 

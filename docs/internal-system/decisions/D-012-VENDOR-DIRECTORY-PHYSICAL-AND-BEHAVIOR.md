@@ -48,6 +48,7 @@ Every operation requires an authenticated, linked, active employee. Authorizatio
 An active caller may view Vendor Directory when any one is true:
 
 - Caller has the active `CEO` role.
+- Caller has the active global `Administration` role (D-049).
 - Caller is a current active member of Events department (`10000000-0000-0000-0000-000000000003`, stable code `EVENTS`).
 - Caller has an active membership in organizational group `ADMINISTRATION_COMMITTEE`.
 - Caller has an active `HeadOfDepartment` role scoped to Events. This explicit limb ensures the Events Head can view what that role may manage; Events department membership is not additionally required.
@@ -57,11 +58,12 @@ An active caller may view Vendor Directory when any one is true:
 An active caller may create, fully replace, archive, or restore vendors when either is true:
 
 - Caller has the active `CEO` role.
+- Caller has the active global `Administration` role (D-049).
 - Caller has an active `HeadOfDepartment` role scoped to Events.
 
 Events department membership is **not** additionally required for Events Head manage authority.
 
-Administration Committee authority comes only from active `organizational_group_memberships`. It is never inferred from the `Administration` role. Committee membership grants view, not manage.
+Administration Committee authority comes only from active `organizational_group_memberships` and grants view, not manage. Independently, D-049 grants an active global `Administration` role holder default view/open/manage authority.
 
 ### HTTP and audit behavior
 

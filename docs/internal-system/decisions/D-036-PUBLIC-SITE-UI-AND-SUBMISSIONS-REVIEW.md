@@ -16,12 +16,12 @@
 |---|---|
 | Where is public content edited at launch? | In the **public site's CMS inspector**, through `/api/v1/cms/*` (drafts and publish). An internal Cms UI comes after launch. |
 | Where do the public forms live (service request, contact, meeting booking, career apply)? | On the **public website only**. `features/service-request`, `features/contact` and `shared/components/MeetingBooking` are deleted from the internal app. |
-| How are submissions reviewed at launch? | Through an **internal review screen, pre-launch.** Administration Committee members can list and view career applications, service requests and meeting bookings. **Only the CEO** can make status transitions. Each transition **requires a note** and writes the status-history row and a shared audit event. Email notification goes through the outbox. |
+| How are submissions reviewed at launch? | Through an **internal review screen, pre-launch.** Administration Committee members can list and view career applications, service requests and meeting bookings. Under D-049, active global Administration can also list/view/change status for Career Applications and Service Requests. Meeting Booking status remains CEO-only. Each transition writes the status-history row and a shared audit event. Email notification goes through the outbox. |
 | What does the `PUBLIC_SITE_RECONCILIATION.md` status conflict resolve to? | **Closed** for persistence source of truth (D-026). The index and `features/01–05` are updated and the stray "tell cusror" line is removed. |
 
 ## Consequences
 
-- New backend: an internal review API in Website.Submissions (list, get, transition) with Administration Committee read authorization and CEO-only writes. The existing `career_application_status_history`, `service_request_status_history` and `meeting_booking_status_history` tables already carry reviewer subject, reason and correlation id.
+- New backend: an internal review API in Website.Submissions (list, get, transition) with Administration Committee read authorization and CEO-only writes, amended by D-049 so active global Administration can fully manage Career Applications and Service Requests. Meeting Booking authorization is unchanged.
 - New frontend: the review screen in the internal app. The internal `features/service-request`, `features/contact` and `MeetingBooking` code is removed.
 - Transitions enqueue e-mail through `notification_outbox` and use the shared audit writer (D-034).
 - The public site remains the only submitter; the internal app never posts public intake.

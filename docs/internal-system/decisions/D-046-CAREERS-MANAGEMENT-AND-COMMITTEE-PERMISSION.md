@@ -4,7 +4,7 @@
 - Date: 2026-10-02
 - Owner: Careers
 - Amends: [D-034](D-034-WRITE-OWNERSHIP-PER-TABLE.md), [D-042](D-042-COMMITTEE-PERMISSIONS.md)
-- Related: [D-026](D-026-WEBSITE-SOT-IN-INTERNAL-DATABASE.md), [D-027](D-027-WEBSITE-MODULE-OWNERSHIP-REFACTOR.md), [D-036](D-036-PUBLIC-SITE-UI-AND-SUBMISSIONS-REVIEW.md)
+- Related: [D-026](D-026-WEBSITE-SOT-IN-INTERNAL-DATABASE.md), [D-027](D-027-WEBSITE-MODULE-OWNERSHIP-REFACTOR.md), [D-036](D-036-PUBLIC-SITE-UI-AND-SUBMISSIONS-REVIEW.md), [D-049](D-049-PARTICIPANT-VISIBILITY-ADMINISTRATION-AND-PROJECT-WORKFLOW.md)
 
 ## Decision
 
@@ -13,7 +13,7 @@
 2. The internal Careers screen exposes an **Add career opportunity** action. Its create-and-publish operation is
    atomic: a successful response stores `status = 'Open'` and `published_at` and is therefore eligible for the public
    website immediately. No public form is moved into the internal application.
-3. Baseline authority remains active CEO for every department and an active `HeadOfDepartment` only for the Head's
+3. Baseline authority is active CEO or active global Administration for every department and an active `HeadOfDepartment` only for the Head's
    matching active department. Active employees holding the additive `Careers.ManageAll` permission may manage every
    department. Administration Committee membership by itself still grants no Careers authority.
 4. `Careers.ManageAll` is added to the D-042 code-owned permission catalog. Organization remains sole writer of the

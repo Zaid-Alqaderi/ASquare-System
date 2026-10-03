@@ -3,6 +3,7 @@
 - Status: **Accepted / owner-ratified**
 - Date: 2026-09-09
 - Owners: Calendar
+- Amended by: [D-048](D-048-MANUAL-ACCEPTANCE-AUTHORITY-AND-WORKFLOW.md), which gives active global Administration holders create/view/manage authority for every Calendar type.
 
 ## Decision
 
@@ -25,7 +26,7 @@ Calendar V1 supports exactly five `entry_type` values:
 | `EventDate` | Events-department date/meeting marker; Meeting Details ineligible |
 | `Project` | Date-range Calendar marker only — **not** a project-management feature or separate `projects` table |
 | `ClientMeeting` | Confidential client meeting; eligible Meeting Details parent (Meeting Details governed by D-010) |
-| `OnSiteMeeting` | CEO-managed on-site meeting; eligible Meeting Details parent (Meeting Details governed by D-010) |
+| `OnSiteMeeting` | Executive-managed on-site meeting; eligible Meeting Details parent (Meeting Details governed by D-010) |
 
 Visibility is **type-derived**. Clients never select a visibility role. The `All` filter returns all and only entries visible to the caller.
 
@@ -42,20 +43,20 @@ Visibility is **type-derived**. Clients never select a visibility role. The `All
 
 ## Authority and visibility matrix
 
-Committee means active `ADMINISTRATION_COMMITTEE` membership only. Project Administration manage means active global `Administration` **role** only (not inferred from committee). CEO has global Calendar override for create/view/manage where the matrix grants CEO. Authentication, validation, concurrency, and auditing remain mandatory.
+Committee means active `ADMINISTRATION_COMMITTEE` membership only. Active global `Administration` role holders and the CEO have global Calendar create/view/manage authority under D-048. Administration authority is not inferred from committee membership. Authentication, validation, concurrency, and auditing remain mandatory.
 
 | Type | Create | View | Manage |
 |---|---|---|---|
-| DepartmentMeeting | Matching Head of that department; CEO | All active employees | Creating Head **while still** Head of that department; CEO |
-| EventDate | Events Head; CEO | All active employees | Active Events Head; CEO |
+| DepartmentMeeting | Matching Head of that department; Administration; CEO | All active employees | Creating Head **while still** Head of that department; Administration; CEO |
+| EventDate | Events Head; Administration; CEO | All active employees | Active Events Head; Administration; CEO |
 | Project | Head (own Department scope only); Administration + CEO (either scope) | Department: CEO + Administration + current active members of that department; CompanyWide: all active employees | Same as create |
-| ClientMeeting | Active committee + CEO | **Active committee + CEO only** (matrix-only; see below) | **CEO OR (original creator AND active committee)** (decision A) |
-| OnSiteMeeting | CEO | All active employees | CEO |
+| ClientMeeting | Active committee + Administration + CEO | **Active committee + Administration + CEO + active internal participants** (D-049) | **Administration OR CEO OR (original creator AND active committee)** (decision A, amended by D-048) |
+| OnSiteMeeting | Administration; CEO | All active employees | Administration; CEO |
 
 ### ClientMeeting visibility (matrix-only)
 
-- View authority is **CEO and active Administration Committee members only**.
-- **Participant rows do not grant view.** Being listed as an internal or external participant never expands ClientMeeting visibility.
+- View authority is **CEO, active global Administration role holders, and active Administration Committee members only**.
+- **Amended by D-049:** an active internal participant row grants that active employee view access. External participants do not authenticate and grant no internal access. Removed internal participants lose this grant.
 - Hidden ClientMeetings must not leak through list, detail, counts, search, facets, IDs, participants, attribution, exports, pagination totals, `departmentId` narrowing, filters, or future Meeting Details.
 - Hidden or nonexistent ClientMeeting returns an **identical 404**. Blind 404 probes write **no** denial audit (decision R).
 
@@ -67,7 +68,7 @@ Restore requires **current** manage authority for that entry (decision B). Being
 
 | ID | Topic | Brief rule |
 |---|---|---|
-| A | ClientMeeting manage after committee loss | Manage = `CEO OR (creator AND active committee)`. After committee loss, non-CEO creator loses view and manage; CEO retains. |
+| A | ClientMeeting manage after committee loss | Manage = `CEO OR active global Administration OR (creator AND active committee)`. After committee loss, a creator loses manage; they retain view only while still an active internal participant or through another view grant (D-049). |
 | B | Restore Archived | Included in V1; requires current manage authority, not original-archiver identity. |
 | C | Reopen Cancelled | Cancelled → Scheduled is **not** in V1. |
 | D | Restore after cancel+archive | Archive may follow Cancelled. Restore → `Cancelled` if cancellation attribution retained; else → `Scheduled`. Clears archival attribution only. |
@@ -663,7 +664,7 @@ Do **not** rewrite or regenerate existing migrations or designers. Apply only to
 
 Implementation after ratification must cover:
 
-- Every create/view/manage matrix cell; Head/Events/committee loss; participants do not grant ClientMeeting view; identical 404; no hidden data in totals/filters/search/`departmentId`/pagination/participants.
+- Every create/view/manage matrix cell; Head/Events/committee loss; active internal participants gain ClientMeeting view but not manage; removed participants and unrelated employees remain hidden; identical 404; no hidden data in totals/filters/search/`departmentId`/pagination/participants.
 - Every type-specific POST property rule; every PATCH representation/location transition; type-inapplicable null properties → 400; exact list/detail DTO allowlists and JSON-null convention.
 - Hard-delete guard coverage for Calendar types; tracked `Deleted` fails; services never `Remove`/`RemoveRange`.
 - URL HTTPS accept and reject matrix; canonical `AbsoluteUri` no-op; post-canonical 2000 cap; audit omits URL.
@@ -680,7 +681,7 @@ Implementation after ratification must cover:
 - Migration `20260909194410_AddCalendarEntries` is **implemented** under Accepted / owner-ratified status.
 - Recurrence remains deferred from Calendar V1.
 - Meeting Details is governed by Accepted D-010 and is **implemented** in the current branch increment; it was not part of the Calendar migration `20260909194410_AddCalendarEntries`. D-009 Calendar decisions A–S are unchanged.
-- Agents must not silently add Calendar triggers, rewrite published migration history, or treat participant membership as ClientMeeting visibility.
+- Agents must not silently add Calendar triggers or rewrite published migration history. Participant-derived ClientMeeting visibility is limited to active internal participant rows under D-049.
 - Architecture migration-count tests for the Calendar increment used inventory **4 / 4 / 1 / 1 / 1**; Shared Audit writer includes a Calendar branch without breaking Profiles. Meeting Details adds a later central migration under D-010.
 
 ## Deferred items

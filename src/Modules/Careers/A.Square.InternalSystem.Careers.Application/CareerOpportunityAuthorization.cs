@@ -12,9 +12,16 @@ public static class CareerOpportunityAuthorization
         IsActive(caller) && caller.Roles.Any(role =>
             string.Equals(role.RoleCode, RoleCodes.CEO, StringComparison.Ordinal));
 
+    public static bool IsGlobalAdministration(CurrentEmployeeAuthorizationContext caller) =>
+        IsActive(caller) && caller.Roles.Any(role =>
+            string.Equals(role.RoleCode, RoleCodes.Administration, StringComparison.Ordinal) &&
+            role.ScopeDepartmentId is null);
+
     public static bool CanManageAllDepartments(CurrentEmployeeAuthorizationContext caller) =>
         IsActive(caller) &&
-        (IsCeo(caller) || caller.HasPermission(PermissionCodes.Careers.ManageAll));
+        (IsCeo(caller) ||
+         IsGlobalAdministration(caller) ||
+         caller.HasPermission(PermissionCodes.Careers.ManageAll));
 
     public static bool CanManageDepartment(CurrentEmployeeAuthorizationContext caller, Guid departmentId)
     {

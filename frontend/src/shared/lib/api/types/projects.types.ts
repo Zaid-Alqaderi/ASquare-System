@@ -57,6 +57,10 @@ export interface ProjectCreateInput {
   endDate: string | null;
 }
 
+export interface ProjectLifecycleInput {
+  rowVersion: string;
+}
+
 export interface ProjectListResult {
   items: ProjectSummary[];
   page: number;

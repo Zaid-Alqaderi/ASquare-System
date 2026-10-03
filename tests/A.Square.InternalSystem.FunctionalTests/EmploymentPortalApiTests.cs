@@ -564,6 +564,89 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
     }
 
     [Fact]
+    public async Task Assign_role_can_establish_missing_department_and_has_no_administration_holder_cap()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ceo = await SeedEmployeeAsync("EP Integrated Assignment CEO", roleId: FoundationReferenceData.Roles.CeoId);
+        using var client = Client(ceo);
+        await EndActiveHeadsForDepartmentAsync(FoundationReferenceData.Departments.MarketingId);
+
+        var unscopedHead = await SeedEmployeeAsync("EP Unscoped Head");
+        using var headDetailResponse = await client.GetAsync(
+            $"/api/v1/employment/employees/{unscopedHead.EmployeeId}",
+            cancellationToken);
+        headDetailResponse.EnsureSuccessStatusCode();
+        using var headDetail = JsonDocument.Parse(await headDetailResponse.Content.ReadAsStringAsync(cancellationToken));
+        using var assignHead = await SendAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/employment/employees/{unscopedHead.EmployeeId}/roles",
+            new
+            {
+                rowVersion = headDetail.RootElement.GetProperty("rowVersion").GetGuid(),
+                roleCode = "HeadOfDepartment",
+                scopeDepartmentId = FoundationReferenceData.Departments.MarketingId,
+                departmentId = FoundationReferenceData.Departments.MarketingId,
+                reason = "Assign department and head role atomically",
+            },
+            Guid.NewGuid(),
+            operationId: null,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, assignHead.StatusCode);
+        using var assignedHead = JsonDocument.Parse(await assignHead.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(
+            FoundationReferenceData.Departments.MarketingId,
+            assignedHead.RootElement.GetProperty("currentDepartment").GetProperty("departmentId").GetGuid());
+
+        for (var index = 0; index < 3; index++)
+        {
+            var administrator = await SeedEmployeeAsync($"EP Unlimited Admin {index}");
+            using var detailResponse = await client.GetAsync(
+                $"/api/v1/employment/employees/{administrator.EmployeeId}",
+                cancellationToken);
+            detailResponse.EnsureSuccessStatusCode();
+            using var detail = JsonDocument.Parse(await detailResponse.Content.ReadAsStringAsync(cancellationToken));
+            using var assignAdministration = await SendAsync(
+                client,
+                HttpMethod.Post,
+                $"/api/v1/employment/employees/{administrator.EmployeeId}/roles",
+                new
+                {
+                    rowVersion = detail.RootElement.GetProperty("rowVersion").GetGuid(),
+                    roleCode = "Administration",
+                    reason = "No fixed Administration holder limit",
+                },
+                Guid.NewGuid(),
+                operationId: null,
+                cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, assignAdministration.StatusCode);
+        }
+
+        var globalAdministrator = await SeedEmployeeAsync(
+            "EP Global Admin Employee",
+            roleId: FoundationReferenceData.Roles.AdministrationId);
+        using var globalDetailResponse = await client.GetAsync(
+            $"/api/v1/employment/employees/{globalAdministrator.EmployeeId}",
+            cancellationToken);
+        globalDetailResponse.EnsureSuccessStatusCode();
+        using var globalDetail = JsonDocument.Parse(await globalDetailResponse.Content.ReadAsStringAsync(cancellationToken));
+        using var assignEmployee = await SendAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/v1/employment/employees/{globalAdministrator.EmployeeId}/roles",
+            new
+            {
+                rowVersion = globalDetail.RootElement.GetProperty("rowVersion").GetGuid(),
+                roleCode = "Employee",
+                reason = "Global administrator also receives baseline Employee role",
+            },
+            Guid.NewGuid(),
+            operationId: null,
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, assignEmployee.StatusCode);
+    }
+
+    [Fact]
     public async Task Ceo_handover_succeeds_for_two_seeded_employees()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

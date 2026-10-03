@@ -9,8 +9,6 @@ namespace A.Square.InternalSystem.EmploymentPortal.Application;
 /// </summary>
 public static class EmploymentPortalCorrelationFingerprint
 {
-    public const int MaxActiveAdministrationHolders = 2;
-
     public sealed record SnapshotView(
         string? EmployeeNumber,
         string? DisplayName,
@@ -19,9 +17,6 @@ public static class EmploymentPortalCorrelationFingerprint
         Guid? DepartmentId,
         IReadOnlyList<string> RoleCodes,
         IReadOnlyList<Guid> OrganizationalGroupIds);
-
-    public static bool WouldExceedAdministrationCap(int currentActiveHolders, int additionalAssignments) =>
-        currentActiveHolders + additionalAssignments > MaxActiveAdministrationHolders;
 
     /// <summary>
     /// Returns true when <paramref name="fingerprint"/> is null/empty (no fingerprint check)
@@ -138,8 +133,11 @@ public static class EmploymentPortalCorrelationFingerprint
 
     public static string BuildTransfer(Guid departmentId) => departmentId.ToString("D");
 
-    public static string BuildAssignRole(string roleCode, Guid? scopeDepartmentId) =>
-        $"{roleCode}|{scopeDepartmentId}";
+    public static string BuildAssignRole(
+        string roleCode,
+        Guid? scopeDepartmentId,
+        Guid? departmentId = null) =>
+        $"{roleCode}|{scopeDepartmentId}|{departmentId}";
 
     public static string BuildRevokeRole(string roleCode) => roleCode;
 
@@ -226,7 +224,10 @@ public static class EmploymentPortalCorrelationFingerprint
             return true;
         }
 
-        return after.RoleCodes.Contains(segments[0], StringComparer.Ordinal);
+        return after.RoleCodes.Contains(segments[0], StringComparer.Ordinal)
+            && (!SegmentApplies(segments, 2)
+                || (Guid.TryParse(segments[2], out var departmentId)
+                    && after.DepartmentId == departmentId));
     }
 
     private static bool MatchesRevokeRole(string[] segments, SnapshotView after)

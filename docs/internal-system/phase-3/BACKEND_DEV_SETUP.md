@@ -22,6 +22,13 @@ department scope. The permission catalog is available, but no grants are created
 secrets; otherwise existing credentials are preserved. Keep all values in local process environment variables, never
 in committed files.
 
+For complete manual role testing, set `Identity__DevelopmentRoleAccounts__DepartmentMatrixEnabled=true` and provide
+`Email`, `Password`, and `TotpSecret` under `Identity__DevelopmentRoleAccounts__DepartmentMatrix__CEO`,
+`Administration`, `HeadIT`, `HeadMarketing`, `HeadEvents`, `EmployeeIT`, `EmployeeMarketing`, and `EmployeeEvents`.
+Each Head receives `Employee` plus the correctly department-scoped `HeadOfDepartment` role; each employee and Head
+receives the matching active department membership. CEO and global Administration have no department. The legacy
+four-account fixture above remains independently supported.
+
 Production and every non-Development environment keep the previous behaviour (working-directory key lookup, no generation, content-root discriminator).
 
 Not provided on the .NET side, by design: `WORKER_SECRET_KEY` values. They live in the Worker `.dev.vars` files (Task 3). The Host only consumes them.

@@ -412,7 +412,7 @@ public sealed class MeetingDetailsApiTests(InternalSystemWebApplicationFactory f
     }
 
     [Fact]
-    public async Task Client_creator_after_committee_loss_and_non_committee_participant_are_hidden()
+    public async Task Client_participants_inherit_details_visibility_but_not_management_authority()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -456,7 +456,7 @@ public sealed class MeetingDetailsApiTests(InternalSystemWebApplicationFactory f
 
         using var participantClient = factory.WithVerifiedIdentity(Provider, Tenant, participant.SubjectId).CreateClient();
         Assert.Equal(
-            HttpStatusCode.NotFound,
+            HttpStatusCode.OK,
             (await participantClient.GetAsync($"/api/v1/calendar/{entryId}/details", cancellationToken)).StatusCode);
 
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -473,10 +473,10 @@ public sealed class MeetingDetailsApiTests(InternalSystemWebApplicationFactory f
         }
 
         Assert.Equal(
-            HttpStatusCode.NotFound,
+            HttpStatusCode.OK,
             (await creatorClient.GetAsync($"/api/v1/calendar/{entryId}/details", cancellationToken)).StatusCode);
         Assert.Equal(
-            HttpStatusCode.NotFound,
+            HttpStatusCode.Forbidden,
             (await creatorClient.PostAsJsonAsync(
                 $"/api/v1/calendar/{entryId}/details",
                 new { summary = "Nope" },

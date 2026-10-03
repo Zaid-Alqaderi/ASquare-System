@@ -99,6 +99,10 @@ public sealed class ReportsAndNotesApiTests(InternalSystemWebApplicationFactory 
         using var returnedBody = JsonDocument.Parse(await returned.Content.ReadAsStringAsync(ct));
         Assert.Equal("Returned", returnedBody.RootElement.GetProperty("status").GetString());
         var returnedVersion = returnedBody.RootElement.GetProperty("rowVersion").GetGuid();
+        using var returnedList = JsonDocument.Parse(await authorClient.GetStringAsync("/api/v1/reports?view=mine", ct));
+        var returnedSummary = returnedList.RootElement.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetGuid() == reportId);
+        Assert.Equal("Add the delivery date.", returnedSummary.GetProperty("latestReturnComment").GetString());
 
         using var edit = await authorClient.PatchAsJsonAsync($"/api/v1/reports/{reportId}", new { rowVersion = returnedVersion, title = "Weekly", body = "Delivery summary for Friday" }, ct);
         Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
@@ -115,12 +119,13 @@ public sealed class ReportsAndNotesApiTests(InternalSystemWebApplicationFactory 
     }
 
     [Fact]
-    public async Task Head_administration_and_committee_submission_routes_follow_the_locked_hierarchy()
+    public async Task Upward_routes_and_ceo_downward_cascade_follow_the_locked_hierarchy()
     {
         var ct = TestContext.Current.CancellationToken;
         var ceo = await SeedEmployeeAsync("Reports CEO", roleId: FoundationReferenceData.Roles.CeoId);
         var admin = await SeedEmployeeAsync("Reports admin", roleId: FoundationReferenceData.Roles.AdministrationId);
         var head = await SeedEmployeeAsync("Reports head upper", FoundationReferenceData.Departments.EventsId, FoundationReferenceData.Roles.HeadOfDepartmentId, FoundationReferenceData.Departments.EventsId);
+        var employee = await SeedEmployeeAsync("Reports employee lower", FoundationReferenceData.Departments.ItSolutionsId, FoundationReferenceData.Roles.EmployeeId);
         var committee = await SeedEmployeeAsync("Reports committee", committeeMember: true);
 
         var headRecipients = await CreateAndSubmitAsync(head, ct);
@@ -130,10 +135,55 @@ public sealed class ReportsAndNotesApiTests(InternalSystemWebApplicationFactory 
         Assert.Equal(new Recipient(ceo.EmployeeId, "CEO"), Assert.Single(committeeRecipients));
 
         using var ceoClient = Client(ceo);
-        using var ceoCreate = await ceoClient.PostAsJsonAsync("/api/v1/reports", new { title = "CEO draft", body = "No higher recipient" }, ct);
+        using var ceoCreate = await ceoClient.PostAsJsonAsync("/api/v1/reports", new { title = "CEO cascade", body = "Company direction" }, ct);
         using var ceoDraft = JsonDocument.Parse(await ceoCreate.Content.ReadAsStringAsync(ct));
         using var ceoSubmit = await ceoClient.PostAsJsonAsync($"/api/v1/reports/{ceoDraft.RootElement.GetProperty("id").GetGuid()}/submit", new { rowVersion = ceoDraft.RootElement.GetProperty("rowVersion").GetGuid() }, ct);
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, ceoSubmit.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, ceoSubmit.StatusCode);
+        var reportId = ceoDraft.RootElement.GetProperty("id").GetGuid();
+        var cascade = JsonDocument.Parse(await ceoSubmit.Content.ReadAsStringAsync(ct));
+        Assert.Contains(CurrentRecipients(cascade), item => item.EmployeeId == admin.EmployeeId && item.Kind == "Administration");
+
+        cascade = await ApproveCurrentStageAsync(reportId, cascade, "Administration", ct);
+        Assert.Contains(CurrentRecipients(cascade), item => item.EmployeeId == head.EmployeeId && item.Kind == "DepartmentHead");
+
+        cascade = await ApproveCurrentStageAsync(reportId, cascade, "DepartmentHead", ct);
+        Assert.Contains(CurrentRecipients(cascade), item => item.EmployeeId == employee.EmployeeId && item.Kind == "Employee");
+
+        cascade = await ApproveCurrentStageAsync(reportId, cascade, "Employee", ct);
+        Assert.Equal("Approved", cascade.RootElement.GetProperty("status").GetString());
+        cascade.Dispose();
+    }
+
+    private async Task<JsonDocument> ApproveCurrentStageAsync(Guid reportId, JsonDocument current, string expectedKind, CancellationToken ct)
+    {
+        var recipients = CurrentRecipients(current);
+        Assert.NotEmpty(recipients);
+        Assert.All(recipients, recipient => Assert.Equal(expectedKind, recipient.Kind));
+        foreach (var recipient in recipients)
+        {
+            using var reviewerClient = Client(new SeededEmployee(recipient.EmployeeId));
+            using var response = await reviewerClient.PostAsJsonAsync(
+                $"/api/v1/reports/{reportId}/review",
+                new { rowVersion = current.RootElement.GetProperty("rowVersion").GetGuid(), decision = "Approved" },
+                ct);
+            response.EnsureSuccessStatusCode();
+            var next = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            current.Dispose();
+            current = next;
+        }
+
+        return current;
+    }
+
+    private static List<Recipient> CurrentRecipients(JsonDocument report)
+    {
+        var submissionNumber = report.RootElement.GetProperty("submissionNumber").GetInt32();
+        return report.RootElement.GetProperty("recipients").EnumerateArray()
+            .Where(item => item.GetProperty("submissionNumber").GetInt32() == submissionNumber)
+            .Select(item => new Recipient(
+                item.GetProperty("reviewerEmployeeId").GetGuid(),
+                item.GetProperty("recipientKind").GetString()!))
+            .ToList();
     }
 
     private async Task<List<Recipient>> CreateAndSubmitAsync(SeededEmployee author, CancellationToken ct)

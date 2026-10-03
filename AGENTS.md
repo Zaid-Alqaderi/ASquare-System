@@ -84,9 +84,10 @@ Ratified by [D-028](docs/internal-system/decisions/D-028-IDENTITY-VS-ORGANIZATIO
 - Authorization is Organization role codes (`CEO`, `Administration`, `HeadOfDepartment`, `Employee`, defined once in `BuildingBlocks …Authorization.RoleCodes`) plus Administration Committee membership, **extended additively** by committee permissions per [D-042](docs/internal-system/decisions/D-042-COMMITTEE-PERMISSIONS.md): effective permissions (committee grants plus member-specific grants, catalog in `BuildingBlocks …Authorization.PermissionCodes`) can only add access, never remove it. Identity has no separate permission system; permissions are Organization data. Only the CEO manages committees and permissions, and Chat has no grantable permissions. Every `Active` employee may use Chat.
 - Load active role assignments, department membership and organizational-group memberships separately.
 - `HeadOfDepartment` is department-scoped.
-- `Administration` belongs only to the two global administrators and has no required department.
+- `Administration` is global, has no required department and has no fixed holder-count limit.
 - Administration Committee membership is explicit and is never inferred from roles.
 - The CEO has the highest business authority, but authentication, validation, concurrency and auditing remain mandatory.
+- Active global `Administration` has default full management authority for Careers, Career Applications, Service Requests and Vendors under D-049; Meeting Booking rules are unchanged.
 - The CEO does not receive automatic access to private Chat content.
 - Identity writes audit events (sign-in, failed sign-in, lockout, password change, MFA enroll/reset, worker-secret operations) through `ISharedAuditEventWriter`. Identity's seeders must not write Organization tables.
 
@@ -110,9 +111,11 @@ Ratified by [D-028](docs/internal-system/decisions/D-028-IDENTITY-VS-ORGANIZATIO
 ### Calendar
 
 - Supported types: `DepartmentMeeting`, `EventDate`, `Project`, `ClientMeeting`, `OnSiteMeeting`.
+- Active global `Administration` role holders may create and manage every supported Calendar type across departments; this owner-directed rule in D-048 supersedes narrower Administration rules in D-009.
 - Visibility is type-derived. Never accept a user-selected visibility role.
 - The `All` filter returns all and only entries visible to the caller.
 - Hidden client meetings must not leak through IDs, counts, search, exports, participants or related records.
+- Per [D-049](docs/internal-system/decisions/D-049-PARTICIPANT-VISIBILITY-ADMINISTRATION-AND-PROJECT-WORKFLOW.md), an active internal participant may view that participant's `ClientMeeting` and inherited Meeting Details; this grants no manage authority, and removed participants lose access.
 - The schema-backed Projects module (`internal.projects`, see [D-041](docs/internal-system/decisions/D-041-PROJECTS-MODULE-UI-MERGE.md)) now provides full project-management capability — status, members, tasks, files, docs, chat — at `/projects/{id}`, surfaced via `/work/projects`. Calendar's own `Project` entry type retains no independent project-management concept; [D-040](docs/internal-system/decisions/D-040-PROJECTS-MODULE.md) is superseded by D-041.
 - A `Project` has exactly one scope: `Department`, with exactly one required `department_id`, or `CompanyWide`, with `department_id` null.
 - Project `start_date` and inclusive-deadline `end_date` are date-only values; `end_date >= start_date`, equality means one day, and no time or time-zone conversion applies.
@@ -121,6 +124,11 @@ Ratified by [D-028](docs/internal-system/decisions/D-028-IDENTITY-VS-ORGANIZATIO
 - The `Projects` filter returns all and only authorized `Project` entries.
 - Recurring series are deferred from version one.
 - **Physical/behavior packet:** [D-009](docs/internal-system/decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified**. Decisions A–S govern Calendar V1. Calendar backend is **implemented** (module under `src/Modules/Calendar`, migration `20260909194410_AddCalendarEntries`); Meeting Details backend is **implemented** (module under `src/Modules/MeetingDetails`, migration `20260910165614_AddMeetingDetails`); recurrence remains deferred.
+
+### Reports
+
+- Upward routing remains Employee to department Head, Head to global Administration plus CEO, and Administration/committee to CEO.
+- CEO-authored reports route downward in stages: all active global Administration holders, then all active Heads, then regular active Employees. Every recipient in a stage must approve before the next stage begins; a return at any stage returns the report to the CEO author with the comment visible in list/detail history.
 
 ### Meeting Details
 

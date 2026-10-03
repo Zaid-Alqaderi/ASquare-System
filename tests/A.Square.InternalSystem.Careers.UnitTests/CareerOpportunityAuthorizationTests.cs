@@ -19,6 +19,17 @@ public sealed class CareerOpportunityAuthorizationTests
     }
 
     [Fact]
+    public void Global_administration_manages_every_department()
+    {
+        var caller = Active(
+            WellKnownDepartmentIds.Marketing,
+            [new ActiveRoleGrant(RoleCodes.Administration, null)]);
+
+        Assert.True(CareerOpportunityAuthorization.CanManageAllDepartments(caller));
+        Assert.True(CareerOpportunityAuthorization.CanManageDepartment(caller, WellKnownDepartmentIds.Events));
+    }
+
+    [Fact]
     public void Head_manages_only_the_matching_active_department()
     {
         var caller = Active(

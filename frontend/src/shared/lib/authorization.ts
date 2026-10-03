@@ -72,10 +72,12 @@ export const canViewEmployment = (value: MyPermissions | null) =>
   isCeo(value) || hasPermission(value, PERMISSION_CODES.employeesView);
 
 export const canReviewSubmissions = (value: MyPermissions | null) =>
-  isCeo(value) || isAdministrationCommitteeMember(value);
+  isCeo(value) ||
+  isGlobalAdministration(value) ||
+  isAdministrationCommitteeMember(value);
 
 export const canChangeSubmissionStatus = (value: MyPermissions | null) =>
-  isCeo(value);
+  isCeo(value) || isGlobalAdministration(value);
 
 /** SERVICES sidebar (Websites, API Ecosystem): CEO or company-wide Administration only. */
 export const canAccessServicesSection = (value: MyPermissions | null) =>
@@ -107,6 +109,7 @@ export const headDepartmentIds = (value: MyPermissions | null) =>
 
 export const canManageCareers = (value: MyPermissions | null) =>
   isCeo(value) ||
+  isGlobalAdministration(value) ||
   headDepartmentIds(value).size > 0 ||
   hasPermission(value, PERMISSION_CODES.careersManageAll);
 
@@ -153,6 +156,7 @@ export const canCancelTask = (
 export const canCreateProjects = (value: MyPermissions | null) =>
   isCeo(value) ||
   isGlobalAdministration(value) ||
+  headDepartmentIds(value).size > 0 ||
   hasPermission(value, PERMISSION_CODES.projectsManageAll);
 
 export const canManageFile = (
@@ -164,9 +168,7 @@ export const canManageFile = (
   hasPermission(value, PERMISSION_CODES.filesManageAll);
 
 export const canViewClientMeetings = (value: MyPermissions | null) =>
-  isCeo(value) ||
-  isAdministrationCommitteeMember(value) ||
-  hasPermission(value, PERMISSION_CODES.calendarClientMeetingsView);
+  value !== null;
 
 const isEventsHead = (value: MyPermissions | null) =>
   hasScopedRole(value, ROLE_CODES.headOfDepartment, EVENTS_DEPARTMENT_ID);
@@ -185,6 +187,7 @@ export function calendarCreateDepartmentIds(
 ) {
   if (
     isCeo(value) ||
+    isGlobalAdministration(value) ||
     (entryType === "Project" && canManageAnyCalendarProject(value))
   ) {
     return null;
@@ -196,7 +199,7 @@ export function canCreateCalendarEntryType(
   value: MyPermissions | null,
   entryType: CalendarEntryType,
 ) {
-  if (isCeo(value)) return true;
+  if (isCeo(value) || isGlobalAdministration(value)) return true;
   switch (entryType) {
     case "DepartmentMeeting":
       return headDepartmentIds(value).size > 0;
@@ -224,7 +227,7 @@ export function canManageCalendarEntry(
   value: MyPermissions | null,
   entry: CalendarEntryDetail,
 ) {
-  if (isCeo(value)) return true;
+  if (isCeo(value) || isGlobalAdministration(value)) return true;
   const departmentId = entry.department?.id ?? null;
   switch (entry.entryType) {
     case "DepartmentMeeting":

@@ -8,6 +8,9 @@ public static class ProjectsAuditCodes
 
     public const string ProjectRenamed = "ProjectRenamed";
     public const string ProjectCreated = "ProjectCreated";
+    public const string ProjectCancelled = "ProjectCancelled";
+    public const string ProjectArchived = "ProjectArchived";
+    public const string ProjectRestored = "ProjectRestored";
     public const string ProjectMemberAdded = "ProjectMemberAdded";
     public const string ProjectMemberRemoved = "ProjectMemberRemoved";
     public const string ProjectCardMoved = "ProjectCardMoved";

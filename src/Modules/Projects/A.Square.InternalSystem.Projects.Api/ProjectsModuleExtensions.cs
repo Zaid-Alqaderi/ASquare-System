@@ -35,6 +35,9 @@ public static class ProjectsModuleExtensions
         group.MapDelete("/{projectId:guid}/members/{employeeId:guid}", RemoveMemberAsync);
         group.MapGet("/{projectId:guid}/chat", GetChatAsync);
         group.MapPatch("/{projectId:guid}/rename", RenameAsync);
+        group.MapPost("/{projectId:guid}/cancel", CancelAsync);
+        group.MapPost("/{projectId:guid}/archive", ArchiveAsync);
+        group.MapPost("/{projectId:guid}/restore", RestoreAsync);
         return app;
     }
 
@@ -47,12 +50,13 @@ public static class ProjectsModuleExtensions
     {
         var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
         if (caller.Failure is not null) return caller.Failure;
-        if (!ProjectsAuthorization.CanCreate(caller.Context!)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
         var json = await ReadJsonAsync(request, cancellationToken);
         if (json.FailureDetail is not null) return Results.BadRequest(new { detail = json.FailureDetail });
         if (!ProjectsBodyJsonParser.TryParseCreate(json.Document!.RootElement, out var document, out var parseError) || document is null)
             return Results.BadRequest(new { detail = parseError });
+        if (!ProjectsAuthorization.CanCreate(caller.Context!, document.DepartmentId))
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
 
         var result = await commands.CreateAsync(caller.Context!, document, ReadOrCreateCorrelationId(request), cancellationToken);
         return result switch
@@ -316,6 +320,84 @@ public static class ProjectsModuleExtensions
 
         var correlationId = ReadOrCreateCorrelationId(request);
         var result = await commands.RenameAsync(caller.Context!, projectId, document, correlationId, cancellationToken);
+        return MapMutation(result);
+    }
+
+    private static Task<IResult> CancelAsync(
+        Guid projectId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IProjectsCommandService commands,
+        CancellationToken cancellationToken) =>
+        ChangeLifecycleAsync(projectId, request, identityAccessor, employeeResolver, commands,
+            ProjectMutationKind.Cancel, cancellationToken);
+
+    private static Task<IResult> ArchiveAsync(
+        Guid projectId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IProjectsCommandService commands,
+        CancellationToken cancellationToken) =>
+        ChangeLifecycleAsync(projectId, request, identityAccessor, employeeResolver, commands,
+            ProjectMutationKind.Archive, cancellationToken);
+
+    private static Task<IResult> RestoreAsync(
+        Guid projectId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IProjectsCommandService commands,
+        CancellationToken cancellationToken) =>
+        ChangeLifecycleAsync(projectId, request, identityAccessor, employeeResolver, commands,
+            ProjectMutationKind.Restore, cancellationToken);
+
+    private static async Task<IResult> ChangeLifecycleAsync(
+        Guid projectId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IProjectsCommandService commands,
+        ProjectMutationKind kind,
+        CancellationToken cancellationToken)
+    {
+        var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
+        if (caller.Failure is not null)
+        {
+            return caller.Failure;
+        }
+
+        var preAuth = await commands.EvaluateProjectMutationAccessAsync(
+            caller.Context!, projectId, kind, cancellationToken);
+        if (preAuth is ProjectPreAuthResult.NotFound)
+        {
+            return Results.NotFound();
+        }
+        if (preAuth is ProjectPreAuthResult.Denied)
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var json = await ReadJsonAsync(request, cancellationToken);
+        if (json.FailureDetail is not null)
+        {
+            return Results.BadRequest(new { detail = json.FailureDetail });
+        }
+        if (!ProjectsBodyJsonParser.TryParseLifecycle(json.Document!.RootElement, out var document, out var parseError) ||
+            document is null)
+        {
+            return Results.BadRequest(new { detail = parseError });
+        }
+
+        var correlationId = ReadOrCreateCorrelationId(request);
+        var result = kind switch
+        {
+            ProjectMutationKind.Cancel => await commands.CancelAsync(caller.Context!, projectId, document, correlationId, cancellationToken),
+            ProjectMutationKind.Archive => await commands.ArchiveAsync(caller.Context!, projectId, document, correlationId, cancellationToken),
+            ProjectMutationKind.Restore => await commands.RestoreAsync(caller.Context!, projectId, document, correlationId, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        };
         return MapMutation(result);
     }
 

@@ -240,6 +240,7 @@ internal static class EmploymentPortalBodyJsonParser
             || !EmploymentPortalJsonStrictObjectParser.TryParseRowVersion(root, seen, out var rowVersion, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredString(root, "roleCode", seen, out var roleCode, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseOptionalGuid(root, "scopeDepartmentId", seen, out var scope, out error)
+            || !EmploymentPortalJsonStrictObjectParser.TryParseOptionalGuid(root, "departmentId", seen, out var departmentId, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredString(root, "reason", seen, out var reason, out error)
             || !EmploymentPortalFieldNormalization.TryNormalizeRoleCode(roleCode, out var normalizedRole, out error)
             || !EmploymentPortalAggregateValidation.TryNormalizeReason(reason, out var normalizedReason, out error))
@@ -247,7 +248,12 @@ internal static class EmploymentPortalBodyJsonParser
             return false;
         }
 
-        document = new EmploymentPortalAssignRoleDocument(rowVersion, normalizedRole, scope, normalizedReason);
+        document = new EmploymentPortalAssignRoleDocument(
+            rowVersion,
+            normalizedRole,
+            scope,
+            departmentId,
+            normalizedReason);
         return true;
     }
 

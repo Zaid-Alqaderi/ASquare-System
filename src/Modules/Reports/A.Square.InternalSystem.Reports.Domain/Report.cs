@@ -69,5 +69,16 @@ public sealed class Report : IOptimisticallyConcurrent
         UpdatedAt = now;
     }
 
+    public int AdvanceCascade(DateTimeOffset now)
+    {
+        if (Status != ReportStatuses.Submitted)
+            throw new InvalidOperationException("Report is not submitted.");
+        SubmissionNumber = checked(SubmissionNumber + 1);
+        SubmittedAt = now;
+        CompletedAt = null;
+        UpdatedAt = now;
+        return SubmissionNumber;
+    }
+
     public void Touch(DateTimeOffset now) => UpdatedAt = now;
 }

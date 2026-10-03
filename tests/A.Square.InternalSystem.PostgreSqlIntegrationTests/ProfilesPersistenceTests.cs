@@ -103,7 +103,7 @@ public sealed class ProfilesPersistenceTests(PostgreSqlFixture fixture) : IAsync
     }
 
     [Fact]
-    public async Task Provisioning_succeeds_once_and_duplicate_throws()
+    public async Task Provisioning_is_idempotent_and_keeps_one_profile()
     {
         await using var database = _testDatabase.CreateDbContext();
         var employee = NewEmployee("Provision");
@@ -115,8 +115,14 @@ public sealed class ProfilesPersistenceTests(PostgreSqlFixture fixture) : IAsync
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);
         Assert.True(await database.EmployeeProfiles.AnyAsync(x => x.EmployeeId == employee.Id, TestContext.Current.CancellationToken));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            provisioning.ProvisionEmptyProfileAsync(employee.Id, TestContext.Current.CancellationToken));
+        await provisioning.ProvisionEmptyProfileAsync(employee.Id, TestContext.Current.CancellationToken);
+        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            1,
+            await database.EmployeeProfiles.CountAsync(
+                profile => profile.EmployeeId == employee.Id,
+                TestContext.Current.CancellationToken));
     }
 
     [Fact]

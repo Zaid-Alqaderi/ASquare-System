@@ -8,11 +8,10 @@ export interface ProjectTabDef {
 
 export const PROJECT_TABS: readonly ProjectTabDef[] = [
   { id: "overview", label: "Overview" },
+  { id: "members", label: "Members" },
   { id: "board", label: "Board" },
-  { id: "docs", label: "Docs" },
   { id: "files", label: "Files" },
   { id: "calendar", label: "Calendar" },
-  { id: "members", label: "Members" },
 ] as const;
 
 export const DEFAULT_PROJECT_TAB = PROJECT_TABS[0].id;

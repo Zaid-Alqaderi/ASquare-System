@@ -1,12 +1,14 @@
 using A.Square.InternalSystem.Organization.Application.Provisioning;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.Profiles.Application;
 using Microsoft.EntityFrameworkCore;
 
 namespace A.Square.InternalSystem.Organization.Infrastructure;
 
 internal sealed class EmployeeProvisioningService(
     IInternalSystemDbSession database,
+    IEmployeeProfileProvisioningService profileProvisioning,
     TimeProvider timeProvider) : IEmployeeProvisioningService
 {
     public async Task EnsureActiveEmployeeAsync(
@@ -33,6 +35,11 @@ internal sealed class EmployeeProvisioningService(
             });
             await database.SaveChangesAsync(cancellationToken);
         }
+
+        // Development/identity bootstrap is still employee onboarding. Keep the same Profiles-owned invariant as
+        // Employment Portal: every employee receives exactly one directory profile through the owner contract.
+        await profileProvisioning.ProvisionEmptyProfileAsync(request.EmployeeId, cancellationToken);
+        await database.SaveChangesAsync(cancellationToken);
 
         if (request.DepartmentMembershipId.HasValue != request.DepartmentId.HasValue)
         {

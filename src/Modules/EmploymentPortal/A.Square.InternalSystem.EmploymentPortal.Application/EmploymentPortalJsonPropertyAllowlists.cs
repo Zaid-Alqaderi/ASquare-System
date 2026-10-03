@@ -62,6 +62,7 @@ public static class EmploymentPortalJsonPropertyAllowlists
         "rowVersion",
         "roleCode",
         "scopeDepartmentId",
+        "departmentId",
         "reason",
     };
 

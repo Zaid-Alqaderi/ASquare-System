@@ -13,7 +13,7 @@ export interface ReportAttachment {
 export interface ReportSummary {
   id: string; authorEmployeeId: string; title: string; status: ReportStatus; submissionNumber: number;
   createdAt: string; updatedAt: string; submittedAt: string | null; completedAt: string | null;
-  rowVersion: string; attachmentCount: number; pendingReviewCount: number;
+  rowVersion: string; attachmentCount: number; pendingReviewCount: number; latestReturnComment: string | null;
 }
 export interface ReportDetail extends Omit<ReportSummary, "attachmentCount" | "pendingReviewCount"> {
   body: string; recipients: ReportRecipient[]; attachments: ReportAttachment[];

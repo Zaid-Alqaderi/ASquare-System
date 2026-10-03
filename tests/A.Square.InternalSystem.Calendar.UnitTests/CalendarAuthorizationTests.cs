@@ -101,7 +101,7 @@ public sealed class CalendarAuthorizationTests
     }
 
     [Fact]
-    public void Administration_role_is_not_committee_and_governs_project_scopes()
+    public void Administration_role_can_create_view_and_manage_every_calendar_type()
     {
         var adminRole = Context(
             CreatorId,
@@ -114,15 +114,23 @@ public sealed class CalendarAuthorizationTests
             adminRole, CalendarEntryTypes.Project, CalendarProjectScopes.Department, MarketingId));
         Assert.True(CalendarAuthorization.CanCreate(
             adminRole, CalendarEntryTypes.Project, CalendarProjectScopes.CompanyWide, null));
-        Assert.False(CalendarAuthorization.CanCreate(adminRole, CalendarEntryTypes.ClientMeeting, null, null));
-        Assert.False(CalendarAuthorization.CanCreate(adminRole, CalendarEntryTypes.OnSiteMeeting, null, null));
+        Assert.True(CalendarAuthorization.CanCreate(adminRole, CalendarEntryTypes.DepartmentMeeting, null, MarketingId));
+        Assert.True(CalendarAuthorization.CanCreate(adminRole, CalendarEntryTypes.EventDate, null, EventsId));
+        Assert.True(CalendarAuthorization.CanCreate(adminRole, CalendarEntryTypes.ClientMeeting, null, null));
+        Assert.True(CalendarAuthorization.CanCreate(adminRole, CalendarEntryTypes.OnSiteMeeting, null, null));
 
         Assert.True(CalendarAuthorization.CanView(
             adminRole, CalendarEntryTypes.Project, CalendarProjectScopes.Department, ItSolutionsId));
-        Assert.False(CalendarAuthorization.CanView(adminRole, CalendarEntryTypes.ClientMeeting, null, null));
+        Assert.True(CalendarAuthorization.CanView(adminRole, CalendarEntryTypes.ClientMeeting, null, null));
 
         Assert.True(CalendarAuthorization.CanManage(
             adminRole, CalendarEntryTypes.Project, CalendarProjectScopes.CompanyWide, null, OtherId));
+        Assert.True(CalendarAuthorization.CanManage(
+            adminRole, CalendarEntryTypes.DepartmentMeeting, null, MarketingId, OtherId));
+        Assert.True(CalendarAuthorization.CanManage(
+            adminRole, CalendarEntryTypes.ClientMeeting, null, null, OtherId));
+        Assert.True(CalendarAuthorization.CanManage(
+            adminRole, CalendarEntryTypes.OnSiteMeeting, null, null, OtherId));
     }
 
     [Fact]

@@ -4,6 +4,7 @@
 - Date: 2026-09-10
 - Owners: Meeting Details (dependent on Calendar)
 - Related: [D-005](D-005-CALENDAR-AND-MEETING-VISIBILITY.md), [D-006](D-006-CEO-AUTHORITY-AND-PRIVACY.md), [D-009](D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md)
+- Amended by: [D-048](D-048-MANUAL-ACCEPTANCE-AUTHORITY-AND-WORKFLOW.md), which grants active global Administration the same Calendar-derived Meeting Details authority as CEO.
 
 ## Status and authority
 
@@ -48,9 +49,9 @@ View authority is always inherited from current authoritative Calendar parent vi
 
 | Parent type | View details | Manage details |
 |---|---|---|
-| `DepartmentMeeting` | Anyone who may currently view the parent | **CEO**, or **any current active** `HeadOfDepartment` whose role scope department equals the parent entry’s `department_id` |
-| `ClientMeeting` | CEO or active Administration Committee member only | **CEO**, or original creator **while** that creator remains an active Administration Committee member |
-| `OnSiteMeeting` | Anyone who may currently view the parent | **CEO only** |
+| `DepartmentMeeting` | Anyone who may currently view the parent | **CEO**, active global **Administration**, or **any current active** `HeadOfDepartment` whose role scope department equals the parent entry's `department_id` |
+| `ClientMeeting` | CEO, active global Administration, active Administration Committee member, or active internal participant (D-049) | **CEO**, active global **Administration**, or original creator **while** that creator remains an active Administration Committee member |
+| `OnSiteMeeting` | Anyone who may currently view the parent | **CEO or active global Administration** |
 | `EventDate` | Ineligible after visibility → HTTP 409 | N/A |
 | `Project` | Ineligible after visibility → HTTP 409 | N/A |
 
@@ -63,7 +64,7 @@ View authority is always inherited from current authoritative Calendar parent vi
 
 ### ClientMeeting
 
-- ClientMeeting **view** authority is CEO or active Administration Committee only, per [D-005](D-005-CALENDAR-AND-MEETING-VISIBILITY.md) and the governing Calendar visibility matrix (D-009 restates the same matrix-only view rule).
+- ClientMeeting **view** authority is CEO, active global Administration, active Administration Committee, or an active internal participant under D-049 and the governing Calendar visibility matrix. Participant status alone never grants details-management authority.
 - Internal participant status does **not** grant visibility.
 - Loss of committee membership removes the creator’s view and manage authority. Creator manage authority while remaining an active committee member follows [D-009](D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) decision A; do **not** cite decision A as the original source of the CEO + committee **view** matrix.
 

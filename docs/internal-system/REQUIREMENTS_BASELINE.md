@@ -55,13 +55,13 @@ Authorization distinguishes security roles from organizational-group membership.
 
 ## Administration Committee
 
-The Administration Committee consists of the three department Heads and the two global administrators. Committee membership grants only the permissions explicitly assigned to the committee, such as global submission visibility and client-meeting access.
+The Administration Committee has explicit membership and normally includes the department Heads and designated global administrators. Committee membership grants only the permissions explicitly assigned to the committee, such as global submission visibility and client-meeting access. Administration role assignment alone never implies committee membership.
 
 ## Role assignment rules
 
 - HeadOfDepartment assignments are department-scoped.
 
-- Administration assignments are global and belong only to the two non-department administrators.
+- Administration assignments are global, require no department, and have no fixed holder-count limit.
 
 - CEO is a global role and only one active CEO assignment is allowed.
 
@@ -131,19 +131,19 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 | **Feature**         | **Visibility**                                     | **Create / manage**                           | **Status / approval**       |
 |---------------------|----------------------------------------------------|-----------------------------------------------|-----------------------------|
 | Website content     | Public when published                              | CEO + global administrators                   | Same managers               |
-| Careers             | Published careers: public                          | CEO; Head for own department; `Careers.ManageAll` permission holder ([D-046](decisions/D-046-CAREERS-MANAGEMENT-AND-COMMITTEE-PERMISSION.md)) | Same managers               |
-| Career submissions  | CEO + all five committee members                   | Public applicant creates                      | CEO only                    |
+| Careers             | Published careers: public                          | CEO; global Administration; Head for own department; `Careers.ManageAll` permission holder ([D-046](decisions/D-046-CAREERS-MANAGEMENT-AND-COMMITTEE-PERMISSION.md), [D-049](decisions/D-049-PARTICIPANT-VISIBILITY-ADMINISTRATION-AND-PROJECT-WORKFLOW.md)) | Same managers               |
+| Career submissions  | CEO + global Administration + all active committee members | Public applicant creates                | CEO + global Administration |
 | Services            | Published services: public                         | CEO; Head for own department                  | Same managers               |
-| Service requests    | CEO + all five committee members                   | Public client creates                         | CEO only                    |
-| Department meetings | All active employees                               | CEO; matching Head                            | Creator/CEO within rules    |
-| Event dates         | All active employees                               | CEO + Events Head                             | Same managers               |
+| Service requests    | CEO + global Administration + all active committee members | Public client creates                   | CEO + global Administration |
+| Department meetings | All active employees                               | CEO; global Administration; matching Head     | Same scope within rules     |
+| Event dates         | All active employees                               | CEO; global Administration; Events Head       | Same managers               |
 | Project entries     | Department: current department members, active global `Administration` role holders and CEO; CompanyWide: all active employees | CEO and active global `Administration` role holders for either scope; matching Head for own Department scope | Same scope as create; cancellation preserves history |
-| Client meetings     | CEO + all five committee members                   | CEO + all five committee members              | CEO OR (creator while the creator remains an active Administration Committee member) modify (D-009 decision A) |
-| On-site meetings    | All active employees                               | CEO only                                      | CEO only                    |
+| Client meetings     | CEO + global Administration + active committee members + active internal participants | Committee/Admin/CEO create; participant is view-only | CEO; global Administration; or creator while still an active committee member |
+| On-site meetings    | All active employees                               | CEO + global Administration                   | Same managers               |
 | Meeting Details     | Inherited from parent calendar entry               | Parent-specific manager                       | Parent-specific manager     |
 | Profiles            | All active employees: directory fields             | Self-service fields; CEO all (V1 bio/phone scope: D-008 Accepted / owner-ratified) | Employment fields: CEO only |
 | Tasks               | Assignee (incl. historical); Head by snapshot or personal assignment; global Admin/CEO all | CEO/global Admin globally; Head when every assignment snapshot in scope | Assignee accepts/progresses; cancel creator/CEO; archive/restore per D-013 |
-| Vendors             | Events employees + committee + CEO                 | Events Head + CEO                             | Events Head + CEO           |
+| Vendors             | Events employees + committee + global Administration + CEO | Events Head + global Administration + CEO | Same managers               |
 | Files               | All active employees (company-wide V1; no per-file scopes) | All upload; uploader/CEO manage | Soft archive per D-014 |
 | Employment Portal   | Active CEO only                                    | Active CEO only                               | Active CEO only; generic 403 + Shared Audit denial for active non-CEO per D-015 |
 | API Ecosystem       | Active CEO only                                    | Active CEO only                               | Active CEO only; authority is not grantable ([D-045](decisions/D-045-API-ECOSYSTEM-CEO-ONLY.md)) |
@@ -155,7 +155,7 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 
 ## 5.1 Website content
 
-- CEO and the two global administrators may edit existing public content and create new content items supported by the website.
+- CEO and active global administrators may edit existing public content and create new content items supported by the website.
 
 - They may publish, unpublish, archive and restore content.
 
@@ -174,7 +174,7 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 
 - The CEO may create and manage careers for every department.
 
-- The two global administrators cannot create or manage careers by role alone. An active employee, including a global administrator, may manage careers for every department only when the CEO has granted the additive `Careers.ManageAll` permission through the committee permission system (D-042 and D-046).
+- Active global administrators may create and manage careers for every department by default. Other active employees may receive the additive `Careers.ManageAll` permission through the committee permission system (D-042, D-046, and D-049).
 
 - Only published careers accepting applications appear publicly.
 
@@ -191,7 +191,7 @@ The following matrix is the quick meeting reference. Detailed behavior and excep
 
 - The CEO may create and manage services for every department.
 
-- The two global administrators cannot create or manage services.
+- Global administrators cannot create or manage services by role alone.
 
 - Only published services appear on the public website.
 
@@ -262,13 +262,13 @@ The calendar uses one shared foundation with five entry types: DepartmentMeeting
 
 | **Entry type**     | **Who may create**         | **Who may view**           | **Who may modify / archive**                        |
 |--------------------|----------------------------|----------------------------|-----------------------------------------------------|
-| Department meeting | Matching Head; CEO         | All active employees       | Creating Head or CEO; Head cannot cross departments |
-| Event date         | Events Head; CEO           | All active employees       | Events Head or CEO                                  |
+| Department meeting | Matching Head; global Administration; CEO | All active employees | Creating Head within scope; global Administration; CEO |
+| Event date         | Events Head; global Administration; CEO | All active employees | Events Head; global Administration; CEO |
 | Project            | Matching Head for own Department scope; active global `Administration` role holders and CEO for either scope | Department: CEO, active global `Administration` role holders and active employees currently in that department; CompanyWide: every active employee | Matching Head for own Department scope; active global `Administration` role holders and CEO for either scope |
-| Client meeting     | All committee members; CEO | All committee members; CEO | CEO OR (creator AND creator remains an active Administration Committee member) (D-009 decision A) |
-| On-site meeting    | CEO                        | All active employees       | CEO                                                 |
+| Client meeting     | All committee members; global Administration; CEO | All committee members; global Administration; CEO | Global Administration; CEO; or creator while an active committee member |
+| On-site meeting    | Global Administration; CEO | All active employees       | Global Administration; CEO                          |
 
-For Project entries, manage means create, edit, reschedule and cancel. Cancellation preserves the entry historically; ordinary hard deletion is unavailable. A Head cannot manage CompanyWide Projects. Employee alone cannot manage Projects. Global administrator authority comes from an active global `Administration` role assignment held by one of the two global administrators, never from Administration Committee membership.
+For Project entries, manage means create, edit, reschedule and cancel. Cancellation preserves the entry historically; ordinary hard deletion is unavailable. A Head cannot manage CompanyWide Projects. Employee alone cannot manage Projects. Global administrator authority comes from an active global `Administration` role assignment, never from Administration Committee membership.
 
 A Department Project is not visible to employees or Heads from another department merely because they are employees, Heads or committee members. Visibility uses current active department membership; historical membership grants no current access. Inactive and former employees cannot view either scope through normal Calendar access.
 
@@ -302,11 +302,11 @@ A Department Project is not visible to employees or Heads from another departmen
 
 | **Parent entry**   | **Who may manage Meeting Details** | **Who may view**                          |
 |--------------------|------------------------------------|-------------------------------------------|
-| Department meeting | Corresponding Head and CEO         | Anyone allowed to view the meeting        |
-| Client meeting     | CEO OR (meeting creator AND meeting creator remains an active Administration Committee member) (D-009 decision A) | Anyone allowed to view the client meeting |
-| On-site meeting    | CEO                                | All active employees                      |
+| Department meeting | Corresponding Head, global Administration and CEO | Anyone allowed to view the meeting |
+| Client meeting     | Global Administration; CEO; or meeting creator while still an active Administration Committee member | Anyone allowed to view the client meeting |
+| On-site meeting    | Global Administration and CEO      | All active employees                      |
 
-| **Accepted D-010:** DepartmentMeeting details manage is **CEO or any current active Head of the parent entry’s department** (creator status is irrelevant; former Head loses manage; successor Head gains manage). This intentionally differs from Calendar entry manage (creating Head while still Head). ClientMeeting **view** remains CEO or active Administration Committee only per [D-005](decisions/D-005-CALENDAR-AND-MEETING-VISIBILITY.md) and the governing Calendar visibility matrix (participants grant no view). ClientMeeting **manage** remains CEO or creator-while-active-committee per D-009 decision A (committee-membership loss removes creator manage/view). OnSiteMeeting manage remains CEO only. Action-item ownership grants no visibility. See [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md). |
+| **Accepted D-010 as amended by D-048 and D-049:** DepartmentMeeting details manage is CEO, active global Administration, or any current active Head of the parent entry's department. Active internal ClientMeeting participants inherit read visibility but no manage authority. Action-item ownership grants no visibility. See [D-010](decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md), [D-048](decisions/D-048-MANUAL-ACCEPTANCE-AUTHORITY-AND-WORKFLOW.md), and [D-049](decisions/D-049-PARTICIPANT-VISIBILITY-ADMINISTRATION-AND-PROJECT-WORKFLOW.md). |
 |---|
 
 ## 7.3 Information captured
@@ -406,7 +406,7 @@ Sensitive Profiles mutations use Shared Audit (`shared_audit_events`) through a 
 
 ## 9.1 Creation and assignment
 
-- CEO and the two global administrators may create tasks for any active employee, including an employee with no active department (nullable department snapshot per D-013).
+- CEO and active global administrators may create tasks for any active employee, including an employee with no active department (nullable department snapshot per D-013).
 
 - A Head may create tasks only for active employees currently in the Head's scoped department (employees without an active department cannot be Head-assigned).
 
@@ -469,13 +469,13 @@ Users with task-creation authority may edit, reassign, archive and restore tasks
 
 ## 10.1 Vendor Directory authority
 
-- Events Head and CEO may create, update, archive and restore vendors.
+- Events Head, active global Administration, and CEO may create, update, archive and restore vendors.
 
-- Events employees, all five Administration Committee members and CEO may view vendors.
+- Events employees, all active Administration Committee members, active global Administration, and CEO may view vendors.
 
-- Global administrators and non-Events Heads receive view access through committee membership but cannot modify vendors.
+- Active global administrators receive default view/open/manage authority. Non-Events Heads receive no Vendor Directory authority unless another independent grant applies.
 
-| **Accepted D-012:** View additionally has an explicit active Events-scoped `HeadOfDepartment` limb so manage remains usable even without a separate Events membership. Manage is CEO or active Events-scoped Head; Events membership is not additionally required. Committee authority comes only from active organizational-group membership, never the `Administration` role. Unauthorized per-ID access is an indistinguishable 404; visible mutation denial is 403 plus audit. See [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md). |
+| **Accepted D-012, amended by D-049:** View additionally has an explicit active Events-scoped `HeadOfDepartment` limb so manage remains usable even without a separate Events membership. Manage is CEO, active global Administration, or active Events-scoped Head; Events membership is not additionally required. Administration Committee authority still comes only from active organizational-group membership and grants view, while the independent global `Administration` role grants default view/open/manage authority. Unauthorized per-ID access is an indistinguishable 404; visible mutation denial is 403 plus audit. See [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) and [D-049](decisions/D-049-PARTICIPANT-VISIBILITY-ADMINISTRATION-AND-PROJECT-WORKFLOW.md). |
 |---|
 
 - Other employees cannot view the directory.
@@ -667,12 +667,13 @@ The internal backend does not store employee passwords.
 
 ## 14. Reports and private notes amendment (D-047)
 
-- Every active employee may create reports. Employee submissions route to the active Head of the current department; Head submissions route to the active CEO and active global Administration role holders; Administration role holders and Administration Committee members route to the active CEO. The CEO has no higher submission recipient.
+- Every active employee may create and submit reports. Upward routing is Employee to active department Head, Head to active global Administration holders plus CEO, and Administration/committee to CEO. CEO-authored reports route downward in stages: active global Administration holders, then active Heads, then regular active Employees.
+- Every recipient in the current downward stage must approve before the report advances to the next populated stage. A return at any stage immediately returns the report to the CEO author with the comment retained and displayed.
 - Assigned reviewers approve or return with a required comment. A return immediately reopens the report; final approval requires all recipients in the current submission. Resubmission creates a new immutable recipient/review history.
 - Authors edit content and attach files only in Draft or Returned. Submitted and Approved report content is immutable. File Storage provides scan/store/download; only the author, a historical recipient, or the CEO may read attachments.
 - Every active employee has owner-only private notes with title/body, archive/restore, no hard delete, and optimistic concurrency. No authority grants access to another employee's notes.
 - Both workspaces are visible to active employees; review controls appear only for callers eligible to receive reports.
 
-The exact API, physical model, and behavior are in [D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md) and [REPORTS_AND_PRIVATE_NOTES.md](REPORTS_AND_PRIVATE_NOTES.md).
+The exact API, physical model, and behavior are in [D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md), its owner-directed amendment [D-048](decisions/D-048-MANUAL-ACCEPTANCE-AUTHORITY-AND-WORKFLOW.md), and [REPORTS_AND_PRIVATE_NOTES.md](REPORTS_AND_PRIVATE_NOTES.md).
 |                       |           |              |            |
 |                       |           |              |            |

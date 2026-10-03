@@ -14,16 +14,19 @@ import {
 /** Sticky page header: name (inline-editable for a Manager), status badge, owner avatar, member avatar stack. */
 export function ProjectHeader({
   overview,
-  onRenamed,
+  onChanged,
 }: {
   overview: ProjectOverview;
-  onRenamed: (name: string, rowVersion: string) => void;
+  onChanged: () => Promise<void> | void;
 }) {
   const { project, members, canManage } = overview;
   const canRename = canManage;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(project.name);
   const [saving, setSaving] = useState(false);
+  const [lifecycleAction, setLifecycleAction] = useState<
+    "cancel" | "archive" | "restore" | null
+  >(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { show: showToast } = useToast();
 
@@ -43,12 +46,40 @@ export function ProjectHeader({
     setSaving(true);
     try {
       await api.projects.rename(project.id, trimmed, project.rowVersion);
-      onRenamed(trimmed, project.rowVersion);
+      await onChanged();
       setEditing(false);
     } catch (caught) {
       showToast(describeApiError(caught, "Could not rename the project."), "error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const changeLifecycle = async (action: "cancel" | "archive" | "restore") => {
+    const description =
+      action === "cancel"
+        ? "Cancel this project? Its history will be preserved."
+        : action === "archive"
+          ? "Archive this project? You can restore it later."
+          : "Restore this archived project?";
+    if (!window.confirm(description)) return;
+
+    setLifecycleAction(action);
+    try {
+      await api.projects[action](project.id, { rowVersion: project.rowVersion });
+      await onChanged();
+      showToast(
+        action === "cancel"
+          ? "Project cancelled."
+          : action === "archive"
+            ? "Project archived."
+            : "Project restored.",
+        "success",
+      );
+    } catch (caught) {
+      showToast(describeApiError(caught, `Could not ${action} the project.`), "error");
+    } finally {
+      setLifecycleAction(null);
     }
   };
 
@@ -94,7 +125,7 @@ export function ProjectHeader({
           </Badge>
         </div>
 
-        <div className="flex shrink-0 items-center gap-4">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-4">
           <div className="flex items-center gap-2">
             <UserAvatar
               name={project.owner.name}
@@ -107,6 +138,40 @@ export function ProjectHeader({
             </span>
           </div>
           <AvatarStack people={members} max={HEADER_AVATAR_STACK_MAX} />
+          {canManage && (
+            <div className="flex flex-wrap items-center gap-2">
+              {project.status !== "Cancelled" && (
+                <button
+                  type="button"
+                  disabled={lifecycleAction !== null}
+                  onClick={() => void changeLifecycle("cancel")}
+                  className="min-h-9 rounded-lg border border-red-300 px-3 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  {lifecycleAction === "cancel" ? "Cancelling..." : "Cancel project"}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={lifecycleAction !== null}
+                onClick={() =>
+                  void changeLifecycle(project.archivedAt ? "restore" : "archive")
+                }
+                className="min-h-9 rounded-lg border border-asquare-input px-3 text-xs font-semibold text-primary hover:bg-asquare-primary/10 disabled:opacity-50"
+              >
+                {lifecycleAction
+                  ? lifecycleAction === "archive"
+                    ? "Archiving..."
+                    : lifecycleAction === "restore"
+                      ? "Restoring..."
+                      : project.archivedAt
+                        ? "Restore"
+                        : "Archive"
+                  : project.archivedAt
+                    ? "Restore"
+                    : "Archive"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

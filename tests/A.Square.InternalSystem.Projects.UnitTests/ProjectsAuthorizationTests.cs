@@ -36,7 +36,7 @@ public sealed class ProjectsAuthorizationTests
 
         Assert.False(ProjectsAuthorization.CanView(caller, membership: null));
         Assert.False(ProjectsAuthorization.CanManage(caller, membership: null));
-        Assert.False(ProjectsAuthorization.CanCreate(caller));
+        Assert.False(ProjectsAuthorization.CanCreate(caller, Guid.NewGuid()));
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class ProjectsAuthorizationTests
 
         Assert.True(ProjectsAuthorization.CanView(caller, membership: null));
         Assert.True(ProjectsAuthorization.CanManage(caller, membership: null));
-        Assert.True(ProjectsAuthorization.CanCreate(caller));
+        Assert.True(ProjectsAuthorization.CanCreate(caller, departmentId: null));
     }
 
     [Fact]
@@ -56,6 +56,23 @@ public sealed class ProjectsAuthorizationTests
 
         Assert.True(ProjectsAuthorization.CanView(caller, membership: null));
         Assert.True(ProjectsAuthorization.CanManage(caller, membership: null));
+        Assert.True(ProjectsAuthorization.CanCreate(caller, departmentId: null));
+    }
+
+    [Fact]
+    public void Department_head_can_create_only_for_their_active_department()
+    {
+        var departmentId = Guid.NewGuid();
+        var caller = new CurrentEmployeeAuthorizationContext(
+            Guid.NewGuid(),
+            "Active",
+            departmentId,
+            ImmutableArray.Create(new ActiveRoleGrant("HeadOfDepartment", departmentId)),
+            ImmutableArray<ActiveOrganizationalGroup>.Empty);
+
+        Assert.True(ProjectsAuthorization.CanCreate(caller, departmentId));
+        Assert.False(ProjectsAuthorization.CanCreate(caller, Guid.NewGuid()));
+        Assert.False(ProjectsAuthorization.CanCreate(caller, departmentId: null));
     }
 
     [Fact]

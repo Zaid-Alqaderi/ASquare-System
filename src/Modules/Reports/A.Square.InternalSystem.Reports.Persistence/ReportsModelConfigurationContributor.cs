@@ -30,7 +30,7 @@ public sealed class ReportsModelConfigurationContributor : IInternalModelConfigu
         recipients.ToTable("report_recipients", table =>
         {
             table.HasCheckConstraint("ck_report_recipients_submission_number", "submission_number > 0");
-            table.HasCheckConstraint("ck_report_recipients_kind", "recipient_kind IN ('DepartmentHead', 'Administration', 'CEO')");
+            table.HasCheckConstraint("ck_report_recipients_kind", "recipient_kind IN ('DepartmentHead', 'Administration', 'CEO', 'Employee')");
             table.HasCheckConstraint("ck_report_recipients_decision", "decision IN ('Pending', 'Approved', 'Returned')");
             table.HasCheckConstraint("ck_report_recipients_review_pair", "(decision = 'Pending' AND reviewed_at IS NULL AND comment IS NULL) OR (decision = 'Approved' AND reviewed_at IS NOT NULL) OR (decision = 'Returned' AND reviewed_at IS NOT NULL AND comment IS NOT NULL)");
             table.HasCheckConstraint("ck_report_recipients_comment", "comment IS NULL OR (comment = btrim(comment, E' \\t\\n\\r') AND char_length(comment) BETWEEN 1 AND 4000)");

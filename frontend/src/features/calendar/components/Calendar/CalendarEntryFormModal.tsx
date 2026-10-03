@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, describeApiError, isStaleVersionError } from "@/shared/lib/api";
 import type {
   CalendarCreateInput,
@@ -108,11 +108,18 @@ function validate(form: FormState, editing: boolean): string | null {
     return "The title must be 200 characters or fewer.";
 
   if (form.entryType === "Project") {
+    if (form.projectScope === "Department" && !form.departmentId) {
+      return "Choose a department for this project.";
+    }
     if (!form.startDate || !form.endDate)
       return "Choose the project's start and end dates.";
     if (form.endDate < form.startDate)
       return "The end date must be on or after the start date.";
     return null;
+  }
+
+  if (form.entryType === "DepartmentMeeting" && !form.departmentId) {
+    return "Choose a department for this meeting.";
   }
 
   if (form.entryType === "ClientMeeting" && !form.clientName.trim()) {
@@ -380,6 +387,28 @@ export function CalendarEntryFormModal({
         );
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
+
+  // Permissions arrive after the modal's first render. Reconcile the stored value once they do so a visibly
+  // selected department is also the UUID submitted to the API (and keep a Head inside their authorized scope).
+  useEffect(() => {
+    if (entry || permissions === null) return;
+    const needsDepartment =
+      form.entryType === "DepartmentMeeting" ||
+      (form.entryType === "Project" && form.projectScope === "Department");
+    if (!needsDepartment) return;
+
+    const departmentIds = calendarCreateDepartmentIds(permissions, form.entryType);
+    const available =
+      departmentIds === null
+        ? SEEDED_DEPARTMENTS
+        : SEEDED_DEPARTMENTS.filter((department) => departmentIds.has(department.id));
+    if (
+      available.length > 0 &&
+      !available.some((department) => department.id === form.departmentId)
+    ) {
+      setForm((current) => ({ ...current, departmentId: available[0].id }));
+    }
+  }, [entry, form.departmentId, form.entryType, form.projectScope, permissions]);
 
   const candidates = useMemo(() => {
     const needle = attendeeSearch.trim().toLowerCase();

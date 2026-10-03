@@ -18,6 +18,7 @@ import { Notice } from "@/shared/components/data-panels/Notice";
 import { SidePanel } from "@/shared/components/ui";
 import { humanize } from "@/shared/components/data-panels/format";
 import { useEmployeeDirectory } from "@/shared/components/data-panels/useEmployeeDirectory";
+import { SEEDED_DEPARTMENTS } from "@/shared/components/data-panels/departments";
 import { TaskDetailPanel } from "./TaskDetailPanel";
 import { TaskFormModal } from "./TaskFormModal";
 import { TaskCard, TaskCardSkeleton } from "./TaskCard";
@@ -29,6 +30,8 @@ import {
   canCreateTasks,
   canViewAllTasks,
   headDepartmentIds,
+  isCeo,
+  isGlobalAdministration,
 } from "@/shared/lib/authorization";
 
 type TasksView = "list" | "board";
@@ -50,6 +53,8 @@ export default function Tasks({
   const permissions = useEffectivePermissions();
   const canCreate = canCreateTasks(permissions);
   const canViewAll = canViewAllTasks(permissions);
+  const canFilterByDepartment =
+    isCeo(permissions) || isGlobalAdministration(permissions);
   const assignablePeople = useMemo(() => {
     if (canAssignAnyTaskEmployee(permissions)) return directory.people;
     const departments = headDepartmentIds(permissions);
@@ -62,6 +67,7 @@ export default function Tasks({
   const [assignmentStatus, setAssignmentStatus] = useState<
     TaskAssignmentStatus | ""
   >("");
+  const [departmentId, setDepartmentId] = useState("");
   const [mineOnly, setMineOnly] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
   const [page, setPage] = useState(1);
@@ -95,6 +101,7 @@ export default function Tasks({
           priority: priority || null,
           timelineStatus: timeline || null,
           assignmentStatus: assignmentStatus || null,
+          departmentId: canFilterByDepartment ? departmentId || null : null,
           assigneeEmployeeId: mineOnly ? directory.myEmployeeId : null,
         },
         controller.signal,
@@ -116,6 +123,8 @@ export default function Tasks({
     priority,
     timeline,
     assignmentStatus,
+    departmentId,
+    canFilterByDepartment,
     mineOnly,
     includeArchived,
     directory.myEmployeeId,
@@ -151,7 +160,12 @@ export default function Tasks({
     ? Math.max(1, Math.ceil(result.totalCount / result.pageSize))
     : 1;
   const hasFilters = Boolean(
-    priority || timeline || assignmentStatus || mineOnly || includeArchived,
+    priority ||
+      timeline ||
+      assignmentStatus ||
+      departmentId ||
+      mineOnly ||
+      includeArchived,
   );
 
   const grouped = useMemo(() => {
@@ -170,6 +184,7 @@ export default function Tasks({
     setPriority("");
     setTimeline("");
     setAssignmentStatus("");
+    setDepartmentId("");
     setMineOnly(false);
     setIncludeArchived(false);
     resetPage();
@@ -282,6 +297,24 @@ export default function Tasks({
             </option>
           ))}
         </select>
+        {canFilterByDepartment && (
+          <select
+            aria-label="Department"
+            value={departmentId}
+            onChange={(event) => {
+              setDepartmentId(event.target.value);
+              resetPage();
+            }}
+            className={selectClass}
+          >
+            <option value="">Any department</option>
+            {SEEDED_DEPARTMENTS.map((department) => (
+              <option key={department.id} value={department.id}>
+                {department.label}
+              </option>
+            ))}
+          </select>
+        )}
         <select
           aria-label="Assignment status"
           value={assignmentStatus}

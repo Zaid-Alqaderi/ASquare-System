@@ -550,7 +550,7 @@ public sealed class CalendarApiTests(InternalSystemWebApplicationFactory factory
     }
 
     [Fact]
-    public async Task Creator_losing_committee_membership_loses_ClientMeeting_access()
+    public async Task Creator_losing_committee_membership_keeps_participant_visibility_but_loses_management()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var creator = await SeedEmployeeAsync(
@@ -584,35 +584,35 @@ public sealed class CalendarApiTests(InternalSystemWebApplicationFactory factory
             creator.EmployeeId,
             CalendarAuditCodes.CalendarEntryManageDenied);
 
-        using var hiddenGet = await creatorClient.GetAsync($"/api/v1/calendar/{entryId}", cancellationToken);
-        Assert.Equal(HttpStatusCode.NotFound, hiddenGet.StatusCode);
+        using var visibleGet = await creatorClient.GetAsync($"/api/v1/calendar/{entryId}", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, visibleGet.StatusCode);
 
         using var list = await creatorClient.GetAsync("/api/v1/calendar?filter=ClientMeetings&status=Any", cancellationToken);
         using var listDocument = JsonDocument.Parse(await list.Content.ReadAsStringAsync(cancellationToken));
-        Assert.DoesNotContain(
+        Assert.Contains(
             listDocument.RootElement.GetProperty("items").EnumerateArray(),
             item => item.GetProperty("id").GetGuid() == entryId);
 
         Assert.Equal(
-            HttpStatusCode.NotFound,
+            HttpStatusCode.Forbidden,
             (await creatorClient.PatchAsync(
                 $"/api/v1/calendar/{entryId}",
                 JsonContent.Create(new { title = "Nope", rowVersion }),
                 cancellationToken)).StatusCode);
         Assert.Equal(
-            HttpStatusCode.NotFound,
+            HttpStatusCode.Forbidden,
             (await creatorClient.PostAsync(
                 $"/api/v1/calendar/{entryId}/cancel",
                 JsonContent.Create(new { rowVersion }),
                 cancellationToken)).StatusCode);
         Assert.Equal(
-            HttpStatusCode.NotFound,
+            HttpStatusCode.Forbidden,
             (await creatorClient.PostAsync(
                 $"/api/v1/calendar/{entryId}/archive",
                 JsonContent.Create(new { rowVersion }),
                 cancellationToken)).StatusCode);
         Assert.Equal(
-            HttpStatusCode.NotFound,
+            HttpStatusCode.Forbidden,
             (await creatorClient.PutAsync(
                 $"/api/v1/calendar/{entryId}/participants",
                 JsonContent.Create(new
@@ -624,12 +624,12 @@ public sealed class CalendarApiTests(InternalSystemWebApplicationFactory factory
                 cancellationToken)).StatusCode);
 
         Assert.Equal(
-            manageDeniedBefore,
+            manageDeniedBefore + 4,
             await CountAuditsAsync(creator.EmployeeId, CalendarAuditCodes.CalendarEntryManageDenied));
     }
 
     [Fact]
-    public async Task Non_committee_internal_participant_does_not_gain_ClientMeeting_visibility()
+    public async Task Active_internal_participant_sees_ClientMeeting_but_cannot_manage_it()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var committee = await SeedEmployeeAsync(
@@ -665,13 +665,20 @@ public sealed class CalendarApiTests(InternalSystemWebApplicationFactory factory
 
         using var attendeeClient = factory.WithVerifiedIdentity(Provider, Tenant, attendee.SubjectId).CreateClient();
         Assert.Equal(
-            HttpStatusCode.NotFound,
+            HttpStatusCode.OK,
             (await attendeeClient.GetAsync($"/api/v1/calendar/{entryId}", cancellationToken)).StatusCode);
         using var list = await attendeeClient.GetAsync("/api/v1/calendar?filter=ClientMeetings&status=Any", cancellationToken);
         using var listDocument = JsonDocument.Parse(await list.Content.ReadAsStringAsync(cancellationToken));
-        Assert.DoesNotContain(
+        Assert.Contains(
             listDocument.RootElement.GetProperty("items").EnumerateArray(),
             item => item.GetProperty("id").GetGuid() == entryId);
+        var rowVersion = created.RootElement.GetProperty("rowVersion").GetGuid();
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await attendeeClient.PostAsync(
+                $"/api/v1/calendar/{entryId}/cancel",
+                JsonContent.Create(new { rowVersion }),
+                cancellationToken)).StatusCode);
     }
 
     [Fact]

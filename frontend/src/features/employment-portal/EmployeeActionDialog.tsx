@@ -343,14 +343,27 @@ function TransferDialog({ employee, ...rest }: DialogProps) {
 
 function AssignRoleDialog({ employee, ...rest }: DialogProps) {
   const [roleCode, setRoleCode] = useState<RoleCode | "">("");
-  const [scopeDepartmentId, setScopeDepartmentId] = useState("");
+  const [departmentId, setDepartmentId] = useState(
+    employee.currentDepartment?.departmentId ?? "",
+  );
+  const activeRoleCodes = new Set(
+    employee.roleHistory.filter((role) => !role.endedAt).map((role) => role.roleCode),
+  );
+  const globalEmployeeAllowed = activeRoleCodes.has("Administration");
+  const needsDepartment =
+    roleCode === "HeadOfDepartment" ||
+    (roleCode === "Employee" && !globalEmployeeAllowed);
 
   return (
     <ActionDialog
       {...rest}
       title="Assign role"
       submitLabel="Assign role"
-      validate={() => (roleCode ? null : "Select a role.")}
+      validate={() => {
+        if (!roleCode) return "Select a role.";
+        if (needsDepartment && !departmentId) return "Select a department.";
+        return null;
+      }}
       run={(reason, ids) =>
         employmentApi.assignRole(
           employee.id,
@@ -358,8 +371,12 @@ function AssignRoleDialog({ employee, ...rest }: DialogProps) {
             rowVersion: employee.rowVersion,
             roleCode: roleCode as RoleCode,
             scopeDepartmentId:
-              roleCode === "HeadOfDepartment" && scopeDepartmentId
-                ? scopeDepartmentId
+              roleCode === "HeadOfDepartment" && departmentId
+                ? departmentId
+                : null,
+            departmentId:
+              roleCode === "Employee" || roleCode === "HeadOfDepartment"
+                ? departmentId || null
                 : null,
             reason,
           },
@@ -385,19 +402,35 @@ function AssignRoleDialog({ employee, ...rest }: DialogProps) {
           ))}
         </select>
       </Field>
-      {roleCode === "HeadOfDepartment" ? (
+      {roleCode === "Employee" || roleCode === "HeadOfDepartment" ? (
         <Field
-          label="Department scope"
-          hint="Defaults to the employee's current department."
+          label="Department"
+          hint={
+            employee.currentDepartment
+              ? "Role scope uses the employee's active department. Transfer the employee first to change it."
+              : globalEmployeeAllowed && roleCode === "Employee"
+                ? "Global Administration employees may keep no department."
+                : "Assigns the employee to this department together with the role."
+          }
         >
           <select
+            required={needsDepartment}
             className={inputClass}
-            value={scopeDepartmentId}
-            onChange={(e) => setScopeDepartmentId(e.target.value)}
+            value={departmentId}
+            onChange={(e) => setDepartmentId(e.target.value)}
           >
-            <option value="">Current department</option>
+            <option value="">
+              {globalEmployeeAllowed && roleCode === "Employee" ? "Global / no department" : "Select..."}
+            </option>
             {DEPARTMENTS.map((department) => (
-              <option key={department.id} value={department.id}>
+              <option
+                key={department.id}
+                value={department.id}
+                disabled={
+                  employee.currentDepartment !== null &&
+                  employee.currentDepartment.departmentId !== department.id
+                }
+              >
                 {department.displayName}
               </option>
             ))}

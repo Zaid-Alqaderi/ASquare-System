@@ -186,7 +186,7 @@ public sealed class CalendarPersistenceTests(PostgreSqlFixture fixture) : IAsync
     }
 
     [Fact]
-    public async Task Visibility_hides_ClientMeeting_and_other_department_Projects()
+    public async Task Visibility_includes_active_ClientMeeting_participant_and_hides_other_department_Projects()
     {
         await using var database = _testDatabase.CreateDbContext();
         var marketingEmployee = await SeedEmployeeAsync(
@@ -226,6 +226,13 @@ public sealed class CalendarPersistenceTests(PostgreSqlFixture fixture) : IAsync
             startDate: new DateOnly(2026, 10, 1),
             endDate: new DateOnly(2026, 10, 15));
         database.CalendarEntries.AddRange(clientMeeting, marketingProject, itProject);
+        database.CalendarEntryParticipants.Add(new CalendarEntryParticipant(
+            Guid.NewGuid(),
+            clientMeeting.Id,
+            marketingEmployee.Id,
+            CalendarParticipantRoles.Attendee,
+            committee.Id,
+            DateTimeOffset.UtcNow));
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var marketingContext = new CurrentEmployeeAuthorizationContext(
@@ -250,26 +257,26 @@ public sealed class CalendarPersistenceTests(PostgreSqlFixture fixture) : IAsync
             []);
 
         var marketingVisible = await database.CalendarEntries.AsNoTracking()
-            .WhereVisibleTo(marketingContext)
+            .WhereVisibleTo(marketingContext, database.CalendarEntryParticipants)
             .Select(entry => entry.Id)
             .ToListAsync(TestContext.Current.CancellationToken);
         Assert.Contains(marketingProject.Id, marketingVisible);
         Assert.DoesNotContain(itProject.Id, marketingVisible);
-        Assert.DoesNotContain(clientMeeting.Id, marketingVisible);
+        Assert.Contains(clientMeeting.Id, marketingVisible);
 
         var committeeVisible = await database.CalendarEntries.AsNoTracking()
-            .WhereVisibleTo(committeeContext)
+            .WhereVisibleTo(committeeContext, database.CalendarEntryParticipants)
             .Select(entry => entry.Id)
             .ToListAsync(TestContext.Current.CancellationToken);
         Assert.Contains(clientMeeting.Id, committeeVisible);
 
         var adminVisible = await database.CalendarEntries.AsNoTracking()
-            .WhereVisibleTo(adminContext)
+            .WhereVisibleTo(adminContext, database.CalendarEntryParticipants)
             .Select(entry => entry.Id)
             .ToListAsync(TestContext.Current.CancellationToken);
         Assert.Contains(marketingProject.Id, adminVisible);
         Assert.Contains(itProject.Id, adminVisible);
-        Assert.DoesNotContain(clientMeeting.Id, adminVisible);
+        Assert.Contains(clientMeeting.Id, adminVisible);
     }
 
     [Fact]

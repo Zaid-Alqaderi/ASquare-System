@@ -131,14 +131,6 @@ public sealed class EmploymentPortalCorrelationFingerprintTests
     }
 
     [Fact]
-    public void Administration_cap_helper_rejects_third_holder()
-    {
-        Assert.False(EmploymentPortalCorrelationFingerprint.WouldExceedAdministrationCap(1, 1));
-        Assert.True(EmploymentPortalCorrelationFingerprint.WouldExceedAdministrationCap(2, 1));
-        Assert.Equal(2, EmploymentPortalCorrelationFingerprint.MaxActiveAdministrationHolders);
-    }
-
-    [Fact]
     public void Null_fingerprint_is_accepted_for_activate_style_operations()
     {
         var after = new EmploymentPortalCorrelationFingerprint.SnapshotView(

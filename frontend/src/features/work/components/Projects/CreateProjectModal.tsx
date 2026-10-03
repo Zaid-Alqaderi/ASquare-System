@@ -1,11 +1,19 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, describeApiError, type ProjectSummary } from "@/shared/lib/api";
 import { Modal } from "@/shared/components/data-panels/Modal";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { SEEDED_DEPARTMENTS } from "@/shared/components/data-panels/departments";
 import { useEmployeeDirectory } from "@/shared/components/data-panels/useEmployeeDirectory";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import {
+  PERMISSION_CODES,
+  hasPermission,
+  headDepartmentIds,
+  isCeo,
+  isGlobalAdministration,
+} from "@/shared/lib/authorization";
 
 const fieldClass =
   "mt-1 min-h-10 w-full rounded-lg border border-asquare-input bg-asquare-panel px-3 text-sm text-primary outline-none focus:border-asquare-primary focus-visible:ring-2 focus-visible:ring-asquare-primary/40";
@@ -18,6 +26,15 @@ export function CreateProjectModal({
   onCreated: (project: ProjectSummary) => void;
 }) {
   const directory = useEmployeeDirectory();
+  const permissions = useEffectivePermissions();
+  const headDepartments = useMemo(
+    () => headDepartmentIds(permissions),
+    [permissions],
+  );
+  const unrestricted =
+    isCeo(permissions) ||
+    isGlobalAdministration(permissions) ||
+    hasPermission(permissions, PERMISSION_CODES.projectsManageAll);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [ownerEmployeeId, setOwnerEmployeeId] = useState("");
@@ -25,11 +42,58 @@ export function CreateProjectModal({
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [saving, setSaving] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+
+  const availableDepartments = useMemo(
+    () =>
+      unrestricted
+        ? SEEDED_DEPARTMENTS
+        : SEEDED_DEPARTMENTS.filter((department) =>
+            headDepartments.has(department.id),
+          ),
+    [headDepartments, unrestricted],
+  );
+  const eligibleOwners = useMemo(
+    () =>
+      unrestricted
+        ? directory.people
+        : directory.people.filter(
+            (person) => person.department?.id === departmentId,
+          ),
+    [departmentId, directory.people, unrestricted],
+  );
+
+  useEffect(() => {
+    if (!unrestricted && headDepartments.size === 1 && !departmentId) {
+      setDepartmentId([...headDepartments][0]);
+    }
+  }, [departmentId, headDepartments, unrestricted]);
+
+  useEffect(() => {
+    if (
+      !ownerEmployeeId &&
+      directory.myEmployeeId &&
+      eligibleOwners.some(
+        (person) => person.employeeId === directory.myEmployeeId,
+      )
+    ) {
+      setOwnerEmployeeId(directory.myEmployeeId);
+    }
+  }, [directory.myEmployeeId, eligibleOwners, ownerEmployeeId]);
+
+  useEffect(() => {
+    if (!saving) return;
+    const timer = window.setInterval(() => {
+      setProgress((current) => Math.min(92, current + Math.max(1, Math.round((92 - current) / 5))));
+    }, 350);
+    return () => window.clearInterval(timer);
+  }, [saving]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSaving(true);
+    setProgress(8);
     setError(null);
     try {
       const project = await api.projects.create({
@@ -40,6 +104,8 @@ export function CreateProjectModal({
         startDate: startDate || null,
         endDate: endDate || null,
       });
+      setProgress(100);
+      await new Promise((resolve) => window.setTimeout(resolve, 150));
       onCreated(project);
     } catch (caught) {
       setError(describeApiError(caught, "The project could not be created."));
@@ -52,6 +118,26 @@ export function CreateProjectModal({
     <Modal title="New project" onClose={saving ? () => undefined : onClose}>
       <form onSubmit={(event) => void submit(event)} className="space-y-4 pt-4">
         {error && <Notice tone="error">{error}</Notice>}
+        {saving && (
+          <div className="rounded-lg border border-asquare-primary/25 bg-asquare-primary/10 p-3" aria-live="polite">
+            <div className="flex items-center justify-between text-xs font-semibold text-primary">
+              <span>{progress < 85 ? "Creating project and board" : progress < 100 ? "Finalizing setup" : "Ready"}</span>
+              <span>{progress}%</span>
+            </div>
+            <div
+              className="mt-2 h-2 overflow-hidden rounded-full bg-asquare-panel"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
+            >
+              <div
+                className="h-full rounded-full bg-asquare-primary transition-[width] duration-300"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+        )}
         <label className="block text-xs font-semibold text-primary">
           Project name <span aria-hidden="true">*</span>
           <input
@@ -73,7 +159,7 @@ export function CreateProjectModal({
             className={`${fieldClass} disabled:cursor-not-allowed disabled:opacity-50`}
           >
             <option value="">Select an owner</option>
-            {directory.people.map((person) => (
+            {eligibleOwners.map((person) => (
               <option key={person.employeeId} value={person.employeeId}>
                 {person.displayName}
               </option>
@@ -93,8 +179,8 @@ export function CreateProjectModal({
         <label className="block text-xs font-semibold text-primary">
           Department
           <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} className={fieldClass}>
-            <option value="">Company-wide</option>
-            {SEEDED_DEPARTMENTS.map((department) => (
+            <option value="">{unrestricted ? "Company-wide" : "Select department"}</option>
+            {availableDepartments.map((department) => (
               <option key={department.id} value={department.id}>{department.label}</option>
             ))}
           </select>

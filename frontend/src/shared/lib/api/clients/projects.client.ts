@@ -22,6 +22,7 @@ import type {
   ProjectListQuery,
   ProjectCreateInput,
   ProjectMoveTaskInput,
+  ProjectLifecycleInput,
   ProjectRenameColumnInput,
   ProjectReorderColumnsInput,
 } from "../types/projects.types";
@@ -171,6 +172,27 @@ export const projectsApi = {
     requestInternalEmpty(API_PATHS.projects.rename(projectId), {
       method: "PATCH",
       body: jsonBody({ name, rowVersion }),
+      signal,
+    }),
+
+  cancel: (projectId: string, input: ProjectLifecycleInput, signal?: AbortSignal) =>
+    requestInternalEmpty(API_PATHS.projects.cancel(projectId), {
+      method: "POST",
+      body: jsonBody(input),
+      signal,
+    }),
+
+  archive: (projectId: string, input: ProjectLifecycleInput, signal?: AbortSignal) =>
+    requestInternalEmpty(API_PATHS.projects.archive(projectId), {
+      method: "POST",
+      body: jsonBody(input),
+      signal,
+    }),
+
+  restore: (projectId: string, input: ProjectLifecycleInput, signal?: AbortSignal) =>
+    requestInternalEmpty(API_PATHS.projects.restore(projectId), {
+      method: "POST",
+      body: jsonBody(input),
       signal,
     }),
 } as const;

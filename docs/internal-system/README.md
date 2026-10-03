@@ -4,6 +4,8 @@
 
 This directory is the version-controlled source of truth for the A Square internal company-management system. The functional requirements and Checkpoint 3C logical model are locked. D-007 ratifies the dedicated internal database and the implemented shared physical foundation. Shared Audit, Profiles V1, Calendar, Meeting Details, Vendor Directory, Task Management, and Files Repository backends are implemented. Calendar is governed by Accepted D-009; Meeting Details by Accepted D-010. [D-012](decisions/D-012-VENDOR-DIRECTORY-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** and governs Vendor Directory; migration `20260918202831_AddVendorDirectory` is generated and validated. [D-013](decisions/D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** and governs Task Management V1; backend is **implemented** (migration `20260920005925_AddTaskManagement`). [D-014](decisions/D-014-FILES-REPOSITORY-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** and governs Files Repository V1; backend is **implemented** (migration `20260920151313_AddFilesRepository`; automated validation complete; manual acceptance pending). [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** and governs Employment Portal V1; backend **implemented**; automated validation complete; manual acceptance pending; migration **9** `20260921153136_ExpandEmploymentPortalOperations`. Inventory **9 / 9 / 1 / 1 / 1**. Recurrence remains deferred. Public-schema reconciliation remains open for public-integrated features.
 
+[D-049](decisions/D-049-PARTICIPANT-VISIBILITY-ADMINISTRATION-AND-PROJECT-WORKFLOW.md) is **Accepted / owner-directed** and governs active internal participant visibility for Client Meetings/Meeting Details, global Administration management of Careers/Service Requests/Vendors, and the schema-backed Project lifecycle/setup workflow. It requires no migration.
+
 ## Authority order
 
 When documents conflict, use this order:
@@ -121,7 +123,7 @@ The internal system covers:
 
 ## Reports and Private Notes (2026-10-02)
 
-Reports and Private Notes are fully implemented under [D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md). This includes `/api/v1/reports`, `/api/v1/notes`, four dedicated-internal tables, migration `20261002025953_AddReportsAndPrivateNotes`, File Storage-backed private report attachments, Next.js workspaces at `/work/reports` and `/work/notes`, navigation/dashboard entry points, and automated coverage. See [REPORTS_AND_PRIVATE_NOTES.md](REPORTS_AND_PRIVATE_NOTES.md).
+Reports and Private Notes are fully implemented under [D-047](decisions/D-047-REPORTS-AND-PRIVATE-NOTES.md), amended by [D-048](decisions/D-048-MANUAL-ACCEPTANCE-AUTHORITY-AND-WORKFLOW.md) for the CEO-to-Administration-to-Heads-to-Employees cascade. This includes `/api/v1/reports`, `/api/v1/notes`, four dedicated-internal tables, migrations `20261002025953_AddReportsAndPrivateNotes` and `20261002193015_ExtendReportRecipientCascade`, File Storage-backed private report attachments, Next.js workspaces at `/work/reports` and `/work/notes`, navigation/dashboard entry points, and automated coverage. See [REPORTS_AND_PRIVATE_NOTES.md](REPORTS_AND_PRIVATE_NOTES.md).
 
 ## Immediate next checkpoint
 
