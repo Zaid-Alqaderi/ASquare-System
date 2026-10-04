@@ -1,6 +1,6 @@
 # ClamAV daemon for the shared file scanner (Files, Chat and Submissions; clamd INSTREAM over TCP).
 #
-#   docker compose -f docker-compose.clamav.yml up -d
+#   docker compose -f docker/infrastructure/clamav/docker-compose.yml up -d
 #
 # Then set (appsettings or environment variables):
 #   FileStorage__Scanner__Provider=ClamAv

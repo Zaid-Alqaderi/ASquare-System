@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using A.Square.InternalSystem.Chat.Application;
+using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
@@ -17,6 +18,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using OrgEmployee = A.Square.InternalSystem.Organization.Domain.Employee;
 
 namespace A.Square.InternalSystem.FunctionalTests;
@@ -310,11 +312,10 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
     public async Task Attachments_are_scanned_inline_delivered_live_and_downloadable_only_by_current_members()
     {
         var ct = TestContext.Current.CancellationToken;
-        var storageRoot = Path.Combine(Path.GetTempPath(), $"asq-chat-e2e-{Guid.NewGuid():N}");
         var clamd = new FakeClamdServer();
         try
         {
-            await using var chatFactory = CreateChatFactory(clamd.Port, storageRoot);
+            await using var chatFactory = CreateChatFactory(clamd.Port, out var objectStore);
             var (alice, bob, carol, _, dave) = await PrepareUsersAsync(chatFactory, ct);
             using var http = chatFactory.CreateClient();
             var bobEvents = new ConcurrentQueue<JsonElement>();
@@ -325,21 +326,21 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
                 new { title = "Files", initialMembers = new[] { new { employeeId = bob.Id }, new { employeeId = carol.Id } } }, ct);
             var groupId = group.Body.GetProperty("id").GetGuid();
 
-            // Clean upload: scanned inline, returned Clean, bytes stored through the shared storage root.
+            // Clean upload: scanned inline, returned Clean, bytes stored in the shared object store.
             var payload = "attachment body"u8.ToArray();
             var upload = await UploadAsync(http, alice, groupId, "hello.txt", "text/plain", payload, ct);
             Assert.Equal(HttpStatusCode.Created, upload.Status);
             Assert.Equal("Clean", upload.Body.GetProperty("scanState").GetString());
             var attachmentId = upload.Body.GetProperty("attachmentId").GetGuid();
             Assert.Single(clamd.ReceivedStreams);
-            Assert.NotEmpty(Directory.GetFiles(storageRoot, "*", SearchOption.AllDirectories));
+            Assert.True(objectStore.ObjectCount > 0);
 
             // EICAR is rejected, the upload fails and the bytes are removed.
-            var filesBefore = Directory.GetFiles(storageRoot, "*", SearchOption.AllDirectories).Length;
+            var filesBefore = objectStore.ObjectCount;
             var infected = await UploadAsync(http, alice, groupId, "eicar.txt", "text/plain", System.Text.Encoding.ASCII.GetBytes(EicarText), ct);
             Assert.Equal(HttpStatusCode.BadRequest, infected.Status);
             Assert.Equal("ASQ-CHAT-ATTACHMENT-REJECTED", infected.Body.GetProperty("title").GetString());
-            Assert.Equal(filesBefore, Directory.GetFiles(storageRoot, "*", SearchOption.AllDirectories).Length);
+            Assert.Equal(filesBefore, objectStore.ObjectCount);
 
             // A staged (unattached) upload is not downloadable by anyone.
             Assert.Equal(HttpStatusCode.NotFound, (await DownloadAsync(http, alice, groupId, attachmentId, ct)).Status);
@@ -378,20 +379,16 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
             Assert.Equal(HttpStatusCode.NotFound, (await DownloadAsync(http, carol, groupId, attachmentId, ct)).Status);
 
             // Scanner down: the upload fails closed and nothing new is stored or marked clean.
-            var filesBeforeOutage = Directory.GetFiles(storageRoot, "*", SearchOption.AllDirectories).Length;
+            var filesBeforeOutage = objectStore.ObjectCount;
             await clamd.DisposeAsync();
             var outage = await UploadAsync(http, alice, groupId, "later.txt", "text/plain", payload, ct);
             Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.Status);
             Assert.Equal("ASQ-CHAT-ATTACHMENT-SCAN-UNAVAILABLE", outage.Body.GetProperty("title").GetString());
-            Assert.Equal(filesBeforeOutage, Directory.GetFiles(storageRoot, "*", SearchOption.AllDirectories).Length);
+            Assert.Equal(filesBeforeOutage, objectStore.ObjectCount);
         }
         finally
         {
             await clamd.DisposeAsync();
-            if (Directory.Exists(storageRoot))
-            {
-                Directory.Delete(storageRoot, recursive: true);
-            }
         }
     }
 
@@ -439,20 +436,25 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
             response.Content.Headers.ContentDisposition?.ToString() ?? string.Empty);
     }
 
-    /// <summary>
-    /// The shared factory already sets FileStorage:RootPath in memory, which outranks UseSetting, so a per-test
-    /// storage root has to be layered on top the same way.
-    /// </summary>
-    private static void UseStorageRoot(IWebHostBuilder builder, string storageRoot) =>
-        builder.ConfigureAppConfiguration((_, configuration) =>
-            configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["FileStorage:RootPath"] = storageRoot }));
+    private WebApplicationFactory<Program> CreateChatFactory(
+        int? clamdPort,
+        out InMemoryFileObjectStore objectStore,
+        bool developmentScanner = false,
+        bool relaxedRateLimits = false)
+    {
+        var store = new InMemoryFileObjectStore();
+        objectStore = store;
+        return CreateChatFactory(clamdPort, store, developmentScanner, relaxedRateLimits);
+    }
 
     private WebApplicationFactory<Program> CreateChatFactory(
         int? clamdPort = null,
-        string? storageRoot = null,
+        InMemoryFileObjectStore? objectStore = null,
         bool developmentScanner = false,
-        bool relaxedRateLimits = false) =>
-        factory.WithWebHostBuilder(builder =>
+        bool relaxedRateLimits = false)
+    {
+        var store = objectStore ?? new InMemoryFileObjectStore();
+        return factory.WithWebHostBuilder(builder =>
         {
             // UseSetting, not ConfigureAppConfiguration: Program.cs reads Chat:Persistence:Enabled
             // eagerly while registering services, before app-configuration callbacks are applied.
@@ -463,12 +465,17 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
                 builder.UseSetting("Chat:RateLimiting:AttachmentPermitLimit", "100000");
             }
 
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IFileObjectStore>();
+                services.AddSingleton<IFileObjectStore>(store);
+            });
+
             if (developmentScanner)
             {
                 // The Development provider is allowed only in Development/Testing.
                 builder.UseSetting("Chat:Attachments:MaxBytes", "1048576");
                 builder.UseSetting("FileStorage:Scanner:Provider", "Development");
-                UseStorageRoot(builder, storageRoot!);
                 return;
             }
 
@@ -484,8 +491,8 @@ public sealed partial class ChatHostEndToEndTests(InternalSystemWebApplicationFa
             builder.UseSetting("FileStorage:Scanner:Host", "127.0.0.1");
             builder.UseSetting("FileStorage:Scanner:Port", clamdPort.Value.ToString());
             builder.UseSetting("FileStorage:Scanner:TimeoutSeconds", "5");
-            UseStorageRoot(builder, storageRoot!);
         });
+    }
 
     private static HubConnection BuildHub(
         WebApplicationFactory<Program> chatFactory,

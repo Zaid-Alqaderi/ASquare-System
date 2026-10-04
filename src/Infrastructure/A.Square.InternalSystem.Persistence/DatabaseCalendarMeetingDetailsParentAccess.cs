@@ -42,5 +42,9 @@ public sealed class DatabaseCalendarMeetingDetailsParentAccess(
                 entry.EndDate,
                 entry.StartsAt,
                 entry.EndsAt,
-                entry.TimeZoneId));
+                entry.TimeZoneId,
+                database.CalendarEntryParticipants.Any(participant =>
+                    participant.CalendarEntryId == entry.Id &&
+                    participant.EmployeeId == caller.EmployeeId &&
+                    participant.RemovedAt == null)));
 }

@@ -49,13 +49,8 @@ public sealed class OrganizationEmploymentCommandService(
             async () =>
             {
                 ArgumentNullException.ThrowIfNull(document);
+                string error;
                 if (!EmploymentPortalFieldNormalization.TryNormalizeRequired(
-                        document.EmployeeNumber,
-                        EmploymentPortalFieldNormalization.EmployeeNumberMaxScalars,
-                        "employee number",
-                        out var employeeNumber,
-                        out var error)
-                    || !EmploymentPortalFieldNormalization.TryNormalizeRequired(
                         document.DisplayName,
                         EmploymentPortalFieldNormalization.DisplayNameMaxScalars,
                         "display name",
@@ -81,7 +76,6 @@ public sealed class OrganizationEmploymentCommandService(
                 }
 
                 var hireFingerprint = EmploymentPortalCorrelationFingerprint.BuildHire(
-                    employeeNumber,
                     EmploymentPortalFieldNormalization.NormalizeWorkEmailKey(workEmail),
                     jobTitle);
                 var correlationReplay = await TryCorrelationReplayAsync(
@@ -106,12 +100,6 @@ public sealed class OrganizationEmploymentCommandService(
                 if (operationReplay is not null)
                 {
                     return operationReplay;
-                }
-
-                if (await database.Set<Employee>().AsNoTracking()
-                        .AnyAsync(employee => employee.EmployeeNumber == employeeNumber, cancellationToken))
-                {
-                    return new EmploymentPortalMutationResult.Conflict("Employee number is already in use.");
                 }
 
                 var emailKey = EmploymentPortalFieldNormalization.NormalizeWorkEmailKey(workEmail);
@@ -146,6 +134,7 @@ public sealed class OrganizationEmploymentCommandService(
                         "The destination department already has an active HeadOfDepartment.");
                 }
 
+                var employeeNumber = await GenerateEmployeeNumberAsync(cancellationToken);
                 var now = timeProvider.GetUtcNow();
                 var employeeId = Guid.NewGuid();
                 await using var hireTransaction = headRole is not null
@@ -2165,6 +2154,34 @@ public sealed class OrganizationEmploymentCommandService(
         return detail is null
             ? new EmploymentPortalMutationResult.ValidationFailed("Updated employee could not be loaded.")
             : new EmploymentPortalMutationResult.Success(detail);
+    }
+
+    /// <summary>
+    /// Employee numbers are system-assigned, never client-supplied: sequential "EMP-00001" style, derived from how
+    /// many employees exist. The uniqueness check guards the rare race with a concurrent hire; <c>ux_employees_employee_number</c>
+    /// (checked in <see cref="SaveCreatedAsync"/>) is the final backstop if every retry collides.
+    /// </summary>
+    private async Task<string> GenerateEmployeeNumberAsync(CancellationToken cancellationToken)
+    {
+        const string prefix = "EMP-";
+        const int minDigits = 5;
+        const int maxAttempts = 20;
+
+        var next = await database.Set<Employee>().AsNoTracking().CountAsync(cancellationToken) + 1;
+        for (var attempt = 0; attempt < maxAttempts; attempt++)
+        {
+            var candidate = $"{prefix}{next.ToString().PadLeft(minDigits, '0')}";
+            var inUse = await database.Set<Employee>().AsNoTracking()
+                .AnyAsync(employee => employee.EmployeeNumber == candidate, cancellationToken);
+            if (!inUse)
+            {
+                return candidate;
+            }
+
+            next++;
+        }
+
+        throw new InvalidOperationException("Could not generate a unique employee number.");
     }
 
     private async Task<EmploymentPortalMutationResult> SaveCreatedAsync(

@@ -51,11 +51,11 @@
 ├── tests/                                13 projects (unit, functional, PostgreSQL integration, architecture)
 ├── frontend/                             Next.js 16 app (internal workspace), port 3002
 ├── infrastructure/cloudflare/            tunnel, zero-trust, human-identity/MFA/machine-identity workers and frontends
-├── docker/development/                   Postgres 17 + pgAdmin
-├── docker-compose.clamav.yml             ClamAV
+├── docker/infrastructure/postgres/       Postgres 17 + pgAdmin
+├── docker/infrastructure/clamav/         ClamAV
 ├── docs/                                 internal-system (normative), chat, security
 ├── features/                             coordination docs only (non-normative)
-├── scripts/                              win-dev.bat / mac-dev.sh (start 7 processes)
+├── scripts/                              verify/status helpers (stack via docker-compose.dev.yml)
 └── tools/                                bootstrap manifests, debug-module-inventory.py ⚠
 ```
 
@@ -67,7 +67,7 @@
 | `debug-*.log` at the repo root | ignored | Delete locally. |
 | `artifacts/` (host logs, migration SQL, acceptance output) | ignored | Fine, but consider cleaning it up. |
 | `keys/` (MFA pending-proof PEMs, `.bak` copies, `data-protection/`) | ignored | Fine locally. **A Data Protection key XML was committed in `daf4bb6` and deleted in `95b5b45`, so it is still in history. Rotate it.** |
-| `.env` files (root, `frontend/`, `docker/development/`, `infrastructure/cloudflare/tunnel/`) | ignored | Fine. |
+| `.env` files (root, `frontend/`, `docker/infrastructure/postgres/`, `infrastructure/cloudflare/tunnel/`) | ignored | Fine. |
 | `storage/`, `TestResults/` | ignored, empty | Fine. |
 | `src/Modules/MODULES_AUDIT.md` | tracked | Written at `daf4bb6` and partly out of date: fixes B-01, B-02, B-03 and H-07 have since landed. Merge it into this report or refresh it. |
 

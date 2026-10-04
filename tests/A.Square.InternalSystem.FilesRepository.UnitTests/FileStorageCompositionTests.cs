@@ -11,14 +11,18 @@ namespace A.Square.InternalSystem.FilesRepository.UnitTests;
 
 public sealed class FileStorageCompositionTests
 {
-    private static Dictionary<string, string?> ProductionSettings(string root) => new()
+    private static Dictionary<string, string?> ProductionSettings() => new()
     {
-        ["FileStorage:RootPath"] = root,
         ["FileStorage:ContainerName"] = "internal-files",
         ["FileStorage:Scanner:Provider"] = "ClamAv",
         ["FileStorage:Scanner:Host"] = "clamd",
         ["FileStorage:Scanner:Port"] = "3310",
         ["FileStorage:Scanner:TimeoutSeconds"] = "5",
+        ["FileStorage:BackblazeB2:KeyId"] = "test-key-id",
+        ["FileStorage:BackblazeB2:ApplicationKey"] = "test-application-key",
+        ["FileStorage:BackblazeB2:BucketName"] = "test-bucket",
+        ["FileStorage:BackblazeB2:Endpoint"] = "s3.us-west-002.backblazeb2.com",
+        ["FileStorage:BackblazeB2:Region"] = "us-west-002",
     };
 
     private static ServiceProvider Build(
@@ -38,14 +42,39 @@ public sealed class FileStorageCompositionTests
     [InlineData("Staging")]
     [InlineData("Development")]
     [InlineData("Testing")]
-    public void Every_environment_including_production_uses_the_local_store_and_clamav(string environmentName)
+    public void Every_environment_including_production_uses_backblaze_b2_and_clamav(string environmentName)
     {
-        var root = Path.Combine(Path.GetTempPath(), "a-square-files-composition", Guid.NewGuid().ToString("N"));
-        using var provider = Build(environmentName, ProductionSettings(root));
+        using var provider = Build(environmentName, ProductionSettings());
 
-        Assert.IsType<LocalFileSystemObjectStore>(provider.GetRequiredService<IFileObjectStore>());
+        Assert.IsType<BackblazeB2ObjectStore>(provider.GetRequiredService<IFileObjectStore>());
         Assert.IsType<ClamAvFileScanner>(provider.GetRequiredService<IFileScanner>());
-        Assert.False(Directory.Exists(root));
+    }
+
+    [Theory]
+    [InlineData(null, null, null, null, null)]
+    [InlineData("", "key", "bucket", "s3.us-west-002.backblazeb2.com", "us-west-002")]
+    [InlineData("id", "", "bucket", "s3.us-west-002.backblazeb2.com", "us-west-002")]
+    [InlineData("id", "key", "", "s3.us-west-002.backblazeb2.com", "us-west-002")]
+    [InlineData("id", "key", "bucket", "", "us-west-002")]
+    [InlineData("id", "key", "bucket", "s3.us-west-002.backblazeb2.com", "")]
+    public void Production_refuses_to_start_without_backblaze_b2_configuration(
+        string? keyId,
+        string? applicationKey,
+        string? bucketName,
+        string? endpoint,
+        string? region)
+    {
+        var settings = ProductionSettings();
+        settings["FileStorage:BackblazeB2:KeyId"] = keyId;
+        settings["FileStorage:BackblazeB2:ApplicationKey"] = applicationKey;
+        settings["FileStorage:BackblazeB2:BucketName"] = bucketName;
+        settings["FileStorage:BackblazeB2:Endpoint"] = endpoint;
+        settings["FileStorage:BackblazeB2:Region"] = region;
+        using var services = Build("Production", settings);
+
+        var failure = Assert.Throws<OptionsValidationException>(() =>
+            services.GetRequiredService<IOptions<FileStorageOptions>>().Value);
+        Assert.Contains("FileStorage:BackblazeB2", failure.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -53,7 +82,7 @@ public sealed class FileStorageCompositionTests
     [InlineData("Testing")]
     public void Development_scanner_is_allowed_only_in_development_and_testing(string environmentName)
     {
-        var settings = ProductionSettings(Path.Combine(Path.GetTempPath(), "a-square-files-dev"));
+        var settings = ProductionSettings();
         settings["FileStorage:Scanner:Provider"] = "Development";
         settings["FileStorage:Scanner:Host"] = null;
         using var provider = Build(environmentName, settings);
@@ -70,7 +99,7 @@ public sealed class FileStorageCompositionTests
     [InlineData("ClamAv", "")]
     public void Production_refuses_to_start_without_a_real_scanner(string? provider, string? host)
     {
-        var settings = ProductionSettings(Path.Combine(Path.GetTempPath(), "a-square-files-refuse"));
+        var settings = ProductionSettings();
         settings["FileStorage:Scanner:Provider"] = provider;
         settings["FileStorage:Scanner:Host"] = host;
         using var services = Build("Production", settings);
@@ -81,14 +110,19 @@ public sealed class FileStorageCompositionTests
     }
 
     [Fact]
-    public void Tooling_host_composition_does_not_validate_or_touch_the_storage_root()
+    public void Tooling_host_composition_does_not_validate_b2_or_scanner()
     {
-        var probeRoot = Path.Combine(Path.GetTempPath(), "a-square-files-tooling-probe", Guid.NewGuid().ToString("N"));
-        var settings = new Dictionary<string, string?> { ["FileStorage:RootPath"] = probeRoot };
+        var settings = new Dictionary<string, string?>
+        {
+            ["FileStorage:BackblazeB2:KeyId"] = "test-key-id",
+            ["FileStorage:BackblazeB2:ApplicationKey"] = "test-application-key",
+            ["FileStorage:BackblazeB2:BucketName"] = "test-bucket",
+            ["FileStorage:BackblazeB2:Endpoint"] = "s3.us-west-002.backblazeb2.com",
+            ["FileStorage:BackblazeB2:Region"] = "us-west-002",
+        };
         using var provider = Build("Production", settings, FileStorageCompositionKind.ToolingHost);
 
-        Assert.IsType<LocalFileSystemObjectStore>(provider.GetRequiredService<IFileObjectStore>());
-        Assert.False(Directory.Exists(probeRoot));
+        Assert.IsType<BackblazeB2ObjectStore>(provider.GetRequiredService<IFileObjectStore>());
         Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<IFileScanner>());
     }
 

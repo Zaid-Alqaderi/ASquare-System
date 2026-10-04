@@ -7,7 +7,6 @@ namespace A.Square.InternalSystem.EmploymentPortal.Application;
 
 public static class EmploymentPortalFieldNormalization
 {
-    public const int EmployeeNumberMaxScalars = 64;
     public const int DisplayNameMaxScalars = 255;
     public const int WorkEmailMaxScalars = 320;
     public const int JobTitleMaxScalars = 255;

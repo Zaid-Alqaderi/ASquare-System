@@ -18,8 +18,10 @@ public static class MeetingDetailsModuleExtensions
     {
         var group = app.MapGroup("/api/v1/calendar/{calendarEntryId:guid}/details").RequireAuthorization(InternalAuthorizationPolicies.AuthenticatedInternalUser);
         group.MapGet(string.Empty, GetAsync);
-        group.MapPost(string.Empty, CreateAsync);
-        group.MapPatch(string.Empty, PatchAsync);
+        group.MapPost("/notes", AddNoteAsync);
+        group.MapPost("/discussion-points", AddDiscussionPointAsync);
+        group.MapPost("/decisions", AddDecisionAsync);
+        group.MapPost("/action-items", AddActionItemAsync);
         return app;
     }
 
@@ -46,13 +48,86 @@ public static class MeetingDetailsModuleExtensions
         };
     }
 
-    private static async Task<IResult> CreateAsync(
+    private static Task<IResult> AddNoteAsync(
         Guid calendarEntryId,
         HttpRequest request,
         IExternalRequestIdentityAccessor identityAccessor,
         ICurrentEmployeeContextResolver employeeResolver,
         IMeetingDetailsCommandService commands,
+        CancellationToken cancellationToken) =>
+        AddAsync<MeetingDetailsAddNoteDocument>(
+            calendarEntryId,
+            request,
+            identityAccessor,
+            employeeResolver,
+            commands,
+            MeetingDetailsAddJsonParsers.TryParseNote,
+            commands.AddNoteAfterGateAsync,
+            cancellationToken);
+
+    private static Task<IResult> AddDiscussionPointAsync(
+        Guid calendarEntryId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IMeetingDetailsCommandService commands,
+        CancellationToken cancellationToken) =>
+        AddAsync<MeetingDetailsAddDiscussionPointDocument>(
+            calendarEntryId,
+            request,
+            identityAccessor,
+            employeeResolver,
+            commands,
+            MeetingDetailsAddJsonParsers.TryParseDiscussionPoint,
+            commands.AddDiscussionPointAfterGateAsync,
+            cancellationToken);
+
+    private static Task<IResult> AddDecisionAsync(
+        Guid calendarEntryId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IMeetingDetailsCommandService commands,
+        CancellationToken cancellationToken) =>
+        AddAsync<MeetingDetailsAddDecisionDocument>(
+            calendarEntryId,
+            request,
+            identityAccessor,
+            employeeResolver,
+            commands,
+            MeetingDetailsAddJsonParsers.TryParseDecision,
+            commands.AddDecisionAfterGateAsync,
+            cancellationToken);
+
+    private static Task<IResult> AddActionItemAsync(
+        Guid calendarEntryId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IMeetingDetailsCommandService commands,
+        CancellationToken cancellationToken) =>
+        AddAsync<MeetingDetailsAddActionItemDocument>(
+            calendarEntryId,
+            request,
+            identityAccessor,
+            employeeResolver,
+            commands,
+            MeetingDetailsAddJsonParsers.TryParseActionItem,
+            commands.AddActionItemAfterGateAsync,
+            cancellationToken);
+
+    private delegate bool TryParseDocument<TDocument>(JsonElement root, out TDocument? document, out string error);
+
+    private static async Task<IResult> AddAsync<TDocument>(
+        Guid calendarEntryId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IMeetingDetailsCommandService commands,
+        TryParseDocument<TDocument> tryParse,
+        Func<Guid, Calendar.Application.CalendarMeetingDetailsParentDto, TDocument, CancellationToken, Task<MeetingDetailsAddResult>> addAfterGate,
         CancellationToken cancellationToken)
+        where TDocument : class
     {
         var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
         if (caller.Failure is not null)
@@ -70,122 +145,39 @@ public static class MeetingDetailsModuleExtensions
             case MeetingDetailsMutationGateResult.Denied:
                 return Results.StatusCode(StatusCodes.Status403Forbidden);
             case MeetingDetailsMutationGateResult.NotScheduled:
-                return Results.Conflict(new { detail = "Parent calendar entry must be Scheduled to create meeting details." });
+                return Results.Conflict(new { detail = "Parent calendar entry must be Scheduled to add meeting details." });
             case MeetingDetailsMutationGateResult.Proceed proceed:
-                break;
+                var jsonRead = await TryReadJsonDocumentAsync(request, cancellationToken);
+                if (jsonRead.FailureDetail is not null)
+                {
+                    await commands.AbortMutationAsync(cancellationToken);
+                    return Results.BadRequest(new { detail = jsonRead.FailureDetail });
+                }
+
+                var json = jsonRead.Document
+                    ?? throw new InvalidOperationException("Meeting Details add JSON document was expected.");
+                using (json)
+                {
+                    if (!tryParse(json.RootElement, out var document, out var parseError))
+                    {
+                        await commands.AbortMutationAsync(cancellationToken);
+                        return Results.BadRequest(new { detail = parseError });
+                    }
+
+                    var result = await addAfterGate(caller.Context!.EmployeeId, proceed.Parent, document!, cancellationToken);
+                    return result switch
+                    {
+                        MeetingDetailsAddResult.Success success => Results.Created(
+                            $"/api/v1/calendar/{calendarEntryId}/details",
+                            success.Details),
+                        MeetingDetailsAddResult.ValidationFailed failed => Results.BadRequest(new { detail = failed.Detail }),
+                        MeetingDetailsAddResult.NotFound => Results.NotFound(),
+                        _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
+                    };
+                }
+
             default:
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
-        }
-
-        var jsonRead = await TryReadJsonDocumentAsync(request, cancellationToken);
-        if (jsonRead.FailureDetail is not null)
-        {
-            await commands.AbortMutationAsync(cancellationToken);
-            return Results.BadRequest(new { detail = jsonRead.FailureDetail });
-        }
-
-        var createJson = jsonRead.Document
-            ?? throw new InvalidOperationException("Meeting Details create JSON document was expected.");
-        using (createJson)
-        {
-            if (!MeetingDetailsCreateJsonParser.TryParse(
-                    createJson.RootElement,
-                    out var createDocument,
-                    out var parseError))
-            {
-                await commands.AbortMutationAsync(cancellationToken);
-                return Results.BadRequest(new { detail = parseError });
-            }
-
-            var result = await commands.CreateAfterGateAsync(
-                caller.Context!.EmployeeId,
-                ((MeetingDetailsMutationGateResult.Proceed)gate).Parent,
-                createDocument!,
-                cancellationToken);
-
-            return result switch
-            {
-                MeetingDetailsCreateResult.Success success => Results.Created(
-                    $"/api/v1/calendar/{calendarEntryId}/details",
-                    success.Details),
-                MeetingDetailsCreateResult.ValidationFailed failed => Results.BadRequest(new { detail = failed.Detail }),
-                MeetingDetailsCreateResult.NotFound => Results.NotFound(),
-                MeetingDetailsCreateResult.Denied => Results.StatusCode(StatusCodes.Status403Forbidden),
-                MeetingDetailsCreateResult.Conflict conflict => Results.Conflict(new { detail = conflict.Detail }),
-                _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
-            };
-        }
-    }
-
-    private static async Task<IResult> PatchAsync(
-        Guid calendarEntryId,
-        HttpRequest request,
-        IExternalRequestIdentityAccessor identityAccessor,
-        ICurrentEmployeeContextResolver employeeResolver,
-        IMeetingDetailsCommandService commands,
-        CancellationToken cancellationToken)
-    {
-        var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
-        if (caller.Failure is not null)
-        {
-            return caller.Failure;
-        }
-
-        var gate = await commands.BeginMutationAsync(caller.Context!.EmployeeId, calendarEntryId, cancellationToken);
-        switch (gate)
-        {
-            case MeetingDetailsMutationGateResult.NotFound:
-                return Results.NotFound();
-            case MeetingDetailsMutationGateResult.Ineligible:
-                return Results.Conflict(new { detail = MeetingDetailsAggregateValidation.ParentIneligibleDetail });
-            case MeetingDetailsMutationGateResult.Denied:
-                return Results.StatusCode(StatusCodes.Status403Forbidden);
-            case MeetingDetailsMutationGateResult.NotScheduled:
-                return Results.Conflict(new { detail = "Parent calendar entry must be Scheduled to update meeting details." });
-            case MeetingDetailsMutationGateResult.Proceed:
-                break;
-            default:
-                return Results.StatusCode(StatusCodes.Status500InternalServerError);
-        }
-
-        var jsonRead = await TryReadJsonDocumentAsync(request, cancellationToken);
-        if (jsonRead.FailureDetail is not null)
-        {
-            await commands.AbortMutationAsync(cancellationToken);
-            return Results.BadRequest(new { detail = jsonRead.FailureDetail });
-        }
-
-        var patchJson = jsonRead.Document
-            ?? throw new InvalidOperationException("Meeting Details patch JSON document was expected.");
-        using (patchJson)
-        {
-            if (!MeetingDetailsPatchJsonParser.TryParse(
-                    patchJson.RootElement,
-                    out var patchDocument,
-                    out var parseError))
-            {
-                await commands.AbortMutationAsync(cancellationToken);
-                return Results.BadRequest(new { detail = parseError });
-            }
-
-            var result = await commands.UpdateAfterGateAsync(
-                caller.Context!.EmployeeId,
-                ((MeetingDetailsMutationGateResult.Proceed)gate).Parent,
-                patchDocument!,
-                cancellationToken);
-
-            return result switch
-            {
-                MeetingDetailsUpdateResult.Success success => Results.Ok(success.Details),
-                MeetingDetailsUpdateResult.NoOp noOp => Results.Ok(noOp.Details),
-                MeetingDetailsUpdateResult.ValidationFailed failed => Results.BadRequest(new { detail = failed.Detail }),
-                MeetingDetailsUpdateResult.NotFound => Results.NotFound(),
-                MeetingDetailsUpdateResult.Denied => Results.StatusCode(StatusCodes.Status403Forbidden),
-                MeetingDetailsUpdateResult.ConcurrencyConflict => Results.Conflict(
-                    new { detail = "The meeting details were modified by another request." }),
-                MeetingDetailsUpdateResult.Conflict conflict => Results.Conflict(new { detail = conflict.Detail }),
-                _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
-            };
         }
     }
 

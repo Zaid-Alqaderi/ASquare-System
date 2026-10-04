@@ -238,17 +238,28 @@ export interface CalendarParticipantsPutInput {
 }
 
 // ---- MeetingDetails: /api/v1/calendar/{calendarEntryId}/details ----
+// Append-only: every item (note, discussion point, decision, action item) is a separate contribution from
+// whoever added it, kept forever (never replaced or edited by later saves) and attributed via authorEmployeeId.
+
+export interface MeetingNote {
+  id: string;
+  content: string;
+  authorEmployeeId: string;
+  createdAt: string;
+}
 
 export interface MeetingDiscussionPoint {
   id: string;
   content: string;
-  displayOrder: number;
+  authorEmployeeId: string;
+  createdAt: string;
 }
 
 export interface MeetingDecision {
   id: string;
   content: string;
-  displayOrder: number;
+  authorEmployeeId: string;
+  createdAt: string;
 }
 
 export interface MeetingActionItem {
@@ -257,7 +268,8 @@ export interface MeetingActionItem {
   ownerEmployeeId: string | null;
   /** yyyy-MM-dd */
   dueDate: string | null;
-  displayOrder: number;
+  authorEmployeeId: string;
+  createdAt: string;
 }
 
 export interface MeetingDetailsParent {
@@ -275,36 +287,17 @@ export interface MeetingDetailsParent {
 export interface MeetingDetails {
   calendarEntryId: string;
   id: string;
-  summary: string | null;
-  additionalNotes: string | null;
+  notes: MeetingNote[];
   discussionPoints: MeetingDiscussionPoint[];
   decisions: MeetingDecision[];
   actionItems: MeetingActionItem[];
-  recordedByEmployeeId: string;
   createdAt: string;
   updatedAt: string;
-  rowVersion: string;
   parent: MeetingDetailsParent;
 }
 
-export interface MeetingActionItemInput {
+export interface MeetingActionItemAddInput {
   description: string;
   ownerEmployeeId?: string | null;
   dueDate?: string | null;
-}
-
-/** Order in the array becomes `displayOrder`; the backend assigns it. */
-export interface MeetingDetailsContentInput {
-  summary?: string | null;
-  additionalNotes?: string | null;
-  discussionPoints?: { content: string }[];
-  decisions?: { content: string }[];
-  actionItems?: MeetingActionItemInput[];
-}
-
-export type MeetingDetailsCreateInput = MeetingDetailsContentInput;
-
-/** Collections use replace semantics: send the whole collection to change it, omit it to leave it alone. */
-export interface MeetingDetailsPatchInput extends MeetingDetailsContentInput {
-  rowVersion: string;
 }

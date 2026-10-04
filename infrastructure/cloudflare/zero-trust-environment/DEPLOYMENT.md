@@ -52,7 +52,7 @@ Use these in Cloudflare dashboard / CI Worker vars and frontend `NEXT_PUBLIC_*` 
 
 | Component | Dev |
 | --- | --- |
-| Full local stack | `scripts/win-dev.bat` / `scripts/mac-dev.sh` |
+| Full local stack | `docker compose -f docker-compose.dev.yml up --build` (repo root) |
 | API Workers | `npm run dev` in each `*/worker` |
 | Next frontends | `npm run dev` (ports 3000 / 3001 / 3002) |
 | Frontends (Worker build) | `npm run dev:vinext` / `npm run deploy` |

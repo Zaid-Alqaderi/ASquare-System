@@ -28,7 +28,7 @@ import { createPortal } from "react-dom";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { useEmployeeDirectory } from "@/shared/components/data-panels/useEmployeeDirectory";
 import type { TaskDetail } from "@/shared/lib/api";
-import { useProjectBoard } from "../../hooks";
+import { useProjectBoard, useProjectMembers } from "../../hooks";
 import type { BoardColumnView } from "../../hooks/useProjectBoard";
 import {
   columnBodyId,
@@ -39,6 +39,7 @@ import {
 } from "../../utils/board-dnd.utils";
 import { BoardColumn, BoardColumnPreview } from "./BoardColumn";
 import { BoardTaskCardSurface } from "./BoardTaskCard";
+import { BoardTaskCreateModal } from "./BoardTaskCreateModal";
 import { TaskDetailPanel } from "./TaskDetailPanel";
 
 // Bounded to the viewport below the sticky project header and tab bar, so columns share one height and scroll
@@ -123,12 +124,20 @@ export function BoardTab({ projectId, canManage }: { projectId: string; canManag
     deleteColumn,
   } = useProjectBoard(projectId);
   const directory = useEmployeeDirectory();
+  const { items: projectMembers } = useProjectMembers(projectId);
+  // Assignees offered on this board are scoped to this project's membership, not every employee in the
+  // company directory - someone outside the project shouldn't show up as an assignable person here.
+  const projectPeople = useMemo(() => {
+    const memberIds = new Set(projectMembers.map((member) => member.employeeId));
+    return directory.people.filter((person) => memberIds.has(person.employeeId));
+  }, [directory.people, projectMembers]);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [activeColumnId, setActiveColumnId] = useState<string | null>(null);
   // While a card is dragged, the board renders this preview so the card visibly moves between columns; the real
   // `columns` only change once, on drop, through `moveTask`.
   const [dragColumns, setDragColumns] = useState<BoardColumnView[] | null>(null);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const [addingToColumnId, setAddingToColumnId] = useState<string | null>(null);
   const lastOverId = useRef<UniqueIdentifier | null>(null);
   const suppressClick = useRef(false);
 
@@ -305,7 +314,7 @@ export function BoardTab({ projectId, canManage }: { projectId: string; canManag
                 canManage={canManage}
                 canDelete={column.tasks.length === 0 && rendered.length > 1}
                 onOpenTask={openTaskPanel}
-                onAddTask={(title) => createCard(column.id, title, directory.myEmployeeId)}
+                onAddTask={() => setAddingToColumnId(column.id)}
                 onRenameColumn={(name) => renameColumn(column.id, name)}
                 onDeleteColumn={() => deleteColumn(column.id)}
               />
@@ -319,11 +328,21 @@ export function BoardTab({ projectId, canManage }: { projectId: string; canManag
       {openTask && (
         <TaskDetailPanel
           task={openTask}
-          people={directory.people}
+          people={projectPeople}
           nameOf={directory.nameOf}
           myEmployeeId={directory.myEmployeeId}
           onClose={() => setOpenTaskId(null)}
           onChanged={replaceTask}
+        />
+      )}
+
+      {addingToColumnId && (
+        <BoardTaskCreateModal
+          columnName={rendered.find((column) => column.id === addingToColumnId)?.name ?? ""}
+          people={projectPeople}
+          myEmployeeId={directory.myEmployeeId}
+          onClose={() => setAddingToColumnId(null)}
+          onCreate={(input) => createCard(addingToColumnId, input)}
         />
       )}
     </>

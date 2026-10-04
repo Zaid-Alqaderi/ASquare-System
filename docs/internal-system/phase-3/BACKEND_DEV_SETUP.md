@@ -33,19 +33,27 @@ Production and every non-Development environment keep the previous behaviour (wo
 
 Not provided on the .NET side, by design: `WORKER_SECRET_KEY` values. They live in the Worker `.dev.vars` files (Task 3). The Host only consumes them.
 
-## Required startup order
+## Preferred local startup (Docker Compose)
 
-1. Postgres: `docker compose -f docker/development/docker-compose.yml --env-file docker/development/.env up -d`
-2. Repo-root `.env` (gitignored): copy `.env.example`, fill the connection string from `docker/development/.env`.
-3. Migrate (the CLI reads `DOTNET_ENVIRONMENT`, not `ASPNETCORE_ENVIRONMENT`; connection string from the environment). Do **not** load `.env` with `. ./.env`: the connection string contains unquoted `;`, so the shell ends the command there and the CLI silently falls back to `localhost:5432` with an empty database name. Read it line by line instead, which is safe for `;`, spaces and any other character in a value (bash and zsh):
+Day-to-day development runs the Host, frontends, workers, Postgres, and ClamAV together:
+
+```sh
+docker compose -f docker-compose.dev.yml up --build
+```
+
+See [docs/internal-system/deployment/LOCAL_DEVELOPMENT.md](../deployment/LOCAL_DEVELOPMENT.md) for first-time env files, migrate, logs, and troubleshooting.
+
+## Required startup order (Compose)
+
+1. Copy env examples and fill secrets (see LOCAL_DEVELOPMENT.md).
+2. Start Postgres (or the full stack): `docker compose -f docker-compose.dev.yml up -d postgres`
+3. Migrate via the backend image:
    ```sh
-   while IFS= read -r line || [ -n "$line" ]; do case "$line" in ''|'#'*) ;; *) export "$line" ;; esac; done < .env
-   DOTNET_ENVIRONMENT=Development dotnet run --project src/Tools/A.Square.InternalSystem.Bootstrap.Cli -- migrate --confirm-dev-migrate
+   docker compose -f docker-compose.dev.yml run --rm backend \
+     dotnet run --project src/Tools/A.Square.InternalSystem.Bootstrap.Cli -- migrate --confirm-dev-migrate
    ```
-   The first line of output should read `Migrating database 'a_square_internal_dev' on 'localhost:5433'`. If it names an empty database or port 5432, the variable did not load.
 4. Worker `.dev.vars` files exist with a non-blank `WORKER_SECRET_KEY` **before** the Host starts (it seeds from them once, at startup).
-5. Host: `ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/A.Square.InternalSystem.Host --urls http://localhost:8080`
-6. Workers and frontends after the Host is listening.
+5. Start the stack: `docker compose -f docker-compose.dev.yml up --build`
 
 Nothing else is order-sensitive any more: key files and the key ring are created on demand in `keys/`, wherever the Host is launched from. **Switching to this build against a database that already holds an admin MFA row** logs one `re-protecting it with the current key ring` warning at first start; that is the seeder repairing the row, not an error.
 

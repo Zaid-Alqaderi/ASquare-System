@@ -1,5 +1,6 @@
+# Production Host image — multi-stage build, runs the published DLL directly.
 # Build context: repository root
-# docker build -f src/A.Square.InternalSystem.Host/Dockerfile .
+#   docker build -f src/A.Square.InternalSystem.Host/docker/Dockerfile .
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src

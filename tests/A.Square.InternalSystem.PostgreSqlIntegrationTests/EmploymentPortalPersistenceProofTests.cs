@@ -318,7 +318,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
         Assert.Equal(
             1,
             await verify.Employees.CountAsync(
-                item => item.EmployeeNumber == document.EmployeeNumber,
+                item => item.WorkEmail == document.WorkEmail,
                 TestContext.Current.CancellationToken));
     }
 
@@ -1232,7 +1232,6 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                 await CreateCommands(setup).CreateAsync(
                     caller,
                     new EmploymentPortalCreateDocument(
-                        $"EMP-{Guid.NewGuid():N}"[..16],
                         "Transfer Head",
                         $"{Guid.NewGuid():N}@example.test",
                         DateTimeOffset.UtcNow,
@@ -1562,7 +1561,6 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
         var conflict = await CreateCommands(conflictDb).CreateAsync(
             caller,
             new EmploymentPortalCreateDocument(
-                $"EMP-{Guid.NewGuid():N}"[..16],
                 "Conflict Hire",
                 document.WorkEmail,
                 DateTimeOffset.UtcNow,
@@ -1710,7 +1708,6 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
 
     private static EmploymentPortalCreateDocument NewHireDocument() =>
         new(
-            $"EMP-{Guid.NewGuid():N}"[..16],
             "Pending Hire",
             $"{Guid.NewGuid():N}@example.test",
             DateTimeOffset.UtcNow,

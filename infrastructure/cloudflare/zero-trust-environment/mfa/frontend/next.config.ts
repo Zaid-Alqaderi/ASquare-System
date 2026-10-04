@@ -11,8 +11,15 @@ try {
   // No .dev.vars: the defaults below apply.
 }
 
+// Browser-facing worker origin (CORS Allow-Origin when the worker loads Next assets).
 const workerOrigin = (
   process.env.NEXT_PUBLIC_MFA_API_URL?.trim() || "http://localhost:8788"
+).replace(/\/$/, "");
+
+// Server-side rewrite target. Defaults to the browser origin; Docker Compose sets
+// MFA_API_REWRITE_URL=http://mfa-worker:8788 so the Next container can reach the worker.
+const rewriteWorkerOrigin = (
+  process.env.MFA_API_REWRITE_URL?.trim() || workerOrigin
 ).replace(/\/$/, "");
 
 const frontendOrigin = (
@@ -66,7 +73,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: `${workerOrigin}/api/:path*`,
+        destination: `${rewriteWorkerOrigin}/api/:path*`,
       },
     ];
   },

@@ -101,15 +101,10 @@ public sealed class CareerApplicationAcceptApiTests(InternalSystemWebApplication
             Assert.EndsWith(".pdf", cv.StorageKey, StringComparison.Ordinal);
 
             // Submissions files live in the shared object store's "submissions" container (D-034).
-            var absolute = Path.Combine(
-                storageRoot,
+            Assert.True(await factory.ObjectStore.ExistsAsync(
                 "submissions",
-                cv.StorageKey.Replace('/', Path.DirectorySeparatorChar));
-            Assert.True(File.Exists(absolute));
-            Assert.StartsWith(
-                Path.GetFullPath(storageRoot),
-                Path.GetFullPath(absolute),
-                StringComparison.Ordinal);
+                cv.StorageKey,
+                cancellationToken));
 
             Assert.Equal(
                 1,

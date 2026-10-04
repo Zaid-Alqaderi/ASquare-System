@@ -161,37 +161,63 @@ public sealed class DatabaseDevelopmentSampleDataService(
                     new DatabaseCalendarMeetingDetailsParentAccess(database),
                     auditWriter,
                     timeProvider);
-                var gate = await meetingDetails.BeginMutationAsync(ceo, departmentMeetingId, cancellationToken);
-                if (gate is MeetingDetailsMutationGateResult.Proceed proceed)
-                {
-                    var create = await meetingDetails.CreateAfterGateAsync(
-                        ceo,
-                        proceed.Parent,
-                        new MeetingDetailsCreateDocument(
-                            "Sample summary",
-                            null,
-                            [new MeetingDetailsDiscussionPointInput("Kickoff notes")],
-                            [new MeetingDetailsDecisionInput("Ship sample marker seeding")],
-                            [new MeetingDetailsActionItemInput("Follow up", ceo, new DateOnly(2026, 10, 15))]),
+
+                var error =
+                    await AddMeetingDetailsSampleItemAsync(
+                        meetingDetails, ceo, departmentMeetingId,
+                        (parent, ct) => meetingDetails.AddNoteAfterGateAsync(ceo, parent, new MeetingDetailsAddNoteDocument("Sample summary"), ct),
+                        cancellationToken)
+                    ?? await AddMeetingDetailsSampleItemAsync(
+                        meetingDetails, ceo, departmentMeetingId,
+                        (parent, ct) => meetingDetails.AddDiscussionPointAfterGateAsync(ceo, parent, new MeetingDetailsAddDiscussionPointDocument("Kickoff notes"), ct),
+                        cancellationToken)
+                    ?? await AddMeetingDetailsSampleItemAsync(
+                        meetingDetails, ceo, departmentMeetingId,
+                        (parent, ct) => meetingDetails.AddDecisionAfterGateAsync(ceo, parent, new MeetingDetailsAddDecisionDocument("Ship sample marker seeding"), ct),
+                        cancellationToken)
+                    ?? await AddMeetingDetailsSampleItemAsync(
+                        meetingDetails, ceo, departmentMeetingId,
+                        (parent, ct) => meetingDetails.AddActionItemAfterGateAsync(
+                            ceo,
+                            parent,
+                            new MeetingDetailsAddActionItemDocument("Follow up", ceo, new DateOnly(2026, 10, 15)),
+                            ct),
                         cancellationToken);
-                    if (create is MeetingDetailsCreateResult.Success)
-                    {
-                        created++;
-                    }
-                    else
-                    {
-                        await meetingDetails.AbortMutationAsync(cancellationToken);
-                        return CompanyBootstrapResult.Unexpected($"Meeting Details sample create failed: {create.GetType().Name}");
-                    }
-                }
-                else
+
+                if (error is not null)
                 {
-                    return CompanyBootstrapResult.Unexpected($"Meeting Details sample gate failed: {gate.GetType().Name}");
+                    return CompanyBootstrapResult.Unexpected(error);
                 }
+
+                created++;
             }
         }
 
         return CompanyBootstrapResult.Success("Development sample seed completed.", created, matched);
+    }
+
+    /// <summary>Runs one meeting-details "add" sample call through its gate. Returns null on success, else an error message.</summary>
+    private static async Task<string?> AddMeetingDetailsSampleItemAsync(
+        DatabaseMeetingDetailsCommandService meetingDetails,
+        Guid ceo,
+        Guid calendarEntryId,
+        Func<CalendarMeetingDetailsParentDto, CancellationToken, Task<MeetingDetailsAddResult>> add,
+        CancellationToken cancellationToken)
+    {
+        var gate = await meetingDetails.BeginMutationAsync(ceo, calendarEntryId, cancellationToken);
+        if (gate is not MeetingDetailsMutationGateResult.Proceed proceed)
+        {
+            return $"Meeting Details sample gate failed: {gate.GetType().Name}";
+        }
+
+        var result = await add(proceed.Parent, cancellationToken);
+        if (result is MeetingDetailsAddResult.Success)
+        {
+            return null;
+        }
+
+        await meetingDetails.AbortMutationAsync(cancellationToken);
+        return $"Meeting Details sample add failed: {result.GetType().Name}";
     }
 
     private async Task<int> EnsureCalendarSampleAsync(

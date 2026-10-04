@@ -25,13 +25,9 @@ services:
   - type: pserv
     name: asquare-host
     runtime: docker
-    dockerfilePath: ./src/A.Square.InternalSystem.Host/Dockerfile
+    dockerfilePath: ./src/A.Square.InternalSystem.Host/docker/Dockerfile
     dockerContext: .
     plan: starter
-    disk:
-      name: asquare-storage
-      mountPath: /storage
-      sizeGB: 10
     envVars:
       # --- Runtime ---
       - key: ASPNETCORE_ENVIRONMENT
@@ -68,9 +64,7 @@ services:
       - key: Edge__TrustedProxyNetworks__0
         sync: false
 
-      # --- File storage (persistent disk) and ClamAV scanner (private service below) ---
-      - key: FileStorage__RootPath
-        value: /storage
+      # --- File storage (Backblaze B2 for Files, Reports, Chat, Submissions, and Profile avatars) ---
       - key: FileStorage__Scanner__Provider
         value: ClamAv
       - key: FileStorage__Scanner__Host
@@ -82,6 +76,19 @@ services:
         value: "3310"
       - key: FileStorage__Scanner__TimeoutSeconds
         value: "30"
+
+      # --- Backblaze B2 (required; there is no local-disk fallback) ---
+      # Create a bucket and an application key scoped to it in the B2 dashboard before the first deploy.
+      - key: FileStorage__BackblazeB2__KeyId
+        sync: false
+      - key: FileStorage__BackblazeB2__ApplicationKey
+        sync: false
+      - key: FileStorage__BackblazeB2__BucketName
+        sync: false
+      - key: FileStorage__BackblazeB2__Endpoint
+        sync: false
+      - key: FileStorage__BackblazeB2__Region
+        sync: false
 
       # --- Chat (D-030: enabled at launch; attachments use FileStorage + ClamAV above) ---
       - key: Chat__Persistence__Enabled
@@ -130,7 +137,7 @@ services:
       #     file, but the Host still calls PersistKeysToFileSystem (Identity.Infrastructure). See RENDER_SETUP.md.
 
   # ---------------------------------------------------------------------------------------------------------------
-  # ClamAV daemon (clamd INSTREAM over TCP 3310). Private service, image from docker-compose.clamav.yml.
+  # ClamAV daemon (clamd INSTREAM over TCP 3310). Private service, image from docker/infrastructure/clamav/docker-compose.yml.
   # D-038 sizes it at about 2 GB RAM. No disk: signatures are downloaded on every start (a few minutes).
   # ---------------------------------------------------------------------------------------------------------------
   - type: pserv
@@ -160,7 +167,7 @@ services:
         sync: false
 
 databases:
-  # Render managed Postgres. Dev uses postgres:17 (docker/development/docker-compose.yml); D-038 says match the dev
+  # Render managed Postgres. Dev uses postgres:17 (docker/infrastructure/postgres/docker-compose.yml); D-038 says match the dev
   # major version, 18 only if Render offers it. `ipAllowList: []` blocks all external connections, so only services
   # on the private network can connect. The migration maintainer (D-038) needs an entry here, or another route, to
   # run the idempotent migration script: add their IP as `- source: <cidr>` when needed.

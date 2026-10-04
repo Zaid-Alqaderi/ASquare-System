@@ -13,7 +13,7 @@ services:
   asquare-backend:
     build:
       context: ../../..
-      dockerfile: src/A.Square.InternalSystem.Host/Dockerfile
+      dockerfile: src/A.Square.InternalSystem.Host/docker/Dockerfile
     image: asquare-backend:local
     container_name: asquare-backend
     restart: unless-stopped
@@ -39,8 +39,8 @@ services:
 
   asquare-frontend:
     build:
-      context: ../../..
-      dockerfile: frontend/Dockerfile
+      context: ../../../frontend
+      dockerfile: docker/Dockerfile
       args:
         NEXT_PUBLIC_INTERNAL_API_URL: ${NEXT_PUBLIC_INTERNAL_API_URL:-https://api.a-square.org}
         NEXT_PUBLIC_HUMAN_IDENTITY_LOGIN_URL: ${NEXT_PUBLIC_HUMAN_IDENTITY_LOGIN_URL:-https://human-identity.a-square.org/login}

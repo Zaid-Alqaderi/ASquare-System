@@ -1,0 +1,26 @@
+# Development image — runs `next dev` against bind-mounted source.
+# Build context: this project directory (frontend/).
+#   docker build -f docker/Dockerfile.dev -t asquare-frontend-dev .
+#
+# Use Debian (bookworm), not Alpine — matches the image used across this
+# repo's Node dev containers.
+
+FROM node:22-bookworm
+
+WORKDIR /app
+
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    npm_config_update_notifier=false
+
+COPY package.json package-lock.json ./
+RUN npm ci \
+ && mkdir -p /opt \
+ && cp -a /app/node_modules /opt/node_modules
+
+COPY docker/node-dev-entrypoint.sh /usr/local/bin/node-dev-entrypoint.sh
+RUN chmod +x /usr/local/bin/node-dev-entrypoint.sh
+
+EXPOSE 3002
+
+ENTRYPOINT ["/usr/local/bin/node-dev-entrypoint.sh"]
+CMD ["npm", "run", "dev", "--", "-H", "0.0.0.0"]

@@ -249,8 +249,14 @@ public sealed class ProfilesApiTests(InternalSystemWebApplicationFactory factory
             Assert.Equal(JpegBytes, await seenByPeer.Content.ReadAsByteArrayAsync(cancellationToken));
         }
 
-        var stored = Directory.GetFiles(Path.Combine(factory.FileStorageRootPath, "avatars"), $"{owner.EmployeeId:D}.*");
-        Assert.Equal([$"{owner.EmployeeId:D}.jpg"], stored.Select(Path.GetFileName));
+        Assert.True(await factory.ObjectStore.ExistsAsync(
+            "avatars",
+            $"{owner.EmployeeId:D}.jpg",
+            cancellationToken));
+        Assert.False(await factory.ObjectStore.ExistsAsync(
+            "avatars",
+            $"{owner.EmployeeId:D}.png",
+            cancellationToken));
     }
 
     [Fact]

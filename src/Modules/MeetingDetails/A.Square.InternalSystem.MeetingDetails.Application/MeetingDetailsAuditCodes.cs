@@ -4,27 +4,16 @@ public static class MeetingDetailsAuditCodes
 {
     public const string ModuleCode = "MeetingDetails";
     public const string ResourceType = "MeetingDetails";
-    public const int SnapshotSchemaVersion = 1;
+    public const int SnapshotSchemaVersion = 2;
 
-    public const string MeetingDetailsCreated = "MeetingDetailsCreated";
-    public const string MeetingDetailsUpdated = "MeetingDetailsUpdated";
+    public const string MeetingDetailsItemAdded = "MeetingDetailsItemAdded";
     public const string MeetingDetailsManageDenied = "MeetingDetailsManageDenied";
 }
 
-public static class MeetingDetailsAuditChangedFields
+public static class MeetingDetailsItemKinds
 {
-    public const string Summary = "summary";
-    public const string AdditionalNotes = "additional_notes";
-    public const string DiscussionPoints = "discussion_points";
-    public const string Decisions = "decisions";
-    public const string ActionItems = "action_items";
-
-    public static readonly HashSet<string> Allowed = new(StringComparer.Ordinal)
-    {
-        Summary,
-        AdditionalNotes,
-        DiscussionPoints,
-        Decisions,
-        ActionItems,
-    };
+    public const string Note = "Note";
+    public const string DiscussionPoint = "DiscussionPoint";
+    public const string Decision = "Decision";
+    public const string ActionItem = "ActionItem";
 }

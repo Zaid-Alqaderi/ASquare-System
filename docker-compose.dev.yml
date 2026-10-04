@@ -1,0 +1,217 @@
+# A-Square Internal System — local development stack.
+#
+#   ./scripts/run-on-development.sh          # macOS / Linux
+#   scripts\run-on-development.cmd           # Windows
+#   docker compose -f docker-compose.dev.yml up --build
+#   docker compose -f docker-compose.dev.yml up --build backend   # single service
+#   docker compose -f docker-compose.dev.yml down
+#   docker compose -f docker-compose.dev.yml logs -f
+#
+# This is the only Compose file for the full stack, and it is local-development
+# only — there is no production docker-compose.yml. Each project below is built
+# from its own docker/Dockerfile.dev, owned by that project (see each
+# project's docker/ directory). Production images (docker/Dockerfile per
+# project) are built and deployed independently of this file and of each
+# other — see infrastructure/cloudflare/tunnel/ (backend + main frontend) and
+# infrastructure/cloudflare/zero-trust-environment/DEPLOYMENT.md (Workers).
+#
+# Browser URLs stay on localhost. Container-to-container calls use Compose DNS.
+# Postgres credentials: docker/infrastructure/postgres/.env (env_file on services).
+# Postgres volume reuses a_square_internal_dev_pgdata (same as standalone postgres compose).
+#
+# Docs: docs/internal-system/deployment/LOCAL_DEVELOPMENT.md
+
+name: asquare-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file:
+      - docker/infrastructure/postgres/.env
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - a_square_internal_dev_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  clamav:
+    image: clamav/clamav:stable
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "3310:3310"
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
+  backend:
+    build:
+      context: .
+      dockerfile: src/A.Square.InternalSystem.Host/docker/Dockerfile.dev
+    restart: unless-stopped
+    env_file:
+      - .env
+      - docker/infrastructure/postgres/.env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      FileStorage__Scanner__Provider: ClamAv
+      FileStorage__Scanner__Host: clamav
+      FileStorage__Scanner__Port: "3310"
+      # Backblaze B2 credentials come from the root .env (see .env.example) via env_file above; required in
+      # every environment — there is no local-disk fallback for the shared object store.
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./:/workspace
+      - backend_nuget:/root/.nuget/packages
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: docker/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+      HOSTNAME: "0.0.0.0"
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      - "3002:3002"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+      - frontend_next:/app/.next
+    command: ["npm", "run", "dev", "--", "-H", "0.0.0.0"]
+    depends_on:
+      - backend
+
+  identity-frontend:
+    build:
+      context: ./infrastructure/cloudflare/zero-trust-environment/human-identity/frontend
+      dockerfile: docker/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+      HOSTNAME: "0.0.0.0"
+      NEXT_TELEMETRY_DISABLED: "1"
+      HUMAN_IDENTITY_API_REWRITE_URL: http://identity-worker:8787
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./infrastructure/cloudflare/zero-trust-environment/human-identity/frontend:/app
+      - identity_frontend_node_modules:/app/node_modules
+      - identity_frontend_next:/app/.next
+    command: ["npx", "next", "dev", "-H", "0.0.0.0", "-p", "3000"]
+    depends_on:
+      - identity-worker
+
+  mfa-frontend:
+    build:
+      context: ./infrastructure/cloudflare/zero-trust-environment/mfa/frontend
+      dockerfile: docker/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+      HOSTNAME: "0.0.0.0"
+      NEXT_TELEMETRY_DISABLED: "1"
+      MFA_API_REWRITE_URL: http://mfa-worker:8788
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./infrastructure/cloudflare/zero-trust-environment/mfa/frontend:/app
+      - mfa_frontend_node_modules:/app/node_modules
+      - mfa_frontend_next:/app/.next
+    command: ["npm", "run", "dev", "--", "-H", "0.0.0.0"]
+    depends_on:
+      - mfa-worker
+
+  identity-worker:
+    build:
+      context: ./infrastructure/cloudflare/zero-trust-environment/human-identity/worker
+      dockerfile: docker/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      BACKEND_BASE_URL: http://backend:8080
+      WRANGLER_PORT: "8787"
+      WRANGLER_INSPECTOR_PORT: "9229"
+      APP_DIR: /app
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./infrastructure/cloudflare/zero-trust-environment/human-identity/worker:/app
+      - identity_worker_node_modules:/app/node_modules
+      - ./infrastructure/cloudflare/zero-trust-environment/human-identity/worker/.dev.vars:/app/.dev.vars.host:ro
+    depends_on:
+      - backend
+
+  mfa-worker:
+    build:
+      context: ./infrastructure/cloudflare/zero-trust-environment/mfa/worker
+      dockerfile: docker/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      BACKEND_BASE_URL: http://backend:8080
+      WRANGLER_PORT: "8788"
+      WRANGLER_INSPECTOR_PORT: "9230"
+      APP_DIR: /app
+    ports:
+      - "8788:8788"
+    volumes:
+      - ./infrastructure/cloudflare/zero-trust-environment/mfa/worker:/app
+      - mfa_worker_node_modules:/app/node_modules
+      - ./infrastructure/cloudflare/zero-trust-environment/mfa/worker/.dev.vars:/app/.dev.vars.host:ro
+    depends_on:
+      - backend
+
+  machine-worker:
+    build:
+      context: ./infrastructure/cloudflare/zero-trust-environment/machine-identity/worker
+      dockerfile: docker/Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      BACKEND_BASE_URL: http://backend:8080
+      WRANGLER_PORT: "8789"
+      WRANGLER_INSPECTOR_PORT: "9231"
+      APP_DIR: /app
+    ports:
+      - "8789:8789"
+    volumes:
+      - ./infrastructure/cloudflare/zero-trust-environment/machine-identity/worker:/app
+      - machine_worker_node_modules:/app/node_modules
+      - ./infrastructure/cloudflare/zero-trust-environment/machine-identity/worker/.dev.vars:/app/.dev.vars.host:ro
+    depends_on:
+      - backend
+
+volumes:
+  # Same named volume as docker/infrastructure/postgres so native and Compose share data.
+  a_square_internal_dev_pgdata:
+    name: a_square_internal_dev_pgdata
+  clamav-signatures:
+    name: asquare_dev_clamav_signatures
+  backend_nuget:
+  frontend_node_modules:
+  frontend_next:
+  identity_frontend_node_modules:
+  identity_frontend_next:
+  mfa_frontend_node_modules:
+  mfa_frontend_next:
+  identity_worker_node_modules:
+  mfa_worker_node_modules:
+  machine_worker_node_modules:

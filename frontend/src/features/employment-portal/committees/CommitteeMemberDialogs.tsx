@@ -100,14 +100,7 @@ export function AddMemberDialog({ committee, onClose, onSaved }: DialogBase) {
       onClose={onClose}
     >
       <form className="grid gap-4" onSubmit={submit}>
-        <Field label="Search active employees">
-          <input
-            className={inputClass}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Name, email or number"
-          />
-        </Field>
+
         <Field label="Employee *">
           <select
             required

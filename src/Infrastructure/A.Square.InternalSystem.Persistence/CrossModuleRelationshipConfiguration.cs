@@ -84,12 +84,26 @@ internal static class CrossModuleRelationshipConfiguration
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_meeting_details_calendar_entry");
 
-        modelBuilder.Entity<MeetingDetailsAggregate>()
+        modelBuilder.Entity<MeetingNote>()
             .HasOne<Employee>()
             .WithMany()
-            .HasForeignKey(details => details.RecordedByEmployeeId)
+            .HasForeignKey(note => note.AuthorEmployeeId)
             .OnDelete(DeleteBehavior.Restrict)
-            .HasConstraintName("fk_meeting_details_recorded_by_employee");
+            .HasConstraintName("fk_meeting_notes_author_employee");
+
+        modelBuilder.Entity<MeetingDiscussionPoint>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(point => point.AuthorEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_meeting_discussion_points_author_employee");
+
+        modelBuilder.Entity<MeetingDecision>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(decision => decision.AuthorEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_meeting_decisions_author_employee");
 
         modelBuilder.Entity<MeetingActionItem>()
             .HasOne<Employee>()
@@ -97,6 +111,13 @@ internal static class CrossModuleRelationshipConfiguration
             .HasForeignKey(item => item.OwnerEmployeeId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_meeting_action_items_owner_employee");
+
+        modelBuilder.Entity<MeetingActionItem>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(item => item.AuthorEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_meeting_action_items_author_employee");
 
         modelBuilder.Entity<Vendor>()
             .HasOne<Employee>()

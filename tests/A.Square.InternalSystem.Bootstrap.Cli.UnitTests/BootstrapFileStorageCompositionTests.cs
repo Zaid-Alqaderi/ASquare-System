@@ -15,15 +15,7 @@ public sealed class BootstrapFileStorageCompositionTests
     [Fact]
     public void Bootstrap_composition_root_builds_and_resolves_files_services_without_touching_storage()
     {
-        var probeRoot = Path.Combine(
-            Path.GetTempPath(),
-            "a-square-bootstrap-files-probe",
-            Guid.NewGuid().ToString("N"));
-        Assert.False(Directory.Exists(probeRoot));
-
-        using var host = BuildBootstrapHost(probeRoot);
-
-        Assert.False(Directory.Exists(probeRoot));
+        using var host = BuildBootstrapHost();
 
         using var scope = host.Services.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<IFileObjectStore>();
@@ -33,23 +25,22 @@ public sealed class BootstrapFileStorageCompositionTests
         var workforce = scope.ServiceProvider.GetRequiredService<ICompanyWorkforceBootstrapService>();
         var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
 
-        Assert.IsType<LocalFileSystemObjectStore>(store);
+        Assert.IsType<BackblazeB2ObjectStore>(store);
         Assert.IsType<DevelopmentFileScanner>(scanner);
         Assert.NotNull(commands);
         Assert.NotNull(queries);
         Assert.NotNull(workforce);
         Assert.NotNull(database);
-        Assert.False(Directory.Exists(probeRoot));
     }
 
     [Fact]
     public void Migrate_and_workforce_dependencies_resolve_without_usable_file_store()
     {
-        using var host = BuildBootstrapHost(localRootProbe: null);
+        using var host = BuildBootstrapHost();
         using var scope = host.Services.CreateScope();
         var services = scope.ServiceProvider;
 
-        Assert.IsType<LocalFileSystemObjectStore>(services.GetRequiredService<IFileObjectStore>());
+        Assert.IsType<BackblazeB2ObjectStore>(services.GetRequiredService<IFileObjectStore>());
         Assert.IsType<DevelopmentFileScanner>(services.GetRequiredService<IFileScanner>());
         var database = services.GetRequiredService<InternalSystemDbContext>();
         Assert.Contains(
@@ -60,28 +51,7 @@ public sealed class BootstrapFileStorageCompositionTests
         Assert.NotNull(services.GetRequiredService<IFilesRepositoryQueryService>());
     }
 
-    [Fact]
-    public async Task Building_bootstrap_provider_does_not_create_default_local_storage_directory()
-    {
-        var defaultRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "A-Square-InternalSystem",
-            "file-storage");
-        var marker = Path.Combine(defaultRoot, $".bootstrap-composition-probe-{Guid.NewGuid():N}");
-        var existedBefore = Directory.Exists(defaultRoot);
-
-        using (BuildBootstrapHost(localRootProbe: null))
-        {
-            Assert.Equal(existedBefore, Directory.Exists(defaultRoot));
-            Assert.False(File.Exists(marker));
-        }
-
-        Assert.Equal(existedBefore, Directory.Exists(defaultRoot));
-        Assert.False(File.Exists(marker));
-        await Task.CompletedTask;
-    }
-
-    private static IHost BuildBootstrapHost(string? localRootProbe)
+    private static IHost BuildBootstrapHost()
     {
         var previousConnection = Environment.GetEnvironmentVariable("ConnectionStrings__InternalDatabase");
         var previousDotnet = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
@@ -92,10 +62,15 @@ public sealed class BootstrapFileStorageCompositionTests
         Environment.SetEnvironmentVariable(
             "ConnectionStrings__InternalDatabase",
             "Host=127.0.0.1;Port=5433;Database=a_square_bootstrap_composition_probe;Username=probe;Password=probe");
-        if (localRootProbe is not null)
-        {
-            Environment.SetEnvironmentVariable("FileStorage__RootPath", localRootProbe);
-        }
+
+        // Tooling composition never validates or calls out to B2 (see FileStorageCompositionKind.ToolingHost),
+        // but IFileObjectStore still resolves to BackblazeB2ObjectStore, whose constructor requires a
+        // non-empty bucket name; these placeholders satisfy that without any network access.
+        Environment.SetEnvironmentVariable("FileStorage__BackblazeB2__KeyId", "test-key-id");
+        Environment.SetEnvironmentVariable("FileStorage__BackblazeB2__ApplicationKey", "test-application-key");
+        Environment.SetEnvironmentVariable("FileStorage__BackblazeB2__BucketName", "test-bucket");
+        Environment.SetEnvironmentVariable("FileStorage__BackblazeB2__Endpoint", "s3.us-west-002.backblazeb2.com");
+        Environment.SetEnvironmentVariable("FileStorage__BackblazeB2__Region", "us-west-002");
 
         try
         {
@@ -107,7 +82,11 @@ public sealed class BootstrapFileStorageCompositionTests
             Environment.SetEnvironmentVariable("ConnectionStrings__InternalDatabase", previousConnection);
             Environment.SetEnvironmentVariable("DOTNET_ENVIRONMENT", previousDotnet);
             Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", previousAspNet);
-            Environment.SetEnvironmentVariable("FileStorage__RootPath", null);
+            Environment.SetEnvironmentVariable("FileStorage__BackblazeB2__KeyId", null);
+            Environment.SetEnvironmentVariable("FileStorage__BackblazeB2__ApplicationKey", null);
+            Environment.SetEnvironmentVariable("FileStorage__BackblazeB2__BucketName", null);
+            Environment.SetEnvironmentVariable("FileStorage__BackblazeB2__Endpoint", null);
+            Environment.SetEnvironmentVariable("FileStorage__BackblazeB2__Region", null);
         }
     }
 }

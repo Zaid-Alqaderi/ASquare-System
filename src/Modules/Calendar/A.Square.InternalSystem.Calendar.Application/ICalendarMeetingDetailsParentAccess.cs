@@ -14,7 +14,9 @@ public sealed record CalendarMeetingDetailsParentDto(
     DateOnly? EndDate,
     DateTimeOffset? StartsAt,
     DateTimeOffset? EndsAt,
-    string? TimeZoneId);
+    string? TimeZoneId,
+    /// <summary>Whether the caller is an active internal participant of the parent entry (Organizer or Attendee).</summary>
+    bool CallerIsParticipant);
 
 public interface ICalendarMeetingDetailsParentAccess
 {

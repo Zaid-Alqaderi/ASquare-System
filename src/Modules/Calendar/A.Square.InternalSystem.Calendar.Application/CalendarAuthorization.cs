@@ -104,6 +104,11 @@ public static class CalendarAuthorization
         };
     }
 
+    /// <summary>
+    /// Once created, meetings (DepartmentMeeting, ClientMeeting, OnSiteMeeting) can only be edited or cancelled by
+    /// the CEO or company-wide Administration - not even by the department head / committee member who created
+    /// them. Projects and Events keep their existing self-management rules.
+    /// </summary>
     public static bool CanManage(
         CurrentEmployeeAuthorizationContext caller,
         string entryType,
@@ -119,9 +124,7 @@ public static class CalendarAuthorization
         return entryType switch
         {
             CalendarEntryTypes.DepartmentMeeting =>
-                departmentId is Guid deptId &&
-                caller.EmployeeId == createdByEmployeeId &&
-                IsHeadOfDepartment(caller, deptId),
+                false,
 
             CalendarEntryTypes.EventDate =>
                 IsEventsHead(caller),
@@ -134,8 +137,7 @@ public static class CalendarAuthorization
                 CanManageAnyProject(caller),
 
             CalendarEntryTypes.ClientMeeting =>
-                caller.EmployeeId == createdByEmployeeId &&
-                IsActiveAdministrationCommitteeMember(caller),
+                false,
 
             CalendarEntryTypes.OnSiteMeeting =>
                 false,

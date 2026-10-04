@@ -49,64 +49,53 @@ public sealed partial class ChatHostEndToEndTests
     public async Task Authorization_grid_every_operation_by_every_caller_returns_the_documented_status()
     {
         var ct = TestContext.Current.CancellationToken;
-        var storageRoot = Path.Combine(Path.GetTempPath(), $"asq-chat-grid-{Guid.NewGuid():N}");
-        try
+        await using var chatFactory = CreateChatFactory(developmentScanner: true, relaxedRateLimits: true);
+        var users = await CreateGridUsersAsync(chatFactory, ct);
+        using var http = chatFactory.CreateClient();
+        var results = new List<(string Op, Caller Caller, string Variant, HttpStatusCode Expected, HttpStatusCode Actual)>();
+
+        foreach (var op in GroupOperations)
         {
-            await using var chatFactory = CreateChatFactory(storageRoot: storageRoot, developmentScanner: true, relaxedRateLimits: true);
-            var users = await CreateGridUsersAsync(chatFactory, ct);
-            using var http = chatFactory.CreateClient();
-            var results = new List<(string Op, Caller Caller, string Variant, HttpStatusCode Expected, HttpStatusCode Actual)>();
-
-            foreach (var op in GroupOperations)
+            foreach (var caller in AllCallers)
             {
-                foreach (var caller in AllCallers)
-                {
-                    var expected = Expected(op, caller);
-                    var cell = await NewCellAsync(http, users, ct);
-                    var actual = await RunAsync(http, users, op, caller, cell, ct);
-                    results.Add((op, caller, "group", expected, actual));
-                }
-            }
-
-            // Archive is a per-member view flag, not a lock: the same operations behave identically
-            // once the caller has archived the conversation.
-            foreach (var op in new[] { "send", "listMessages", "read", "replay", "upload", "attach", "download", "addMember", "removeMember" })
-            {
-                foreach (var caller in new[] { Caller.Member, Caller.Admin, Caller.Owner })
-                {
-                    var cell = await NewCellAsync(http, users, ct);
-                    var archived = await CallAsync(http, UserFor(users, caller), HttpMethod.Put, $"conversations/{cell.GroupId}/archive", null, ct);
-                    Assert.Equal(HttpStatusCode.NoContent, archived.Status);
-                    results.Add((op, caller, "archived", Expected(op, caller), await RunAsync(http, users, op, caller, cell, ct)));
-                }
-            }
-
-            // Direct conversations are immutable: membership operations never apply, and outsiders see 404.
-            foreach (var op in new[] { "addMember", "removeMember", "changeRole", "transfer", "leave", "send", "listMessages", "replay", "archive" })
-            {
-                foreach (var caller in new[] { Caller.Member, Caller.NonMember })
-                {
-                    var direct = await CallAsync(http, users.Member, HttpMethod.Post, "direct-conversations",
-                        new { otherParticipant = new { employeeId = users.Owner.Id } }, ct);
-                    Assert.True(direct.Status is HttpStatusCode.Created or HttpStatusCode.OK, "direct setup failed");
-                    var cell = new Cell(direct.Body.GetProperty("id").GetGuid(), Guid.Empty, Guid.Empty, 0, Guid.Empty, Guid.Empty, users.Owner.Id);
-                    results.Add((op, caller, "direct", ExpectedDirect(op, caller), await RunAsync(http, users, op, caller, cell, ct)));
-                }
-            }
-
-            WriteGridReport(results);
-            var mismatches = results.Where(r => r.Expected != r.Actual)
-                .Select(r => $"{r.Op} [{r.Variant}] as {r.Caller}: expected {(int)r.Expected} {r.Expected}, got {(int)r.Actual} {r.Actual}")
-                .ToArray();
-            Assert.True(mismatches.Length == 0, $"{mismatches.Length} of {results.Count} cells differ:{Environment.NewLine}{string.Join(Environment.NewLine, mismatches)}");
-        }
-        finally
-        {
-            if (Directory.Exists(storageRoot))
-            {
-                Directory.Delete(storageRoot, recursive: true);
+                var expected = Expected(op, caller);
+                var cell = await NewCellAsync(http, users, ct);
+                var actual = await RunAsync(http, users, op, caller, cell, ct);
+                results.Add((op, caller, "group", expected, actual));
             }
         }
+
+        // Archive is a per-member view flag, not a lock: the same operations behave identically
+        // once the caller has archived the conversation.
+        foreach (var op in new[] { "send", "listMessages", "read", "replay", "upload", "attach", "download", "addMember", "removeMember" })
+        {
+            foreach (var caller in new[] { Caller.Member, Caller.Admin, Caller.Owner })
+            {
+                var cell = await NewCellAsync(http, users, ct);
+                var archived = await CallAsync(http, UserFor(users, caller), HttpMethod.Put, $"conversations/{cell.GroupId}/archive", null, ct);
+                Assert.Equal(HttpStatusCode.NoContent, archived.Status);
+                results.Add((op, caller, "archived", Expected(op, caller), await RunAsync(http, users, op, caller, cell, ct)));
+            }
+        }
+
+        // Direct conversations are immutable: membership operations never apply, and outsiders see 404.
+        foreach (var op in new[] { "addMember", "removeMember", "changeRole", "transfer", "leave", "send", "listMessages", "replay", "archive" })
+        {
+            foreach (var caller in new[] { Caller.Member, Caller.NonMember })
+            {
+                var direct = await CallAsync(http, users.Member, HttpMethod.Post, "direct-conversations",
+                    new { otherParticipant = new { employeeId = users.Owner.Id } }, ct);
+                Assert.True(direct.Status is HttpStatusCode.Created or HttpStatusCode.OK, "direct setup failed");
+                var cell = new Cell(direct.Body.GetProperty("id").GetGuid(), Guid.Empty, Guid.Empty, 0, Guid.Empty, Guid.Empty, users.Owner.Id);
+                results.Add((op, caller, "direct", ExpectedDirect(op, caller), await RunAsync(http, users, op, caller, cell, ct)));
+            }
+        }
+
+        WriteGridReport(results);
+        var mismatches = results.Where(r => r.Expected != r.Actual)
+            .Select(r => $"{r.Op} [{r.Variant}] as {r.Caller}: expected {(int)r.Expected} {r.Expected}, got {(int)r.Actual} {r.Actual}")
+            .ToArray();
+        Assert.True(mismatches.Length == 0, $"{mismatches.Length} of {results.Count} cells differ:{Environment.NewLine}{string.Join(Environment.NewLine, mismatches)}");
     }
 
     [Fact]

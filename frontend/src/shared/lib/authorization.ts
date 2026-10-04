@@ -223,6 +223,11 @@ export const canCreateAnyCalendarEntry = (value: MyPermissions | null) =>
     "OnSiteMeeting",
   ] as const).some((entryType) => canCreateCalendarEntryType(value, entryType));
 
+/**
+ * Once created, meetings (DepartmentMeeting, ClientMeeting, OnSiteMeeting) can only be edited or cancelled by
+ * the CEO or company-wide Administration - not even by the department head / committee member who created
+ * them. Projects and Events keep their self-management rules.
+ */
 export function canManageCalendarEntry(
   value: MyPermissions | null,
   entry: CalendarEntryDetail,
@@ -231,11 +236,7 @@ export function canManageCalendarEntry(
   const departmentId = entry.department?.id ?? null;
   switch (entry.entryType) {
     case "DepartmentMeeting":
-      return (
-        departmentId !== null &&
-        value?.employeeId === entry.createdBy.employeeId &&
-        hasScopedRole(value, ROLE_CODES.headOfDepartment, departmentId)
-      );
+      return false;
     case "EventDate":
       return isEventsHead(value);
     case "Project":
@@ -245,33 +246,29 @@ export function canManageCalendarEntry(
           hasScopedRole(value, ROLE_CODES.headOfDepartment, departmentId))
       );
     case "ClientMeeting":
-      return (
-        value?.employeeId === entry.createdBy.employeeId &&
-        isAdministrationCommitteeMember(value)
-      );
+      return false;
     case "OnSiteMeeting":
       return false;
   }
 }
 
+const MEETING_DETAILS_ELIGIBLE_TYPES: readonly CalendarEntryType[] = [
+  "DepartmentMeeting",
+  "ClientMeeting",
+  "OnSiteMeeting",
+];
+
+/** Meeting details belong to the meeting's participants: CEO, Administration, or any active participant can add to them. */
 export function canManageMeetingDetails(
   value: MyPermissions | null,
   entry: CalendarEntryDetail,
 ) {
-  if (isCeo(value)) return true;
-  const departmentId = entry.department?.id ?? null;
-  switch (entry.entryType) {
-    case "DepartmentMeeting":
-      return (
-        departmentId !== null &&
-        hasScopedRole(value, ROLE_CODES.headOfDepartment, departmentId)
-      );
-    case "ClientMeeting":
-      return (
-        value?.employeeId === entry.createdBy.employeeId &&
-        isAdministrationCommitteeMember(value)
-      );
-    default:
-      return false;
-  }
+  if (isCeo(value) || isGlobalAdministration(value)) return true;
+  if (!MEETING_DETAILS_ELIGIBLE_TYPES.includes(entry.entryType)) return false;
+  return (
+    value?.employeeId != null &&
+    entry.internalParticipants.some(
+      (participant) => participant.employeeId === value.employeeId,
+    )
+  );
 }

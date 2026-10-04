@@ -9,7 +9,7 @@ public sealed class EmploymentPortalCorrelationFingerprintTests
     public void Hire_fingerprint_matches_snapshot_fields()
     {
         var after = new EmploymentPortalCorrelationFingerprint.SnapshotView(
-            "EMP-1",
+            "EMP-00001",
             "Name",
             "person@example.test",
             "Engineer",
@@ -17,7 +17,6 @@ public sealed class EmploymentPortalCorrelationFingerprintTests
             ["Employee"],
             []);
         var fingerprint = EmploymentPortalCorrelationFingerprint.BuildHire(
-            "EMP-1",
             EmploymentPortalFieldNormalization.NormalizeWorkEmailKey("person@example.test"),
             "Engineer");
 
@@ -54,17 +53,16 @@ public sealed class EmploymentPortalCorrelationFingerprintTests
     [Fact]
     public void Weak_substring_collision_does_not_match_hire()
     {
-        // Old bug: Contains(firstSegment) would match employee_number substring collisions.
+        // Old bug: Contains(firstSegment) would match substring collisions (e.g. job title "Eng" vs "Engineer").
         var after = new EmploymentPortalCorrelationFingerprint.SnapshotView(
-            "EMP-999",
+            "EMP-00999",
             "Name",
-            "other@example.test",
-            "Engineer",
+            "person@example.test",
+            "Engineering Lead",
             null,
             ["Employee"],
             []);
         var fingerprint = EmploymentPortalCorrelationFingerprint.BuildHire(
-            "EMP-9",
             EmploymentPortalFieldNormalization.NormalizeWorkEmailKey("person@example.test"),
             "Engineer");
 

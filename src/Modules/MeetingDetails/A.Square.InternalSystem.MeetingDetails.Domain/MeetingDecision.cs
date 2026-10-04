@@ -10,6 +10,7 @@ public sealed class MeetingDecision
         Guid id,
         Guid meetingDetailsId,
         string content,
+        Guid authorEmployeeId,
         int displayOrder,
         DateTimeOffset createdAt,
         DateTimeOffset? removedAt = null)
@@ -24,9 +25,15 @@ public sealed class MeetingDecision
             throw new ArgumentException("A meeting details id is required.", nameof(meetingDetailsId));
         }
 
+        if (authorEmployeeId == Guid.Empty)
+        {
+            throw new ArgumentException("An author employee id is required.", nameof(authorEmployeeId));
+        }
+
         Id = id;
         MeetingDetailsId = meetingDetailsId;
         Content = content;
+        AuthorEmployeeId = authorEmployeeId;
         DisplayOrder = displayOrder;
         CreatedAt = createdAt;
         RemovedAt = removedAt;
@@ -35,6 +42,7 @@ public sealed class MeetingDecision
     public Guid Id { get; private set; }
     public Guid MeetingDetailsId { get; private set; }
     public string Content { get; private set; } = null!;
+    public Guid AuthorEmployeeId { get; private set; }
     public int DisplayOrder { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? RemovedAt { get; set; }

@@ -111,7 +111,7 @@ public sealed class ClamAvScannerTests
 
     /// <summary>
     /// Runs against a real clamd when CLAMD_HOST (and optionally CLAMD_PORT) is set, for example
-    /// <c>docker compose -f docker-compose.clamav.yml up -d</c> then <c>CLAMD_HOST=127.0.0.1</c>.
+    /// <c>docker compose -f docker/infrastructure/clamav/docker-compose.yml up -d</c> then <c>CLAMD_HOST=127.0.0.1</c>.
     /// </summary>
     [Fact]
     public async Task Real_clamd_accepts_clean_content_and_rejects_the_eicar_test_file()

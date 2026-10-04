@@ -52,9 +52,9 @@ Image builds:
 
 | Path | Purpose |
 | --- | --- |
-| `src/A.Square.InternalSystem.Host/Dockerfile` | Multi-stage .NET 10 image, listens on `0.0.0.0:8080` |
-| `frontend/Dockerfile` | Multi-stage Next.js image, listens on `0.0.0.0:3002` |
-| `.dockerignore` (repo root) | Keeps build context small / secret-free |
+| `src/A.Square.InternalSystem.Host/docker/Dockerfile` | Multi-stage .NET 10 image, listens on `0.0.0.0:8080` |
+| `frontend/docker/Dockerfile` | Multi-stage Next.js image, listens on `0.0.0.0:3002` |
+| `.dockerignore` (repo root, and `frontend/.dockerignore`) | Keeps build context small / secret-free |
 
 ## Prerequisites for `asquare-backend`
 

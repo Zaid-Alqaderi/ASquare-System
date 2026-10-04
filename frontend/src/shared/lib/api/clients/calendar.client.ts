@@ -14,8 +14,7 @@ import type {
   CalendarListQuery,
   CalendarParticipantsPutInput,
   CalendarPatchInput,
-  MeetingDetailsCreateInput,
-  MeetingDetailsPatchInput,
+  MeetingActionItemAddInput,
 } from "../types/calendar.types";
 
 const trimmed = (value: string | null | undefined) => value?.trim() ?? "";
@@ -222,7 +221,11 @@ export const calendarApi = {
       }),
     ),
 
-  /** Meeting details are a sub-resource of a calendar entry (one record per entry; not for Project entries). */
+  /**
+   * Meeting details are an append-only sub-resource of a calendar entry (not for Project entries): every
+   * add* call contributes one more item, attributed to its author, and the full accumulated record comes
+   * back from each call plus from `get`.
+   */
   details: {
     /** null when no details have been recorded yet (404). */
     get: async (calendarEntryId: string, signal?: AbortSignal) => {
@@ -233,30 +236,60 @@ export const calendarApi = {
       return payload === null ? null : parseMeetingDetails(payload);
     },
 
-    create: async (
+    addNote: async (
       calendarEntryId: string,
-      input: MeetingDetailsCreateInput,
+      content: string,
       signal?: AbortSignal,
     ) =>
       parseMeetingDetails(
-        await requestInternalJson(API_PATHS.calendar.details(calendarEntryId), {
-          method: "POST",
-          body: jsonBody(input),
-          signal,
-        }),
+        await requestInternalJson(
+          API_PATHS.calendar.detailsNotes(calendarEntryId),
+          { method: "POST", body: jsonBody({ content }), signal },
+        ),
       ),
 
-    patch: async (
+    addDiscussionPoint: async (
       calendarEntryId: string,
-      input: MeetingDetailsPatchInput,
+      content: string,
       signal?: AbortSignal,
     ) =>
       parseMeetingDetails(
-        await requestInternalJson(API_PATHS.calendar.details(calendarEntryId), {
-          method: "PATCH",
-          body: jsonBody(input),
-          signal,
-        }),
+        await requestInternalJson(
+          API_PATHS.calendar.detailsDiscussionPoints(calendarEntryId),
+          { method: "POST", body: jsonBody({ content }), signal },
+        ),
+      ),
+
+    addDecision: async (
+      calendarEntryId: string,
+      content: string,
+      signal?: AbortSignal,
+    ) =>
+      parseMeetingDetails(
+        await requestInternalJson(
+          API_PATHS.calendar.detailsDecisions(calendarEntryId),
+          { method: "POST", body: jsonBody({ content }), signal },
+        ),
+      ),
+
+    addActionItem: async (
+      calendarEntryId: string,
+      input: MeetingActionItemAddInput,
+      signal?: AbortSignal,
+    ) =>
+      parseMeetingDetails(
+        await requestInternalJson(
+          API_PATHS.calendar.detailsActionItems(calendarEntryId),
+          {
+            method: "POST",
+            body: jsonBody({
+              description: input.description,
+              ownerEmployeeId: input.ownerEmployeeId ?? null,
+              dueDate: input.dueDate ?? null,
+            }),
+            signal,
+          },
+        ),
       ),
   },
 } as const;

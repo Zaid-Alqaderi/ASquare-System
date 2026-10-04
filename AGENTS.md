@@ -23,6 +23,7 @@ If code, comments, issues or older notes conflict with these locked documents, s
 - The combined repository places the Next.js frontend under `frontend/`.
 - The shared ASP.NET Core foundation uses the root solution, `src/`, and `tests/` structure.
 - The root `features/` directory contains coordination documentation only; business features remain unimplemented unless their status is explicitly updated through the approved workflow.
+- **Backblaze B2 is the only object store.** Files Repository, Reports, Chat attachments, Website Submissions, and Profile avatars all use `IFileObjectStore` → Backblaze B2. There is no local-disk fallback (`FileStorage:RootPath` is gone). Repo-root `.env` may contain mock `FileStorage__BackblazeB2__*` values so Compose can start the Host; **replace them with real B2 application-key credentials before testing any upload/download.** Never commit real keys.
 
 Before every task, report the current branch, HEAD, working-tree state and relationship to `origin/main`. Preserve unrelated user and teammate changes.
 

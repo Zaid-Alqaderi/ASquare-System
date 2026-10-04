@@ -128,28 +128,4 @@ internal static class MeetingDetailsJsonStrictObjectParser
         return true;
     }
 
-    public static bool TryParseRowVersion(
-        JsonElement value,
-        out Guid rowVersion,
-        out string error)
-    {
-        rowVersion = Guid.Empty;
-        error = string.Empty;
-        if (value.ValueKind != JsonValueKind.String)
-        {
-            error = "rowVersion must be a nonempty UUID string.";
-            return false;
-        }
-
-        var raw = value.GetString();
-        if (string.IsNullOrEmpty(raw) ||
-            !Guid.TryParse(raw, out rowVersion) ||
-            rowVersion == Guid.Empty)
-        {
-            error = "rowVersion must be a nonempty UUID string.";
-            return false;
-        }
-
-        return true;
-    }
 }

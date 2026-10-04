@@ -24,11 +24,16 @@ public static class MeetingDetailsAuthorization
     public static bool IsEligible(string entryType) =>
         EligibleEntryTypes.Contains(entryType);
 
+    /// <summary>
+    /// Meeting details belong to the meeting's participants: anyone CEO, company-wide Administration, or an
+    /// active internal participant of the meeting can add to them, regardless of who created the meeting or
+    /// manages it. This is deliberately broader than <see cref="CalendarAuthorization.CanManage"/>, which governs
+    /// editing/cancelling the meeting itself.
+    /// </summary>
     public static bool CanManage(
         CurrentEmployeeAuthorizationContext caller,
         string entryType,
-        Guid? departmentId,
-        Guid createdByEmployeeId)
+        bool callerIsParticipant)
     {
         if (CalendarAuthorization.IsCeo(caller) ||
             CalendarAuthorization.HasActiveAdministrationRole(caller))
@@ -36,20 +41,6 @@ public static class MeetingDetailsAuthorization
             return true;
         }
 
-        return entryType switch
-        {
-            DepartmentMeeting =>
-                departmentId is Guid deptId &&
-                CalendarAuthorization.IsHeadOfDepartment(caller, deptId),
-
-            ClientMeeting =>
-                caller.EmployeeId == createdByEmployeeId &&
-                CalendarAuthorization.IsActiveAdministrationCommitteeMember(caller),
-
-            OnSiteMeeting =>
-                false,
-
-            _ => false,
-        };
+        return IsEligible(entryType) && callerIsParticipant;
     }
 }

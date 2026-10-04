@@ -54,9 +54,13 @@ import {
   entryDayKeys,
   formatTimeOnly,
   formatWhen,
+  hasEntryEnded,
   isProject,
   pad,
 } from "./calendar.utils";
+
+/** Meetings that ended more than this many days ago no longer clutter the month grid (list view still shows them). */
+const CALENDAR_PAST_HORIZON_DAYS = 3;
 
 const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_PAGE_SIZE = 100;
@@ -262,15 +266,25 @@ export default function Calendar({
     reloadKey,
   ]);
 
+  const pastHorizonKey = useMemo(() => {
+    const cutoff = new Date(today);
+    cutoff.setDate(cutoff.getDate() - CALENDAR_PAST_HORIZON_DAYS);
+    return dayKey(cutoff);
+  }, [today]);
+
   const entriesByDay = useMemo(() => {
     const map = new Map<string, CalendarEntryListItem[]>();
     for (const entry of monthEntries) {
-      for (const key of entryDayKeys(entry)) {
+      const days = entryDayKeys(entry);
+      const lastDay = days[days.length - 1];
+      // Meetings that fully ended more than CALENDAR_PAST_HORIZON_DAYS ago are hidden from the grid.
+      if (!lastDay || lastDay < pastHorizonKey) continue;
+      for (const key of days) {
         map.set(key, [...(map.get(key) ?? []), entry]);
       }
     }
     return map;
-  }, [monthEntries]);
+  }, [monthEntries, pastHorizonKey]);
 
   const selectedEntries = entriesByDay.get(selectedDay) ?? [];
   const todayKey = dayKey(today);
@@ -668,9 +682,16 @@ export default function Calendar({
                               : "-")}
                         </td>
                         <td>
-                          <Badge tone={STATUS_TONE[entry.status]}>
-                            {entry.status}
-                          </Badge>
+                          <span className="flex items-center gap-1.5">
+                            <Badge tone={STATUS_TONE[entry.status]}>
+                              {entry.status}
+                            </Badge>
+                            {hasEntryEnded(entry) && (
+                              <Badge tone={entry.status === "Scheduled" ? "amber" : "slate"}>
+                                {entry.status === "Scheduled" ? "Overdue" : "Finished"}
+                              </Badge>
+                            )}
+                          </span>
                         </td>
                       </tr>
                     ))}

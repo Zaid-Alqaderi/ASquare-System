@@ -163,3 +163,16 @@ export const canRestoreEntry = (entry: CalendarEntryDetail) =>
   entry.status === "Archived";
 export const canEditParticipants = (entry: CalendarEntryDetail) =>
   entry.status === "Scheduled" && !isProject(entry);
+
+/** Whether the entry's end has already passed (for all-day/project entries, "today" doesn't count as ended yet). */
+export function hasEntryEnded(
+  entry: CalendarEntryListItem,
+  now: Date = new Date(),
+): boolean {
+  if (entry.isAllDay || isProject(entry)) {
+    const end = entry.endDate ?? entry.startDate;
+    return end ? end < dayKey(now) : false;
+  }
+
+  return entry.endsAt ? new Date(entry.endsAt) < now : false;
+}

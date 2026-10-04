@@ -57,8 +57,8 @@ public abstract record ProfileAvatarSaveResult
 }
 
 /// <summary>
-/// One avatar per employee, kept at a fixed path (<c>avatars/{employeeId}.{ext}</c>) and overwritten in place:
-/// saving replaces the previous image and no earlier copy is retained.
+/// One avatar per employee, kept at a fixed object-store key (<c>avatars/{employeeId}.{ext}</c>) and overwritten
+/// in place: saving replaces the previous image and no earlier copy is retained.
 /// </summary>
 public interface IProfileAvatarStore
 {

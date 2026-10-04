@@ -30,7 +30,7 @@ No non-local database has any migration applied, and only local development data
 | Naming | snake_case for all tables, columns, PKs, FKs and indexes, enforced by the central convention and an architecture test. |
 | Row-version type | `Guid`, everywhere. Chat and Website convert from `long`. |
 | Dev databases | All are dropped and recreated after regeneration. Announce this to the team. |
-| Postgres version | The same major version as Render's managed Postgres, in development and production. `docker/development` is updated to match (use 18 only if Render offers it). |
+| Postgres version | The same major version as Render's managed Postgres, in development and production. `docker/infrastructure/postgres` is updated to match (use 18 only if Render offers it). |
 | Editing a pushed migration | **Never again.** After regeneration, fixes are always new migrations. |
 
 ## Consequences

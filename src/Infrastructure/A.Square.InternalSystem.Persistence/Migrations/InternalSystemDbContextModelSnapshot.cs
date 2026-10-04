@@ -2156,6 +2156,10 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid>("AuthorEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_employee_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -2211,6 +2215,10 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid>("AuthorEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_employee_id");
+
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -2258,11 +2266,6 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("AdditionalNotes")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
-                        .HasColumnName("additional_notes");
-
                     b.Property<Guid>("CalendarEntryId")
                         .HasColumnType("uuid")
                         .HasColumnName("calendar_entry_id");
@@ -2271,19 +2274,10 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("RecordedByEmployeeId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("recorded_by_employee_id");
-
                     b.Property<Guid>("RowVersion")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid")
                         .HasColumnName("row_version");
-
-                    b.Property<string>("Summary")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)")
-                        .HasColumnName("summary");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2298,10 +2292,6 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
                     b.ToTable("meeting_details", "internal", t =>
                         {
-                            t.HasCheckConstraint("ck_meeting_details_additional_notes_canonical", "additional_notes IS NULL\nOR (\n  additional_notes = btrim(additional_notes, E' \\t\\n\\r')\n  AND char_length(additional_notes) BETWEEN 1 AND 4000\n)");
-
-                            t.HasCheckConstraint("ck_meeting_details_summary_canonical", "summary IS NULL\nOR (\n  summary = btrim(summary, E' \\t\\n\\r')\n  AND char_length(summary) BETWEEN 1 AND 4000\n)");
-
                             t.HasCheckConstraint("ck_meeting_details_updated_at_order", "updated_at >= created_at");
                         });
                 });
@@ -2312,6 +2302,10 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_employee_id");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -2350,6 +2344,57 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                             t.HasCheckConstraint("ck_meeting_discussion_points_display_order_nonnegative", "display_order >= 0");
 
                             t.HasCheckConstraint("ck_meeting_discussion_points_removed_at_order", "removed_at IS NULL OR removed_at >= created_at");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.MeetingDetails.Domain.MeetingNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_employee_id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("content");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<Guid>("MeetingDetailsId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("meeting_details_id");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_meeting_notes");
+
+                    b.HasIndex("MeetingDetailsId", "DisplayOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_meeting_notes_active_order")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.ToTable("meeting_notes", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_meeting_notes_content_canonical", "content = btrim(content, E' \\t\\n\\r')\nAND char_length(content) BETWEEN 1 AND 4000");
+
+                            t.HasCheckConstraint("ck_meeting_notes_display_order_nonnegative", "display_order >= 0");
+
+                            t.HasCheckConstraint("ck_meeting_notes_removed_at_order", "removed_at IS NULL OR removed_at >= created_at");
                         });
                 });
 
@@ -8771,6 +8816,13 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
             modelBuilder.Entity("A.Square.InternalSystem.MeetingDetails.Domain.MeetingActionItem", b =>
                 {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_meeting_action_items_author_employee");
+
                     b.HasOne("A.Square.InternalSystem.MeetingDetails.Domain.MeetingDetailsAggregate", null)
                         .WithMany()
                         .HasForeignKey("MeetingDetailsId")
@@ -8787,6 +8839,13 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
             modelBuilder.Entity("A.Square.InternalSystem.MeetingDetails.Domain.MeetingDecision", b =>
                 {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_meeting_decisions_author_employee");
+
                     b.HasOne("A.Square.InternalSystem.MeetingDetails.Domain.MeetingDetailsAggregate", null)
                         .WithMany()
                         .HasForeignKey("MeetingDetailsId")
@@ -8803,23 +8862,40 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_meeting_details_calendar_entry");
-
-                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
-                        .WithMany()
-                        .HasForeignKey("RecordedByEmployeeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_meeting_details_recorded_by_employee");
                 });
 
             modelBuilder.Entity("A.Square.InternalSystem.MeetingDetails.Domain.MeetingDiscussionPoint", b =>
                 {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_meeting_discussion_points_author_employee");
+
                     b.HasOne("A.Square.InternalSystem.MeetingDetails.Domain.MeetingDetailsAggregate", null)
                         .WithMany()
                         .HasForeignKey("MeetingDetailsId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_meeting_discussion_points_meeting_details");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.MeetingDetails.Domain.MeetingNote", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_meeting_notes_author_employee");
+
+                    b.HasOne("A.Square.InternalSystem.MeetingDetails.Domain.MeetingDetailsAggregate", null)
+                        .WithMany()
+                        .HasForeignKey("MeetingDetailsId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_meeting_notes_meeting_details");
                 });
 
             modelBuilder.Entity("A.Square.InternalSystem.Notes.Domain.PersonalNote", b =>

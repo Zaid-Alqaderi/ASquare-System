@@ -104,11 +104,11 @@ public sealed partial class ChatHostEndToEndTests
     }
 
     /// <summary>
-    /// Enabling Chat attachments without a usable storage root or scanner must stop the Host at
+    /// Enabling Chat attachments without usable Backblaze B2 or scanner config must stop the Host at
     /// startup with a message that names the missing setting, never yield a half-working setup.
     /// </summary>
     [Theory]
-    [InlineData("FileStorage:RootPath", "", "FileStorage:RootPath")]
+    [InlineData("FileStorage:BackblazeB2:KeyId", "", "FileStorage:BackblazeB2")]
     [InlineData("FileStorage:Scanner:Provider", "Development", "FileStorage:Scanner")]
     public void Host_refuses_to_start_when_chat_attachments_are_enabled_without_required_configuration(
         string key,
@@ -121,8 +121,7 @@ public sealed partial class ChatHostEndToEndTests
             builder.UseSetting("Chat:Attachments:MaxBytes", "1048576");
             // Testing allows the Development scanner, so an unrelated startup failure cannot mask the check.
             builder.UseSetting("FileStorage:Scanner:Provider", "Development");
-            builder.UseSetting("FileStorage:RootPath", Path.Combine(Path.GetTempPath(), "asq-chat-config-check"));
-            // In-memory configuration is added last, so it wins over the factory's own FileStorage:RootPath.
+            // In-memory configuration is added last, so it wins over the factory's own FileStorage keys.
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value }));
             if (key == "FileStorage:Scanner:Provider")

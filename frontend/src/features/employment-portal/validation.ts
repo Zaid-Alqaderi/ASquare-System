@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { ROLE_CODES, type RoleCode } from "@/shared/lib/api";
 
-// Limits follow the backend's column sizes (employee number 32, display name 200, work email 320) and its
-// validation limits (job title 255, reason 1000). The backend stays the authority; this only saves a round trip.
+// Limits follow the backend's column sizes (display name 200, work email 320) and its validation limits
+// (job title 255, reason 1000). The backend stays the authority; this only saves a round trip.
 const required = (label: string, max: number) =>
   z
     .string()
@@ -52,9 +52,8 @@ export function validateRolePlan(
   return null;
 }
 
-/** Hire wizard step 1: identity and job. */
+/** Hire wizard step 1: identity and job. The employee number is assigned by the backend, not entered here. */
 export const employeeDetailsSchema = z.object({
-  employeeNumber: required("Employee number", 32),
   displayName: displayNameSchema,
   workEmail: workEmailSchema,
   hiredAt: z.string().min(1, "Hire date is required."),

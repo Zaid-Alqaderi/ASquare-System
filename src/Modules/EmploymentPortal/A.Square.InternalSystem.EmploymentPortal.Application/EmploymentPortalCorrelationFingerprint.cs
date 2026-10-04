@@ -123,8 +123,8 @@ public static class EmploymentPortalCorrelationFingerprint
         return true;
     }
 
-    public static string BuildHire(string employeeNumber, string normalizedEmailKey, string jobTitle) =>
-        $"{employeeNumber}|{normalizedEmailKey}|{jobTitle}";
+    public static string BuildHire(string normalizedEmailKey, string jobTitle) =>
+        $"|{normalizedEmailKey}|{jobTitle}";
 
     public static string BuildPatch(string? displayName, string? workEmail) =>
         $"{displayName}|{workEmail}";

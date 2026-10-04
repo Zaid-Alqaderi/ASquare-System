@@ -18,6 +18,14 @@ using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 
+/// <summary>
+/// Every successful meeting-details mutation is now an append (no PATCH, no client-supplied rowVersion), so there
+/// is no optimistic-concurrency conflict to prove between two editors any more: the parent row lock taken by
+/// <see cref="DatabaseMeetingDetailsCommandService.BeginMutationAsync"/> simply serializes concurrent appends to the
+/// same meeting, and both contributions survive. What is still worth proving under real Postgres locking:
+/// (1) the lock ordering between the Calendar module and Meeting Details (unchanged), and
+/// (2) that concurrent first-ever appends to the same meeting create exactly one header row and keep both items.
+/// </summary>
 [Collection(PostgreSqlCollection.Name)]
 public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixture) : IAsyncLifetime
 {
@@ -34,7 +42,6 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
     {
         Guid ceoId;
         Guid entryId;
-        Guid detailsRowVersion;
         await using (var setup = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor()))
         {
             var ceo = await SeedEmployeeAsync(setup, "MD Cancel-first CEO", roleId: FoundationReferenceData.Roles.CeoId);
@@ -42,10 +49,7 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
             var entry = NewDepartmentMeeting(ceo.Id);
             entryId = entry.Id;
             setup.CalendarEntries.Add(entry);
-            var details = NewDetails(entry.Id, ceo.Id, "Original");
-            setup.MeetingDetails.Add(details);
             await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
-            detailsRowVersion = details.RowVersion;
         }
 
         await using var calendarDb = _testDatabase.CreateDbContext();
@@ -69,13 +73,7 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
         await mdDb.Database.OpenConnectionAsync(TestContext.Current.CancellationToken);
         var waiterPid = await GetBackendPidAsync(mdDb, TestContext.Current.CancellationToken);
         var mdCommands = CreateCommands(mdDb, ceoId);
-        var mdTask = MutateSummaryOrReturnGateAsync(
-            mdCommands,
-            ceoId,
-            entryId,
-            detailsRowVersion,
-            "Should not apply",
-            TestContext.Current.CancellationToken);
+        var mdTask = AddNoteOrReturnGateAsync(mdCommands, ceoId, entryId, "Should not apply", TestContext.Current.CancellationToken);
 
         await WaitUntilBlockedByHolderAsync(
             _testDatabase.ConnectionString,
@@ -88,17 +86,15 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
         Assert.IsType<MeetingDetailsMutationGateResult.NotScheduled>(mdResult);
 
         await using var verify = _testDatabase.CreateDbContext();
-        var stored = await verify.MeetingDetails.AsNoTracking().SingleAsync(
-            row => row.CalendarEntryId == entryId,
-            TestContext.Current.CancellationToken);
-        Assert.Equal("Original", stored.Summary);
-        Assert.Equal(detailsRowVersion, stored.RowVersion);
+        Assert.Equal(
+            0,
+            await verify.MeetingDetails.CountAsync(row => row.CalendarEntryId == entryId, TestContext.Current.CancellationToken));
         Assert.Equal(
             0,
             await verify.SharedAuditEvents.CountAsync(
                 item =>
                     item.ResourceId == entryId &&
-                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsUpdated,
+                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                 TestContext.Current.CancellationToken));
     }
 
@@ -107,7 +103,6 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
     {
         Guid ceoId;
         Guid entryId;
-        Guid detailsRowVersion;
         Guid calendarRowVersion;
         await using (var setup = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor()))
         {
@@ -116,11 +111,8 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
             var entry = NewDepartmentMeeting(ceo.Id);
             entryId = entry.Id;
             setup.CalendarEntries.Add(entry);
-            var details = NewDetails(entry.Id, ceo.Id, "Original");
-            setup.MeetingDetails.Add(details);
             await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
             calendarRowVersion = entry.RowVersion;
-            detailsRowVersion = details.RowVersion;
         }
 
         await using var mdDb = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor());
@@ -148,27 +140,30 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
             holderPid,
             TestContext.Current.CancellationToken);
 
-        var updateResult = await mdCommands.UpdateAfterGateAsync(
+        var addResult = await mdCommands.AddNoteAfterGateAsync(
             ceoId,
             gate.Parent,
-            SummaryPatch(detailsRowVersion, "Updated under parent lock"),
+            new MeetingDetailsAddNoteDocument("Added under parent lock"),
             TestContext.Current.CancellationToken);
-        Assert.IsType<MeetingDetailsUpdateResult.Success>(updateResult);
+        Assert.IsType<MeetingDetailsAddResult.Success>(addResult);
 
         var cancelResult = await cancelTask;
         Assert.IsType<CalendarLifecycleResult.Success>(cancelResult);
 
         await using var verify = _testDatabase.CreateDbContext();
-        var stored = await verify.MeetingDetails.AsNoTracking().SingleAsync(
+        var details = await verify.MeetingDetails.AsNoTracking().SingleAsync(
             row => row.CalendarEntryId == entryId,
             TestContext.Current.CancellationToken);
-        Assert.Equal("Updated under parent lock", stored.Summary);
+        var note = await verify.MeetingNotes.AsNoTracking().SingleAsync(
+            row => row.MeetingDetailsId == details.Id,
+            TestContext.Current.CancellationToken);
+        Assert.Equal("Added under parent lock", note.Content);
         Assert.Equal(
             1,
             await verify.SharedAuditEvents.CountAsync(
                 item =>
                     item.ResourceId == entryId &&
-                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsUpdated,
+                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                 TestContext.Current.CancellationToken));
         var calendar = await verify.CalendarEntries.AsNoTracking().SingleAsync(
             row => row.Id == entryId,
@@ -177,11 +172,10 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
     }
 
     [Fact]
-    public async Task Concurrent_editors_second_waits_then_concurrency_conflict()
+    public async Task Concurrent_participants_appending_notes_both_survive()
     {
         Guid ceoId;
         Guid entryId;
-        Guid rowVersion;
         await using (var setup = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor()))
         {
             var ceo = await SeedEmployeeAsync(setup, "MD Race Editors CEO", roleId: FoundationReferenceData.Roles.CeoId);
@@ -189,10 +183,7 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
             var entry = NewDepartmentMeeting(ceo.Id);
             entryId = entry.Id;
             setup.CalendarEntries.Add(entry);
-            var details = NewDetails(entry.Id, ceo.Id, "Original");
-            setup.MeetingDetails.Add(details);
             await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
-            rowVersion = details.RowVersion;
         }
 
         await using var firstContext = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor());
@@ -214,32 +205,39 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
             holderPid,
             TestContext.Current.CancellationToken);
 
-        var firstResult = await first.UpdateAfterGateAsync(
+        var firstResult = await first.AddNoteAfterGateAsync(
             ceoId,
             firstGate.Parent,
-            SummaryPatch(rowVersion, "First writer"),
+            new MeetingDetailsAddNoteDocument("First participant's note"),
             TestContext.Current.CancellationToken);
-        Assert.IsType<MeetingDetailsUpdateResult.Success>(firstResult);
+        Assert.IsType<MeetingDetailsAddResult.Success>(firstResult);
 
         var secondGate = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(await secondGateTask);
-        var secondResult = await second.UpdateAfterGateAsync(
+        var secondResult = await second.AddNoteAfterGateAsync(
             ceoId,
             secondGate.Parent,
-            SummaryPatch(rowVersion, "Second writer"),
+            new MeetingDetailsAddNoteDocument("Second participant's note"),
             TestContext.Current.CancellationToken);
-        Assert.IsType<MeetingDetailsUpdateResult.ConcurrencyConflict>(secondResult);
+        Assert.IsType<MeetingDetailsAddResult.Success>(secondResult);
 
         await using var verify = _testDatabase.CreateDbContext();
-        var stored = await verify.MeetingDetails.AsNoTracking().SingleAsync(
-            row => row.CalendarEntryId == entryId,
-            TestContext.Current.CancellationToken);
-        Assert.Equal("First writer", stored.Summary);
         Assert.Equal(
             1,
+            await verify.MeetingDetails.CountAsync(row => row.CalendarEntryId == entryId, TestContext.Current.CancellationToken));
+        var details = await verify.MeetingDetails.AsNoTracking().SingleAsync(
+            row => row.CalendarEntryId == entryId,
+            TestContext.Current.CancellationToken);
+        var notes = await verify.MeetingNotes.AsNoTracking()
+            .Where(row => row.MeetingDetailsId == details.Id)
+            .OrderBy(row => row.DisplayOrder)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["First participant's note", "Second participant's note"], notes.Select(row => row.Content));
+        Assert.Equal(
+            2,
             await verify.SharedAuditEvents.CountAsync(
                 item =>
                     item.ResourceId == entryId &&
-                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsUpdated,
+                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                 TestContext.Current.CancellationToken));
     }
 
@@ -260,41 +258,24 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
             var ct = iterationCts.Token;
 
             Guid entryForCancelFirst;
-            Guid detailsRvCancelFirst;
             Guid entryForDetailsFirst;
-            Guid detailsRvDetailsFirst;
             Guid calendarRvDetailsFirst;
             await using (var seed = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor()))
             {
                 var cancelFirst = NewDepartmentMeeting(ceoId);
                 entryForCancelFirst = cancelFirst.Id;
                 seed.CalendarEntries.Add(cancelFirst);
-                var cancelFirstDetails = NewDetails(cancelFirst.Id, ceoId, "Cancel-first");
-                seed.MeetingDetails.Add(cancelFirstDetails);
 
                 var detailsFirst = NewDepartmentMeeting(ceoId);
                 entryForDetailsFirst = detailsFirst.Id;
                 seed.CalendarEntries.Add(detailsFirst);
-                var detailsFirstAggregate = NewDetails(detailsFirst.Id, ceoId, "Details-first");
-                seed.MeetingDetails.Add(detailsFirstAggregate);
 
                 await seed.SaveChangesAsync(ct);
-                detailsRvCancelFirst = cancelFirstDetails.RowVersion;
-                detailsRvDetailsFirst = detailsFirstAggregate.RowVersion;
                 calendarRvDetailsFirst = detailsFirst.RowVersion;
             }
 
-            var cancelFirstTask = RunCancelThenMdNotScheduledAsync(
-                ceoId,
-                entryForCancelFirst,
-                detailsRvCancelFirst,
-                ct);
-            var detailsFirstTask = RunMdThenCancelAsync(
-                ceoId,
-                entryForDetailsFirst,
-                detailsRvDetailsFirst,
-                calendarRvDetailsFirst,
-                ct);
+            var cancelFirstTask = RunCancelThenMdNotScheduledAsync(ceoId, entryForCancelFirst, ct);
+            var detailsFirstTask = RunMdThenCancelAsync(ceoId, entryForDetailsFirst, calendarRvDetailsFirst, ct);
 
             await Task.WhenAll(cancelFirstTask, detailsFirstTask).WaitAsync(ct);
         }
@@ -389,7 +370,7 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
     }
 
     [Fact]
-    public async Task Concurrent_duplicate_create_one_wins_other_conflict()
+    public async Task Concurrent_first_appends_on_same_meeting_create_exactly_one_header_row()
     {
         Guid ceoId;
         Guid entryId;
@@ -422,20 +403,20 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
             holderPid,
             TestContext.Current.CancellationToken);
 
-        var firstCreate = await first.CreateAfterGateAsync(
+        var firstAdd = await first.AddNoteAfterGateAsync(
             ceoId,
             firstGate.Parent,
-            new MeetingDetailsCreateDocument("First create", null, null, null, null),
+            new MeetingDetailsAddNoteDocument("First note"),
             TestContext.Current.CancellationToken);
-        Assert.IsType<MeetingDetailsCreateResult.Success>(firstCreate);
+        Assert.IsType<MeetingDetailsAddResult.Success>(firstAdd);
 
         var secondGate = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(await secondGateTask);
-        var secondCreate = await second.CreateAfterGateAsync(
+        var secondAdd = await second.AddNoteAfterGateAsync(
             ceoId,
             secondGate.Parent,
-            new MeetingDetailsCreateDocument("Second create", null, null, null, null),
+            new MeetingDetailsAddNoteDocument("Second note"),
             TestContext.Current.CancellationToken);
-        Assert.IsType<MeetingDetailsCreateResult.Conflict>(secondCreate);
+        Assert.IsType<MeetingDetailsAddResult.Success>(secondAdd);
 
         await using var verify = _testDatabase.CreateDbContext();
         Assert.Equal(
@@ -443,16 +424,19 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
             await verify.MeetingDetails.CountAsync(
                 row => row.CalendarEntryId == entryId,
                 TestContext.Current.CancellationToken));
-        var stored = await verify.MeetingDetails.AsNoTracking().SingleAsync(
+        var details = await verify.MeetingDetails.AsNoTracking().SingleAsync(
             row => row.CalendarEntryId == entryId,
             TestContext.Current.CancellationToken);
-        Assert.Equal("First create", stored.Summary);
+        var notes = await verify.MeetingNotes.AsNoTracking()
+            .Where(row => row.MeetingDetailsId == details.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["First note", "Second note"], notes.OrderBy(row => row.DisplayOrder).Select(row => row.Content));
         Assert.Equal(
-            1,
+            2,
             await verify.SharedAuditEvents.CountAsync(
                 item =>
                     item.ResourceId == entryId &&
-                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsCreated,
+                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                 TestContext.Current.CancellationToken));
     }
 
@@ -532,7 +516,6 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
     private async Task RunCancelThenMdNotScheduledAsync(
         Guid ceoId,
         Guid entryId,
-        Guid detailsRowVersion,
         CancellationToken cancellationToken)
     {
         await using var calendarDb = _testDatabase.CreateDbContext();
@@ -552,13 +535,7 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
         await mdDb.Database.OpenConnectionAsync(cancellationToken);
         var waiterPid = await GetBackendPidAsync(mdDb, cancellationToken);
         var mdCommands = CreateCommands(mdDb, ceoId);
-        var mdTask = MutateSummaryOrReturnGateAsync(
-            mdCommands,
-            ceoId,
-            entryId,
-            detailsRowVersion,
-            "stress-cancel-first",
-            cancellationToken);
+        var mdTask = AddNoteOrReturnGateAsync(mdCommands, ceoId, entryId, "stress-cancel-first", cancellationToken);
 
         await WaitUntilBlockedByHolderAsync(
             _testDatabase.ConnectionString,
@@ -573,7 +550,6 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
     private async Task RunMdThenCancelAsync(
         Guid ceoId,
         Guid entryId,
-        Guid detailsRowVersion,
         Guid calendarRowVersion,
         CancellationToken cancellationToken)
     {
@@ -598,11 +574,11 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
             holderPid,
             cancellationToken);
 
-        Assert.IsType<MeetingDetailsUpdateResult.Success>(
-            await mdCommands.UpdateAfterGateAsync(
+        Assert.IsType<MeetingDetailsAddResult.Success>(
+            await mdCommands.AddNoteAfterGateAsync(
                 ceoId,
                 gate.Parent,
-                SummaryPatch(detailsRowVersion, "stress-details-first"),
+                new MeetingDetailsAddNoteDocument("stress-details-first"),
                 cancellationToken));
         Assert.IsType<CalendarLifecycleResult.Success>(await cancelTask);
     }
@@ -724,12 +700,11 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
         return result;
     }
 
-    private static async Task<object> MutateSummaryOrReturnGateAsync(
+    private static async Task<object> AddNoteOrReturnGateAsync(
         DatabaseMeetingDetailsCommandService commands,
         Guid ceoId,
         Guid entryId,
-        Guid detailsRowVersion,
-        string summary,
+        string content,
         CancellationToken cancellationToken)
     {
         var gate = await commands.BeginMutationAsync(ceoId, entryId, cancellationToken);
@@ -738,37 +713,12 @@ public sealed class MeetingDetailsConcurrencyProofTests(PostgreSqlFixture fixtur
             return gate;
         }
 
-        return await commands.UpdateAfterGateAsync(
+        return await commands.AddNoteAfterGateAsync(
             ceoId,
             proceed.Parent,
-            SummaryPatch(detailsRowVersion, summary),
+            new MeetingDetailsAddNoteDocument(content),
             cancellationToken);
     }
-
-    private static MeetingDetailsPatchDocument SummaryPatch(Guid rowVersion, string summary) =>
-        new(
-            rowVersion,
-            SummarySpecified: true,
-            Summary: summary,
-            AdditionalNotesSpecified: false,
-            AdditionalNotes: null,
-            DiscussionPointsSpecified: false,
-            DiscussionPoints: null,
-            DecisionsSpecified: false,
-            Decisions: null,
-            ActionItemsSpecified: false,
-            ActionItems: null);
-
-    private static MeetingDetailsAggregate NewDetails(Guid entryId, Guid recordedBy, string summary) =>
-        new(
-            Guid.NewGuid(),
-            entryId,
-            summary,
-            null,
-            recordedBy,
-            DateTimeOffset.UtcNow,
-            DateTimeOffset.UtcNow,
-            Guid.NewGuid());
 
     private static DatabaseMeetingDetailsCommandService CreateCommands(InternalSystemDbContext database, Guid ceoId) =>
         new(

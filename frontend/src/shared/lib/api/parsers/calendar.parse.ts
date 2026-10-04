@@ -28,6 +28,7 @@ import type {
   MeetingDetails,
   MeetingDetailsParent,
   MeetingDiscussionPoint,
+  MeetingNote,
 } from "../types/calendar.types";
 import { parseNullable, requireObject, requireOneOf } from "./parse.helpers";
 
@@ -165,15 +166,29 @@ export function parseCalendarEntryDetail(
 
 // ---- MeetingDetails ----
 
+function parseNote(value: unknown): MeetingNote {
+  const record = requireObject(value, "Note");
+  return {
+    id: requireGuid(record.id, "notes.id"),
+    content: requireString(record.content, "notes.content"),
+    authorEmployeeId: requireGuid(
+      record.authorEmployeeId,
+      "notes.authorEmployeeId",
+    ),
+    createdAt: requireString(record.createdAt, "notes.createdAt"),
+  };
+}
+
 function parseDiscussionPoint(value: unknown): MeetingDiscussionPoint {
   const record = requireObject(value, "Discussion point");
   return {
     id: requireGuid(record.id, "discussionPoints.id"),
     content: requireString(record.content, "discussionPoints.content"),
-    displayOrder: requireNumber(
-      record.displayOrder,
-      "discussionPoints.displayOrder",
+    authorEmployeeId: requireGuid(
+      record.authorEmployeeId,
+      "discussionPoints.authorEmployeeId",
     ),
+    createdAt: requireString(record.createdAt, "discussionPoints.createdAt"),
   };
 }
 
@@ -182,7 +197,11 @@ function parseDecision(value: unknown): MeetingDecision {
   return {
     id: requireGuid(record.id, "decisions.id"),
     content: requireString(record.content, "decisions.content"),
-    displayOrder: requireNumber(record.displayOrder, "decisions.displayOrder"),
+    authorEmployeeId: requireGuid(
+      record.authorEmployeeId,
+      "decisions.authorEmployeeId",
+    ),
+    createdAt: requireString(record.createdAt, "decisions.createdAt"),
   };
 }
 
@@ -196,10 +215,11 @@ function parseActionItem(value: unknown): MeetingActionItem {
       "actionItems.ownerEmployeeId",
     ),
     dueDate: requireNullableString(record.dueDate, "actionItems.dueDate"),
-    displayOrder: requireNumber(
-      record.displayOrder,
-      "actionItems.displayOrder",
+    authorEmployeeId: requireGuid(
+      record.authorEmployeeId,
+      "actionItems.authorEmployeeId",
     ),
+    createdAt: requireString(record.createdAt, "actionItems.createdAt"),
   };
 }
 
@@ -224,8 +244,6 @@ function parseMeetingParent(value: unknown): MeetingDetailsParent {
 
 export function parseMeetingDetails(payload: unknown): MeetingDetails {
   const record = requireObject(payload, "Meeting details payload");
-  const sortByOrder = <T extends { displayOrder: number }>(items: T[]) =>
-    [...items].sort((a, b) => a.displayOrder - b.displayOrder);
 
   if (!record.parent) {
     throw new InternalApiIntegrityError("Missing object field 'parent'.");
@@ -234,29 +252,17 @@ export function parseMeetingDetails(payload: unknown): MeetingDetails {
   return {
     calendarEntryId: requireGuid(record.calendarEntryId, "calendarEntryId"),
     id: requireGuid(record.id, "id"),
-    summary: requireNullableString(record.summary, "summary"),
-    additionalNotes: requireNullableString(
-      record.additionalNotes,
-      "additionalNotes",
-    ),
-    discussionPoints: sortByOrder(
-      requireArray(record.discussionPoints, "discussionPoints").map(
-        parseDiscussionPoint,
-      ),
-    ),
-    decisions: sortByOrder(
-      requireArray(record.decisions, "decisions").map(parseDecision),
-    ),
-    actionItems: sortByOrder(
-      requireArray(record.actionItems, "actionItems").map(parseActionItem),
-    ),
-    recordedByEmployeeId: requireGuid(
-      record.recordedByEmployeeId,
-      "recordedByEmployeeId",
+    notes: requireArray(record.notes, "notes").map(parseNote),
+    discussionPoints: requireArray(
+      record.discussionPoints,
+      "discussionPoints",
+    ).map(parseDiscussionPoint),
+    decisions: requireArray(record.decisions, "decisions").map(parseDecision),
+    actionItems: requireArray(record.actionItems, "actionItems").map(
+      parseActionItem,
     ),
     createdAt: requireString(record.createdAt, "createdAt"),
     updatedAt: requireString(record.updatedAt, "updatedAt"),
-    rowVersion: requireGuid(record.rowVersion, "rowVersion"),
     parent: parseMeetingParent(record.parent),
   };
 }

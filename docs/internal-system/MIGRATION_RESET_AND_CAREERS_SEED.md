@@ -20,14 +20,14 @@ Announce in the team channel before running this. It destroys all data in the ta
 > shared dev data will be lost. Pull `integration/internal-system`, then re-run the reset below. Anyone with data they
 > need should export it now.
 
-Use the documented Bootstrap CLI flow (`docker/development/README.md`, "Reset"). Either reset only the dev database:
+Use the documented Bootstrap CLI flow (`docker/infrastructure/postgres/README.md`, "Reset"). Either reset only the dev database:
 
 ```bash
 dotnet run --project src/Tools/A.Square.InternalSystem.Bootstrap.Cli -- \
   reset --target-database a_square_internal_dev --confirm-reset --i-understand-destructive
 ```
 
-or wipe the whole volume (`docker compose -f docker/development/docker-compose.yml --env-file docker/development/.env down -v`,
+or wipe the whole volume (`docker compose -f docker/infrastructure/postgres/docker-compose.yml --env-file docker/infrastructure/postgres/.env down -v`,
 then `up -d`). Then, in order:
 
 ```bash

@@ -13,35 +13,41 @@ public sealed record MeetingDetailsParentHttpDto(
     DateTimeOffset? EndsAt,
     string? TimeZoneId);
 
+public sealed record MeetingNoteDto(
+    Guid Id,
+    string Content,
+    Guid AuthorEmployeeId,
+    DateTimeOffset CreatedAt);
+
 public sealed record MeetingDiscussionPointDto(
     Guid Id,
     string Content,
-    int DisplayOrder);
+    Guid AuthorEmployeeId,
+    DateTimeOffset CreatedAt);
 
 public sealed record MeetingDecisionDto(
     Guid Id,
     string Content,
-    int DisplayOrder);
+    Guid AuthorEmployeeId,
+    DateTimeOffset CreatedAt);
 
 public sealed record MeetingActionItemDto(
     Guid Id,
     string Description,
     Guid? OwnerEmployeeId,
     DateOnly? DueDate,
-    int DisplayOrder);
+    Guid AuthorEmployeeId,
+    DateTimeOffset CreatedAt);
 
 public sealed record MeetingDetailsResponseDto(
     Guid CalendarEntryId,
     Guid Id,
-    string? Summary,
-    string? AdditionalNotes,
+    IReadOnlyList<MeetingNoteDto> Notes,
     IReadOnlyList<MeetingDiscussionPointDto> DiscussionPoints,
     IReadOnlyList<MeetingDecisionDto> Decisions,
     IReadOnlyList<MeetingActionItemDto> ActionItems,
-    Guid RecordedByEmployeeId,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    Guid RowVersion,
     MeetingDetailsParentHttpDto Parent);
 
 public static class MeetingDetailsParentMapper
@@ -59,34 +65,16 @@ public static class MeetingDetailsParentMapper
             parent.TimeZoneId);
 }
 
-public sealed record MeetingDetailsDiscussionPointInput(string Content);
+public sealed record MeetingDetailsAddNoteDocument(string Content);
 
-public sealed record MeetingDetailsDecisionInput(string Content);
+public sealed record MeetingDetailsAddDiscussionPointDocument(string Content);
 
-public sealed record MeetingDetailsActionItemInput(
+public sealed record MeetingDetailsAddDecisionDocument(string Content);
+
+public sealed record MeetingDetailsAddActionItemDocument(
     string Description,
     Guid? OwnerEmployeeId,
     DateOnly? DueDate);
-
-public sealed record MeetingDetailsCreateDocument(
-    string? Summary,
-    string? AdditionalNotes,
-    IReadOnlyList<MeetingDetailsDiscussionPointInput>? DiscussionPoints,
-    IReadOnlyList<MeetingDetailsDecisionInput>? Decisions,
-    IReadOnlyList<MeetingDetailsActionItemInput>? ActionItems);
-
-public sealed record MeetingDetailsPatchDocument(
-    Guid RowVersion,
-    bool SummarySpecified,
-    string? Summary,
-    bool AdditionalNotesSpecified,
-    string? AdditionalNotes,
-    bool DiscussionPointsSpecified,
-    IReadOnlyList<MeetingDetailsDiscussionPointInput>? DiscussionPoints,
-    bool DecisionsSpecified,
-    IReadOnlyList<MeetingDetailsDecisionInput>? Decisions,
-    bool ActionItemsSpecified,
-    IReadOnlyList<MeetingDetailsActionItemInput>? ActionItems);
 
 public abstract record MeetingDetailsGetResult
 {
@@ -97,34 +85,13 @@ public abstract record MeetingDetailsGetResult
     public sealed record Conflict(string Detail) : MeetingDetailsGetResult;
 }
 
-public abstract record MeetingDetailsCreateResult
+public abstract record MeetingDetailsAddResult
 {
-    public sealed record Success(MeetingDetailsResponseDto Details) : MeetingDetailsCreateResult;
+    public sealed record Success(MeetingDetailsResponseDto Details) : MeetingDetailsAddResult;
 
-    public sealed record ValidationFailed(string Detail) : MeetingDetailsCreateResult;
+    public sealed record ValidationFailed(string Detail) : MeetingDetailsAddResult;
 
-    public sealed record NotFound : MeetingDetailsCreateResult;
-
-    public sealed record Denied : MeetingDetailsCreateResult;
-
-    public sealed record Conflict(string Detail) : MeetingDetailsCreateResult;
-}
-
-public abstract record MeetingDetailsUpdateResult
-{
-    public sealed record Success(MeetingDetailsResponseDto Details) : MeetingDetailsUpdateResult;
-
-    public sealed record NoOp(MeetingDetailsResponseDto Details) : MeetingDetailsUpdateResult;
-
-    public sealed record ValidationFailed(string Detail) : MeetingDetailsUpdateResult;
-
-    public sealed record NotFound : MeetingDetailsUpdateResult;
-
-    public sealed record Denied : MeetingDetailsUpdateResult;
-
-    public sealed record ConcurrencyConflict : MeetingDetailsUpdateResult;
-
-    public sealed record Conflict(string Detail) : MeetingDetailsUpdateResult;
+    public sealed record NotFound : MeetingDetailsAddResult;
 }
 
 public interface IMeetingDetailsQueryService
@@ -143,16 +110,28 @@ public interface IMeetingDetailsCommandService
 
     Task AbortMutationAsync(CancellationToken cancellationToken = default);
 
-    Task<MeetingDetailsCreateResult> CreateAfterGateAsync(
+    Task<MeetingDetailsAddResult> AddNoteAfterGateAsync(
         Guid actorEmployeeId,
         CalendarMeetingDetailsParentDto parent,
-        MeetingDetailsCreateDocument document,
+        MeetingDetailsAddNoteDocument document,
         CancellationToken cancellationToken = default);
 
-    Task<MeetingDetailsUpdateResult> UpdateAfterGateAsync(
+    Task<MeetingDetailsAddResult> AddDiscussionPointAfterGateAsync(
         Guid actorEmployeeId,
         CalendarMeetingDetailsParentDto parent,
-        MeetingDetailsPatchDocument document,
+        MeetingDetailsAddDiscussionPointDocument document,
+        CancellationToken cancellationToken = default);
+
+    Task<MeetingDetailsAddResult> AddDecisionAfterGateAsync(
+        Guid actorEmployeeId,
+        CalendarMeetingDetailsParentDto parent,
+        MeetingDetailsAddDecisionDocument document,
+        CancellationToken cancellationToken = default);
+
+    Task<MeetingDetailsAddResult> AddActionItemAfterGateAsync(
+        Guid actorEmployeeId,
+        CalendarMeetingDetailsParentDto parent,
+        MeetingDetailsAddActionItemDocument document,
         CancellationToken cancellationToken = default);
 
     Task RecordManageDeniedAsync(

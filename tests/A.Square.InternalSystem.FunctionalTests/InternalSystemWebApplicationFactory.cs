@@ -1,6 +1,7 @@
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Careers.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Email;
+using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Persistence;
@@ -42,8 +43,10 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
     /// <summary>Every e-mail the host would send is captured here instead of reaching Resend.</summary>
     public RecordingEmailSender Emails { get; } = new();
 
-    public string FileStorageRootPath { get; } =
-        Path.Combine(Path.GetTempPath(), "a-square-functional-files", Guid.NewGuid().ToString("N"));
+    /// <summary>
+    /// Process-local object store used instead of Backblaze B2 so uploads round-trip without real credentials.
+    /// </summary>
+    public InMemoryFileObjectStore ObjectStore { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -222,7 +225,6 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        Directory.CreateDirectory(FileStorageRootPath);
         builder.UseEnvironment("Testing");
         builder.ConfigureServices(services =>
         {
@@ -231,6 +233,10 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
             // Runtime intake gate: tests open channels per host through TestIntake:* (see IntakeTestSupport).
             services.RemoveAll<IWebsiteIntakeGate>();
             services.AddScoped<IWebsiteIntakeGate, ConfigurationIntakeGate>();
+            // Replace Backblaze B2 with an in-process store so avatar/file/chat/submission tests do not need
+            // real B2 credentials. Production composition still validates B2 keys at Host startup.
+            services.RemoveAll<IFileObjectStore>();
+            services.AddSingleton<IFileObjectStore>(ObjectStore);
         });
         builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -250,7 +256,12 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
                 // Tests post several submissions per host from one (unknown) address: keep the public limit out of the way.
                 ["Submissions:RateLimiting:PermitLimit"] = "1000",
                 ["FileStorage:ContainerName"] = "internal-files",
-                ["FileStorage:RootPath"] = FileStorageRootPath,
+                // Placeholders satisfy ValidateOnStart; the in-memory IFileObjectStore above is what tests use.
+                ["FileStorage:BackblazeB2:KeyId"] = "functional-test-key-id",
+                ["FileStorage:BackblazeB2:ApplicationKey"] = "functional-test-application-key",
+                ["FileStorage:BackblazeB2:BucketName"] = "functional-test-bucket",
+                ["FileStorage:BackblazeB2:Endpoint"] = "s3.us-west-002.backblazeb2.com",
+                ["FileStorage:BackblazeB2:Region"] = "us-west-002",
             }));
     }
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, collectPages, describeApiError } from "@/shared/lib/api";
-import type { ProjectBoardColumnSummary, TaskDetail } from "@/shared/lib/api";
+import type { ProjectBoardColumnSummary, TaskDetail, TaskPriority } from "@/shared/lib/api";
 import { useToast } from "@/shared/providers";
 import { isPendingTaskId } from "../utils/board-dnd.utils";
 import { computeDropPosition, positionAfter } from "../utils/position.utils";
@@ -210,96 +210,42 @@ export function useProjectBoard(projectId: string) {
     [showToast],
   );
 
-  /** Quick-add from a column footer: appends a placeholder card immediately, replaces it with the real one (or
-   * drops it) once the request settles. There is no Projects-owned "create card" endpoint (D-034: TaskManagement
-   * is the sole writer of `tasks`) — this creates a real Task via `api.tasks.create`, with `projectId`/`columnId`
-   * set so it lands on this board. TaskManagement requires at least one assignee and a real IANA `timeZoneId`
-   * ("UTC" alone is rejected; the browser's own zone almost always qualifies, "Etc/UTC" is the one known
-   * exception), so the quick-add self-assigns the caller and defaults the deadline to a week out — both are
-   * editable immediately afterward from the same detail panel the global Tasks feature uses. */
+  /** Full task creation from a column's "+ Add task" modal. There is no Projects-owned "create card" endpoint
+   * (D-034: TaskManagement is the sole writer of `tasks`) — this creates a real Task via `api.tasks.create`, with
+   * `projectId`/`columnId` set so it lands on this board. The modal collects every field (including at least one
+   * assignee and a real IANA `timeZoneId`, both required by TaskManagement) up front, so there is no placeholder
+   * to roll back here — the caller awaits this and reports its own error. */
   const createCard = useCallback(
-    async (columnId: string, title: string, myEmployeeId: string | null) => {
-      if (!myEmployeeId) {
-        showToast("Could not add that task: your employee id is unknown.", "error");
-        return;
-      }
+    async (
+      columnId: string,
+      input: {
+        title: string;
+        description: string;
+        priority: TaskPriority;
+        deadlineAt: string;
+        timeZoneId: string;
+        assigneeEmployeeIds: string[];
+      },
+    ) => {
+      const column = columnsRef.current?.find((c) => c.id === columnId);
+      const position = positionAfter(column?.tasks.at(-1)?.position ?? undefined);
 
-      const placeholderId = `pending-${Date.now()}`;
-      let position = 0;
-      const now = new Date().toISOString();
-      const deadlineAt = new Date(Date.now() + 7 * 86_400_000).toISOString();
-      const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const timeZoneId = browserZone === "UTC" ? "Etc/UTC" : browserZone;
-
-      setColumns((current) => {
-        if (!current) return current;
-        return current.map((column) => {
-          if (column.id !== columnId) return column;
-          position = positionAfter(column.tasks.at(-1)?.position ?? undefined);
-          const placeholder: TaskDetail = {
-            id: placeholderId,
-            title,
-            description: null,
-            priority: "Normal",
-            deadlineAt,
-            timeZoneId,
-            createdByEmployeeId: myEmployeeId,
-            createdAt: now,
-            updatedAt: now,
-            cancelledAt: null,
-            cancelledByEmployeeId: null,
-            archivedAt: null,
-            archivedByEmployeeId: null,
-            rowVersion: "",
-            workflowStatus: "PendingAcceptance",
-            timelineStatus: "OnTrack",
-            assignments: [],
-            projectId,
-            columnId,
-            position,
-          };
-          return { ...column, tasks: [...column.tasks, placeholder] };
-        });
+      const created = await api.tasks.create({
+        ...input,
+        projectId,
+        columnId,
+        position,
       });
 
-      try {
-        const created = await api.tasks.create({
-          title,
-          priority: "Normal",
-          deadlineAt,
-          timeZoneId,
-          assigneeEmployeeIds: [myEmployeeId],
-          projectId,
-          columnId,
-          position,
-        });
-        setColumns((current) =>
-          current?.map((column) =>
-            column.id !== columnId
-              ? column
-              : {
-                  ...column,
-                  tasks: column.tasks.map((task) =>
-                    task.id === placeholderId ? created : task,
-                  ),
-                },
-          ) ?? current,
-        );
-      } catch (caught) {
-        setColumns((current) =>
-          current?.map((column) =>
-            column.id !== columnId
-              ? column
-              : {
-                  ...column,
-                  tasks: column.tasks.filter((task) => task.id !== placeholderId),
-                },
-          ) ?? current,
-        );
-        showToast(describeApiError(caught, "Could not add that task."), "error");
-      }
+      setColumns((current) =>
+        current?.map((c) =>
+          c.id !== columnId ? c : { ...c, tasks: sortedByPosition([...c.tasks, created]) },
+        ) ?? current,
+      );
+
+      return created;
     },
-    [projectId, showToast],
+    [projectId],
   );
 
   /** Appends the new column once the server assigns its id/order/rowVersion - not optimistic (there is no local

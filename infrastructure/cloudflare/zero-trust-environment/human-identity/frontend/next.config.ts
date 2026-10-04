@@ -12,10 +12,16 @@ const nextConfig: NextConfig = {
       return [];
     }
 
+    // Server-side only. Browser clients keep NEXT_PUBLIC_HUMAN_IDENTITY_API_URL (localhost).
+    // In Docker Compose set HUMAN_IDENTITY_API_REWRITE_URL=http://identity-worker:8787.
+    const rewriteOrigin = (
+      process.env.HUMAN_IDENTITY_API_REWRITE_URL?.trim() || "http://localhost:8787"
+    ).replace(/\/$/, "");
+
     return [
       {
         source: "/api/:path*",
-        destination: "http://localhost:8787/api/:path*",
+        destination: `${rewriteOrigin}/api/:path*`,
       },
     ];
   },

@@ -4,8 +4,7 @@ namespace A.Square.InternalSystem.MeetingDetails.Application;
 
 public static class MeetingDetailsFieldNormalization
 {
-    public const int SummaryMaxScalars = 4000;
-    public const int AdditionalNotesMaxScalars = 4000;
+    public const int NoteContentMaxScalars = 4000;
     public const int ChildContentMaxScalars = 2000;
     public const int MaxActiveChildrenPerCollection = 100;
 
@@ -61,41 +60,6 @@ public static class MeetingDetailsFieldNormalization
         }
 
         return false;
-    }
-
-    public static bool TryNormalizeOptionalFreeText(
-        string? raw,
-        int maxScalars,
-        string fieldLabel,
-        out string? normalized,
-        out string? error)
-    {
-        normalized = CanonicalTrimToNull(raw);
-        error = null;
-        if (normalized is null)
-        {
-            return true;
-        }
-
-        if (ContainsForbiddenControlCharacters(normalized))
-        {
-            error = $"{fieldLabel} must not contain forbidden control characters.";
-            return false;
-        }
-
-        if (!HasMeaningfulContent(normalized))
-        {
-            error = $"{fieldLabel} must contain meaningful content when provided.";
-            return false;
-        }
-
-        if (UnicodeScalarCount(normalized) > maxScalars)
-        {
-            error = $"{fieldLabel} must not exceed {maxScalars} Unicode scalar values.";
-            return false;
-        }
-
-        return true;
     }
 
     public static bool TryNormalizeRequiredFreeText(

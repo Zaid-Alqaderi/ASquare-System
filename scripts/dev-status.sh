@@ -22,11 +22,34 @@ URLS=(
   "http://localhost:8789/"
 )
 
-# Give slower starters (Next.js Turbopack cold start, wrangler, dotnet run) a moment, unless
-# the caller already waited (SKIP_WAIT=1 ./scripts/dev-status.sh for an immediate check).
+# Poll until services answer (or timeout). `dotnet run` often needs >8s for build +
+# identity seed before :8080 accepts connections; a fixed sleep false-negatives.
+# SKIP_WAIT=1 ./scripts/dev-status.sh → single immediate check (no poll).
+MAX_WAIT_SECS="${DEV_STATUS_WAIT_SECS:-45}"
+POLL_EVERY_SECS=2
+
+is_up() {
+  local code
+  code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 "$1" 2>/dev/null || true)
+  [ -n "$code" ] && [ "$code" != "000" ]
+}
+
 if [ -z "${SKIP_WAIT:-}" ]; then
-  echo "Waiting for services to come up..."
-  sleep 8
+  echo "Waiting for services to come up (up to ${MAX_WAIT_SECS}s)..."
+  deadline=$((SECONDS + MAX_WAIT_SECS))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    all_up=1
+    for url in "${URLS[@]}"; do
+      if ! is_up "$url"; then
+        all_up=0
+        break
+      fi
+    done
+    if [ "$all_up" -eq 1 ]; then
+      break
+    fi
+    sleep "$POLL_EVERY_SECS"
+  done
 fi
 
 printf "\n%-28s %-38s %s\n" "SERVICE" "URL" "STATUS"

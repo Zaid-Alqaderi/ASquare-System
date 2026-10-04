@@ -126,11 +126,10 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
         var ceo = await SeedEmployeeAsync("EP Hire Idempotency CEO", roleId: FoundationReferenceData.Roles.CeoId);
         using var client = Client(ceo);
 
-        var employeeNumber = $"EP-{Guid.NewGuid():N}"[..20];
         var workEmail = $"{Guid.NewGuid():N}@example.test";
         var correlationId = Guid.NewGuid();
         var operationId = Guid.NewGuid();
-        var body = HireBody(employeeNumber, "Portal Hire", workEmail);
+        var body = HireBody("Portal Hire", workEmail);
 
         using var first = await SendAsync(
             client,
@@ -175,7 +174,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
             Assert.Equal(
                 1,
-                await database.Employees.CountAsync(item => item.EmployeeNumber == employeeNumber, cancellationToken));
+                await database.Employees.CountAsync(item => item.WorkEmail == workEmail, cancellationToken));
             Assert.Equal(
                 1,
                 await database.EmploymentChangeSets.CountAsync(
@@ -187,7 +186,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             client,
             HttpMethod.Post,
             "/api/v1/employment/employees",
-            HireBody($"EP-{Guid.NewGuid():N}"[..20], "Other Hire", $"{Guid.NewGuid():N}@example.test"),
+            HireBody("Other Hire", $"{Guid.NewGuid():N}@example.test"),
             correlationId,
             Guid.NewGuid(),
             cancellationToken);
@@ -818,7 +817,6 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             "/api/v1/employment/employees",
             """
             {
-              "employeeNumber":"EP-JSON-1",
               "displayName":"JSON Person",
               "workEmail":"json-unknown@example.test",
               "hiredAt":"2026-01-01T00:00:00Z",
@@ -840,7 +838,6 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             "/api/v1/employment/employees",
             """
             {
-              "employeeNumber":"EP-JSON-2",
               "displayName":"JSON Person",
               "workEmail":"json-dup@example.test",
               "hiredAt":"2026-01-01T00:00:00Z",
@@ -1265,7 +1262,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
         var ceo = await SeedEmployeeAsync("EP Activation Hire CEO", roleId: FoundationReferenceData.Roles.CeoId);
         using var client = Client(ceo);
         var workEmail = $"{Guid.NewGuid():N}@example.test";
-        var body = HireBody($"EP-{Guid.NewGuid():N}"[..20], "Portal Activation Hire", workEmail);
+        var body = HireBody("Portal Activation Hire", workEmail);
         var correlationId = Guid.NewGuid();
         var operationId = Guid.NewGuid();
 
@@ -1306,7 +1303,7 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
             client,
             HttpMethod.Post,
             "/api/v1/employment/employees",
-            HireBody($"EP-{Guid.NewGuid():N}"[..20], "Portal Outage Hire", workEmail),
+            HireBody("Portal Outage Hire", workEmail),
             Guid.NewGuid(),
             Guid.NewGuid(),
             cancellationToken);
@@ -1402,13 +1399,12 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
         Guid? departmentId = null,
         string roleCode = "Employee")
     {
-        var employeeNumber = $"EP-{Guid.NewGuid():N}"[..20];
         var workEmail = $"{Guid.NewGuid():N}@example.test";
         using var response = await SendAsync(
             client,
             HttpMethod.Post,
             "/api/v1/employment/employees",
-            HireBody(employeeNumber, "Portal Hire", workEmail, departmentId, roleCode),
+            HireBody("Portal Hire", workEmail, departmentId, roleCode),
             Guid.NewGuid(),
             Guid.NewGuid(),
             cancellationToken);
@@ -1437,14 +1433,12 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
     }
 
     private static object HireBody(
-        string employeeNumber,
         string displayName,
         string workEmail,
         Guid? departmentId = null,
         string roleCode = "Employee") =>
         new
         {
-            employeeNumber,
             displayName,
             workEmail,
             hiredAt = DateTimeOffset.UtcNow,

@@ -45,6 +45,7 @@ public sealed class InternalSystemDbContext(
     public DbSet<CalendarEntryParticipant> CalendarEntryParticipants => Set<CalendarEntryParticipant>();
     public DbSet<CalendarExternalParticipant> CalendarExternalParticipants => Set<CalendarExternalParticipant>();
     public DbSet<MeetingDetailsAggregate> MeetingDetails => Set<MeetingDetailsAggregate>();
+    public DbSet<MeetingNote> MeetingNotes => Set<MeetingNote>();
     public DbSet<MeetingDiscussionPoint> MeetingDiscussionPoints => Set<MeetingDiscussionPoint>();
     public DbSet<MeetingDecision> MeetingDecisions => Set<MeetingDecision>();
     public DbSet<MeetingActionItem> MeetingActionItems => Set<MeetingActionItem>();

@@ -10,6 +10,7 @@ public sealed class MeetingDetailsModelConfigurationContributor : IInternalModel
     public void Configure(ModelBuilder modelBuilder)
     {
         ConfigureMeetingDetails(modelBuilder.Entity<MeetingDetailsAggregate>());
+        ConfigureNotes(modelBuilder.Entity<MeetingNote>());
         ConfigureDiscussionPoints(modelBuilder.Entity<MeetingDiscussionPoint>());
         ConfigureDecisions(modelBuilder.Entity<MeetingDecision>());
         ConfigureActionItems(modelBuilder.Entity<MeetingActionItem>());
@@ -20,26 +21,6 @@ public sealed class MeetingDetailsModelConfigurationContributor : IInternalModel
         entity.ToTable("meeting_details", table =>
         {
             table.HasCheckConstraint(
-                "ck_meeting_details_summary_canonical",
-                """
-                summary IS NULL
-                OR (
-                  summary = btrim(summary, E' \t\n\r')
-                  AND char_length(summary) BETWEEN 1 AND 4000
-                )
-                """);
-
-            table.HasCheckConstraint(
-                "ck_meeting_details_additional_notes_canonical",
-                """
-                additional_notes IS NULL
-                OR (
-                  additional_notes = btrim(additional_notes, E' \t\n\r')
-                  AND char_length(additional_notes) BETWEEN 1 AND 4000
-                )
-                """);
-
-            table.HasCheckConstraint(
                 "ck_meeting_details_updated_at_order",
                 """
                 updated_at >= created_at
@@ -48,9 +29,6 @@ public sealed class MeetingDetailsModelConfigurationContributor : IInternalModel
 
         entity.HasKey(x => x.Id).HasName("pk_meeting_details");
         entity.Property(x => x.CalendarEntryId).IsRequired();
-        entity.Property(x => x.Summary).HasMaxLength(4000);
-        entity.Property(x => x.AdditionalNotes).HasMaxLength(4000);
-        entity.Property(x => x.RecordedByEmployeeId).IsRequired();
         entity.Property(x => x.CreatedAt).IsRequired();
         entity.Property(x => x.UpdatedAt).IsRequired();
         entity.Property(x => x.RowVersion).IsConcurrencyToken().IsRequired();
@@ -58,6 +36,48 @@ public sealed class MeetingDetailsModelConfigurationContributor : IInternalModel
         entity.HasIndex(x => x.CalendarEntryId)
             .IsUnique()
             .HasDatabaseName("uq_meeting_details_calendar_entry_id");
+    }
+
+    private static void ConfigureNotes(EntityTypeBuilder<MeetingNote> entity)
+    {
+        entity.ToTable("meeting_notes", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_meeting_notes_content_canonical",
+                """
+                content = btrim(content, E' \t\n\r')
+                AND char_length(content) BETWEEN 1 AND 4000
+                """);
+
+            table.HasCheckConstraint(
+                "ck_meeting_notes_display_order_nonnegative",
+                """
+                display_order >= 0
+                """);
+
+            table.HasCheckConstraint(
+                "ck_meeting_notes_removed_at_order",
+                """
+                removed_at IS NULL OR removed_at >= created_at
+                """);
+        });
+
+        entity.HasKey(x => x.Id).HasName("pk_meeting_notes");
+        entity.Property(x => x.Content).HasMaxLength(4000).IsRequired();
+        entity.Property(x => x.AuthorEmployeeId).IsRequired();
+        entity.Property(x => x.DisplayOrder).IsRequired();
+        entity.Property(x => x.CreatedAt).IsRequired();
+
+        entity.HasIndex(x => new { x.MeetingDetailsId, x.DisplayOrder })
+            .IsUnique()
+            .HasFilter("removed_at IS NULL")
+            .HasDatabaseName("ux_meeting_notes_active_order");
+
+        entity.HasOne<MeetingDetailsAggregate>()
+            .WithMany()
+            .HasForeignKey(x => x.MeetingDetailsId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_meeting_notes_meeting_details");
     }
 
     private static void ConfigureDiscussionPoints(EntityTypeBuilder<MeetingDiscussionPoint> entity)
@@ -86,6 +106,7 @@ public sealed class MeetingDetailsModelConfigurationContributor : IInternalModel
 
         entity.HasKey(x => x.Id).HasName("pk_meeting_discussion_points");
         entity.Property(x => x.Content).HasMaxLength(2000).IsRequired();
+        entity.Property(x => x.AuthorEmployeeId).IsRequired();
         entity.Property(x => x.DisplayOrder).IsRequired();
         entity.Property(x => x.CreatedAt).IsRequired();
 
@@ -127,6 +148,7 @@ public sealed class MeetingDetailsModelConfigurationContributor : IInternalModel
 
         entity.HasKey(x => x.Id).HasName("pk_meeting_decisions");
         entity.Property(x => x.Content).HasMaxLength(2000).IsRequired();
+        entity.Property(x => x.AuthorEmployeeId).IsRequired();
         entity.Property(x => x.DisplayOrder).IsRequired();
         entity.Property(x => x.CreatedAt).IsRequired();
 
@@ -168,6 +190,7 @@ public sealed class MeetingDetailsModelConfigurationContributor : IInternalModel
 
         entity.HasKey(x => x.Id).HasName("pk_meeting_action_items");
         entity.Property(x => x.Description).HasMaxLength(2000).IsRequired();
+        entity.Property(x => x.AuthorEmployeeId).IsRequired();
         entity.Property(x => x.DisplayOrder).IsRequired();
         entity.Property(x => x.CreatedAt).IsRequired();
 

@@ -8,7 +8,7 @@ public static class ProfilesInfrastructureExtensions
 {
     public static IServiceCollection AddProfilesInfrastructure(this IServiceCollection services)
     {
-        services.TryAddSingleton<IProfileAvatarStore, LocalProfileAvatarStore>();
+        services.TryAddSingleton<IProfileAvatarStore, ObjectStoreProfileAvatarStore>();
         return services;
     }
 }

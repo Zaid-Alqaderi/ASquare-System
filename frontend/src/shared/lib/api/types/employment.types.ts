@@ -138,9 +138,11 @@ export interface EmploymentRoleAssignmentInput {
   scopeDepartmentId?: string | null;
 }
 
-/** Body of `POST /employment/employees`. There is no first/last name: the backend stores one `displayName`. */
+/**
+ * Body of `POST /employment/employees`. There is no first/last name: the backend stores one `displayName`.
+ * The employee number is assigned by the backend; it is not part of the request.
+ */
 export interface EmploymentCreateInput {
-  employeeNumber: string;
   displayName: string;
   workEmail: string;
   /** ISO-8601 timestamp. */

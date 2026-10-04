@@ -56,7 +56,7 @@ export function BoardColumn({
    * this is just an upfront UX signal (disabled button + tooltip) so a doomed request isn't even attempted. */
   canDelete: boolean;
   onOpenTask: (taskId: string) => void;
-  onAddTask: (title: string) => void;
+  onAddTask: () => void;
   onRenameColumn: (name: string) => void;
   onDeleteColumn: () => void;
 }) {
@@ -72,17 +72,8 @@ export function BoardColumn({
     transition,
     isDragging,
   } = useSortable({ id: column.id, data: { type: "column" } });
-  const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(column.name);
-
-  const submitTask = () => {
-    const trimmed = title.trim();
-    if (trimmed) onAddTask(trimmed);
-    setTitle("");
-    setAdding(false);
-  };
 
   const startRenaming = () => {
     if (!canManage) return;
@@ -194,36 +185,17 @@ export function BoardColumn({
         </SortableContext>
       </div>
 
-      {canManage ? <div className="p-3 pt-1">
-        {adding ? (
-          <input
-            autoFocus
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            onBlur={submitTask}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                submitTask();
-              }
-              if (event.key === "Escape") {
-                setTitle("");
-                setAdding(false);
-              }
-            }}
-            placeholder="Task title"
-            className="w-full rounded-lg border border-asquare-input bg-asquare-panel px-2.5 py-1.5 text-xs text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-primary"
-          />
-        ) : (
+      {canManage ? (
+        <div className="p-3 pt-1">
           <button
             type="button"
-            onClick={() => setAdding(true)}
+            onClick={onAddTask}
             className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted transition-colors duration-200 hover:bg-asquare-primary/10 hover:text-primary"
           >
             <span aria-hidden>+</span> Add task
           </button>
-        )}
-      </div> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

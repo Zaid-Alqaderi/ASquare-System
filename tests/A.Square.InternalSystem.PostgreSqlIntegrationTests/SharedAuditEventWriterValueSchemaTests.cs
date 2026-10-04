@@ -163,43 +163,24 @@ public sealed class SharedAuditEventWriterValueSchemaTests
 
         foreach (var entryType in new[] { "DepartmentMeeting", "ClientMeeting", "OnSiteMeeting" })
         {
-            using var mdAfter = MeetingDetailsAuditSnapshots.BuildStateMetadata(
+            using var mdAfter = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
                 ResourceId,
                 DetailsId,
+                Guid.NewGuid(),
                 entryType,
-                true,
-                false,
-                0,
-                0,
-                0,
+                MeetingDetailsItemKinds.Note,
                 CreatorId);
-            await Append(writer, MeetingDetailsSuccess(MeetingDetailsAuditCodes.MeetingDetailsCreated, null, mdAfter, now));
+            await Append(writer, MeetingDetailsSuccess(mdAfter, now));
         }
 
-        using var mdBefore = MeetingDetailsAuditSnapshots.BuildStateMetadata(
+        using var mdSecondItem = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
             ResourceId,
             DetailsId,
+            Guid.NewGuid(),
             "DepartmentMeeting",
-            true,
-            false,
-            1,
-            0,
-            0,
+            MeetingDetailsItemKinds.DiscussionPoint,
             CreatorId);
-        using var mdUpdated = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-            ResourceId,
-            DetailsId,
-            "DepartmentMeeting",
-            true,
-            true,
-            1,
-            0,
-            0,
-            CreatorId,
-            ["additional_notes"]);
-        await Append(
-            writer,
-            MeetingDetailsSuccess(MeetingDetailsAuditCodes.MeetingDetailsUpdated, mdBefore, mdUpdated, now));
+        await Append(writer, MeetingDetailsSuccess(mdSecondItem, now));
         await Append(
             writer,
             new SharedAuditEventAppendRequest(
@@ -376,24 +357,16 @@ public sealed class SharedAuditEventWriterValueSchemaTests
 
         await AssertRejectedAsync(async writer =>
         {
-            using var after = MeetingDetailsAuditSnapshots.BuildStateMetadata(
+            using var after = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
                 ResourceId,
                 DetailsId,
+                Guid.NewGuid(),
                 "DepartmentMeeting",
-                true,
-                false,
-                0,
-                0,
-                0,
+                MeetingDetailsItemKinds.Note,
                 CreatorId);
             await Append(
                 writer,
-                MeetingDetailsSuccess(
-                    MeetingDetailsAuditCodes.MeetingDetailsCreated,
-                    null,
-                    after,
-                    DateTimeOffset.UtcNow,
-                    actorId: ActorId));
+                MeetingDetailsSuccess(after, DateTimeOffset.UtcNow, actorId: ActorId));
         });
     }
 
@@ -655,182 +628,56 @@ public sealed class SharedAuditEventWriterValueSchemaTests
     }
 
     [Fact]
-    public async Task Meeting_details_rejects_resource_aggregate_identity_and_changed_fields_violations()
+    public async Task Meeting_details_rejects_resource_binding_author_mismatch_and_unknown_item_kind()
     {
         await AssertRejectedAsync(async writer =>
         {
-            using var after = MeetingDetailsAuditSnapshots.BuildStateMetadata(
+            using var after = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
                 Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"),
                 DetailsId,
+                Guid.NewGuid(),
                 "DepartmentMeeting",
-                true,
-                false,
-                0,
-                0,
-                0,
+                MeetingDetailsItemKinds.Note,
                 CreatorId);
-            await Append(
-                writer,
-                MeetingDetailsSuccess(MeetingDetailsAuditCodes.MeetingDetailsCreated, null, after, DateTimeOffset.UtcNow));
+            await Append(writer, MeetingDetailsSuccess(after, DateTimeOffset.UtcNow));
         });
 
         await AssertRejectedAsync(async writer =>
         {
-            using var after = MeetingDetailsAuditSnapshots.BuildStateMetadata(
+            using var after = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
                 ResourceId,
                 DetailsId,
+                Guid.NewGuid(),
                 "DepartmentMeeting",
-                false,
-                false,
-                0,
-                0,
-                0,
+                MeetingDetailsItemKinds.Note,
                 CreatorId);
-            await Append(
-                writer,
-                MeetingDetailsSuccess(MeetingDetailsAuditCodes.MeetingDetailsCreated, null, after, DateTimeOffset.UtcNow));
+            await Append(writer, MeetingDetailsSuccess(after, DateTimeOffset.UtcNow, actorId: ActorId));
         });
 
         await AssertRejectedAsync(async writer =>
         {
-            using var before = MeetingDetailsAuditSnapshots.BuildStateMetadata(
+            using var validAfter = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
                 ResourceId,
                 DetailsId,
+                Guid.NewGuid(),
                 "DepartmentMeeting",
-                true,
-                false,
-                0,
-                0,
-                0,
+                MeetingDetailsItemKinds.Note,
                 CreatorId);
-            using var after = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-                ResourceId,
-                Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"),
-                "DepartmentMeeting",
-                true,
-                true,
-                0,
-                0,
-                0,
-                CreatorId,
-                ["additional_notes"]);
-            await Append(
-                writer,
-                MeetingDetailsSuccess(MeetingDetailsAuditCodes.MeetingDetailsUpdated, before, after, DateTimeOffset.UtcNow));
+            using var after = JsonDocument.Parse(MutateParsed(validAfter, "item_kind", "\"NotAKind\""));
+            await Append(writer, MeetingDetailsSuccess(after, DateTimeOffset.UtcNow));
         });
 
         await AssertRejectedAsync(async writer =>
         {
-            using var before = MeetingDetailsAuditSnapshots.BuildStateMetadata(
+            using var validAfter = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
                 ResourceId,
                 DetailsId,
+                Guid.NewGuid(),
                 "DepartmentMeeting",
-                true,
-                false,
-                0,
-                0,
-                0,
+                MeetingDetailsItemKinds.Note,
                 CreatorId);
-            using var after = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-                ResourceId,
-                DetailsId,
-                "ClientMeeting",
-                true,
-                true,
-                0,
-                0,
-                0,
-                CreatorId,
-                ["additional_notes"]);
-            await Append(
-                writer,
-                MeetingDetailsSuccess(MeetingDetailsAuditCodes.MeetingDetailsUpdated, before, after, DateTimeOffset.UtcNow));
-        });
-
-        await AssertRejectedAsync(async writer =>
-        {
-            using var before = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-                ResourceId,
-                DetailsId,
-                "DepartmentMeeting",
-                true,
-                false,
-                0,
-                0,
-                0,
-                CreatorId);
-            using var after = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-                ResourceId,
-                DetailsId,
-                "DepartmentMeeting",
-                true,
-                false,
-                0,
-                0,
-                0,
-                CreatorId,
-                ["decisions"]);
-            await Append(
-                writer,
-                MeetingDetailsSuccess(MeetingDetailsAuditCodes.MeetingDetailsUpdated, before, after, DateTimeOffset.UtcNow));
-        });
-
-        // Claiming additional_notes when neither snapshot has notes is not a redacted-only
-        // text rewrite (MD-16); has_additional_notes stays false on both sides.
-        await AssertRejectedAsync(async writer =>
-        {
-            using var before = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-                ResourceId,
-                DetailsId,
-                "DepartmentMeeting",
-                true,
-                false,
-                0,
-                0,
-                0,
-                CreatorId);
-            using var after = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-                ResourceId,
-                DetailsId,
-                "DepartmentMeeting",
-                true,
-                false,
-                1,
-                0,
-                0,
-                CreatorId,
-                ["additional_notes", "discussion_points"]);
-            await Append(
-                writer,
-                MeetingDetailsSuccess(MeetingDetailsAuditCodes.MeetingDetailsUpdated, before, after, DateTimeOffset.UtcNow));
-        });
-
-        await AssertRejectedAsync(async writer =>
-        {
-            using var before = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-                ResourceId,
-                DetailsId,
-                "DepartmentMeeting",
-                true,
-                false,
-                1,
-                0,
-                0,
-                CreatorId);
-            using var after = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-                Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"),
-                DetailsId,
-                "DepartmentMeeting",
-                true,
-                true,
-                1,
-                0,
-                0,
-                CreatorId,
-                ["additional_notes"]);
-            await Append(
-                writer,
-                MeetingDetailsSuccess(MeetingDetailsAuditCodes.MeetingDetailsUpdated, before, after, DateTimeOffset.UtcNow));
+            using var after = JsonDocument.Parse(MutateParsed(validAfter, "entry_type", "\"Task\""));
+            await Append(writer, MeetingDetailsSuccess(after, DateTimeOffset.UtcNow));
         });
     }
 
@@ -952,18 +799,15 @@ public sealed class SharedAuditEventWriterValueSchemaTests
 
         await AssertRejectedAsync(async writer =>
         {
-            using var validAfter = MeetingDetailsAuditSnapshots.BuildStateMetadata(
+            using var validAfter = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
                 ResourceId,
                 DetailsId,
+                Guid.NewGuid(),
                 "DepartmentMeeting",
-                true,
-                false,
-                0,
-                0,
-                0,
+                MeetingDetailsItemKinds.Note,
                 CreatorId);
-            using var after = JsonDocument.Parse(MutateParsed(validAfter, "has_summary", "\"raw summary text\""));
-            await Append(writer, MeetingDetailsSuccess(MeetingDetailsAuditCodes.MeetingDetailsCreated, null, after, DateTimeOffset.UtcNow));
+            using var after = JsonDocument.Parse(MutateParsed(validAfter, "author_employee_id", "\"not-a-guid\""));
+            await Append(writer, MeetingDetailsSuccess(after, DateTimeOffset.UtcNow));
         });
 
         await AssertRejectedAsync(async writer =>
@@ -1044,23 +888,20 @@ public sealed class SharedAuditEventWriterValueSchemaTests
 
         await AssertRejectedAsync(async writer =>
         {
-            using var after = MeetingDetailsAuditSnapshots.BuildStateMetadata(
+            using var after = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
                 ResourceId,
                 DetailsId,
+                Guid.NewGuid(),
                 "DepartmentMeeting",
-                true,
-                false,
-                0,
-                0,
-                0,
+                MeetingDetailsItemKinds.Note,
                 CreatorId);
             await Append(
                 writer,
                 new SharedAuditEventAppendRequest(
                     Guid.NewGuid(),
-                    ActorId,
+                    CreatorId,
                     MeetingDetailsAuditCodes.ModuleCode,
-                    MeetingDetailsAuditCodes.MeetingDetailsCreated,
+                    MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                     MeetingDetailsAuditCodes.ResourceType,
                     ResourceId,
                     SharedAuditOutcomes.Succeeded,
@@ -1144,20 +985,18 @@ public sealed class SharedAuditEventWriterValueSchemaTests
             now);
 
     private static SharedAuditEventAppendRequest MeetingDetailsSuccess(
-        string action,
-        JsonDocument? before,
         JsonDocument after,
         DateTimeOffset now,
         Guid? actorId = null) =>
         new(
             Guid.NewGuid(),
-            actorId ?? (action == MeetingDetailsAuditCodes.MeetingDetailsCreated ? CreatorId : ActorId),
+            actorId ?? CreatorId,
             MeetingDetailsAuditCodes.ModuleCode,
-            action,
+            MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
             MeetingDetailsAuditCodes.ResourceType,
             ResourceId,
             SharedAuditOutcomes.Succeeded,
-            before,
+            BeforeSnapshot: null,
             after,
             MeetingDetailsAuditCodes.SnapshotSchemaVersion,
             now);

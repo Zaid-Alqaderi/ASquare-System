@@ -80,18 +80,25 @@ internal static class MeetingDetailsMapping
             return null;
         }
 
+        var notes = await database.MeetingNotes
+            .AsNoTracking()
+            .Where(row => row.MeetingDetailsId == details.Id && row.RemovedAt == null)
+            .OrderBy(row => row.DisplayOrder)
+            .Select(row => new MeetingNoteDto(row.Id, row.Content, row.AuthorEmployeeId, row.CreatedAt))
+            .ToListAsync(cancellationToken);
+
         var discussion = await database.MeetingDiscussionPoints
             .AsNoTracking()
             .Where(row => row.MeetingDetailsId == details.Id && row.RemovedAt == null)
             .OrderBy(row => row.DisplayOrder)
-            .Select(row => new MeetingDiscussionPointDto(row.Id, row.Content, row.DisplayOrder))
+            .Select(row => new MeetingDiscussionPointDto(row.Id, row.Content, row.AuthorEmployeeId, row.CreatedAt))
             .ToListAsync(cancellationToken);
 
         var decisions = await database.MeetingDecisions
             .AsNoTracking()
             .Where(row => row.MeetingDetailsId == details.Id && row.RemovedAt == null)
             .OrderBy(row => row.DisplayOrder)
-            .Select(row => new MeetingDecisionDto(row.Id, row.Content, row.DisplayOrder))
+            .Select(row => new MeetingDecisionDto(row.Id, row.Content, row.AuthorEmployeeId, row.CreatedAt))
             .ToListAsync(cancellationToken);
 
         var actionItems = await database.MeetingActionItems
@@ -103,21 +110,19 @@ internal static class MeetingDetailsMapping
                 row.Description,
                 row.OwnerEmployeeId,
                 row.DueDate,
-                row.DisplayOrder))
+                row.AuthorEmployeeId,
+                row.CreatedAt))
             .ToListAsync(cancellationToken);
 
         return new MeetingDetailsResponseDto(
             details.CalendarEntryId,
             details.Id,
-            details.Summary,
-            details.AdditionalNotes,
+            notes,
             discussion,
             decisions,
             actionItems,
-            details.RecordedByEmployeeId,
             details.CreatedAt,
             details.UpdatedAt,
-            details.RowVersion,
             MeetingDetailsParentMapper.ToHttpParent(parent));
     }
 }

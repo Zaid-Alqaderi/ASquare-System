@@ -29,11 +29,12 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         _testDatabase is null ? ValueTask.CompletedTask : _testDatabase.DisposeAsync();
 
     [Fact]
-    public async Task AddMeetingDetails_migration_creates_tables_and_ratified_indexes_only()
+    public async Task ReworkMeetingDetailsAppendOnly_migration_creates_tables_and_ratified_indexes_only()
     {
         await using var database = _testDatabase.CreateDbContext();
         var applied = await database.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
         Assert.Contains(applied, id => id.Contains("AddMeetingDetails", StringComparison.Ordinal));
+        Assert.Contains(applied, id => id.Contains("ReworkMeetingDetailsAppendOnly", StringComparison.Ordinal));
 
         await using var connection = database.Database.GetDbConnection();
         if (connection.State != System.Data.ConnectionState.Open)
@@ -48,6 +49,7 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
             WHERE schemaname = 'internal'
               AND tablename IN (
                 'meeting_details',
+                'meeting_notes',
                 'meeting_discussion_points',
                 'meeting_decisions',
                 'meeting_action_items')
@@ -68,14 +70,17 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
                 "pk_meeting_decisions",
                 "pk_meeting_details",
                 "pk_meeting_discussion_points",
+                "pk_meeting_notes",
                 "uq_meeting_details_calendar_entry_id",
                 "ux_meeting_action_items_active_order",
                 "ux_meeting_decisions_active_order",
                 "ux_meeting_discussion_points_active_order",
+                "ux_meeting_notes_active_order",
             ],
             indexes);
         Assert.DoesNotContain(indexes, name => name.Contains("recorded_by", StringComparison.Ordinal));
         Assert.DoesNotContain(indexes, name => name.Contains("owner_employee", StringComparison.Ordinal));
+        Assert.DoesNotContain(indexes, name => name.Contains("author_employee", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -117,420 +122,134 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         await tx.RollbackAsync(TestContext.Current.CancellationToken);
     }
 
-
     [Fact]
-    public async Task One_save_soft_replace_nonempty_to_nonempty_reuses_display_order_positions()
+    public async Task Appending_discussion_points_only_inserts_and_never_touches_earlier_rows()
     {
         var forUpdate = new MeetingDetailsForUpdateCommandInterceptor();
-        var saveCounter = new SaveChangesCountInterceptor();
         var sqlCapture = new SqlCaptureInterceptor();
-        await using var database = _testDatabase.CreateDbContext(forUpdate, saveCounter, sqlCapture);
-        var ceo = await SeedEmployeeAsync(database, "SoftReplace CEO", roleId: FoundationReferenceData.Roles.CeoId);
+        await using var database = _testDatabase.CreateDbContext(forUpdate, sqlCapture);
+        var ceo = await SeedEmployeeAsync(database, "Append CEO", roleId: FoundationReferenceData.Roles.CeoId);
         var entry = NewDepartmentMeeting(ceo.Id);
         database.CalendarEntries.Add(entry);
-        var details = new MeetingDetailsAggregate(
-            Guid.NewGuid(),
-            entry.Id,
-            "Summary",
-            null,
-            ceo.Id,
-            DateTimeOffset.UtcNow,
-            DateTimeOffset.UtcNow,
-            Guid.NewGuid());
-        database.MeetingDetails.Add(details);
-        database.MeetingDiscussionPoints.AddRange(
-            new MeetingDiscussionPoint(Guid.NewGuid(), details.Id, "Old A", 0, DateTimeOffset.UtcNow),
-            new MeetingDiscussionPoint(Guid.NewGuid(), details.Id, "Old B", 1, DateTimeOffset.UtcNow));
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);
         database.ChangeTracker.Clear();
 
-        var identity = new FixedIdentityAccessor(ceo.Id.ToString("N"));
-        var resolver = new FixedEmployeeResolver(
-            ActiveContext(ceo.Id, new ActiveRoleGrant(RoleCodes.CEO, null)));
-        var parentAccess = new DatabaseCalendarMeetingDetailsParentAccess(database);
-        var audit = new SharedAuditEventWriter(database);
-        var commands = new DatabaseMeetingDetailsCommandService(
-            database,
-            resolver,
-            identity,
-            parentAccess,
-            audit,
-            TimeProvider.System);
+        var commands = CreateCommands(database, ceo.Id);
 
-        await InstallDiscussionStatementOrderInstrumentationAsync(database);
-        try
-        {
-            var gate = await commands.BeginMutationAsync(ceo.Id, entry.Id, TestContext.Current.CancellationToken);
-            var proceed = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(gate);
-            var loaded = await database.MeetingDetails.SingleAsync(
-                row => row.CalendarEntryId == entry.Id,
-                TestContext.Current.CancellationToken);
+        var firstGate = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(
+            await commands.BeginMutationAsync(ceo.Id, entry.Id, TestContext.Current.CancellationToken));
+        var firstAdd = await commands.AddDiscussionPointAfterGateAsync(
+            ceo.Id,
+            firstGate.Parent,
+            new MeetingDetailsAddDiscussionPointDocument("First point"),
+            TestContext.Current.CancellationToken);
+        Assert.IsType<MeetingDetailsAddResult.Success>(firstAdd);
 
-            saveCounter.Reset();
-            sqlCapture.Commands.Clear();
-            var result = await commands.UpdateAfterGateAsync(
-                ceo.Id,
-                proceed.Parent,
-                new MeetingDetailsPatchDocument(
-                    loaded.RowVersion,
-                    SummarySpecified: false,
-                    Summary: null,
-                    AdditionalNotesSpecified: false,
-                    AdditionalNotes: null,
-                    DiscussionPointsSpecified: true,
-                    DiscussionPoints:
-                    [
-                        new MeetingDetailsDiscussionPointInput("New A"),
-                    new MeetingDetailsDiscussionPointInput("New B"),
-                    ],
-                    DecisionsSpecified: false,
-                    Decisions: null,
-                    ActionItemsSpecified: false,
-                    ActionItems: null),
-                TestContext.Current.CancellationToken);
+        sqlCapture.Commands.Clear();
+        var secondGate = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(
+            await commands.BeginMutationAsync(ceo.Id, entry.Id, TestContext.Current.CancellationToken));
+        var secondAdd = await commands.AddDiscussionPointAfterGateAsync(
+            ceo.Id,
+            secondGate.Parent,
+            new MeetingDetailsAddDiscussionPointDocument("Second point"),
+            TestContext.Current.CancellationToken);
+        Assert.IsType<MeetingDetailsAddResult.Success>(secondAdd);
 
-            Assert.IsType<MeetingDetailsUpdateResult.Success>(result);
-            Assert.Equal(1, saveCounter.Count);
+        // The second append must INSERT its own row and must never UPDATE the discussion points table
+        // (no soft-replace, no row reuse): appends are additive, not a replace of the collection. EF may
+        // batch the INSERT together with the header's "UPDATE ... meeting_details ..." touch in one
+        // round trip, so the UPDATE check looks for that table specifically, not just the word "UPDATE"
+        // anywhere in a (possibly multi-statement) command string.
+        Assert.Contains(
+            sqlCapture.Commands,
+            sql =>
+                sql.Contains("INSERT INTO internal.meeting_discussion_points", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(
+            sqlCapture.Commands,
+            sql =>
+                sql.Contains("UPDATE internal.meeting_discussion_points", StringComparison.OrdinalIgnoreCase));
 
-            var orderedOps = new List<string>();
-            var connection = database.Database.GetDbConnection();
-            if (connection.State != System.Data.ConnectionState.Open)
-            {
-                await connection.OpenAsync(TestContext.Current.CancellationToken);
-            }
-
-            await using (var orderCommand = connection.CreateCommand())
-            {
-                orderCommand.Transaction = database.Database.CurrentTransaction?.GetDbTransaction();
-                orderCommand.CommandText =
-                    "SELECT op FROM internal.test_md_discussion_stmt_log ORDER BY id";
-                await using var reader = await orderCommand.ExecuteReaderAsync(TestContext.Current.CancellationToken);
-                while (await reader.ReadAsync(TestContext.Current.CancellationToken))
-                {
-                    orderedOps.Add(reader.GetString(0));
-                }
-            }
-
-            Assert.True(
-                orderedOps.Count >= 2,
-                $"Expected soft-remove and insert log rows; got: [{string.Join(", ", orderedOps)}]");
-            var firstSoftRemove = orderedOps.FindIndex(op => op == "soft_remove_update");
-            var firstInsert = orderedOps.FindIndex(op => op == "replacement_insert");
-            Assert.True(firstSoftRemove >= 0, $"Expected soft_remove_update among: [{string.Join(", ", orderedOps)}]");
-            Assert.True(firstInsert >= 0, $"Expected replacement_insert among: [{string.Join(", ", orderedOps)}]");
-            Assert.True(
-                firstSoftRemove < firstInsert,
-                $"Expected soft_remove_update before replacement_insert; order=[{string.Join(", ", orderedOps)}]");
-
-            var discussionMutationSql = sqlCapture.Commands
-                .Where(sql =>
-                    sql.Contains("meeting_discussion_points", StringComparison.OrdinalIgnoreCase) &&
-                    (sql.Contains("UPDATE", StringComparison.OrdinalIgnoreCase) ||
-                     sql.Contains("INSERT", StringComparison.OrdinalIgnoreCase)))
-                .ToList();
-            Assert.NotEmpty(discussionMutationSql);
-
-            var softRemoveIndex = discussionMutationSql.FindIndex(sql =>
-                sql.Contains("UPDATE", StringComparison.OrdinalIgnoreCase) &&
-                sql.Contains("removed_at", StringComparison.OrdinalIgnoreCase));
-            Assert.True(softRemoveIndex >= 0, $"Expected soft-remove UPDATE among: {string.Join(" || ", discussionMutationSql)}");
-
-            var insertIndex = discussionMutationSql.FindIndex(sql =>
-                sql.Contains("INSERT", StringComparison.OrdinalIgnoreCase) &&
-                sql.Contains("meeting_discussion_points", StringComparison.OrdinalIgnoreCase));
-            Assert.True(insertIndex >= 0, $"Expected INSERT among: {string.Join(" || ", discussionMutationSql)}");
-
-            if (softRemoveIndex == insertIndex)
-            {
-                var batch = discussionMutationSql[softRemoveIndex];
-                var updatePos = batch.IndexOf("removed_at", StringComparison.OrdinalIgnoreCase);
-                var insertPos = batch.IndexOf("INSERT", StringComparison.OrdinalIgnoreCase);
-                Assert.True(
-                    updatePos >= 0 && insertPos > updatePos,
-                    $"Expected UPDATE-before-INSERT in batch: {batch}");
-            }
-            else
-            {
-                Assert.True(
-                    softRemoveIndex < insertIndex,
-                    $"Expected soft-remove UPDATE before INSERT. SQL: {string.Join(" || ", discussionMutationSql)}");
-            }
-
-            var active = await database.MeetingDiscussionPoints
-                .AsNoTracking()
-                .Where(row => row.MeetingDetailsId == details.Id && row.RemovedAt == null)
-                .OrderBy(row => row.DisplayOrder)
-                .Select(row => row.Content)
-                .ToListAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(["New A", "New B"], active);
-
-            var removed = await database.MeetingDiscussionPoints
-                .AsNoTracking()
-                .CountAsync(
-                    row => row.MeetingDetailsId == details.Id && row.RemovedAt != null,
-                    TestContext.Current.CancellationToken);
-            Assert.Equal(2, removed);
-
-            Assert.Equal(
-                1,
-                await database.SharedAuditEvents.CountAsync(
-                    item =>
-                        item.ResourceId == entry.Id &&
-                        item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsUpdated,
-                    TestContext.Current.CancellationToken));
-        }
-        finally
-        {
-            await RemoveDiscussionStatementOrderInstrumentationAsync(database);
-        }
+        var details = await database.MeetingDetails.AsNoTracking().SingleAsync(
+            row => row.CalendarEntryId == entry.Id,
+            TestContext.Current.CancellationToken);
+        var points = await database.MeetingDiscussionPoints
+            .AsNoTracking()
+            .Where(row => row.MeetingDetailsId == details.Id)
+            .OrderBy(row => row.DisplayOrder)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["First point", "Second point"], points.Select(row => row.Content));
+        Assert.All(points, row => Assert.Equal(ceo.Id, row.AuthorEmployeeId));
+        Assert.All(points, row => Assert.Null(row.RemovedAt));
     }
 
     [Fact]
-    public async Task Unique_violation_on_uq_meeting_details_calendar_entry_id_maps_to_conflict()
-    {
-        Guid ceoId;
-        Guid entryId;
-        await using (var setup = _testDatabase.CreateDbContext())
-        {
-            var ceo = await SeedEmployeeAsync(setup, "MD Unique Conflict CEO", roleId: FoundationReferenceData.Roles.CeoId);
-            ceoId = ceo.Id;
-            var entry = NewDepartmentMeeting(ceo.Id);
-            entryId = entry.Id;
-            setup.CalendarEntries.Add(entry);
-            await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
-            await InstallMeetingDetailsUniqueViolationTriggerAsync(
-                setup,
-                "uq_meeting_details_calendar_entry_id",
-                sqlState: "23505");
-        }
-
-        try
-        {
-            await using var mutate = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor());
-            var commands = CreateCommands(mutate, ceoId);
-            var gate = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(
-                await commands.BeginMutationAsync(ceoId, entryId, TestContext.Current.CancellationToken));
-            var result = await commands.CreateAfterGateAsync(
-                ceoId,
-                gate.Parent,
-                new MeetingDetailsCreateDocument("Should conflict", null, null, null, null),
-                TestContext.Current.CancellationToken);
-            Assert.IsType<MeetingDetailsCreateResult.Conflict>(result);
-        }
-        finally
-        {
-            await using var cleanup = _testDatabase.CreateDbContext();
-            await RemoveMeetingDetailsUniqueViolationTriggerAsync(cleanup);
-        }
-
-        await using var verify = _testDatabase.CreateDbContext();
-        Assert.Equal(
-            0,
-            await verify.MeetingDetails.CountAsync(
-                row => row.CalendarEntryId == entryId,
-                TestContext.Current.CancellationToken));
-        Assert.Equal(
-            0,
-            await verify.SharedAuditEvents.CountAsync(
-                item =>
-                    item.ResourceId == entryId &&
-                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsCreated,
-                TestContext.Current.CancellationToken));
-
-        await using var recover = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor());
-        var recoverCommands = CreateCommands(recover, ceoId);
-        var recoverGate = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(
-            await recoverCommands.BeginMutationAsync(ceoId, entryId, TestContext.Current.CancellationToken));
-        Assert.IsType<MeetingDetailsCreateResult.Success>(
-            await recoverCommands.CreateAfterGateAsync(
-                ceoId,
-                recoverGate.Parent,
-                new MeetingDetailsCreateDocument("Recovered create", null, null, null, null),
-                TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public async Task Unique_violation_with_different_constraint_name_is_not_mapped_to_conflict()
-    {
-        Guid ceoId;
-        Guid entryId;
-        await using (var setup = _testDatabase.CreateDbContext())
-        {
-            var ceo = await SeedEmployeeAsync(setup, "MD Unique Other Constraint CEO", roleId: FoundationReferenceData.Roles.CeoId);
-            ceoId = ceo.Id;
-            var entry = NewDepartmentMeeting(ceo.Id);
-            entryId = entry.Id;
-            setup.CalendarEntries.Add(entry);
-            await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
-            await InstallMeetingDetailsUniqueViolationTriggerAsync(
-                setup,
-                "uq_some_other_constraint",
-                sqlState: "23505");
-        }
-
-        try
-        {
-            await using var mutate = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor());
-            var commands = CreateCommands(mutate, ceoId);
-            var gate = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(
-                await commands.BeginMutationAsync(ceoId, entryId, TestContext.Current.CancellationToken));
-            var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
-                commands.CreateAfterGateAsync(
-                    ceoId,
-                    gate.Parent,
-                    new MeetingDetailsCreateDocument("Should rethrow", null, null, null, null),
-                    TestContext.Current.CancellationToken));
-            Assert.DoesNotContain("Meeting details already exist", exception.ToString(), StringComparison.Ordinal);
-            Assert.Contains("23505", exception.ToString(), StringComparison.Ordinal);
-        }
-        finally
-        {
-            await using var cleanup = _testDatabase.CreateDbContext();
-            await RemoveMeetingDetailsUniqueViolationTriggerAsync(cleanup);
-        }
-
-        await using var verify = _testDatabase.CreateDbContext();
-        Assert.Equal(
-            0,
-            await verify.MeetingDetails.CountAsync(
-                row => row.CalendarEntryId == entryId,
-                TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public async Task Non_unique_sqlstate_from_meeting_details_insert_is_not_mapped_to_conflict()
-    {
-        Guid ceoId;
-        Guid entryId;
-        await using (var setup = _testDatabase.CreateDbContext())
-        {
-            var ceo = await SeedEmployeeAsync(setup, "MD Nonunique Sqlstate CEO", roleId: FoundationReferenceData.Roles.CeoId);
-            ceoId = ceo.Id;
-            var entry = NewDepartmentMeeting(ceo.Id);
-            entryId = entry.Id;
-            setup.CalendarEntries.Add(entry);
-            await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
-            await InstallMeetingDetailsUniqueViolationTriggerAsync(
-                setup,
-                "uq_meeting_details_calendar_entry_id",
-                sqlState: "23503");
-        }
-
-        try
-        {
-            await using var mutate = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor());
-            var commands = CreateCommands(mutate, ceoId);
-            var gate = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(
-                await commands.BeginMutationAsync(ceoId, entryId, TestContext.Current.CancellationToken));
-            var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
-                commands.CreateAfterGateAsync(
-                    ceoId,
-                    gate.Parent,
-                    new MeetingDetailsCreateDocument("Should rethrow foreign-key-like", null, null, null, null),
-                    TestContext.Current.CancellationToken));
-            Assert.DoesNotContain("Meeting details already exist", exception.ToString(), StringComparison.Ordinal);
-            Assert.Contains("23503", exception.ToString(), StringComparison.Ordinal);
-        }
-        finally
-        {
-            await using var cleanup = _testDatabase.CreateDbContext();
-            await RemoveMeetingDetailsUniqueViolationTriggerAsync(cleanup);
-        }
-
-        await using var verify = _testDatabase.CreateDbContext();
-        Assert.Equal(
-            0,
-            await verify.MeetingDetails.CountAsync(
-                row => row.CalendarEntryId == entryId,
-                TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public async Task Shared_audit_writer_enforces_meeting_details_create_update_deny_contracts()
+    public async Task Shared_audit_writer_enforces_meeting_details_item_added_and_denied_contracts()
     {
         await using var database = _testDatabase.CreateDbContext();
         var actor = await SeedEmployeeAsync(database, "MD Audit Writer");
         var writer = new SharedAuditEventWriter(database);
         var resourceId = Guid.NewGuid();
         var detailsId = Guid.NewGuid();
+        var itemId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        using var createdAfter = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-            resourceId,
+        // Wrong resource binding (calendar_entry_id != resource_id) is rejected.
+        using var wrongBinding = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
+            Guid.NewGuid(),
             detailsId,
+            itemId,
             "DepartmentMeeting",
-            true,
-            false,
-            0,
-            0,
-            0,
+            MeetingDetailsItemKinds.Note,
             actor.Id);
-        using var createdWithChangedFields = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-            resourceId,
-            detailsId,
-            "DepartmentMeeting",
-            true,
-            false,
-            0,
-            0,
-            0,
-            actor.Id,
-            ["summary"]);
-
         await Assert.ThrowsAsync<ArgumentException>(() => writer.AppendAsync(
             new SharedAuditEventAppendRequest(
                 Guid.NewGuid(),
                 actor.Id,
                 MeetingDetailsAuditCodes.ModuleCode,
-                MeetingDetailsAuditCodes.MeetingDetailsCreated,
+                MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                 MeetingDetailsAuditCodes.ResourceType,
                 resourceId,
                 SharedAuditOutcomes.Succeeded,
                 BeforeSnapshot: null,
-                createdWithChangedFields,
+                wrongBinding,
                 MeetingDetailsAuditCodes.SnapshotSchemaVersion,
                 now),
             cancellationToken));
 
-        await writer.AppendAsync(
+        // author_employee_id must equal actor_employee_id.
+        using var wrongAuthor = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
+            resourceId,
+            detailsId,
+            itemId,
+            "DepartmentMeeting",
+            MeetingDetailsItemKinds.Note,
+            Guid.NewGuid());
+        await Assert.ThrowsAsync<ArgumentException>(() => writer.AppendAsync(
             new SharedAuditEventAppendRequest(
                 Guid.NewGuid(),
                 actor.Id,
                 MeetingDetailsAuditCodes.ModuleCode,
-                MeetingDetailsAuditCodes.MeetingDetailsCreated,
+                MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                 MeetingDetailsAuditCodes.ResourceType,
                 resourceId,
                 SharedAuditOutcomes.Succeeded,
                 BeforeSnapshot: null,
-                createdAfter,
+                wrongAuthor,
                 MeetingDetailsAuditCodes.SnapshotSchemaVersion,
                 now),
-            cancellationToken);
+            cancellationToken));
 
-        using var before = MeetingDetailsAuditSnapshots.BuildStateMetadata(
-            resourceId,
-            detailsId,
-            "DepartmentMeeting",
-            true,
-            false,
-            0,
-            0,
-            0,
-            actor.Id);
-        using var afterUnsorted = JsonDocument.Parse(
+        // Unknown item_kind is rejected.
+        using var unknownKind = JsonDocument.Parse(
             $$"""
             {
               "calendar_entry_id":"{{resourceId}}",
               "meeting_details_id":"{{detailsId}}",
+              "item_id":"{{itemId}}",
               "entry_type":"DepartmentMeeting",
-              "has_summary":true,
-              "has_additional_notes":false,
-              "discussion_point_count":0,
-              "decision_count":0,
-              "action_item_count":0,
-              "recorded_by_employee_id":"{{actor.Id}}",
-              "changed_fields":["summary","additional_notes"]
+              "item_kind":"NotAKind",
+              "author_employee_id":"{{actor.Id}}"
             }
             """);
         await Assert.ThrowsAsync<ArgumentException>(() => writer.AppendAsync(
@@ -538,68 +257,34 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
                 Guid.NewGuid(),
                 actor.Id,
                 MeetingDetailsAuditCodes.ModuleCode,
-                MeetingDetailsAuditCodes.MeetingDetailsUpdated,
+                MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                 MeetingDetailsAuditCodes.ResourceType,
                 resourceId,
                 SharedAuditOutcomes.Succeeded,
-                before,
-                afterUnsorted,
+                BeforeSnapshot: null,
+                unknownKind,
                 MeetingDetailsAuditCodes.SnapshotSchemaVersion,
                 now),
             cancellationToken));
 
-        using var afterEmptyChanged = JsonDocument.Parse(
-            $$"""
-            {
-              "calendar_entry_id":"{{resourceId}}",
-              "meeting_details_id":"{{detailsId}}",
-              "entry_type":"DepartmentMeeting",
-              "has_summary":true,
-              "has_additional_notes":false,
-              "discussion_point_count":0,
-              "decision_count":0,
-              "action_item_count":0,
-              "recorded_by_employee_id":"{{actor.Id}}",
-              "changed_fields":[]
-            }
-            """);
-        await Assert.ThrowsAsync<ArgumentException>(() => writer.AppendAsync(
-            new SharedAuditEventAppendRequest(
-                Guid.NewGuid(),
-                actor.Id,
-                MeetingDetailsAuditCodes.ModuleCode,
-                MeetingDetailsAuditCodes.MeetingDetailsUpdated,
-                MeetingDetailsAuditCodes.ResourceType,
-                resourceId,
-                SharedAuditOutcomes.Succeeded,
-                before,
-                afterEmptyChanged,
-                MeetingDetailsAuditCodes.SnapshotSchemaVersion,
-                now),
-            cancellationToken));
-
-        using var afterValid = MeetingDetailsAuditSnapshots.BuildStateMetadata(
+        using var valid = MeetingDetailsAuditSnapshots.BuildItemAddedMetadata(
             resourceId,
             detailsId,
+            itemId,
             "DepartmentMeeting",
-            true,
-            true,
-            0,
-            0,
-            0,
-            actor.Id,
-            ["additional_notes"]);
+            MeetingDetailsItemKinds.Note,
+            actor.Id);
         await writer.AppendAsync(
             new SharedAuditEventAppendRequest(
                 Guid.NewGuid(),
                 actor.Id,
                 MeetingDetailsAuditCodes.ModuleCode,
-                MeetingDetailsAuditCodes.MeetingDetailsUpdated,
+                MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                 MeetingDetailsAuditCodes.ResourceType,
                 resourceId,
                 SharedAuditOutcomes.Succeeded,
-                before,
-                afterValid,
+                BeforeSnapshot: null,
+                valid,
                 MeetingDetailsAuditCodes.SnapshotSchemaVersion,
                 now),
             cancellationToken);
@@ -635,7 +320,7 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
             cancellationToken);
 
         await database.SaveChangesAsync(cancellationToken);
-        Assert.Equal(3, await database.SharedAuditEvents.CountAsync(cancellationToken));
+        Assert.Equal(2, await database.SharedAuditEvents.CountAsync(cancellationToken));
     }
 
     [Fact]
@@ -646,30 +331,14 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         var entry = NewDepartmentMeeting(ceo.Id);
         database.CalendarEntries.Add(entry);
         var createdAt = DateTimeOffset.UtcNow;
-        var details = new MeetingDetailsAggregate(
-            Guid.NewGuid(),
-            entry.Id,
-            "Summary",
-            null,
-            ceo.Id,
-            createdAt,
-            createdAt,
-            Guid.NewGuid());
+        var details = new MeetingDetailsAggregate(Guid.NewGuid(), entry.Id, createdAt, createdAt, Guid.NewGuid());
         database.MeetingDetails.Add(details);
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);
         database.ChangeTracker.Clear();
 
         await Assert.ThrowsAsync<DbUpdateException>(async () =>
         {
-            database.MeetingDetails.Add(new MeetingDetailsAggregate(
-                Guid.NewGuid(),
-                entry.Id,
-                "Duplicate",
-                null,
-                ceo.Id,
-                createdAt,
-                createdAt,
-                Guid.NewGuid()));
+            database.MeetingDetails.Add(new MeetingDetailsAggregate(Guid.NewGuid(), entry.Id, createdAt, createdAt, Guid.NewGuid()));
             await database.SaveChangesAsync(TestContext.Current.CancellationToken);
         });
         database.ChangeTracker.Clear();
@@ -684,9 +353,6 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
             database.MeetingDetails.Add(new MeetingDetailsAggregate(
                 Guid.NewGuid(),
                 chronologyEntry.Id,
-                "Bad chronology",
-                null,
-                ceo.Id,
                 createdAt.AddHours(1),
                 createdAt,
                 Guid.NewGuid()));
@@ -704,13 +370,12 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         {
             badChronology.CommandText = """
                 INSERT INTO internal.meeting_details
-                  (id, calendar_entry_id, summary, additional_notes, recorded_by_employee_id, created_at, updated_at, row_version)
+                  (id, calendar_entry_id, created_at, updated_at, row_version)
                 VALUES
-                  (@id, @entry_id, 'Bad chronology sql', NULL, @employee_id, @created_at, @updated_at, @row_version);
+                  (@id, @entry_id, @created_at, @updated_at, @row_version);
                 """;
             AddGuid(badChronology, "id", Guid.NewGuid());
             AddGuid(badChronology, "entry_id", chronologyEntry.Id);
-            AddGuid(badChronology, "employee_id", ceo.Id);
             AddTimestamp(badChronology, "created_at", createdAt);
             AddTimestamp(badChronology, "updated_at", createdAt.AddMinutes(-1));
             AddGuid(badChronology, "row_version", Guid.NewGuid());
@@ -723,13 +388,12 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         {
             nullUpdated.CommandText = """
                 INSERT INTO internal.meeting_details
-                  (id, calendar_entry_id, summary, additional_notes, recorded_by_employee_id, created_at, updated_at, row_version)
+                  (id, calendar_entry_id, created_at, updated_at, row_version)
                 VALUES
-                  (@id, @entry_id, 'Null updated', NULL, @employee_id, @created_at, NULL, @row_version);
+                  (@id, @entry_id, @created_at, NULL, @row_version);
                 """;
             AddGuid(nullUpdated, "id", Guid.NewGuid());
             AddGuid(nullUpdated, "entry_id", chronologyEntry.Id);
-            AddGuid(nullUpdated, "employee_id", ceo.Id);
             AddTimestamp(nullUpdated, "created_at", createdAt);
             AddGuid(nullUpdated, "row_version", Guid.NewGuid());
             var nullEx = await Assert.ThrowsAsync<PostgresException>(async () =>
@@ -746,6 +410,7 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
                   AND tc.constraint_type = 'FOREIGN KEY'
                   AND tc.table_name IN (
                     'meeting_details',
+                    'meeting_notes',
                     'meeting_discussion_points',
                     'meeting_decisions',
                     'meeting_action_items')
@@ -760,12 +425,16 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
 
             Assert.Equal(
                 [
+                    "fk_meeting_action_items_author_employee",
                     "fk_meeting_action_items_meeting_details",
                     "fk_meeting_action_items_owner_employee",
+                    "fk_meeting_decisions_author_employee",
                     "fk_meeting_decisions_meeting_details",
                     "fk_meeting_details_calendar_entry",
-                    "fk_meeting_details_recorded_by_employee",
+                    "fk_meeting_discussion_points_author_employee",
                     "fk_meeting_discussion_points_meeting_details",
+                    "fk_meeting_notes_author_employee",
+                    "fk_meeting_notes_meeting_details",
                 ],
                 fks);
         }
@@ -796,7 +465,9 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
             var appliedAfter = await after.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
             MigrationHistoryAssert.AppliedThrough(after, appliedAfter);
             Assert.Contains(appliedAfter, id => id.Contains("AddMeetingDetails", StringComparison.Ordinal));
+            Assert.Contains(appliedAfter, id => id.Contains("ReworkMeetingDetailsAppendOnly", StringComparison.Ordinal));
             Assert.True(await TableExistsAsync(after, "meeting_details"));
+            Assert.True(await TableExistsAsync(after, "meeting_notes"));
             Assert.True(await TableExistsAsync(after, "meeting_discussion_points"));
             Assert.True(await TableExistsAsync(after, "meeting_decisions"));
             Assert.True(await TableExistsAsync(after, "meeting_action_items"));
@@ -804,7 +475,7 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
     }
 
     [Fact]
-    public async Task Audit_failure_rolls_back_meeting_details_create()
+    public async Task Audit_failure_rolls_back_meeting_details_append()
     {
         await using var setup = _testDatabase.CreateDbContext();
         var ceo = await SeedEmployeeAsync(setup, "MD Audit Fail CEO", roleId: FoundationReferenceData.Roles.CeoId);
@@ -816,24 +487,15 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         try
         {
             await using var mutate = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor());
-            var identity = new FixedIdentityAccessor(ceo.Id.ToString("N"));
-            var resolver = new FixedEmployeeResolver(
-                ActiveContext(ceo.Id, new ActiveRoleGrant(RoleCodes.CEO, null)));
-            var commands = new DatabaseMeetingDetailsCommandService(
-                mutate,
-                resolver,
-                identity,
-                new DatabaseCalendarMeetingDetailsParentAccess(mutate),
-                new SharedAuditEventWriter(mutate),
-                TimeProvider.System);
+            var commands = CreateCommands(mutate, ceo.Id);
 
             var gate = await commands.BeginMutationAsync(ceo.Id, entry.Id, TestContext.Current.CancellationToken);
             var proceed = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(gate);
             var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
-                commands.CreateAfterGateAsync(
+                commands.AddNoteAfterGateAsync(
                     ceo.Id,
                     proceed.Parent,
-                    new MeetingDetailsCreateDocument("Should roll back", null, null, null, null),
+                    new MeetingDetailsAddNoteDocument("Should roll back"),
                     TestContext.Current.CancellationToken));
             Assert.Contains("test_fail_shared_audit_insert", exception.ToString(), StringComparison.Ordinal);
         }
@@ -852,40 +514,35 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
             await verify.SharedAuditEvents.CountAsync(
                 item =>
                     item.ResourceId == entry.Id &&
-                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsCreated,
+                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                 TestContext.Current.CancellationToken));
     }
 
     [Fact]
-    public async Task Audit_failure_rolls_back_meeting_details_update_soft_replace()
+    public async Task Audit_failure_rolls_back_a_second_append_but_keeps_the_first()
     {
         Guid ceoId;
         Guid entryId;
         Guid detailsId;
-        Guid rowVersion;
-        await using (var setup = _testDatabase.CreateDbContext())
+        await using (var setup = _testDatabase.CreateDbContext(new MeetingDetailsForUpdateCommandInterceptor()))
         {
-            var ceo = await SeedEmployeeAsync(setup, "MD Audit Fail PATCH CEO", roleId: FoundationReferenceData.Roles.CeoId);
+            var ceo = await SeedEmployeeAsync(setup, "MD Audit Fail Second Append CEO", roleId: FoundationReferenceData.Roles.CeoId);
             ceoId = ceo.Id;
             var entry = NewDepartmentMeeting(ceo.Id);
             entryId = entry.Id;
             setup.CalendarEntries.Add(entry);
-            var details = new MeetingDetailsAggregate(
-                Guid.NewGuid(),
-                entry.Id,
-                "Original summary",
-                null,
-                ceo.Id,
-                DateTimeOffset.UtcNow,
-                DateTimeOffset.UtcNow,
-                Guid.NewGuid());
-            detailsId = details.Id;
-            setup.MeetingDetails.Add(details);
-            setup.MeetingDiscussionPoints.AddRange(
-                new MeetingDiscussionPoint(Guid.NewGuid(), details.Id, "Old A", 0, DateTimeOffset.UtcNow),
-                new MeetingDiscussionPoint(Guid.NewGuid(), details.Id, "Old B", 1, DateTimeOffset.UtcNow));
             await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
-            rowVersion = details.RowVersion;
+
+            var commands = CreateCommands(setup, ceo.Id);
+            var gate = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(
+                await commands.BeginMutationAsync(ceo.Id, entry.Id, TestContext.Current.CancellationToken));
+            var firstAdd = Assert.IsType<MeetingDetailsAddResult.Success>(
+                await commands.AddDiscussionPointAfterGateAsync(
+                    ceo.Id,
+                    gate.Parent,
+                    new MeetingDetailsAddDiscussionPointDocument("Old A"),
+                    TestContext.Current.CancellationToken));
+            detailsId = firstAdd.Details.Id;
 
             await InstallAuditInsertFailureTriggerAsync(setup);
         }
@@ -897,25 +554,10 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
             var gate = await commands.BeginMutationAsync(ceoId, entryId, TestContext.Current.CancellationToken);
             var proceed = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(gate);
             var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
-                commands.UpdateAfterGateAsync(
+                commands.AddDiscussionPointAfterGateAsync(
                     ceoId,
                     proceed.Parent,
-                    new MeetingDetailsPatchDocument(
-                        rowVersion,
-                        SummarySpecified: true,
-                        Summary: "Should roll back",
-                        AdditionalNotesSpecified: false,
-                        AdditionalNotes: null,
-                        DiscussionPointsSpecified: true,
-                        DiscussionPoints:
-                        [
-                            new MeetingDetailsDiscussionPointInput("New A"),
-                            new MeetingDetailsDiscussionPointInput("New B"),
-                        ],
-                        DecisionsSpecified: false,
-                        Decisions: null,
-                        ActionItemsSpecified: false,
-                        ActionItems: null),
+                    new MeetingDetailsAddDiscussionPointDocument("New B"),
                     TestContext.Current.CancellationToken));
             Assert.Contains("test_fail_shared_audit_insert", exception.ToString(), StringComparison.Ordinal);
         }
@@ -927,30 +569,19 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
 
         await using (var verify = _testDatabase.CreateDbContext())
         {
-            var stored = await verify.MeetingDetails.AsNoTracking().SingleAsync(
-                row => row.CalendarEntryId == entryId,
-                TestContext.Current.CancellationToken);
-            Assert.Equal("Original summary", stored.Summary);
-            Assert.Equal(rowVersion, stored.RowVersion);
-
             var active = await verify.MeetingDiscussionPoints
                 .AsNoTracking()
                 .Where(row => row.MeetingDetailsId == detailsId && row.RemovedAt == null)
                 .OrderBy(row => row.DisplayOrder)
                 .Select(row => row.Content)
                 .ToListAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(["Old A", "Old B"], active);
+            Assert.Equal(["Old A"], active);
             Assert.Equal(
-                0,
-                await verify.MeetingDiscussionPoints.CountAsync(
-                    row => row.MeetingDetailsId == detailsId && row.RemovedAt != null,
-                    TestContext.Current.CancellationToken));
-            Assert.Equal(
-                0,
+                1,
                 await verify.SharedAuditEvents.CountAsync(
                     item =>
                         item.ResourceId == entryId &&
-                        item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsUpdated,
+                        item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                     TestContext.Current.CancellationToken));
         }
 
@@ -958,39 +589,21 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
         var recoverCommands = CreateCommands(recover, ceoId);
         var recoverGate = Assert.IsType<MeetingDetailsMutationGateResult.Proceed>(
             await recoverCommands.BeginMutationAsync(ceoId, entryId, TestContext.Current.CancellationToken));
-        var recoverResult = await recoverCommands.UpdateAfterGateAsync(
-            ceoId,
-            recoverGate.Parent,
-            new MeetingDetailsPatchDocument(
-                rowVersion,
-                SummarySpecified: true,
-                Summary: "Recovered summary",
-                AdditionalNotesSpecified: false,
-                AdditionalNotes: null,
-                DiscussionPointsSpecified: true,
-                DiscussionPoints:
-                [
-                    new MeetingDetailsDiscussionPointInput("New A"),
-                    new MeetingDetailsDiscussionPointInput("New B"),
-                ],
-                DecisionsSpecified: false,
-                Decisions: null,
-                ActionItemsSpecified: false,
-                ActionItems: null),
-            TestContext.Current.CancellationToken);
-        Assert.IsType<MeetingDetailsUpdateResult.Success>(recoverResult);
+        var recoverResult = Assert.IsType<MeetingDetailsAddResult.Success>(
+            await recoverCommands.AddDiscussionPointAfterGateAsync(
+                ceoId,
+                recoverGate.Parent,
+                new MeetingDetailsAddDiscussionPointDocument("New B"),
+                TestContext.Current.CancellationToken));
+        Assert.Equal(["Old A", "New B"], recoverResult.Details.DiscussionPoints.Select(point => point.Content));
 
         await using var after = _testDatabase.CreateDbContext();
-        var recovered = await after.MeetingDetails.AsNoTracking().SingleAsync(
-            row => row.CalendarEntryId == entryId,
-            TestContext.Current.CancellationToken);
-        Assert.Equal("Recovered summary", recovered.Summary);
         Assert.Equal(
-            1,
+            2,
             await after.SharedAuditEvents.CountAsync(
                 item =>
                     item.ResourceId == entryId &&
-                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsUpdated,
+                    item.ActionCode == MeetingDetailsAuditCodes.MeetingDetailsItemAdded,
                 TestContext.Current.CancellationToken));
     }
 
@@ -1003,96 +616,6 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
             new DatabaseCalendarMeetingDetailsParentAccess(database),
             new SharedAuditEventWriter(database),
             TimeProvider.System);
-
-    private static async Task InstallDiscussionStatementOrderInstrumentationAsync(InternalSystemDbContext database) =>
-        await ExecuteSqlAsync(
-            database,
-            """
-            CREATE TABLE IF NOT EXISTS internal.test_md_discussion_stmt_log (
-              id bigserial PRIMARY KEY,
-              op text NOT NULL,
-              recorded_at timestamptz NOT NULL DEFAULT clock_timestamp()
-            );
-            TRUNCATE internal.test_md_discussion_stmt_log;
-
-            CREATE OR REPLACE FUNCTION internal.test_md_log_discussion_update()
-            RETURNS trigger
-            LANGUAGE plpgsql
-            AS $$
-            BEGIN
-              IF NEW.removed_at IS NOT NULL AND OLD.removed_at IS NULL THEN
-                INSERT INTO internal.test_md_discussion_stmt_log(op) VALUES ('soft_remove_update');
-              END IF;
-              RETURN NEW;
-            END;
-            $$;
-
-            CREATE OR REPLACE FUNCTION internal.test_md_log_discussion_insert()
-            RETURNS trigger
-            LANGUAGE plpgsql
-            AS $$
-            BEGIN
-              INSERT INTO internal.test_md_discussion_stmt_log(op) VALUES ('replacement_insert');
-              RETURN NEW;
-            END;
-            $$;
-
-            DROP TRIGGER IF EXISTS trg_test_md_log_discussion_update ON internal.meeting_discussion_points;
-            CREATE TRIGGER trg_test_md_log_discussion_update
-            BEFORE UPDATE ON internal.meeting_discussion_points
-            FOR EACH ROW
-            EXECUTE FUNCTION internal.test_md_log_discussion_update();
-
-            DROP TRIGGER IF EXISTS trg_test_md_log_discussion_insert ON internal.meeting_discussion_points;
-            CREATE TRIGGER trg_test_md_log_discussion_insert
-            BEFORE INSERT ON internal.meeting_discussion_points
-            FOR EACH ROW
-            EXECUTE FUNCTION internal.test_md_log_discussion_insert();
-            """);
-
-    private static async Task RemoveDiscussionStatementOrderInstrumentationAsync(InternalSystemDbContext database) =>
-        await ExecuteSqlAsync(
-            database,
-            """
-            DROP TRIGGER IF EXISTS trg_test_md_log_discussion_update ON internal.meeting_discussion_points;
-            DROP TRIGGER IF EXISTS trg_test_md_log_discussion_insert ON internal.meeting_discussion_points;
-            DROP FUNCTION IF EXISTS internal.test_md_log_discussion_update();
-            DROP FUNCTION IF EXISTS internal.test_md_log_discussion_insert();
-            DROP TABLE IF EXISTS internal.test_md_discussion_stmt_log;
-            """);
-
-    private static async Task InstallMeetingDetailsUniqueViolationTriggerAsync(
-        InternalSystemDbContext database,
-        string constraintName,
-        string sqlState) =>
-        await ExecuteSqlAsync(
-            database,
-            $"""
-            CREATE OR REPLACE FUNCTION internal.test_fail_meeting_details_insert()
-            RETURNS trigger
-            LANGUAGE plpgsql
-            AS $$
-            BEGIN
-              RAISE SQLSTATE '{sqlState}'
-                USING MESSAGE = 'test_fail_meeting_details_insert',
-                      CONSTRAINT = '{constraintName}';
-            END;
-            $$;
-
-            DROP TRIGGER IF EXISTS trg_test_fail_meeting_details_insert ON internal.meeting_details;
-            CREATE TRIGGER trg_test_fail_meeting_details_insert
-            BEFORE INSERT ON internal.meeting_details
-            FOR EACH ROW
-            EXECUTE FUNCTION internal.test_fail_meeting_details_insert();
-            """);
-
-    private static async Task RemoveMeetingDetailsUniqueViolationTriggerAsync(InternalSystemDbContext database) =>
-        await ExecuteSqlAsync(
-            database,
-            """
-            DROP TRIGGER IF EXISTS trg_test_fail_meeting_details_insert ON internal.meeting_details;
-            DROP FUNCTION IF EXISTS internal.test_fail_meeting_details_insert();
-            """);
 
     private static async Task InstallAuditInsertFailureTriggerAsync(InternalSystemDbContext database) =>
         await ExecuteSqlAsync(
@@ -1299,30 +822,6 @@ public sealed class MeetingDetailsPersistenceProofTests(PostgreSqlFixture fixtur
             FoundationReferenceData.Departments.MarketingId,
             roles.ToImmutableArray(),
             ImmutableArray<ActiveOrganizationalGroup>.Empty);
-
-    private sealed class SaveChangesCountInterceptor : ISaveChangesInterceptor
-    {
-        public int Count { get; private set; }
-
-        public void Reset() => Count = 0;
-
-        public InterceptionResult<int> SavingChanges(
-            DbContextEventData eventData,
-            InterceptionResult<int> result)
-        {
-            Count++;
-            return result;
-        }
-
-        public ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData,
-            InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
-        {
-            Count++;
-            return ValueTask.FromResult(result);
-        }
-    }
 
     private sealed class SqlCaptureInterceptor : DbCommandInterceptor
     {

@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Badge } from "@/shared/components/ui";
 import {
   committeesApi,
@@ -12,7 +18,10 @@ import {
   type RoleCode,
 } from "@/shared/lib/api";
 import { invalidateEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
-import { PermissionChips, PermissionPicker } from "./committees/PermissionPicker";
+import {
+  PermissionChips,
+  PermissionPicker,
+} from "./committees/PermissionPicker";
 import { EffectivePermissionsList } from "./components/EffectivePermissionsList";
 import { departmentName } from "./departments";
 import { describeError, shouldRotateIds } from "./errors";
@@ -39,7 +48,12 @@ import {
   secondaryButtonClass,
 } from "./ui";
 
-const STEPS = ["Details", "Department & roles", "Committees", "Review"] as const;
+const STEPS = [
+  "Details",
+  "Department & roles",
+  "Committees",
+  "Review",
+] as const;
 
 interface CommitteePlan {
   committeeId: string;
@@ -65,13 +79,16 @@ function Stepper({ step }: { step: number }) {
   return (
     <ol className="mb-5 grid grid-cols-4 gap-2" aria-label="Hire steps">
       {STEPS.map((label, index) => {
-        const state = index < step ? "done" : index === step ? "current" : "todo";
+        const state =
+          index < step ? "done" : index === step ? "current" : "todo";
         return (
           <li
             key={label}
             aria-current={state === "current" ? "step" : undefined}
             className={`border-t-2 pt-2 text-[11px] font-semibold ${
-              state === "todo" ? "border-asquare-border text-subtle" : "border-asquare-primary text-primary"
+              state === "todo"
+                ? "border-asquare-border text-subtle"
+                : "border-asquare-primary text-primary"
             }`}
           >
             <span className="block text-subtle">Step {index + 1}</span>
@@ -83,7 +100,13 @@ function Stepper({ step }: { step: number }) {
   );
 }
 
-function ReviewRow({ label, children }: { label: string; children: ReactNode }) {
+function ReviewRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
   return (
     <div className="grid grid-cols-3 gap-2 py-2 text-sm">
       <dt className="text-muted">{label}</dt>
@@ -101,12 +124,14 @@ export function CreateEmployeeDialog({
   onCreated,
   onClose,
 }: {
-  onCreated: (result: EmploymentCreateResult, committees: CommitteeSetupResult[]) => void;
+  onCreated: (
+    result: EmploymentCreateResult,
+    committees: CommitteeSetupResult[],
+  ) => void;
   onClose: () => void;
 }) {
   const ids = useMutationIds();
   const [step, setStep] = useState(0);
-  const [employeeNumber, setEmployeeNumber] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [workEmail, setWorkEmail] = useState("");
   const [hiredAt, setHiredAt] = useState(nowLocalValue);
@@ -125,7 +150,10 @@ export function CreateEmployeeDialog({
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([committeesApi.list(controller.signal), committeesApi.permissions(controller.signal)])
+    Promise.all([
+      committeesApi.list(controller.signal),
+      committeesApi.permissions(controller.signal),
+    ])
       .then(([list, permissions]) => {
         setCommittees(list.filter((committee) => committee.isActive));
         setCatalog(permissions);
@@ -139,7 +167,8 @@ export function CreateEmployeeDialog({
   }, []);
 
   const committeeById = useMemo(
-    () => new Map((committees ?? []).map((committee) => [committee.id, committee])),
+    () =>
+      new Map((committees ?? []).map((committee) => [committee.id, committee])),
     [committees],
   );
 
@@ -155,7 +184,10 @@ export function CreateEmployeeDialog({
                   displayName: committee.displayName,
                   isActive: committee.isActive,
                   committeePermissionCodes: committee.permissionCodes,
-                  memberPermissionCodes: extraGrantCodes(committee.permissionCodes, plan.grants),
+                  memberPermissionCodes: extraGrantCodes(
+                    committee.permissionCodes,
+                    plan.grants,
+                  ),
                 },
               ]
             : [];
@@ -176,19 +208,31 @@ export function CreateEmployeeDialog({
 
   function setPlanGrants(committeeId: string, grants: string[]) {
     setPlans((current) =>
-      current.map((plan) => (plan.committeeId === committeeId ? { ...plan, grants } : plan)),
+      current.map((plan) =>
+        plan.committeeId === committeeId ? { ...plan, grants } : plan,
+      ),
     );
   }
 
   function validateStep(index: number): string | null {
     if (index === 0) {
       const problem = firstIssue(
-        employeeDetailsSchema.safeParse({ employeeNumber, displayName, workEmail, hiredAt, jobTitle }),
+        employeeDetailsSchema.safeParse({
+          displayName,
+          workEmail,
+          hiredAt,
+          jobTitle,
+        }),
       );
-      return problem ?? (toIsoInstant(hiredAt) ? null : "Hire date is invalid.");
+      return (
+        problem ?? (toIsoInstant(hiredAt) ? null : "Hire date is invalid.")
+      );
     }
     if (index === 1) {
-      return firstIssue(rolePlanSchema.safeParse({ departmentId, roles })) ?? validateRolePlan(roles, departmentId);
+      return (
+        firstIssue(rolePlanSchema.safeParse({ departmentId, roles })) ??
+        validateRolePlan(roles, departmentId)
+      );
     }
     if (index === 2) {
       return firstIssue(committeePlanSchema.safeParse(plans));
@@ -225,8 +269,13 @@ export function CreateEmployeeDialog({
         continue;
       }
 
-      const extras = extraGrantCodes(committee?.permissionCodes ?? [], plan.grants);
-      const membership = detail.members.find((member) => member.employeeId === employeeId);
+      const extras = extraGrantCodes(
+        committee?.permissionCodes ?? [],
+        plan.grants,
+      );
+      const membership = detail.members.find(
+        (member) => member.employeeId === employeeId,
+      );
       if (extras.length > 0 && membership) {
         try {
           await committeesApi.setMemberPermissions(
@@ -240,12 +289,19 @@ export function CreateEmployeeDialog({
             committeeId: plan.committeeId,
             committeeName,
             status: "grantsFailed",
-            detail: describeError(cause, "Could not save the individual grants."),
+            detail: describeError(
+              cause,
+              "Could not save the individual grants.",
+            ),
           });
           continue;
         }
       }
-      results.push({ committeeId: plan.committeeId, committeeName, status: "added" });
+      results.push({
+        committeeId: plan.committeeId,
+        committeeName,
+        status: "added",
+      });
     }
     return results;
   }
@@ -265,7 +321,12 @@ export function CreateEmployeeDialog({
         return;
       }
     }
-    const details = employeeDetailsSchema.parse({ employeeNumber, displayName, workEmail, hiredAt, jobTitle });
+    const details = employeeDetailsSchema.parse({
+      displayName,
+      workEmail,
+      hiredAt,
+      jobTitle,
+    });
     const auditReason = reasonSchema.parse(reason);
     const hiredAtIso = toIsoInstant(hiredAt)!;
 
@@ -276,7 +337,6 @@ export function CreateEmployeeDialog({
     try {
       result = await employmentApi.create(
         {
-          employeeNumber: details.employeeNumber,
           displayName: details.displayName,
           workEmail: details.workEmail,
           hiredAt: hiredAtIso,
@@ -298,7 +358,10 @@ export function CreateEmployeeDialog({
       return;
     }
 
-    const committeeResults = await setUpCommittees(result.employee.id, auditReason);
+    const committeeResults = await setUpCommittees(
+      result.employee.id,
+      auditReason,
+    );
     if (committeeResults.length > 0) {
       invalidateEffectivePermissions();
     }
@@ -316,30 +379,17 @@ export function CreateEmployeeDialog({
       <form className="grid gap-4" onSubmit={onSubmit}>
         {step === 0 ? (
           <>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Employee number *">
-                <input
-                  required
-                  className={inputClass}
-                  maxLength={32}
-                  value={employeeNumber}
-                  onChange={(e) => setEmployeeNumber(e.target.value)}
-                />
-              </Field>
-              <Field label="Hired at *">
-                <input
-                  required
-                  className={inputClass}
-                  type="datetime-local"
-                  value={hiredAt}
-                  onChange={(e) => setHiredAt(e.target.value)}
-                />
-              </Field>
-            </div>
-            <Field
-              label="Display name *"
-              hint="One full name; the backend does not store first and last name separately."
-            >
+            <Field label="Hired at *">
+              <input
+                required
+                className={inputClass}
+                type="datetime-local"
+                value={hiredAt}
+                onChange={(e) => setHiredAt(e.target.value)}
+              />
+            </Field>
+            <Field label="Display name *" hint="One full name, first and last">
+
               <input
                 required
                 className={inputClass}
@@ -375,7 +425,8 @@ export function CreateEmployeeDialog({
         {step === 1 ? (
           <>
             <p className="text-xs text-muted">
-              Roles are organizational authority. Extra access to modules comes from committees in the next step.
+              Roles are organizational authority. Extra access to modules comes
+              from committees in the next step.
             </p>
             <RolePlanFields
               roles={roles}
@@ -389,20 +440,29 @@ export function CreateEmployeeDialog({
         {step === 2 ? (
           <div className="grid gap-4">
             <p className="text-xs text-muted">
-              Optional. The employee inherits every permission of each committee you pick. Add individual grants for
-              access only this employee should have.
+              Optional. The employee inherits every permission of each committee
+              you pick. Add individual grants for access only this employee
+              should have.
             </p>
             {loadError ? (
               <p className="text-sm text-asquare-destructive" role="alert">
                 {loadError}
               </p>
             ) : null}
-            {!committees && !loadError ? <p className="text-sm text-muted">Loading committees…</p> : null}
-            {committees?.length === 0 ? <p className="text-sm text-muted">No active committees.</p> : null}
+            {!committees && !loadError ? (
+              <p className="text-sm text-muted">Loading committees…</p>
+            ) : null}
+            {committees?.length === 0 ? (
+              <p className="text-sm text-muted">No active committees.</p>
+            ) : null}
             <ul className="grid gap-2">
               {committees?.map((committee) => {
-                const plan = plans.find((item) => item.committeeId === committee.id);
-                const extras = plan ? extraGrantCodes(committee.permissionCodes, plan.grants) : [];
+                const plan = plans.find(
+                  (item) => item.committeeId === committee.id,
+                );
+                const extras = plan
+                  ? extraGrantCodes(committee.permissionCodes, plan.grants)
+                  : [];
                 return (
                   <li
                     key={committee.id}
@@ -419,12 +479,18 @@ export function CreateEmployeeDialog({
                           onChange={() => togglePlan(committee.id)}
                         />
                         <span>
-                          <span className="font-semibold text-primary">{committee.displayName}</span>
+                          <span className="font-semibold text-primary">
+                            {committee.displayName}
+                          </span>
                           {committee.isSystem ? (
-                            <span className="ml-2 text-[11px] text-subtle">system</span>
+                            <span className="ml-2 text-[11px] text-subtle">
+                              system
+                            </span>
                           ) : null}
                           {committee.description ? (
-                            <span className="block text-[11px] text-subtle">{committee.description}</span>
+                            <span className="block text-[11px] text-subtle">
+                              {committee.description}
+                            </span>
                           ) : null}
                         </span>
                       </label>
@@ -433,7 +499,11 @@ export function CreateEmployeeDialog({
                           type="button"
                           className="text-xs font-semibold text-asquare-primary hover:underline"
                           aria-expanded={expanded === committee.id}
-                          onClick={() => setExpanded((current) => (current === committee.id ? null : committee.id))}
+                          onClick={() =>
+                            setExpanded((current) =>
+                              current === committee.id ? null : committee.id,
+                            )
+                          }
                         >
                           {expanded === committee.id
                             ? "Hide individual grants"
@@ -454,7 +524,9 @@ export function CreateEmployeeDialog({
                           catalog={catalog}
                           selected={plan.grants}
                           inherited={committee.permissionCodes}
-                          onChange={(grants) => setPlanGrants(committee.id, grants)}
+                          onChange={(grants) =>
+                            setPlanGrants(committee.id, grants)
+                          }
                         />
                       </div>
                     ) : null}
@@ -463,7 +535,9 @@ export function CreateEmployeeDialog({
               })}
             </ul>
             <div className="rounded-lg border border-asquare-border p-3">
-              <p className="mb-2 text-xs font-semibold text-muted">Effective permissions preview</p>
+              <p className="mb-2 text-xs font-semibold text-muted">
+                Effective permissions preview
+              </p>
               <EffectivePermissionsList
                 groups={previewGroups}
                 empty="No committees selected, so no permissions beyond the chosen roles."
@@ -476,11 +550,16 @@ export function CreateEmployeeDialog({
           <div className="grid gap-4">
             <dl className="divide-y divide-asquare-border rounded-lg border border-asquare-border px-3">
               <ReviewRow label="Employee">
-                {displayName.trim()} · #{employeeNumber.trim()}
+                {displayName.trim()}
+                <span className="block text-xs text-muted">
+                  Employee number is assigned automatically on creation.
+                </span>
               </ReviewRow>
               <ReviewRow label="Work email">{workEmail.trim()}</ReviewRow>
               <ReviewRow label="Job title">{jobTitle.trim()}</ReviewRow>
-              <ReviewRow label="Department">{departmentName(departmentId || null)}</ReviewRow>
+              <ReviewRow label="Department">
+                {departmentName(departmentId || null)}
+              </ReviewRow>
               <ReviewRow label="Roles">
                 <span className="flex flex-wrap gap-1">
                   {roles.map((role) => (
@@ -495,14 +574,18 @@ export function CreateEmployeeDialog({
                   <ul className="grid gap-1">
                     {plans.map((plan) => {
                       const committee = committeeById.get(plan.committeeId);
-                      const extras = extraGrantCodes(committee?.permissionCodes ?? [], plan.grants);
+                      const extras = extraGrantCodes(
+                        committee?.permissionCodes ?? [],
+                        plan.grants,
+                      );
                       return (
                         <li key={plan.committeeId}>
                           {committee?.displayName ?? plan.committeeId}
                           {extras.length > 0 ? (
                             <span className="text-xs text-muted">
                               {" "}
-                              + {extras.length} individual grant{extras.length === 1 ? "" : "s"}
+                              + {extras.length} individual grant
+                              {extras.length === 1 ? "" : "s"}
                             </span>
                           ) : null}
                         </li>
@@ -517,7 +600,10 @@ export function CreateEmployeeDialog({
               showLegend={previewGroups.length > 0}
               empty="No committee permissions."
             />
-            <Field label="Reason *" hint="Recorded in the employee's audit history and on each committee membership.">
+            <Field
+              label="Reason *"
+              hint="Recorded in the employee's audit history and on each committee membership."
+            >
               <textarea
                 required
                 className={inputClass}
@@ -565,8 +651,16 @@ export function CreateEmployeeDialog({
                 Back
               </button>
             ) : null}
-            <button type="submit" className={primaryButtonClass} disabled={submitting}>
-              {step < STEPS.length - 1 ? "Next" : submitting ? "Creating…" : "Create employee"}
+            <button
+              type="submit"
+              className={primaryButtonClass}
+              disabled={submitting}
+            >
+              {step < STEPS.length - 1
+                ? "Next"
+                : submitting
+                  ? "Creating…"
+                  : "Create employee"}
             </button>
           </div>
         </div>

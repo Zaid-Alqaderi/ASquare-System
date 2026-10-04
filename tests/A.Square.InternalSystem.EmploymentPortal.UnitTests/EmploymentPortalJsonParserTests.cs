@@ -14,7 +14,6 @@ public sealed class EmploymentPortalJsonParserTests
         using var json = JsonDocument.Parse(
             """
             {
-              "employeeNumber":"  E-100  ",
               "displayName":"  Ada Lovelace ",
               "workEmail":" ada@example.test ",
               "hiredAt":"2026-01-15T10:00:00Z",
@@ -27,8 +26,7 @@ public sealed class EmploymentPortalJsonParserTests
 
         Assert.True(EmploymentPortalBodyJsonParser.TryParseCreate(json.RootElement, out var document, out var error));
         Assert.Equal(string.Empty, error);
-        Assert.Equal("E-100", document!.EmployeeNumber);
-        Assert.Equal("Ada Lovelace", document.DisplayName);
+        Assert.Equal("Ada Lovelace", document!.DisplayName);
         Assert.Equal("ada@example.test", document.WorkEmail);
         Assert.Equal("Engineer", document.JobTitle);
         Assert.Equal(FoundationReferenceData.Departments.ItSolutionsId, document.DepartmentId);
@@ -36,11 +34,32 @@ public sealed class EmploymentPortalJsonParserTests
     }
 
     [Theory]
-    [InlineData("""{"employeeNumber":"E-1","displayName":"Ada","workEmail":"a@b.c","hiredAt":"2026-01-01T00:00:00Z","jobTitle":"Eng","initialRoleAssignments":[{"roleCode":"Employee"}],"reason":"x","unexpected":1}""")]
-    [InlineData("""{"employeeNumber":"E-1","displayName":"Ada","workEmail":"a@b.c","hiredAt":"2026-01-01T00:00:00Z","jobTitle":"Eng","initialRoleAssignments":[{"roleCode":"Employee"}],"Reason":"x","reason":"y"}""")]
+    [InlineData("""{"displayName":"Ada","workEmail":"a@b.c","hiredAt":"2026-01-01T00:00:00Z","jobTitle":"Eng","initialRoleAssignments":[{"roleCode":"Employee"}],"reason":"x","unexpected":1}""")]
+    [InlineData("""{"displayName":"Ada","workEmail":"a@b.c","hiredAt":"2026-01-01T00:00:00Z","jobTitle":"Eng","initialRoleAssignments":[{"roleCode":"Employee"}],"Reason":"x","reason":"y"}""")]
     public void Create_rejects_unknown_or_duplicate_properties(string raw)
     {
         using var json = JsonDocument.Parse(raw);
+        Assert.False(EmploymentPortalBodyJsonParser.TryParseCreate(json.RootElement, out var document, out var error));
+        Assert.Null(document);
+        Assert.NotEmpty(error);
+    }
+
+    [Fact]
+    public void Create_rejects_employee_number_property()
+    {
+        using var json = JsonDocument.Parse(
+            """
+            {
+              "employeeNumber":"HACK-1",
+              "displayName":"Ada",
+              "workEmail":"a@b.c",
+              "hiredAt":"2026-01-01T00:00:00Z",
+              "jobTitle":"Eng",
+              "initialRoleAssignments":[{"roleCode":"Employee"}],
+              "reason":"x"
+            }
+            """);
+
         Assert.False(EmploymentPortalBodyJsonParser.TryParseCreate(json.RootElement, out var document, out var error));
         Assert.Null(document);
         Assert.NotEmpty(error);

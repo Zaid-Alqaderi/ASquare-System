@@ -38,6 +38,14 @@ export const API_PATHS = {
       `/api/v1/calendar/${encodeURIComponent(id)}/participants`,
     details: (calendarEntryId: string) =>
       `/api/v1/calendar/${encodeURIComponent(calendarEntryId)}/details`,
+    detailsNotes: (calendarEntryId: string) =>
+      `/api/v1/calendar/${encodeURIComponent(calendarEntryId)}/details/notes`,
+    detailsDiscussionPoints: (calendarEntryId: string) =>
+      `/api/v1/calendar/${encodeURIComponent(calendarEntryId)}/details/discussion-points`,
+    detailsDecisions: (calendarEntryId: string) =>
+      `/api/v1/calendar/${encodeURIComponent(calendarEntryId)}/details/decisions`,
+    detailsActionItems: (calendarEntryId: string) =>
+      `/api/v1/calendar/${encodeURIComponent(calendarEntryId)}/details/action-items`,
   },
   vendors: {
     list: "/api/v1/vendors",

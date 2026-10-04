@@ -54,10 +54,15 @@ internal sealed class SuppressUnratifiedForeignKeyIndexConvention : ForeignKeyIn
             || (entityType == typeof(CalendarEntryParticipant) &&
                 propertyName is nameof(CalendarEntryParticipant.AddedByEmployeeId)
                     or nameof(CalendarEntryParticipant.EmployeeId))
-            || (entityType == typeof(MeetingDetailsAggregate) &&
-                propertyName == nameof(MeetingDetailsAggregate.RecordedByEmployeeId))
+            || (entityType == typeof(MeetingNote) &&
+                propertyName == nameof(MeetingNote.AuthorEmployeeId))
+            || (entityType == typeof(MeetingDiscussionPoint) &&
+                propertyName == nameof(MeetingDiscussionPoint.AuthorEmployeeId))
+            || (entityType == typeof(MeetingDecision) &&
+                propertyName == nameof(MeetingDecision.AuthorEmployeeId))
             || (entityType == typeof(MeetingActionItem) &&
-                propertyName == nameof(MeetingActionItem.OwnerEmployeeId))
+                propertyName is nameof(MeetingActionItem.OwnerEmployeeId)
+                    or nameof(MeetingActionItem.AuthorEmployeeId))
             || (entityType == typeof(Vendor) &&
                 propertyName is nameof(Vendor.CreatedByEmployeeId)
                     or nameof(Vendor.ArchivedByEmployeeId));

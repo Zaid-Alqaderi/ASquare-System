@@ -1,18 +1,19 @@
-# Build context: repository root
-# docker build -f frontend/Dockerfile \
-#   --build-arg NEXT_PUBLIC_INTERNAL_API_URL=https://api.a-square.org \
-#   --build-arg NEXT_PUBLIC_HUMAN_IDENTITY_LOGIN_URL=https://human-identity.a-square.org/login \
-#   .
+# Production image — multi-stage Next.js build, runs `next start`.
+# Build context: this project directory (frontend/).
+#   docker build -f docker/Dockerfile \
+#     --build-arg NEXT_PUBLIC_INTERNAL_API_URL=https://api.a-square.org \
+#     --build-arg NEXT_PUBLIC_HUMAN_IDENTITY_LOGIN_URL=https://human-identity.a-square.org/login \
+#     .
 
 FROM node:20-alpine AS deps
 WORKDIR /app
-COPY frontend/package.json frontend/package-lock.json ./
+COPY package.json package-lock.json ./
 RUN npm ci
 
 FROM node:20-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
-COPY frontend/ ./
+COPY . .
 
 ARG NEXT_PUBLIC_INTERNAL_API_URL=https://api.a-square.org
 ARG NEXT_PUBLIC_HUMAN_IDENTITY_LOGIN_URL=https://human-identity.a-square.org/login

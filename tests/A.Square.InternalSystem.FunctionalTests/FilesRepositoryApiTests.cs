@@ -435,11 +435,7 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
                 join obj in database.StoredFileObjects on version.StoredFileObjectId equals obj.Id
                 where version.Id == file.CurrentVersionId
                 select obj).SingleAsync(cancellationToken);
-            var path = Path.Combine(
-                factory.FileStorageRootPath,
-                stored.BlobContainer,
-                stored.BlobKey.Replace('/', Path.DirectorySeparatorChar));
-            File.Delete(path);
+            await factory.ObjectStore.DeleteIfExistsAsync(stored.BlobContainer, stored.BlobKey, cancellationToken);
         }
 
         var accessBefore = await CountAccessAuditsAsync(owner.EmployeeId, FileAccessAuditOutcomes.NotFound);
@@ -491,9 +487,9 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
 
     private const string EicarText = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
-    /// <summary>D-034 / F6: the file pipeline must work with Production configuration, not only Development adapters.</summary>
+    /// <summary>D-034 / F6: the file pipeline must work with Production configuration, not only Testing adapters.</summary>
     [Fact]
-    public async Task Production_host_accepts_a_multipart_upload_end_to_end_through_the_local_store_and_clamav()
+    public async Task Production_host_accepts_a_multipart_upload_end_to_end_through_the_object_store_and_clamav()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var clamd = new FakeClamdServer();
@@ -520,10 +516,7 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
             where version.RepositoryFileId == file.Id
             select obj).SingleAsync(cancellationToken);
         Assert.Equal("Clean", stored.ScanStatus);
-        Assert.True(File.Exists(Path.Combine(
-            factory.FileStorageRootPath,
-            stored.BlobContainer,
-            stored.BlobKey.Replace('/', Path.DirectorySeparatorChar))));
+        Assert.True(await factory.ObjectStore.ExistsAsync(stored.BlobContainer, stored.BlobKey, cancellationToken));
 
         using var download = await client.GetAsync($"/api/v1/files/{file.Id}/download", cancellationToken);
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
@@ -553,9 +546,7 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
         }
 
         var objectsBefore = StoredObjectCount();
-        var filesBefore = Directory.Exists(factory.FileStorageRootPath)
-            ? Directory.GetFiles(factory.FileStorageRootPath, "*", SearchOption.AllDirectories).Length
-            : 0;
+        var storeObjectsBefore = factory.ObjectStore.ObjectCount;
 
         using var upload = BuildUpload(
             "eicar.pdf",
@@ -565,14 +556,10 @@ public sealed class FilesRepositoryApiTests(InternalSystemWebApplicationFactory 
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         Assert.Equal(objectsBefore, StoredObjectCount());
-        Assert.Equal(
-            filesBefore,
-            Directory.Exists(factory.FileStorageRootPath)
-                ? Directory.GetFiles(factory.FileStorageRootPath, "*", SearchOption.AllDirectories).Length
-                : 0);
+        Assert.Equal(storeObjectsBefore, factory.ObjectStore.ObjectCount);
     }
 
-    /// <summary>Opt-in: the same Production pipeline against a real clamd (<c>CLAMD_HOST</c>, e.g. docker-compose.clamav.yml).</summary>
+    /// <summary>Opt-in: the same Production pipeline against a real clamd (<c>CLAMD_HOST</c>, e.g. docker/infrastructure/clamav/docker-compose.yml).</summary>
     [Fact]
     public async Task Production_host_uploads_and_rejects_eicar_through_a_real_clamd()
     {

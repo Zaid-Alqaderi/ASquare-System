@@ -255,7 +255,6 @@ public sealed record EmploymentPortalChangeSetDto(
 public sealed record EmploymentPortalRoleAssignmentInput(string RoleCode, Guid? ScopeDepartmentId);
 
 public sealed record EmploymentPortalCreateDocument(
-    string EmployeeNumber,
     string DisplayName,
     string WorkEmail,
     DateTimeOffset HiredAt,

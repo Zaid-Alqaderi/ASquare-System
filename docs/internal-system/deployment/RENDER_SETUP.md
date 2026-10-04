@@ -38,7 +38,7 @@ All are `sync: false` and are prompted for when the Blueprint is first created.
 | `MFA_PENDING_PRIVATE_KEY` | RSA private key PEM (multi-line). If unset the Host falls back to `keys/*.pem` files, which the container lacks, and refuses to start |
 | `TUNNEL_TOKEN` (on `asquare-cloudflared`) | Cloudflare tunnel created in step 1 |
 
-Set as fixed values in `render.yaml` (found in the repo, confirm they are the live hostnames): `ASPNETCORE_ENVIRONMENT=Production`, `ASPNETCORE_URLS=http://0.0.0.0:8080`, `FileStorage__RootPath=/storage`, `FileStorage__Scanner__Provider=ClamAv`, `__Port=3310`, `__TimeoutSeconds=30`, `FileStorage__Scanner__Host` (from `asquare-clamd`), `Chat__Persistence__Enabled=true`, `Chat__Attachments__MaxBytes=26214400` and the four `Identity__*Origin` values. Chat is enabled at launch by D-030; its attachments use the same persistent storage and ClamAV service.
+Set as fixed values in `render.yaml` (found in the repo, confirm they are the live hostnames): `ASPNETCORE_ENVIRONMENT=Production`, `ASPNETCORE_URLS=http://0.0.0.0:8080`, `FileStorage__Scanner__Provider=ClamAv`, `__Port=3310`, `__TimeoutSeconds=30`, `FileStorage__Scanner__Host` (from `asquare-clamd`), `Chat__Persistence__Enabled=true`, `Chat__Attachments__MaxBytes=26214400` and the four `Identity__*Origin` values. Object bytes (Files, Chat, Submissions, Profile avatars) live in Backblaze B2 (`FileStorage__BackblazeB2__*`, sync: false). Chat is enabled at launch by D-030; attachments use B2 plus the shared ClamAV service.
 
 ## The one value that cannot be filled in yet
 

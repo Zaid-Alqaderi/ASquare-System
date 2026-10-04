@@ -12,6 +12,7 @@ public sealed class MeetingActionItem
         string description,
         Guid? ownerEmployeeId,
         DateOnly? dueDate,
+        Guid authorEmployeeId,
         int displayOrder,
         DateTimeOffset createdAt,
         DateTimeOffset? removedAt = null)
@@ -31,11 +32,17 @@ public sealed class MeetingActionItem
             throw new ArgumentException("An owner employee id must be nonempty when provided.", nameof(ownerEmployeeId));
         }
 
+        if (authorEmployeeId == Guid.Empty)
+        {
+            throw new ArgumentException("An author employee id is required.", nameof(authorEmployeeId));
+        }
+
         Id = id;
         MeetingDetailsId = meetingDetailsId;
         Description = description;
         OwnerEmployeeId = ownerEmployeeId;
         DueDate = dueDate;
+        AuthorEmployeeId = authorEmployeeId;
         DisplayOrder = displayOrder;
         CreatedAt = createdAt;
         RemovedAt = removedAt;
@@ -46,6 +53,7 @@ public sealed class MeetingActionItem
     public string Description { get; private set; } = null!;
     public Guid? OwnerEmployeeId { get; private set; }
     public DateOnly? DueDate { get; private set; }
+    public Guid AuthorEmployeeId { get; private set; }
     public int DisplayOrder { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? RemovedAt { get; set; }

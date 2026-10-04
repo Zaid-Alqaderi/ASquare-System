@@ -21,17 +21,7 @@ export function OverviewTab({ overview }: { overview: ProjectOverview }) {
       </div>
 
       <div className="space-y-4">
-        <RecentList
-          title="Recent docs"
-          tab="docs"
-          emptyLabel="No docs yet."
-          rows={overview.recentDocs.map((doc) => ({
-            id: doc.id,
-            title: doc.title,
-            updatedAt: doc.updatedAt,
-            byline: doc.updatedBy?.name ?? null,
-          }))}
-        />
+
         <RecentList
           title="Recent files"
           tab="files"

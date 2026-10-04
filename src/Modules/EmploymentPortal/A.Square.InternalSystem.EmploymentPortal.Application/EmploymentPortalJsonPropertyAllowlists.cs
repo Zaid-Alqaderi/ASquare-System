@@ -4,7 +4,6 @@ public static class EmploymentPortalJsonPropertyAllowlists
 {
     public static readonly HashSet<string> CreateBody = new(StringComparer.Ordinal)
     {
-        "employeeNumber",
         "displayName",
         "workEmail",
         "hiredAt",

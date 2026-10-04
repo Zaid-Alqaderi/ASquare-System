@@ -57,7 +57,16 @@ public enum FileScanVerdict
     Failed = 3,
 }
 
-public sealed class FileStorageUnavailableException(string message) : Exception(message);
+public sealed class FileStorageUnavailableException : Exception
+{
+    public FileStorageUnavailableException(string message) : base(message)
+    {
+    }
+
+    public FileStorageUnavailableException(string message, Exception innerException) : base(message, innerException)
+    {
+    }
+}
 
 public sealed class FileStorageNotFoundException : Exception;
 

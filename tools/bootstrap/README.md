@@ -25,6 +25,6 @@ Operator documentation for Company Bootstrap V1 and Development sample seeding p
 
 ## Commands
 
-See `src/Tools/A.Square.InternalSystem.Bootstrap.Cli` and [docker/development/README.md](../../docker/development/README.md).
+See `src/Tools/A.Square.InternalSystem.Bootstrap.Cli` and [docker/infrastructure/postgres/README.md](../../docker/infrastructure/postgres/README.md).
 
 Exit codes: `0` success/idempotent match; `2` validation; `3` drift; `4` environment refused; `5` lock busy; `6` partial identity completion; `1` unexpected.

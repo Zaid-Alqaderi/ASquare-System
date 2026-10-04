@@ -14,7 +14,6 @@ internal static class EmploymentPortalBodyJsonParser
                 "create body",
                 out var seen,
                 out error)
-            || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredString(root, "employeeNumber", seen, out var employeeNumber, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredString(root, "displayName", seen, out var displayName, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredString(root, "workEmail", seen, out var workEmail, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredDateTimeOffset(root, "hiredAt", seen, out var hiredAt, out error)
@@ -27,12 +26,6 @@ internal static class EmploymentPortalBodyJsonParser
         }
 
         if (!EmploymentPortalFieldNormalization.TryNormalizeRequired(
-                employeeNumber,
-                EmploymentPortalFieldNormalization.EmployeeNumberMaxScalars,
-                "employee number",
-                out var normalizedNumber,
-                out error)
-            || !EmploymentPortalFieldNormalization.TryNormalizeRequired(
                 displayName,
                 EmploymentPortalFieldNormalization.DisplayNameMaxScalars,
                 "display name",
@@ -52,7 +45,6 @@ internal static class EmploymentPortalBodyJsonParser
         }
 
         document = new EmploymentPortalCreateDocument(
-            normalizedNumber,
             normalizedName,
             normalizedEmail,
             hiredAt,

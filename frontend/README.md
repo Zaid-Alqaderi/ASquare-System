@@ -28,4 +28,4 @@ Run the app on port **3002** (`npm run dev`) so it does not collide with Human I
 
 After MFA challenge succeeds, the MFA frontend posts tokens to Host `POST /api/v1/session/establish` (cookies on the Host origin). This frontend then sends those cookies with Host requests (`credentials: "include"`). Access Portal is not in the path yet.
 
-Dev seed login (after MFA enrollment): `a2mby@a-square.org` / `12345678`. Start the full local stack with `scripts/win-dev.bat` or `scripts/mac-dev.sh`.
+Dev seed login (after MFA enrollment): `a2mby@a-square.org` / `12345678`. Start the full local stack with `docker compose -f docker-compose.dev.yml up --build` from the repo root.

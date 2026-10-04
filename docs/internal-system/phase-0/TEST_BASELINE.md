@@ -13,11 +13,11 @@
 | .NET SDK / runtime | 10.0.400 (`global.json`) / 10.0.11 |
 | Test runner | xunit.v3 4.0.0 on Microsoft.Testing.Platform (`dotnet test --solution A.Square.InternalSystem.slnx`) |
 | Docker | Docker Desktop 29.7.2 |
-| Postgres (dev compose) | `postgres:17-alpine` → PostgreSQL 17.11, `docker/development/docker-compose.yml`, healthy |
+| Postgres (dev compose) | `postgres:17-alpine` → PostgreSQL 17.11, `docker/infrastructure/postgres/docker-compose.yml`, healthy |
 | Postgres (tests) | Testcontainers `postgres:17-alpine` (`PostgreSqlFixture`), one disposable database per test |
-| ClamAV | `clamav/clamav:stable` (amd64 image under emulation) → ClamAV 1.5.4, `docker-compose.clamav.yml`, healthy |
+| ClamAV | `clamav/clamav:stable` (amd64 image under emulation) → ClamAV 1.5.4, `docker/infrastructure/clamav/docker-compose.yml`, healthy |
 
-Commands: `docker compose -f docker/development/docker-compose.yml --env-file docker/development/.env up -d`, `docker compose -f docker-compose.clamav.yml up -d`, `dotnet build A.Square.InternalSystem.slnx`, `dotnet test --solution A.Square.InternalSystem.slnx --no-build`.
+Commands: `docker compose -f docker/infrastructure/postgres/docker-compose.yml --env-file docker/infrastructure/postgres/.env up -d`, `docker compose -f docker/infrastructure/clamav/docker-compose.yml up -d`, `dotnet build A.Square.InternalSystem.slnx`, `dotnet test --solution A.Square.InternalSystem.slnx --no-build`.
 
 Build: succeeded, 0 errors (one transient MSB3026 file-copy retry warning from concurrent build servers).
 
