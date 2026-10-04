@@ -478,8 +478,8 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
     [Fact]
     public async Task Future_effective_ceo_handover_succeeds_replay_conflict_and_occupied_head_rollback()
     {
-        var operationNow = DateTimeOffset.Parse("2026-09-22T12:00:00Z");
-        var facetStart = DateTimeOffset.Parse("2026-10-01T00:00:00Z");
+        var operationNow = DateTimeOffset.UtcNow;
+        var facetStart = operationNow.AddDays(9);
         Guid outgoingId;
         Guid incomingId;
         Guid outgoingVersion;
@@ -698,8 +698,8 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
         Guid secondIncomingVersion;
         await using (var setup = _testDatabase.CreateDbContext())
         {
-            var now = DateTimeOffset.Parse("2026-09-22T12:00:00Z");
-            var future = DateTimeOffset.Parse("2026-10-15T00:00:00Z");
+            var now = DateTimeOffset.UtcNow;
+            var future = now.AddDays(23);
             secondOutgoingId = Guid.NewGuid();
             secondIncomingId = Guid.NewGuid();
             foreach (var assignment in await setup.EmployeeRoleAssignments
@@ -822,8 +822,8 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
     public async Task Promote_against_future_effective_job_produces_valid_periods()
     {
         var caller = await SeedCeoCallerAsync();
-        var operationNow = DateTimeOffset.Parse("2026-09-22T12:00:00Z");
-        var facetStart = DateTimeOffset.Parse("2026-10-01T00:00:00Z");
+        var operationNow = DateTimeOffset.UtcNow;
+        var facetStart = operationNow.AddDays(9);
         Guid targetId;
         Guid rowVersion;
         Guid originalJobId;
@@ -895,8 +895,8 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
     public async Task Committee_revoke_future_effective_membership_succeeds()
     {
         var caller = await SeedCeoCallerAsync();
-        var operationNow = DateTimeOffset.Parse("2026-09-22T12:00:00Z");
-        var facetStart = DateTimeOffset.Parse("2026-10-01T00:00:00Z");
+        var operationNow = DateTimeOffset.UtcNow;
+        var facetStart = operationNow.AddDays(9);
         Guid targetId;
         Guid membershipId;
         Guid rowVersion;
