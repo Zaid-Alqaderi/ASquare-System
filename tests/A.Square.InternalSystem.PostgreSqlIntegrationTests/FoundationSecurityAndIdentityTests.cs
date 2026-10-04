@@ -270,7 +270,7 @@ public sealed class FoundationSecurityAndIdentityTests(PostgreSqlFixture fixture
     }
 
     [Fact]
-    public async Task Identity_contract_resolves_tenant_and_null_tenant_links_and_denies_inactive_or_unlinked_people()
+    public async Task Request_identity_resolves_employees_by_sub_alone_and_denies_inactive_or_unknown_subjects()
     {
         await using var database = _testDatabase.CreateDbContext();
         var active = NewEmployee();
@@ -290,44 +290,44 @@ public sealed class FoundationSecurityAndIdentityTests(PostgreSqlFixture fixture
         database.OrganizationalGroupMemberships.Add(NewCommitteeMembership(active.Id, active.Id));
         await database.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        IEmployeeIdentityLinkRequestService identityRequests = new DatabaseEmployeeIdentityLinkRequestService(database);
-        var tenantSubject = Guid.NewGuid().ToString("N");
-        var noTenantSubject = Guid.NewGuid().ToString("N");
-        var inactiveSubject = Guid.NewGuid().ToString("N");
-        var roleOnlySubject = Guid.NewGuid().ToString("N");
-        await identityRequests.RequestLinkAsync(new(active.Id, "cloudflare", "tenant", tenantSubject, DateTimeOffset.UtcNow, active.Id), TestContext.Current.CancellationToken);
-        await identityRequests.RequestLinkAsync(new(active.Id, "cloudflare", null, noTenantSubject, DateTimeOffset.UtcNow, active.Id), TestContext.Current.CancellationToken);
-        await identityRequests.RequestLinkAsync(new(inactive.Id, "cloudflare", "tenant", inactiveSubject, DateTimeOffset.UtcNow, active.Id), TestContext.Current.CancellationToken);
-        await identityRequests.RequestLinkAsync(new(roleOnly.Id, "cloudflare", "tenant", roleOnlySubject, DateTimeOffset.UtcNow, active.Id), TestContext.Current.CancellationToken);
-
+        // D-035: the subject is employees.id. No identity link is seeded for any of these employees.
         ICurrentEmployeeContextResolver resolver = new DatabaseCurrentEmployeeContextResolver(database);
-        var tenantContext = await resolver.ResolveAsync(new(true, "cloudflare", "tenant", tenantSubject), TestContext.Current.CancellationToken);
-        var noTenantContext = await resolver.ResolveAsync(new(true, "cloudflare", null, noTenantSubject), TestContext.Current.CancellationToken);
-        Assert.NotNull(tenantContext);
-        Assert.NotNull(noTenantContext);
-        Assert.Equal(FoundationReferenceData.Departments.ItSolutionsId, tenantContext.ActiveDepartmentId);
-        Assert.Contains(tenantContext.Roles, role => role.RoleCode == "Administration");
-        Assert.Contains(tenantContext.Roles, role =>
+        var activeSubject = active.Id.ToString("D");
+        var activeContext = await resolver.ResolveAsync(new(true, null, null, activeSubject), TestContext.Current.CancellationToken);
+        // Provider and tenant are vestigial: supplying them changes nothing.
+        var withProviderContext = await resolver.ResolveAsync(new(true, "cloudflare", "tenant", activeSubject), TestContext.Current.CancellationToken);
+        Assert.NotNull(activeContext);
+        Assert.NotNull(withProviderContext);
+        Assert.Equal(active.Id, activeContext.EmployeeId);
+        Assert.Equal(FoundationReferenceData.Departments.ItSolutionsId, activeContext.ActiveDepartmentId);
+        Assert.Contains(activeContext.Roles, role => role.RoleCode == "Administration");
+        Assert.Contains(activeContext.Roles, role =>
             role.RoleCode == "HeadOfDepartment" &&
             role.ScopeDepartmentId == FoundationReferenceData.Departments.ItSolutionsId);
-        Assert.Contains(tenantContext.OrganizationalGroups, group => group.GroupId == FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId);
-        Assert.Equal(tenantContext.EmployeeId, noTenantContext.EmployeeId);
-        Assert.Equal(tenantContext.ActiveDepartmentId, noTenantContext.ActiveDepartmentId);
-        Assert.Equal(tenantContext.Roles.Select(role => (role.RoleCode, role.ScopeDepartmentId)), noTenantContext.Roles.Select(role => (role.RoleCode, role.ScopeDepartmentId)));
-        Assert.Equal(tenantContext.OrganizationalGroups.Select(group => (group.GroupId, group.GroupCode)), noTenantContext.OrganizationalGroups.Select(group => (group.GroupId, group.GroupCode)));
+        Assert.Contains(activeContext.OrganizationalGroups, group => group.GroupId == FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId);
+        Assert.Equal(activeContext.EmployeeId, withProviderContext.EmployeeId);
+        Assert.Equal(activeContext.ActiveDepartmentId, withProviderContext.ActiveDepartmentId);
+        Assert.Equal(activeContext.Roles.Select(role => (role.RoleCode, role.ScopeDepartmentId)), withProviderContext.Roles.Select(role => (role.RoleCode, role.ScopeDepartmentId)));
+        Assert.Equal(activeContext.OrganizationalGroups.Select(group => (group.GroupId, group.GroupCode)), withProviderContext.OrganizationalGroups.Select(group => (group.GroupId, group.GroupCode)));
 
-        var roleOnlyContext = await resolver.ResolveAsync(new(true, "cloudflare", "tenant", roleOnlySubject), TestContext.Current.CancellationToken);
+        var roleOnlyContext = await resolver.ResolveAsync(new(true, null, null, roleOnly.Id.ToString("D")), TestContext.Current.CancellationToken);
         Assert.NotNull(roleOnlyContext);
         Assert.Contains(roleOnlyContext.Roles, role => role.RoleCode == "Administration");
         Assert.Empty(roleOnlyContext.OrganizationalGroups);
         Assert.Null(roleOnlyContext.ActiveDepartmentId);
 
-        Assert.Null(await resolver.ResolveAsync(new(true, "cloudflare", null, tenantSubject), TestContext.Current.CancellationToken));
-        Assert.Null(await resolver.ResolveAsync(new(true, "cloudflare", "tenant", inactiveSubject), TestContext.Current.CancellationToken));
-        Assert.Null(await resolver.ResolveAsync(new(true, "cloudflare", "tenant", "missing-subject"), TestContext.Current.CancellationToken));
+        Assert.Null(await resolver.ResolveAsync(new(true, null, null, inactive.Id.ToString("D")), TestContext.Current.CancellationToken));
+        Assert.Null(await resolver.ResolveAsync(new(true, null, null, Guid.NewGuid().ToString("D")), TestContext.Current.CancellationToken));
+        Assert.Null(await resolver.ResolveAsync(new(true, null, null, "missing-subject"), TestContext.Current.CancellationToken));
+        Assert.Null(await resolver.ResolveAsync(new(true, null, null, activeSubject.Replace("-", string.Empty)), TestContext.Current.CancellationToken));
+        Assert.Null(await resolver.ResolveAsync(new(true, null, null, Guid.Empty.ToString("D")), TestContext.Current.CancellationToken));
+        Assert.Null(await resolver.ResolveAsync(new(false, null, null, activeSubject), TestContext.Current.CancellationToken));
 
-        Assert.True(await identityRequests.RequestUnlinkAsync(new("cloudflare", "tenant", tenantSubject, DateTimeOffset.UtcNow.AddMinutes(1)), TestContext.Current.CancellationToken));
-        Assert.Null(await resolver.ResolveAsync(new(true, "cloudflare", "tenant", tenantSubject), TestContext.Current.CancellationToken));
+        // A link row is inert: its subject does not resolve, and the resolver neither reads nor needs it.
+        IEmployeeIdentityLinkRequestService identityRequests = new DatabaseEmployeeIdentityLinkRequestService(database);
+        var linkSubject = Guid.NewGuid().ToString("N");
+        await identityRequests.RequestLinkAsync(new(active.Id, "cloudflare", "tenant", linkSubject, DateTimeOffset.UtcNow, active.Id), TestContext.Current.CancellationToken);
+        Assert.Null(await resolver.ResolveAsync(new(true, "cloudflare", "tenant", linkSubject), TestContext.Current.CancellationToken));
     }
 
     [Fact]

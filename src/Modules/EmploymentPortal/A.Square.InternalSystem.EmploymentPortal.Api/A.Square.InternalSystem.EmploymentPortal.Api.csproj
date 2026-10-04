@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\A.Square.InternalSystem.EmploymentPortal.Application\A.Square.InternalSystem.EmploymentPortal.Application.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.EmploymentPortal.Infrastructure\A.Square.InternalSystem.EmploymentPortal.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Organization\A.Square.InternalSystem.Organization.Application\A.Square.InternalSystem.Organization.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="A.Square.InternalSystem.EmploymentPortal.UnitTests" />
+  </ItemGroup>
+</Project>

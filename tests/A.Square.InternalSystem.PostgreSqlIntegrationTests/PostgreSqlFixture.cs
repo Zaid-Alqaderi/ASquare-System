@@ -1,5 +1,8 @@
-using A.Square.InternalSystem.Persistence;
+﻿using A.Square.InternalSystem.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -7,6 +10,8 @@ namespace A.Square.InternalSystem.PostgreSqlIntegrationTests;
 
 public sealed class PostgreSqlFixture : IAsyncLifetime
 {
+    public const string InitialInternalFoundationMigrationId = "20260903050237_InitialInternalFoundation";
+
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("a_square_internal_test_admin")
         .WithUsername("postgres")
@@ -18,7 +23,41 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await _container.DisposeAsync();
 
-    public async Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(CancellationToken cancellationToken)
+    public Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(CancellationToken cancellationToken) =>
+        CreateTestDatabaseAsync(targetMigration: null, cancellationToken);
+
+    public async Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(
+        CancellationToken cancellationToken,
+        bool migrate)
+    {
+        if (migrate)
+        {
+            return await CreateTestDatabaseAsync(targetMigration: null, cancellationToken);
+        }
+
+        var databaseName = $"a_square_test_{Guid.NewGuid():N}";
+        var adminConnectionString = new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
+        {
+            Pooling = false,
+        }.ConnectionString;
+
+        await using (var admin = new NpgsqlConnection(adminConnectionString))
+        {
+            await admin.OpenAsync(cancellationToken);
+            await using var create = new NpgsqlCommand($"CREATE DATABASE {databaseName}", admin);
+            await create.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        var testConnectionString = new NpgsqlConnectionStringBuilder(adminConnectionString)
+        {
+            Database = databaseName,
+        }.ConnectionString;
+        return new PostgreSqlTestDatabase(databaseName, adminConnectionString, testConnectionString);
+    }
+
+    public async Task<PostgreSqlTestDatabase> CreateTestDatabaseAsync(
+        string? targetMigration,
+        CancellationToken cancellationToken)
     {
         var databaseName = $"a_square_test_{Guid.NewGuid():N}";
         var adminConnectionString = new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
@@ -41,7 +80,10 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         try
         {
             await using var context = testDatabase.CreateDbContext();
-            await context.Database.MigrateAsync(cancellationToken);
+
+            var migrator = context.Database.GetService<IMigrator>();
+            await migrator.MigrateAsync(targetMigration, cancellationToken);
+
             return testDatabase;
         }
         catch
@@ -61,16 +103,27 @@ public sealed class PostgreSqlTestDatabase(
 
     public string ConnectionString { get; } = connectionString;
 
-    public InternalSystemDbContext CreateDbContext()
+    public InternalSystemDbContext CreateDbContext(params IInterceptor[] interceptors)
     {
-        var options = new DbContextOptionsBuilder<InternalSystemDbContext>()
+        var builder = new DbContextOptionsBuilder<InternalSystemDbContext>()
             .UseNpgsql(ConnectionString, npgsql =>
             {
                 npgsql.MigrationsAssembly(typeof(InternalSystemDbContext).Assembly.FullName);
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", "internal");
-            })
-            .Options;
-        return new InternalSystemDbContext(options, InternalModelConfigurationCatalog.CreateApprovedContributors());
+            });
+        if (interceptors.Length > 0)
+        {
+            builder.AddInterceptors(interceptors);
+        }
+
+        return new InternalSystemDbContext(builder.Options, InternalModelConfigurationCatalog.CreateApprovedContributors());
+    }
+
+    public async Task MigrateToAsync(string? targetMigration, CancellationToken cancellationToken)
+    {
+        await using var context = CreateDbContext();
+        var migrator = context.Database.GetService<IMigrator>();
+        await migrator.MigrateAsync(targetMigration, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()

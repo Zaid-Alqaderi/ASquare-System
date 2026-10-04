@@ -1,0 +1,34 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "asquare-mfa-api",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-09-03",
+	"compatibility_flags": ["nodejs_compat"],
+
+	// This Worker must NEVER be directly public.
+	"workers_dev": false,
+	"preview_urls": false,
+
+	"observability": {
+		"enabled": true
+	},
+	"upload_source_maps": true,
+
+	// Local wrangler dev configuration only.
+	"dev": {
+		"port": 8788,
+		// Distinct inspector port so the three workers can run side by side (wrangler defaults every worker to 9229).
+		"inspector_port": 9230
+	},
+
+	// Private Worker. Public hostname is owned by asquare-edge-gateway only.
+	// Secrets (WORKER_SECRET_KEY) stay out of vars — use
+	// Cloudflare Secrets in production and `.dev.vars` locally.
+	"vars": {
+		"BACKEND_BASE_URL": "https://api.a-square.org",
+		"WORKER_NAME": "mfa-worker",
+		"MFA_FRONTEND_ORIGIN": "https://mfa.a-square.org",
+		"INTENDED_PUBLIC_HOSTNAME": "mfa.a-square.org",
+		"HUMAN_IDENTITY_FRONTEND_ORIGIN": "https://human-identity.a-square.org"
+	}
+}

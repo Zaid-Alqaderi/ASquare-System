@@ -1,0 +1,14 @@
+{
+	"$schema": "../node_modules/wrangler/config-schema.json",
+	"name": "asquare-mfa-api",
+	"main": "../src/index.ts",
+	"compatibility_date": "2026-09-03",
+	"compatibility_flags": ["nodejs_compat"],
+	"vars": {
+		"HUMAN_IDENTITY_FRONTEND_ORIGIN": "http://localhost:3000",
+		"MFA_FRONTEND_ORIGIN": "http://localhost:3001",
+		"BACKEND_BASE_URL": "http://127.0.0.1:18080",
+		"WORKER_NAME": "mfa-worker",
+		"WORKER_SECRET_KEY": "test-worker-secret"
+	}
+}

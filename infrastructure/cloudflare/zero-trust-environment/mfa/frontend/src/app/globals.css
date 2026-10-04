@@ -1,0 +1,126 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --asquare-primary-50: #f4f0ff;
+  --asquare-primary-100: #e9e0ff;
+  --asquare-primary-200: #d4caff;
+  --asquare-primary-300: #a78bfa;
+  --asquare-primary-400: #8b5cf6;
+  --asquare-primary-500: #5c18ef;
+  --asquare-primary-600: #4c12ce;
+  --asquare-primary-700: #3c0ca6;
+  --asquare-primary-800: #1e0f72;
+  --asquare-primary-900: #150954;
+  --asquare-primary-950: #0d0538;
+
+  --asquare-primary: var(--asquare-primary-500);
+  --asquare-secondary: var(--asquare-primary-800);
+  --asquare-tertiary: var(--asquare-primary-200);
+  --asquare-accent: var(--asquare-primary-400);
+
+  --asquare-bg: #0c0a1a;
+  --asquare-surface: rgba(26, 22, 46, 0.7);
+  --asquare-surface-elevated: rgba(38, 30, 68, 0.85);
+  --asquare-panel: #1a1a1a;
+  --asquare-soft: #f2f2f2;
+  --asquare-muted: rgba(30, 15, 114, 0.35);
+
+  --asquare-border: rgba(139, 92, 246, 0.15);
+  --asquare-border-strong: rgba(92, 24, 239, 0.5);
+  --asquare-input: rgba(139, 92, 246, 0.2);
+  --asquare-ring: var(--asquare-primary);
+
+  --asquare-destructive: #ef4444;
+  --asquare-success: #22c55e;
+  --asquare-selection: var(--asquare-primary);
+
+  --text-primary: #f1f5f9;
+  --text-muted: #94a3b8;
+  --text-subtle: #64748b;
+  --text-inverse: #0f172a;
+  --text-on-primary: #ffffff;
+  --text-on-secondary: #ffffff;
+  --text-on-tertiary: #1e0f72;
+
+  --glass-light-shadow: none;
+  --shadow-card: 0 1px 2px rgba(12, 23, 32, 0.2), 0 8px 24px rgba(12, 23, 32, 0.28);
+}
+
+.light,
+html.light {
+  --asquare-primary: var(--asquare-primary-500);
+  --asquare-secondary: var(--asquare-primary-800);
+  --asquare-tertiary: var(--asquare-primary-200);
+  --asquare-accent: var(--asquare-primary-600);
+
+  --asquare-bg: #f8f7ff;
+  --asquare-surface: rgba(255, 255, 255, 0.68);
+  --asquare-surface-elevated: rgba(255, 255, 255, 0.85);
+  --asquare-panel: #ffffff;
+  --asquare-soft: #ffffff;
+  --asquare-muted: rgba(244, 240, 255, 0.9);
+
+  --asquare-border: rgba(92, 24, 239, 0.44);
+  --asquare-border-strong: rgba(92, 24, 239, 0.5);
+  --asquare-input: rgba(92, 24, 239, 0.18);
+  --asquare-ring: var(--asquare-primary);
+
+  --asquare-destructive: #dc2626;
+  --asquare-success: #16a34a;
+  --asquare-selection: var(--asquare-primary);
+
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --text-subtle: #64748b;
+  --text-inverse: #f1f5f9;
+  --text-on-primary: #ffffff;
+  --text-on-secondary: #ffffff;
+  --text-on-tertiary: #1e0f72;
+
+  --glass-light-shadow: 0 16px 40px -18px rgba(92, 24, 239, 0.14);
+  --shadow-card: 0 1px 2px rgba(12, 23, 32, 0.04), 0 8px 24px rgba(12, 23, 32, 0.05);
+}
+
+@layer base {
+  html,
+  body {
+    @apply min-h-full bg-asquare-bg text-primary antialiased;
+  }
+
+  body {
+    @apply m-0 font-body text-base leading-normal transition-colors duration-200;
+    background:
+      radial-gradient(circle at top left, rgba(92, 24, 239, 0.22), transparent 32%),
+      linear-gradient(180deg, #150954 0%, var(--asquare-bg) 42%, #0c0a1a 100%);
+  }
+
+  a {
+    @apply text-asquare-primary;
+  }
+
+  button,
+  input,
+  select {
+    @apply font-[inherit];
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
+
+  ::selection {
+    @apply bg-asquare-selection text-on-primary;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,4 +1,4 @@
-export type SearchKind = "Task" | "Project" | "Employee" | "Meeting" | "Vendor";
+export type SearchKind = "Task" | "Project" | "Meeting" | "Chat";
 
 export interface SearchItem {
   id: string;

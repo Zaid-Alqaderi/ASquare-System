@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "asquare-human-identity-frontend",
+  "compatibility_date": "2026-09-14",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "main": "vinext/server/fetch-handler",
+  "assets": {
+    "directory": "dist/client",
+    "not_found_handling": "none",
+    "binding": "ASSETS",
+  },
+  "cache": {
+    "enabled": true,
+  },
+  "version_metadata": {
+    "binding": "CF_VERSION_METADATA",
+  },
+  // Private Worker. Public hostname is owned by asquare-edge-gateway only.
+  "vars": {
+    "INTENDED_PUBLIC_HOSTNAME": "human-identity.a-square.org",
+    "NEXT_PUBLIC_HUMAN_IDENTITY_API_URL": "https://human-identity.a-square.org",
+    "NEXT_PUBLIC_MFA_WORKER_URL": "https://mfa.a-square.org",
+    "NEXT_PUBLIC_MFA_FRONTEND_URL": "https://mfa.a-square.org",
+  },
+}

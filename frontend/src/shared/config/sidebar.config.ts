@@ -1,36 +1,30 @@
 import type { IconType } from "react-icons";
 import { AiFillProject } from "react-icons/ai";
 import { BsFillCalendarRangeFill } from "react-icons/bs";
-import { FaTheaterMasks } from "react-icons/fa";
+import { FaBriefcase, FaFolderOpen, FaUserPlus } from "react-icons/fa6";
 import {
-  FaBriefcase,
-  FaFolderOpen,
-  FaHandshakeSimple,
-  FaPeopleGroup,
-} from "react-icons/fa6";
-import { LuTrendingUpDown } from "react-icons/lu";
-import {
-  MdComputer,
-  MdGroups,
+  MdApi,
+  MdArticle,
+  MdLanguage,
   MdMiscellaneousServices,
+  MdNoteAlt,
+  MdStorefront,
   MdTask,
-  MdWeb,
-  MdWebAsset,
 } from "react-icons/md";
 import { RiDashboardHorizontalFill } from "react-icons/ri";
+import { IoChatbubbles } from "react-icons/io5";
 import { SiGooglemeet } from "react-icons/si";
 
 export const SIDEBAR_NAV = [
   ["OVERVIEW", ["dashboard", "calendar"]],
-  ["WORK", ["tasks", "projects", "meetings"]],
-  ["PEOPLE", ["employees"]],
-  ["DEPARTMENTS", ["marketing", "it", "events"]],
-  ["MANAGEMENT", ["careers", "services", "vendors", "monitoring"]],
+  ["WORK", ["tasks", "projects", "meetings", "reports", "notes"]],
+  ["PEOPLE", ["employment"]],
+  ["COMMUNICATION", ["chat"]],
+  ["MANAGEMENT", ["careers", "services", "vendors"]],
+  ["SERVICES", ["websites", "api-ecosystem"]],
   ["FILES", ["files"]],
-  ["WEBSITE", ["content", "website-management"]],
 ] as const;
 
-export type SidebarSection = (typeof SIDEBAR_NAV)[number][0];
 export type SidebarPage = (typeof SIDEBAR_NAV)[number][1][number];
 
 export const PAGE_HREFS: Record<SidebarPage, string> = {
@@ -38,28 +32,17 @@ export const PAGE_HREFS: Record<SidebarPage, string> = {
   calendar: "/overview/calendar",
   tasks: "/work/tasks",
   projects: "/work/projects",
-  meetings: "/work/meetings",
-  employees: "/people/employees",
-  marketing: "/departments/marketing",
-  it: "/departments/it",
-  events: "/departments/events",
+  meetings: "/work/meeting-details",
+  reports: "/work/reports",
+  notes: "/work/notes",
+  chat: "/communication/chat",
+  employment: "/employment-portal",
   careers: "/management/careers",
   services: "/management/services",
   vendors: "/management/vendors",
-  monitoring: "/management/monitoring",
   files: "/files/repository",
-  content: "/website/content",
-  "website-management": "/website/website-management",
-};
-
-export const SECTION_HREFS: Record<Lowercase<SidebarSection>, string> = {
-  overview: "/overview/dashboard",
-  work: "/work/tasks",
-  people: "/people/employees",
-  departments: "/departments/marketing",
-  management: "/management/careers",
-  files: "/files/repository",
-  website: "/website/content",
+  websites: "/services/websites",
+  "api-ecosystem": "/services/api-ecosystem",
 };
 
 export const pageLabels: Record<SidebarPage, string> = {
@@ -67,18 +50,17 @@ export const pageLabels: Record<SidebarPage, string> = {
   calendar: "Calendar",
   tasks: "Tasks",
   projects: "Projects",
-  meetings: "Meetings",
-  employees: "Employees",
-  marketing: "Marketing",
-  it: "IT",
-  events: "Event Planning",
+  meetings: "Meeting Details",
+  reports: "Reports",
+  notes: "Private Notes",
+  chat: "Messages",
+  employment: "Employment Portal",
   careers: "Careers",
-  services: "Services",
+  services: "Service Requests",
   vendors: "Vendors",
-  monitoring: "Team Monitoring",
   files: "Files Repository",
-  content: "Website Content",
-  "website-management": "Website Management",
+  websites: "Websites",
+  "api-ecosystem": "API Ecosystem",
 };
 
 export const PAGE_ICONS: Record<SidebarPage, IconType> = {
@@ -86,25 +68,15 @@ export const PAGE_ICONS: Record<SidebarPage, IconType> = {
   calendar: BsFillCalendarRangeFill,
   tasks: MdTask,
   projects: AiFillProject,
-  marketing: LuTrendingUpDown,
-  it: MdComputer,
-  events: FaTheaterMasks,
   meetings: SiGooglemeet,
-  employees: FaPeopleGroup,
+  reports: MdArticle,
+  notes: MdNoteAlt,
+  chat: IoChatbubbles,
+  employment: FaUserPlus,
   careers: FaBriefcase,
   services: MdMiscellaneousServices,
-  vendors: FaHandshakeSimple,
-  monitoring: MdGroups,
+  vendors: MdStorefront,
   files: FaFolderOpen,
-  content: MdWebAsset,
-  "website-management": MdWeb,
+  websites: MdLanguage,
+  "api-ecosystem": MdApi,
 };
-
-export const SIDEBAR_ADMIN_PAGES = [
-  "monitoring",
-  "website-management",
-] as const;
-
-export function isSidebarAdminPage(page: SidebarPage) {
-  return (SIDEBAR_ADMIN_PAGES as readonly SidebarPage[]).includes(page);
-}

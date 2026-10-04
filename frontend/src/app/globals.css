@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: dark;
+
   --asquare-primary-50: #f4f0ff;
   --asquare-primary-100: #e9e0ff;
   --asquare-primary-200: #d4caff;
@@ -18,7 +20,7 @@
   --asquare-primary: var(--asquare-primary-500);
   --asquare-secondary: var(--asquare-primary-800);
   --asquare-tertiary: var(--asquare-primary-200);
-  --asquare-accent: var(--asquare-primary-400);
+  --asquare-accent: var(--asquare-primary-300);
 
   --asquare-bg: #0c0a1a;
   --asquare-surface: rgba(26, 22, 46, 0.7);
@@ -27,29 +29,34 @@
   --asquare-soft: #f2f2f2;
   --asquare-muted: rgba(30, 15, 114, 0.35);
 
-  --asquare-border: rgba(139, 92, 246, 0.15);
-  --asquare-border-strong: rgba(92, 24, 239, 0.5);
-  --asquare-input: rgba(139, 92, 246, 0.2);
+  /* border: cards and dividers. border-strong / input: interactive controls, kept at >= 3:1 against the panel. */
+  --asquare-border: rgba(167, 139, 250, 0.3);
+  --asquare-border-strong: rgba(167, 139, 250, 0.6);
+  --asquare-input: rgba(167, 139, 250, 0.6);
   --asquare-ring: var(--asquare-primary);
 
-  --asquare-destructive: #ef4444;
+  --asquare-destructive: #f25c5c;
   --asquare-success: #22c55e;
+  --asquare-warning: #fbbf24;
   --asquare-selection: var(--asquare-primary);
 
   --text-primary: #f1f5f9;
   --text-muted: #94a3b8;
-  --text-subtle: #64748b;
+  --text-subtle: #8593a8;
   --text-inverse: #0f172a;
   --text-on-primary: #ffffff;
   --text-on-secondary: #ffffff;
   --text-on-tertiary: #1e0f72;
 
   --glass-light-shadow: none;
-  --shadow-card: 0 1px 2px rgba(12, 23, 32, 0.2), 0 8px 24px rgba(12, 23, 32, 0.28);
+  --shadow-card:
+    0 1px 2px rgba(12, 23, 32, 0.2), 0 8px 24px rgba(12, 23, 32, 0.28);
 }
 
 .light,
 html.light {
+  color-scheme: light;
+
   --asquare-primary: var(--asquare-primary-500);
   --asquare-secondary: var(--asquare-primary-800);
   --asquare-tertiary: var(--asquare-primary-200);
@@ -63,12 +70,13 @@ html.light {
   --asquare-muted: rgba(244, 240, 255, 0.9);
 
   --asquare-border: rgba(92, 24, 239, 0.44);
-  --asquare-border-strong: rgba(92, 24, 239, 0.5);
-  --asquare-input: rgba(92, 24, 239, 0.18);
+  --asquare-border-strong: rgba(92, 24, 239, 0.6);
+  --asquare-input: rgba(92, 24, 239, 0.6);
   --asquare-ring: var(--asquare-primary);
 
-  --asquare-destructive: #dc2626;
-  --asquare-success: #16a34a;
+  --asquare-destructive: #b91c1c;
+  --asquare-success: #166534;
+  --asquare-warning: #92400e;
   --asquare-selection: var(--asquare-primary);
 
   --text-primary: #0f172a;
@@ -80,7 +88,8 @@ html.light {
   --text-on-tertiary: #1e0f72;
 
   --glass-light-shadow: 0 16px 40px -18px rgba(92, 24, 239, 0.14);
-  --shadow-card: 0 1px 2px rgba(12, 23, 32, 0.04), 0 8px 24px rgba(12, 23, 32, 0.05);
+  --shadow-card:
+    0 1px 2px rgba(12, 23, 32, 0.04), 0 8px 24px rgba(12, 23, 32, 0.05);
 }
 
 @layer base {
@@ -103,7 +112,63 @@ html.light {
     @apply cursor-pointer;
   }
 
+  /* Unstyled fields follow the theme instead of the browser's default fill. :where() keeps this at zero specificity so
+     any component that sets its own background or text colour still wins. */
+  :where(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="file"],
+      [type="color"]
+    ),
+    select,
+    textarea
+  ) {
+    background-color: var(--asquare-panel);
+    color: var(--text-primary);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-subtle);
+    opacity: 1;
+  }
+
   ::selection {
     @apply bg-asquare-selection text-on-primary;
   }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-asquare-ring ring-offset-2 ring-offset-asquare-bg;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Section switch (tabs): a short fade + rise. Reduced-motion users get it near-instant via the rule above. */
+@keyframes tab-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* `backwards`, not `both`: a transform animation still in effect after it ends makes the panel the containing
+   block for `position: fixed` descendants (drag overlays, side panels). */
+.animate-tab-panel {
+  animation: tab-panel-in 200ms ease-out backwards;
 }

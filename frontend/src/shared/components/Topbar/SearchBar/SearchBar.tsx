@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Fragment,
   useDeferredValue,
   useEffect,
   useId,
@@ -11,43 +12,81 @@ import {
   useState,
 } from "react";
 import { MdClose, MdSearch, MdSearchOff } from "react-icons/md";
-import {
-  SEARCH_CATALOG,
-  SEARCH_META,
-  SEARCH_SHORTCUT_HINT,
-} from "@/shared/config";
+import { SEARCH_META, SEARCH_SHORTCUT_HINT } from "@/shared/config";
 import { isSearchShortcut } from "@/shared/helpers/keyboard.helpers";
+import { searchItemKey } from "@/shared/helpers/workspace-search.helpers";
 import { usePlatform } from "@/shared/hooks/usePlatform";
-import { useRecentSearches } from "@/shared/hooks/useRecentSearches";
 import type { SearchItem } from "@/shared/types";
 
-export function SearchBar() {
+interface SearchBarProps {
+  results: SearchItem[];
+  recentSearches: SearchItem[];
+  loading: boolean;
+  failed: boolean;
+  truncated: boolean;
+  onQueryChange: (query: string) => void;
+  onRemember: (item: SearchItem) => void;
+  onForget: (item: Pick<SearchItem, "id" | "type">) => void;
+  onClearRecent: () => void;
+}
+
+export function SearchBar({
+  results: searchResults,
+  recentSearches,
+  loading,
+  failed,
+  truncated,
+  onQueryChange,
+  onRemember,
+  onForget,
+  onClearRecent,
+}: SearchBarProps) {
   const router = useRouter();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const platform = usePlatform();
   const shortcut = platform ? SEARCH_SHORTCUT_HINT[platform] : null;
-  const { recentSearches, rememberSearch } = useRecentSearches();
-
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const deferredSearch = useDeferredValue(search);
   const isDefaultSearch = deferredSearch.length === 0;
 
-  const results = useMemo(() => {
+  // Recent searches that match what is being typed, like a search engine's history.
+  const recentMatches = useMemo(() => {
+    if (isDefaultSearch) return recentSearches;
+    const q = deferredSearch.toLowerCase();
+    return recentSearches.filter((item) => item.name.toLowerCase().includes(q));
+  }, [deferredSearch, isDefaultSearch, recentSearches]);
+
+  const visibleResults = useMemo(() => {
     if (deferredSearch.length < 2) return [];
     const q = deferredSearch.toLowerCase();
-    return SEARCH_CATALOG.filter((item) =>
-      item.name.toLowerCase().includes(q),
-    ).slice(0, 6);
-  }, [deferredSearch]);
+    return searchResults
+      .filter(
+        (item) =>
+          item.name.toLowerCase().includes(q) &&
+          !recentMatches.some(
+            (recent) => searchItemKey(recent) === searchItemKey(item),
+          ),
+      )
+      .slice(0, 6);
+  }, [deferredSearch, recentMatches, searchResults]);
 
-  const panelItems = isDefaultSearch ? recentSearches : results;
-  const showQueryPanel = deferredSearch.length > 1;
+  const panelItems = useMemo(
+    () =>
+      isDefaultSearch
+        ? recentSearches
+        : [...recentMatches, ...visibleResults],
+    [isDefaultSearch, recentSearches, recentMatches, visibleResults],
+  );
+  const recentCount = recentMatches.length;
+  const showQueryPanel =
+    deferredSearch.length > 1 || recentCount > 0 || loading || failed;
   const showRecentPanel = isDefaultSearch && recentSearches.length > 0;
-  const showPanel = open && (showRecentPanel || showQueryPanel);
+  const showPanel =
+    open && (showRecentPanel || (!isDefaultSearch && showQueryPanel));
 
   useEffect(() => {
     setActiveIndex(0);
@@ -80,9 +119,10 @@ export function SearchBar() {
   }, []);
 
   const goToResult = (item: SearchItem) => {
-    rememberSearch(item);
+    onRemember(item);
     setOpen(false);
     setSearch("");
+    onQueryChange("");
     router.push(item.href);
   };
 
@@ -103,12 +143,13 @@ export function SearchBar() {
         aria-controls={listId}
         aria-activedescendant={
           showPanel && panelItems[activeIndex]
-            ? `${listId}-${panelItems[activeIndex].id}`
+            ? `${listId}-${searchItemKey(panelItems[activeIndex])}`
             : undefined
         }
         value={search}
         onChange={(event) => {
           setSearch(event.target.value);
+          onQueryChange(event.target.value);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
@@ -116,6 +157,7 @@ export function SearchBar() {
           if (event.key === "Escape") {
             if (search) {
               setSearch("");
+              onQueryChange("");
             } else {
               setOpen(false);
               inputRef.current?.blur();
@@ -141,13 +183,14 @@ export function SearchBar() {
           }
         }}
         className="w-full rounded-xl border border-asquare-border bg-asquare-muted/80 py-2 pl-10 pr-16 text-sm text-primary placeholder:text-subtle outline-none transition-colors duration-200 hover:border-asquare-border-strong focus:border-asquare-border-strong focus:bg-asquare-panel focus:ring-2 focus:ring-asquare-ring/40"
-        placeholder="Search tasks, people, projects…"
+        placeholder="Search tasks, projects, meetings, chats…"
       />
       {search ? (
         <button
           type="button"
           onClick={() => {
             setSearch("");
+            onQueryChange("");
             inputRef.current?.focus();
           }}
           className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-0.5 text-subtle transition-colors duration-200 hover:bg-asquare-input hover:text-asquare-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring"
@@ -173,50 +216,94 @@ export function SearchBar() {
           aria-label={isDefaultSearch ? "Recent searches" : "Search results"}
           className="absolute top-[calc(100%+0.5rem)] z-30 w-full overflow-hidden rounded-xl border border-asquare-border bg-asquare-panel shadow-card"
         >
-          {isDefaultSearch ? (
-            <p className="px-3 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-wide text-subtle">
-              Recent searches
-            </p>
-          ) : null}
           {panelItems.length > 0 ? (
             panelItems.map((item, index) => {
               const { Icon, chip } = SEARCH_META[item.type];
               const active = index === activeIndex;
+              const isRecent = index < recentCount;
               return (
-                <Link
-                  key={item.id}
-                  id={`${listId}-${item.id}`}
-                  role="option"
-                  aria-selected={active}
-                  href={item.href}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onClick={() => {
-                    rememberSearch(item);
-                    setOpen(false);
-                    setSearch("");
-                  }}
-                  className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors duration-200 ${
-                    active
-                      ? "bg-asquare-primary-900/45 light:bg-asquare-primary-50"
-                      : "hover:bg-asquare-muted"
-                  }`}
-                >
-                  <span
-                    className={`grid size-8 shrink-0 place-items-center rounded-lg ${chip}`}
+                <Fragment key={searchItemKey(item)}>
+                  {index === 0 && isRecent ? (
+                    <div className="flex items-center justify-between px-3 pb-1 pt-2.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-subtle">
+                        Recent searches
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClearRecent();
+                          inputRef.current?.focus();
+                        }}
+                        className="cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-subtle transition-colors duration-200 hover:bg-asquare-input hover:text-asquare-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring"
+                      >
+                        Clear all
+                      </button>
+                    </div>
+                  ) : null}
+                  {index === recentCount && recentCount > 0 ? (
+                    <p className="px-3 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-wide text-subtle">
+                      Results
+                    </p>
+                  ) : null}
+                  <div
+                    role="presentation"
+                    className={`flex items-center pr-2 transition-colors duration-200 ${
+                      active
+                        ? "bg-asquare-primary-900/45 light:bg-asquare-primary-50"
+                        : "hover:bg-asquare-muted"
+                    }`}
                   >
-                    <Icon className="size-4" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm text-primary">
-                    {item.name}
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide ${chip}`}
-                  >
-                    {item.type}
-                  </span>
-                </Link>
+                    <Link
+                      id={`${listId}-${searchItemKey(item)}`}
+                      role="option"
+                      aria-selected={active}
+                      href={item.href}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => {
+                        onRemember(item);
+                        setOpen(false);
+                        setSearch("");
+                        onQueryChange("");
+                      }}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2.5"
+                    >
+                      <span
+                        className={`grid size-8 shrink-0 place-items-center rounded-lg ${chip}`}
+                      >
+                        <Icon className="size-4" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-sm text-primary">
+                        {item.name}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide ${chip}`}
+                      >
+                        {item.type}
+                      </span>
+                    </Link>
+                    {isRecent ? (
+                      <button
+                        type="button"
+                        onClick={() => onForget(item)}
+                        className="ml-1 cursor-pointer rounded-md p-0.5 text-subtle transition-colors duration-200 hover:bg-asquare-input hover:text-asquare-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring"
+                        aria-label={`Remove ${item.name} from recent searches`}
+                      >
+                        <MdClose className="size-4" aria-hidden />
+                      </button>
+                    ) : null}
+                  </div>
+                </Fragment>
               );
             })
+          ) : loading ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-3 px-4 py-5 text-sm text-muted"
+            >
+              <span className="size-4 animate-spin rounded-full border-2 border-asquare-border border-t-asquare-accent" />
+              Searching your workspace…
+            </div>
           ) : (
             <div
               role="status"
@@ -227,14 +314,26 @@ export function SearchBar() {
                 <MdSearchOff className="size-4" aria-hidden />
               </span>
               <p>
-                No matches for{" "}
+                {failed
+                  ? "Search could not be fully loaded for "
+                  : "No matches for "}
                 <span className="font-medium text-primary">
                   “{deferredSearch}”
                 </span>
-                . Try a name, task, or project.
+                .{" "}
+                {failed
+                  ? "Try again."
+                  : "Try a task, project, meeting, or chat."}
               </p>
             </div>
           )}
+          {panelItems.length > 0 && (failed || truncated) ? (
+            <p className="border-t border-asquare-border px-3 py-2 text-[11px] text-subtle">
+              {failed
+                ? "Some workspace results could not be loaded."
+                : "Task or project results are limited to the first 1,000 visible records."}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

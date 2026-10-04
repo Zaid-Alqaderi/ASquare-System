@@ -16,3 +16,6 @@ A task may have multiple assignees. Each assignee receives an independent `task_
 - Timeline results are derived, never manually selected.
 - A Head's visibility uses the assignment's stored department snapshot.
 - Cross-department visibility does not grant cross-department modification authority.
+
+| **Physical/behavior supersession:** Exact physical schema, UUID concurrency tokens (including history `version_before` / `version_after`), Head personal-assignment visibility OR, archive/restore rules, list contract, and Shared Audit privacy are governed by later Accepted [D-013](D-013-TASK-MANAGEMENT-PHYSICAL-AND-BEHAVIOR.md). Where this record conflicts with D-013, **D-013 wins**. |
+|---|

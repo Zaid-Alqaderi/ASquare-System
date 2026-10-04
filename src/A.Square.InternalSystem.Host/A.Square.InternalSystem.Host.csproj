@@ -1,7 +1,49 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <!-- Build-time generation would boot the full host (database, keys, secrets); the document is produced from the functional-test host instead. -->
+    <OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>
+    <UserSecretsId>9187caf2-f57e-411d-969d-32798301a064</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="A.Square.InternalSystem.FunctionalTests" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
+    <ProjectReference Include="..\Infrastructure\A.Square.InternalSystem.Email\A.Square.InternalSystem.Email.csproj" />
     <ProjectReference Include="..\Infrastructure\A.Square.InternalSystem.Persistence\A.Square.InternalSystem.Persistence.csproj" />
+    <ProjectReference Include="..\Infrastructure\A.Square.InternalSystem.Turnstile\A.Square.InternalSystem.Turnstile.csproj" />
+    <ProjectReference Include="..\Modules\Careers\A.Square.InternalSystem.Careers.Api\A.Square.InternalSystem.Careers.Api.csproj" />
+    <ProjectReference Include="..\Modules\Careers\A.Square.InternalSystem.Careers.Infrastructure\A.Square.InternalSystem.Careers.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Chat\A.Square.InternalSystem.Chat.Api\A.Square.InternalSystem.Chat.Api.csproj" />
+    <ProjectReference Include="..\Modules\Chat\A.Square.InternalSystem.Chat.Application\A.Square.InternalSystem.Chat.Application.csproj" />
+    <ProjectReference Include="..\Modules\Chat\A.Square.InternalSystem.Chat.Infrastructure\A.Square.InternalSystem.Chat.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Identity\A.Square.InternalSystem.Identity.Api\A.Square.InternalSystem.Identity.Api.csproj" />
+    <ProjectReference Include="..\Modules\Identity\A.Square.InternalSystem.Identity.Infrastructure\A.Square.InternalSystem.Identity.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Organization\A.Square.InternalSystem.Organization.Api\A.Square.InternalSystem.Organization.Api.csproj" />
+    <ProjectReference Include="..\Modules\Organization\A.Square.InternalSystem.Organization.Infrastructure\A.Square.InternalSystem.Organization.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Profiles\A.Square.InternalSystem.Profiles.Api\A.Square.InternalSystem.Profiles.Api.csproj" />
+    <ProjectReference Include="..\Modules\Calendar\A.Square.InternalSystem.Calendar.Api\A.Square.InternalSystem.Calendar.Api.csproj" />
+    <ProjectReference Include="..\Modules\MeetingDetails\A.Square.InternalSystem.MeetingDetails.Api\A.Square.InternalSystem.MeetingDetails.Api.csproj" />
+    <ProjectReference Include="..\Modules\VendorDirectory\A.Square.InternalSystem.VendorDirectory.Api\A.Square.InternalSystem.VendorDirectory.Api.csproj" />
+    <ProjectReference Include="..\Modules\EmploymentPortal\A.Square.InternalSystem.EmploymentPortal.Api\A.Square.InternalSystem.EmploymentPortal.Api.csproj" />
+    <ProjectReference Include="..\Modules\TaskManagement\A.Square.InternalSystem.TaskManagement.Api\A.Square.InternalSystem.TaskManagement.Api.csproj" />
+    <ProjectReference Include="..\Modules\FilesRepository\A.Square.InternalSystem.FilesRepository.Api\A.Square.InternalSystem.FilesRepository.Api.csproj" />
+    <ProjectReference Include="..\Modules\Projects\A.Square.InternalSystem.Projects.Api\A.Square.InternalSystem.Projects.Api.csproj" />
+    <ProjectReference Include="..\Modules\Reports\A.Square.InternalSystem.Reports.Api\A.Square.InternalSystem.Reports.Api.csproj" />
+    <ProjectReference Include="..\Modules\Notes\A.Square.InternalSystem.Notes.Api\A.Square.InternalSystem.Notes.Api.csproj" />
+    <ProjectReference Include="..\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Infrastructure\A.Square.InternalSystem.FileStorage.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Api\A.Square.InternalSystem.Website.Content.Api.csproj" />
+    <ProjectReference Include="..\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Infrastructure\A.Square.InternalSystem.Website.Content.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Website\Cms\A.Square.InternalSystem.Website.Cms.Api\A.Square.InternalSystem.Website.Cms.Api.csproj" />
+    <ProjectReference Include="..\Modules\Website\Cms\A.Square.InternalSystem.Website.Cms.Infrastructure\A.Square.InternalSystem.Website.Cms.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Api\A.Square.InternalSystem.Website.Submissions.Api.csproj" />
+    <ProjectReference Include="..\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Infrastructure\A.Square.InternalSystem.Website.Submissions.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
   </ItemGroup>
 </Project>

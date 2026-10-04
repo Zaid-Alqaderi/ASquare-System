@@ -1,13 +1,11 @@
-import {
-  SEARCH_CATALOG,
-  SEARCH_META,
-  SEARCH_RECENT_LIMIT,
-} from "@/shared/config";
+import { SEARCH_META, SEARCH_RECENT_LIMIT } from "@/shared/config";
 import {
   getLocalStorage,
   LOCAL_STORAGE_KEYS,
+  removeLocalStorage,
   saveLocalStorage,
 } from "@/shared/lib/persistence";
+import { searchItemKey } from "./workspace-search.helpers";
 import type { SearchItem, SearchKind } from "@/shared/types";
 
 function isSearchKind(value: unknown): value is SearchKind {
@@ -26,10 +24,6 @@ function isSearchItem(value: unknown): value is SearchItem {
   );
 }
 
-function resolveSearchItem(item: SearchItem): SearchItem {
-  return SEARCH_CATALOG.find((entry) => entry.id === item.id) ?? item;
-}
-
 export function readRecentSearches(): SearchItem[] {
   const stored = getLocalStorage<unknown>(LOCAL_STORAGE_KEYS.recentSearches);
   if (!Array.isArray(stored)) return [];
@@ -39,10 +33,10 @@ export function readRecentSearches(): SearchItem[] {
   for (const entry of stored) {
     if (!isSearchItem(entry)) continue;
 
-    const live = resolveSearchItem(entry);
-    if (items.some((item) => item.id === live.id)) continue;
+    if (items.some((item) => searchItemKey(item) === searchItemKey(entry)))
+      continue;
 
-    items.push(live);
+    items.push(entry);
     if (items.length >= SEARCH_RECENT_LIMIT) break;
   }
 
@@ -52,9 +46,31 @@ export function readRecentSearches(): SearchItem[] {
 export function writeRecentSearch(item: SearchItem): SearchItem[] {
   const next = [
     item,
-    ...readRecentSearches().filter((entry) => entry.id !== item.id),
+    ...readRecentSearches().filter(
+      (entry) => searchItemKey(entry) !== searchItemKey(item),
+    ),
   ].slice(0, SEARCH_RECENT_LIMIT);
 
   saveLocalStorage(LOCAL_STORAGE_KEYS.recentSearches, next);
   return next;
+}
+
+export function removeRecentSearch(
+  item: Pick<SearchItem, "id" | "type">,
+): SearchItem[] {
+  const next = readRecentSearches().filter(
+    (entry) => searchItemKey(entry) !== searchItemKey(item),
+  );
+
+  if (next.length === 0) {
+    removeLocalStorage(LOCAL_STORAGE_KEYS.recentSearches);
+  } else {
+    saveLocalStorage(LOCAL_STORAGE_KEYS.recentSearches, next);
+  }
+  return next;
+}
+
+export function clearRecentSearches(): SearchItem[] {
+  removeLocalStorage(LOCAL_STORAGE_KEYS.recentSearches);
+  return [];
 }

@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\A.Square.InternalSystem.Organization.Application\A.Square.InternalSystem.Organization.Application.csproj" />
-    <ProjectReference Include="..\A.Square.InternalSystem.Organization.Infrastructure\A.Square.InternalSystem.Organization.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Application\A.Square.InternalSystem.Website.Submissions.Application.csproj" />
   </ItemGroup>
 </Project>

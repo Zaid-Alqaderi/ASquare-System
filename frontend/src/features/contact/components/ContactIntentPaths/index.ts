@@ -1,1 +1,1 @@
-export * from './ContactIntentPaths';
+export * from "./ContactIntentPaths";

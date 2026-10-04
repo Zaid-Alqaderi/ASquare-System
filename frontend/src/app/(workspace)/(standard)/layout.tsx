@@ -1,0 +1,15 @@
+import type { ReactNode } from "react";
+import { WorkspaceLayout } from "@/shared/layouts";
+import { ProfileMenu } from "@/features/profile";
+
+// The shell (sidebar, topbar, footer) lives here so it persists between
+// navigations and only the page content swaps.
+export default function Layout({ children }: { children: ReactNode }) {
+  return (
+    <WorkspaceLayout
+      accountMenu={<ProfileMenu key="account-menu" />}
+    >
+      {children}
+    </WorkspaceLayout>
+  );
+}

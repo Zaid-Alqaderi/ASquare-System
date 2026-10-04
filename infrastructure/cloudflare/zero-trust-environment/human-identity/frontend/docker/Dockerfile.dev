@@ -1,0 +1,25 @@
+# Development image — runs `next dev` against bind-mounted source.
+# Build context: this project directory (human-identity/frontend).
+#
+# Use Debian (bookworm), not Alpine — matches the Worker dev images in this
+# zero-trust environment (Cloudflare workerd needs glibc).
+
+FROM node:22-bookworm
+
+WORKDIR /app
+
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    npm_config_update_notifier=false
+
+COPY package.json package-lock.json ./
+RUN npm ci \
+ && mkdir -p /opt \
+ && cp -a /app/node_modules /opt/node_modules
+
+COPY docker/node-dev-entrypoint.sh /usr/local/bin/node-dev-entrypoint.sh
+RUN chmod +x /usr/local/bin/node-dev-entrypoint.sh
+
+EXPOSE 3000
+
+ENTRYPOINT ["/usr/local/bin/node-dev-entrypoint.sh"]
+CMD ["npx", "next", "dev", "-H", "0.0.0.0", "-p", "3000"]

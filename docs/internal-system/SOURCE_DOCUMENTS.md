@@ -16,6 +16,11 @@ The Markdown versions are normative for implementation because they are reviewab
 
 Later approved decision records supersede only the specific rule they explicitly name. They do not implicitly reopen unrelated locked decisions.
 
+Relevant later decision packets that refine Employment Portal behavior without reopening the shared foundation:
+
+- [D-011](decisions/D-011-COMPANY-BOOTSTRAP-AND-DEV-DATABASE.md) — Company Bootstrap / Development database (non-HTTP; not Portal delivery)
+- [D-015](decisions/D-015-EMPLOYMENT-PORTAL-PHYSICAL-AND-BEHAVIOR.md) — Employment Portal V1 physical and behavior (**Accepted / owner-ratified**; backend implemented; automated validation complete; manual acceptance pending)
+
 ## Historical repository source baseline
 
 - The internal repository connection was validated on 1 September 2026 as an historical source checkpoint.

@@ -1,14 +1,32 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Runtime.Loader;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Calendar.Persistence;
+using A.Square.InternalSystem.Careers.Persistence;
+using A.Square.InternalSystem.Chat.Persistence;
+using A.Square.InternalSystem.FilesRepository.Persistence;
+using A.Square.InternalSystem.FileStorage.Persistence;
+using A.Square.InternalSystem.Identity.Persistence;
+using A.Square.InternalSystem.MeetingDetails.Persistence;
+using A.Square.InternalSystem.Notes.Persistence;
 using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Organization.Persistence;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Persistence.Abstractions;
+using A.Square.InternalSystem.Profiles.Persistence;
+using A.Square.InternalSystem.Projects.Persistence;
+using A.Square.InternalSystem.Reports.Persistence;
+using A.Square.InternalSystem.Services.Persistence;
+using A.Square.InternalSystem.SharedAudit.Persistence;
+using A.Square.InternalSystem.TaskManagement.Persistence;
+using A.Square.InternalSystem.VendorDirectory.Persistence;
+using A.Square.InternalSystem.Website.Cms.Persistence;
+using A.Square.InternalSystem.Website.Content.Persistence;
+using A.Square.InternalSystem.Website.Submissions.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -65,22 +83,61 @@ public sealed partial class FoundationArchitectureTests
             .Select(project => project.Name)
             .ToArray();
 
-        Assert.Equal(["A.Square.InternalSystem.Host"], consumers);
+        Assert.Equal(
+            [
+                "A.Square.InternalSystem.Bootstrap.Cli",
+                "A.Square.InternalSystem.Host",
+            ],
+            consumers.OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
 
     [Fact]
-    public void Module_mapping_project_uses_only_the_persistence_abstraction_and_its_domain()
+    public void Module_mapping_projects_use_only_persistence_abstraction_and_own_domain()
     {
         var graph = LoadProductionGraph();
-        var project = graph.Values.Single(item => item.Name == "A.Square.InternalSystem.Organization.Persistence");
+
+        AssertModuleMappingReferences(
+            graph,
+            "A.Square.InternalSystem.Organization.Persistence",
+            "A.Square.InternalSystem.Organization.Domain");
+        AssertModuleMappingReferences(
+            graph,
+            "A.Square.InternalSystem.SharedAudit.Persistence",
+            "A.Square.InternalSystem.SharedAudit.Domain");
+        AssertModuleMappingReferences(
+            graph,
+            "A.Square.InternalSystem.Profiles.Persistence",
+            "A.Square.InternalSystem.Profiles.Domain");
+        AssertModuleMappingReferences(
+            graph,
+            "A.Square.InternalSystem.Calendar.Persistence",
+            "A.Square.InternalSystem.Calendar.Domain");
+        AssertModuleMappingReferences(
+            graph,
+            "A.Square.InternalSystem.MeetingDetails.Persistence",
+            "A.Square.InternalSystem.MeetingDetails.Domain");
+        AssertModuleMappingReferences(graph, "A.Square.InternalSystem.Reports.Persistence", "A.Square.InternalSystem.Reports.Domain");
+        AssertModuleMappingReferences(graph, "A.Square.InternalSystem.Notes.Persistence", "A.Square.InternalSystem.Notes.Domain");
+    }
+
+    private static void AssertModuleMappingReferences(
+        IReadOnlyDictionary<string, ProjectNode> graph,
+        string projectName,
+        string domainName)
+    {
+        var project = graph.Values.Single(item => item.Name == projectName);
         Assert.Equal(
-            [
-                "A.Square.InternalSystem.Organization.Domain",
+            new[]
+            {
+                domainName,
                 "A.Square.InternalSystem.Persistence.Abstractions",
-            ],
+            }.Order(StringComparer.Ordinal),
             project.References.Select(path => graph[path].Name).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(project.References, reference =>
             graph[reference].Name == "A.Square.InternalSystem.Persistence");
+        Assert.DoesNotContain(project.References, reference =>
+            graph[reference].Name == "A.Square.InternalSystem.Organization.Domain" &&
+            !domainName.Equals("A.Square.InternalSystem.Organization.Domain", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -93,19 +150,117 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             typeof(InternalSystemDbContext),
             Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(DbContext))));
-        Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(Migration)));
+        Assert.Equal(PublishedMigrationIds.Length, FindConcreteDerivedTypes(assemblies, typeof(Migration)).Count);
         Assert.Single(FindConcreteDerivedTypes(assemblies, typeof(ModelSnapshot)));
+
+        var migrationsDirectory = Path.Combine(
+            FindRepositoryRoot(),
+            "src",
+            "Infrastructure",
+            "A.Square.InternalSystem.Persistence",
+            "Migrations");
+        Assert.Equal(PublishedMigrationIds.Length, Directory.GetFiles(migrationsDirectory, "*Designer.cs").Length);
+        Assert.Single(Directory.GetFiles(migrationsDirectory, "*ModelSnapshot.cs"));
+        Assert.Equal(PublishedMigrationIds.Length, Directory.GetFiles(migrationsDirectory, "*.cs")
+            .Count(path =>
+                !path.EndsWith("Designer.cs", StringComparison.OrdinalIgnoreCase) &&
+                !path.EndsWith("ModelSnapshot.cs", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void Shared_audit_writer_consumers_and_profiles_do_not_own_shared_audit_writes()
+    {
+        var graph = LoadProductionGraph();
+        var assemblies = LoadProductionAssemblies(graph);
+        var consumers = FindAssembliesReferencingType(assemblies, typeof(ISharedAuditEventWriter))
+            .Select(assembly => assembly.GetName().Name!)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        // Persistence hosts most modules' audit writes (D-016). Organization.Infrastructure hosts the employment
+        // command service that D-034 makes Organization's, so it appends its audit events itself.
+        Assert.Equal(
+            ["A.Square.InternalSystem.Organization.Infrastructure", "A.Square.InternalSystem.Persistence"],
+            consumers);
+
+        var profilesSources = Directory.GetFiles(
+                Path.Combine(FindRepositoryRoot(), "src", "Modules", "Profiles"),
+                "*.cs",
+                SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            .Select(File.ReadAllText)
+            .ToArray();
+        Assert.DoesNotContain(
+            profilesSources,
+            source => source.Contains("SharedAuditEvents", StringComparison.Ordinal) ||
+                      source.Contains("Set<SharedAuditEvent>", StringComparison.Ordinal) ||
+                      source.Contains("DbSet<SharedAuditEvent>", StringComparison.Ordinal));
+
+        Assert.DoesNotContain(
+            graph.Values.Where(project => project.Name.StartsWith("A.Square.InternalSystem.Profiles.", StringComparison.Ordinal)),
+            project => project.References.Any(reference =>
+                graph[reference].Name is "A.Square.InternalSystem.SharedAudit.Domain"
+                    or "A.Square.InternalSystem.SharedAudit.Persistence"
+                    or "A.Square.InternalSystem.Organization.Domain"));
     }
 
     [Fact]
     public void Approved_contributors_share_one_catalog_and_test_only_modules_compose_deterministically()
     {
         var approved = InternalModelConfigurationCatalog.CreateApprovedContributors();
-        Assert.Collection(approved, contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor));
+        Assert.Equal(19, approved.Length);
+        Assert.Collection(
+            approved,
+            contributor => Assert.IsType<CareersModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ChatEntityModelContributor>(contributor),
+            contributor => Assert.IsType<FileStorageModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<IdentityModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ServicesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteCmsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteContentModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteSubmissionsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<VendorDirectoryModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<FilesRepositoryModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ProjectsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ReportsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<NotesModelConfigurationContributor>(contributor));
+
+        Assert.Equal(
+            approved.Length,
+            approved.Select(contributor => contributor.GetType().FullName).Distinct(StringComparer.Ordinal).Count());
+
+        // Production Apply() sorts by FullName; pin that deterministic order exactly.
+        Assert.Collection(
+            approved.OrderBy(contributor => contributor.GetType().FullName, StringComparer.Ordinal),
+            contributor => Assert.IsType<CalendarModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<CareersModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ChatEntityModelContributor>(contributor),
+            contributor => Assert.IsType<FileStorageModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<FilesRepositoryModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<IdentityModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<MeetingDetailsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<NotesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<OrganizationModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ProfilesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ProjectsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ReportsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<ServicesModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<SharedAuditModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<TaskManagementModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<VendorDirectoryModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteCmsModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteContentModelConfigurationContributor>(contributor),
+            contributor => Assert.IsType<WebsiteSubmissionsModelConfigurationContributor>(contributor));
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        Assert.Equal(11, productionModel.Model.GetEntityTypes().Count());
+        // Previous baseline 120 tables; D-047 adds reports, report_recipients, report_attachments and personal_notes.
+        Assert.Equal(124, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
@@ -118,6 +273,186 @@ public sealed partial class FoundationArchitectureTests
         Assert.Equal(
             productionModel.Model.GetEntityTypes().Select(entity => entity.ClrType).OrderBy(type => type.FullName),
             designContext.Model.GetEntityTypes().Select(entity => entity.ClrType).OrderBy(type => type.FullName));
+
+        var calendarIndexNames = designContext.Model.GetEntityTypes()
+            .Where(entity => entity.GetTableName() is string table &&
+                             table.StartsWith("calendar_", StringComparison.Ordinal))
+            .SelectMany(entity => entity.GetIndexes().Select(index => index.GetDatabaseName() ?? string.Empty))
+            .Concat(
+                designContext.Model.GetEntityTypes()
+                    .Where(entity => entity.GetTableName() is string table &&
+                                     table.StartsWith("calendar_", StringComparison.Ordinal))
+                    .Select(entity => entity.FindPrimaryKey()?.GetName() ?? string.Empty))
+            .Where(name => name.Length > 0)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            new[]
+            {
+                "ix_calendar_entries_all_day_range",
+                "ix_calendar_entries_creator_client",
+                "ix_calendar_entries_department_all_day",
+                "ix_calendar_entries_department_timed",
+                "ix_calendar_entries_project_scope",
+                "ix_calendar_entries_timed_range",
+                "ix_calendar_entries_visibility_type_status",
+                "ix_calendar_external_participants_active",
+                "pk_calendar_entries",
+                "pk_calendar_entry_participants",
+                "pk_calendar_external_participants",
+                "ux_calendar_entry_participants_active_pair",
+            },
+            calendarIndexNames);
+        Assert.DoesNotContain("ix_calendar_entries_archived_by_employee_id", calendarIndexNames);
+        Assert.DoesNotContain("ix_calendar_entries_cancelled_by_employee_id", calendarIndexNames);
+        Assert.DoesNotContain("ix_calendar_entry_participants_added_by_employee_id", calendarIndexNames);
+        Assert.DoesNotContain("ix_calendar_entry_participants_employee_id", calendarIndexNames);
+
+        var meetingDetailsIndexNames = designContext.Model.GetEntityTypes()
+            .Where(entity => entity.GetTableName() is string table &&
+                             table is "meeting_details" or "meeting_discussion_points" or "meeting_decisions"
+                                 or "meeting_action_items")
+            .SelectMany(entity => entity.GetIndexes().Select(index => index.GetDatabaseName() ?? string.Empty))
+            .Concat(
+                designContext.Model.GetEntityTypes()
+                    .Where(entity => entity.GetTableName() is string table &&
+                                     table is "meeting_details" or "meeting_discussion_points" or "meeting_decisions"
+                                         or "meeting_action_items")
+                    .Select(entity => entity.FindPrimaryKey()?.GetName() ?? string.Empty))
+            .Where(name => name.Length > 0)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            new[]
+            {
+                "pk_meeting_action_items",
+                "pk_meeting_decisions",
+                "pk_meeting_details",
+                "pk_meeting_discussion_points",
+                "uq_meeting_details_calendar_entry_id",
+                "ux_meeting_action_items_active_order",
+                "ux_meeting_decisions_active_order",
+                "ux_meeting_discussion_points_active_order",
+            },
+            meetingDetailsIndexNames);
+        Assert.DoesNotContain("ix_meeting_details_recorded_by_employee_id", meetingDetailsIndexNames);
+        Assert.DoesNotContain("ix_meeting_action_items_owner_employee_id", meetingDetailsIndexNames);
+    }
+
+    [Fact]
+    public void Files_repository_and_file_storage_obey_ownership_and_package_boundaries()
+    {
+        var graph = LoadProductionGraph();
+
+        var filesRepoProjects = graph.Values
+            .Where(project => project.Name.StartsWith("A.Square.InternalSystem.FilesRepository.", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Equal(5, filesRepoProjects.Length);
+        Assert.All(
+            filesRepoProjects,
+            project =>
+            {
+                Assert.DoesNotContain(project.Packages, package => package.StartsWith("Azure.", StringComparison.Ordinal));
+                Assert.DoesNotContain(
+                    project.References,
+                    reference => graph[reference].Name == "A.Square.InternalSystem.Persistence");
+            });
+
+        var fileStorageProjects = graph.Values
+            .Where(project => project.Name.StartsWith("A.Square.InternalSystem.FileStorage.", StringComparison.Ordinal))
+            .ToArray();
+        // Application, Domain, Infrastructure, Persistence (the BuildingBlocks lifecycle project was removed by D-034).
+        Assert.Equal(4, fileStorageProjects.Length);
+        Assert.All(
+            fileStorageProjects,
+            project =>
+            {
+                Assert.DoesNotContain(
+                    project.References,
+                    reference => graph[reference].Name.EndsWith(".Api", StringComparison.Ordinal));
+                Assert.DoesNotContain(
+                    project.References,
+                    reference => graph[reference].Name == "A.Square.InternalSystem.Persistence");
+            });
+
+        var fileStorageInfrastructure = graph.Values.Single(
+            project => project.Name == "A.Square.InternalSystem.FileStorage.Infrastructure");
+        // D-034: one local /storage object store; Azure is removed from the whole solution.
+        Assert.DoesNotContain(
+            graph.Values.SelectMany(project => project.Packages),
+            package => package.StartsWith("Azure.", StringComparison.Ordinal));
+        Assert.DoesNotContain(fileStorageInfrastructure.Packages, package => package.StartsWith("Azure.", StringComparison.Ordinal));
+
+        // D-034: Chat and Submissions depend on FileStorage, never the other way round.
+        var chatInfrastructure = graph.Values.Single(
+            project => project.Name == "A.Square.InternalSystem.Chat.Infrastructure");
+        Assert.Contains(
+            chatInfrastructure.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FileStorage.Application");
+        Assert.DoesNotContain(
+            fileStorageProjects,
+            project => project.References.Any(reference =>
+                graph[reference].Name.StartsWith("A.Square.InternalSystem.Chat.", StringComparison.Ordinal)
+                || graph[reference].Name.StartsWith("A.Square.InternalSystem.Website.Submissions.", StringComparison.Ordinal)));
+
+        var filesRepoApplication = graph.Values.Single(
+            project => project.Name == "A.Square.InternalSystem.FilesRepository.Application");
+        Assert.Contains(
+            filesRepoApplication.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FileStorage.Application");
+        Assert.Contains(
+            filesRepoApplication.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FileStorage.Domain");
+        Assert.DoesNotContain(
+            filesRepoApplication.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FileStorage.Infrastructure");
+
+        Assert.DoesNotContain(
+            fileStorageProjects,
+            project => project.References.Any(reference =>
+                graph[reference].Name.StartsWith("A.Square.InternalSystem.FilesRepository.", StringComparison.Ordinal)));
+
+        var central = graph.Values.Single(project => project.Name == "A.Square.InternalSystem.Persistence");
+        Assert.Contains(
+            central.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FilesRepository.Application");
+        Assert.Contains(
+            central.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.FileStorage.Application");
+    }
+
+    [Fact]
+    public void Employment_application_does_not_reference_central_persistence()
+    {
+        var graph = LoadProductionGraph();
+        var employment = graph.Values.Single(project => project.Name == "A.Square.InternalSystem.Employment.Application");
+        Assert.DoesNotContain(
+            employment.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.Persistence");
+    }
+
+    [Fact]
+    public void Employment_portal_module_does_not_reference_central_persistence_and_host_references_api()
+    {
+        var graph = LoadProductionGraph();
+        foreach (var projectName in new[]
+                 {
+                     "A.Square.InternalSystem.EmploymentPortal.Api",
+                     "A.Square.InternalSystem.EmploymentPortal.Application",
+                     "A.Square.InternalSystem.EmploymentPortal.Domain",
+                     "A.Square.InternalSystem.EmploymentPortal.Infrastructure",
+                 })
+        {
+            var project = graph.Values.Single(candidate => candidate.Name == projectName);
+            Assert.DoesNotContain(
+                project.References,
+                reference => graph[reference].Name == "A.Square.InternalSystem.Persistence");
+        }
+
+        var host = graph.Values.Single(project => project.Name == "A.Square.InternalSystem.Host");
+        Assert.Contains(
+            host.References,
+            reference => graph[reference].Name == "A.Square.InternalSystem.EmploymentPortal.Api");
     }
 
     [Fact]
@@ -140,15 +475,34 @@ public sealed partial class FoundationArchitectureTests
     }
 
     [Fact]
+    public void Identity_link_query_contract_has_only_approved_production_consumers()
+    {
+        var assemblies = LoadProductionAssemblies(LoadProductionGraph());
+        var consumers = FindAssembliesReferencingType(
+            assemblies,
+            typeof(IEmployeeIdentityLinkQueryService));
+        Assert.DoesNotContain(consumers, assembly => !IsApprovedIdentityQueryConsumer(assembly.GetName().Name!));
+
+        Assert.True(IsApprovedIdentityQueryConsumer("A.Square.InternalSystem.Persistence"));
+        Assert.True(IsApprovedIdentityQueryConsumer("A.Square.InternalSystem.EmploymentPortal.Application"));
+        Assert.False(IsApprovedIdentityQueryConsumer("A.Square.InternalSystem.Employment.Application"));
+        Assert.False(IsApprovedIdentityQueryConsumer("A.Square.InternalSystem.Organization.Application"));
+    }
+
+    [Fact]
     public void Employee_has_no_job_title_and_production_sources_declare_no_password_or_secret_fields()
     {
         Assert.DoesNotContain(
             typeof(Employee).GetProperties(),
             property => property.Name.Equals("JobTitle", StringComparison.OrdinalIgnoreCase));
-        Assert.Empty(FindTypeDeclarations(ProductionSources(), SecretFieldDeclaration()));
+        Assert.Empty(FindTypeDeclarations(
+            ProductionSources().Where(source => !IsIdentityCredentialHashingSource(source.Key))
+                .ToDictionary(source => source.Key, source => source.Value, StringComparer.OrdinalIgnoreCase),
+            SecretFieldDeclaration()));
 
         Assert.DoesNotContain(LoadProductionAssemblies(LoadProductionGraph())
             .SelectMany(GetLoadableTypes)
+            .Where(type => !type.IsEnum && !AllowsIdentitySecretMembers(type))
             .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)),
             member => SecretMemberName().IsMatch(member.Name));
     }
@@ -202,10 +556,102 @@ public sealed partial class FoundationArchitectureTests
         name.StartsWith("Npgsql", StringComparison.Ordinal) ||
         name.Equals("Microsoft.NET.Sdk.Web", StringComparison.Ordinal);
 
+    /// <summary>
+    /// D-028: the no-secrets rule used to exempt the whole Identity module. It now exempts only the namespaces that
+    /// hash, hold or carry credentials: the hashing and token code, the credential and token/secret-hash records, and the
+    /// wire contracts that accept a password, an MFA code or a session token. Everything else in Identity (workers and
+    /// machine-client authentication, MFA enrollment, audit, directory and unit-of-work code, EF configuration,
+    /// activation validation...) must satisfy the same no-secret-member rule as every other module.
+    /// </summary>
+    private static readonly string[] IdentityCredentialNamespaces =
+    [
+        // hashing, token generation and proofs
+        "A.Square.InternalSystem.Identity.Infrastructure.Security",
+        // credential record (password hash) and other hash-holding records
+        "A.Square.InternalSystem.Identity.Domain.Credentials",
+        // flows and ports that accept passwords, MFA codes and session tokens
+        "A.Square.InternalSystem.Identity.Application.Passwords",
+        "A.Square.InternalSystem.Identity.Application.Authentication",
+        "A.Square.InternalSystem.Identity.Application.Sessions",
+        "A.Square.InternalSystem.Identity.Application.Activation.CompleteActivation",
+        "A.Square.InternalSystem.Identity.Application.Mfa.Challenge",
+        "A.Square.InternalSystem.Identity.Application.Mfa.DisableMfa",
+        "A.Square.InternalSystem.Identity.Application.Ports",
+        // CMS access: hash-only opening tokens and the CMS-scoped access token handed to the BFF
+        "A.Square.InternalSystem.Identity.Domain.CmsAccess",
+        "A.Square.InternalSystem.Identity.Application.CmsAccess",
+        "A.Square.InternalSystem.Identity.Infrastructure.CmsAccess",
+        // HTTP contracts and the browser-session cookie handler
+        "A.Square.InternalSystem.Identity.Api.Controllers",
+        "A.Square.InternalSystem.Identity.Api.Requests",
+        // development seeding fixtures and session-token stores
+        "A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding",
+        "A.Square.InternalSystem.Identity.Infrastructure.Persistence.Stores",
+    ];
+
+    /// <summary>Namespaces matched exactly (not by prefix): the assembly-root types that name cookies and tokens.</summary>
+    private static readonly string[] IdentityCredentialRootNamespaces =
+    [
+        "A.Square.InternalSystem.Identity.Application",
+        "A.Square.InternalSystem.Identity.Infrastructure",
+    ];
+
+    private static bool IsIdentityCredentialNamespace(string? typeNamespace) =>
+        typeNamespace is not null &&
+        (IdentityCredentialRootNamespaces.Contains(typeNamespace, StringComparer.Ordinal) ||
+         IdentityCredentialNamespaces.Any(prefix =>
+             typeNamespace.Equals(prefix, StringComparison.Ordinal) ||
+             typeNamespace.StartsWith(prefix + ".", StringComparison.Ordinal)));
+
+    private static bool AllowsIdentitySecretMembers(Type type)
+    {
+        if (IsIdentityCredentialNamespace(type.Namespace))
+        {
+            return true;
+        }
+
+        if (!string.Equals(type.Assembly.GetName().Name, "A.Square.InternalSystem.Persistence", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return string.Equals(type.Namespace, "A.Square.InternalSystem.Persistence.Migrations", StringComparison.Ordinal) ||
+               type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false) ||
+               type.Name.Contains("AnonymousType", StringComparison.Ordinal) ||
+               type.Name.StartsWith("<>", StringComparison.Ordinal);
+    }
+
+    /// <summary>Identity source directories/files with token- or secret-hash declarations (the same credential namespaces).</summary>
+    private static readonly string[] IdentityCredentialSourcePaths =
+    [
+        "A.Square.InternalSystem.Identity.Infrastructure/Security/",
+        "A.Square.InternalSystem.Identity.Domain/Credentials/",
+        "A.Square.InternalSystem.Identity.Domain/Activation/",
+        "A.Square.InternalSystem.Identity.Domain/CmsAccess/",
+        "A.Square.InternalSystem.Identity.Domain/MachineClients/",
+        "A.Square.InternalSystem.Identity.Domain/Mfa/",
+        "A.Square.InternalSystem.Identity.Domain/PasswordReset/",
+        "A.Square.InternalSystem.Identity.Domain/Workers/",
+        "A.Square.InternalSystem.Identity.Application/Passwords/",
+        "A.Square.InternalSystem.Identity.Application/Employees/SessionSupport.cs",
+        "A.Square.InternalSystem.Identity.Api/Controllers/BrowserSessionController.cs",
+    ];
+
+    private static bool IsIdentityCredentialHashingSource(string path)
+    {
+        var normalized = path.Replace('\\', '/');
+        return IdentityCredentialSourcePaths.Any(relative =>
+            normalized.Contains($"/Modules/Identity/{relative}", StringComparison.Ordinal));
+    }
+
     private static bool IsApprovedIdentityRequestConsumer(string assemblyName) =>
         assemblyName.Equals("A.Square.InternalSystem.Persistence", StringComparison.Ordinal) ||
         assemblyName.StartsWith("A.Square.InternalSystem.Authentication.", StringComparison.Ordinal) ||
         assemblyName.StartsWith("A.Square.InternalSystem.Employment.", StringComparison.Ordinal);
+
+    private static bool IsApprovedIdentityQueryConsumer(string assemblyName) =>
+        assemblyName.Equals("A.Square.InternalSystem.Persistence", StringComparison.Ordinal) ||
+        assemblyName.StartsWith("A.Square.InternalSystem.EmploymentPortal.", StringComparison.Ordinal);
 
     private static Dictionary<string, ProjectNode> LoadProductionGraph()
     {
@@ -272,6 +718,8 @@ public sealed partial class FoundationArchitectureTests
 
     private static IReadOnlyList<Assembly> LoadProductionAssemblies(IReadOnlyDictionary<string, ProjectNode> graph)
     {
+        EnsureProductionDependencyResolver(graph);
+
         var outputDirectory = new DirectoryInfo(AppContext.BaseDirectory);
         var targetFramework = outputDirectory.Name;
         var configuration = outputDirectory.Parent?.Name ?? throw new InvalidOperationException("Build configuration was not found.");
@@ -299,6 +747,59 @@ public sealed partial class FoundationArchitectureTests
         }
 
         return result;
+    }
+
+    private static int _productionDependencyResolverRegistered;
+
+    private static void EnsureProductionDependencyResolver(IReadOnlyDictionary<string, ProjectNode> graph)
+    {
+        if (Interlocked.Exchange(ref _productionDependencyResolverRegistered, 1) == 1)
+        {
+            return;
+        }
+
+        var probeDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            AppContext.BaseDirectory,
+        };
+
+        var outputDirectory = new DirectoryInfo(AppContext.BaseDirectory);
+        var targetFramework = outputDirectory.Name;
+        var configuration = outputDirectory.Parent?.Name;
+        if (configuration is not null)
+        {
+            foreach (var project in graph.Values)
+            {
+                var directory = Path.Combine(
+                    Path.GetDirectoryName(project.Path)!,
+                    "bin",
+                    configuration,
+                    targetFramework);
+                if (Directory.Exists(directory))
+                {
+                    probeDirectories.Add(directory);
+                }
+            }
+        }
+
+        AssemblyLoadContext.Default.Resolving += (_, assemblyName) =>
+        {
+            if (string.IsNullOrEmpty(assemblyName.Name))
+            {
+                return null;
+            }
+
+            foreach (var directory in probeDirectories)
+            {
+                var candidate = Path.Combine(directory, $"{assemblyName.Name}.dll");
+                if (File.Exists(candidate))
+                {
+                    return AssemblyLoadContext.Default.LoadFromAssemblyPath(candidate);
+                }
+            }
+
+            return null;
+        };
     }
 
     private static IReadOnlyList<Type> FindConcreteDerivedTypes(IEnumerable<Assembly> assemblies, Type baseType) =>

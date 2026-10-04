@@ -9,6 +9,7 @@ artifacts/
 # IDE and user state
 .vs/
 .idea/
+.cursor/
 *.user
 *.suo
 *.userosscache
@@ -33,6 +34,21 @@ secrets.json
 *.pfx
 *.p12
 *.key
+/keys/*.pem
+/keys/*
+# ASP.NET Data Protection key rings (unencrypted master keys) must never be committed
+**/keys/
+!frontend/src/shared/lib/persistence/keys/
+
+# Local file storage runtime data
+/storage/
+
+# Company bootstrap local manifests (real workforce data; never commit)
+tools/bootstrap/manifests/*.local.json
+**/company.manifest.local.json
+
+# Development database backups
+artifacts/dev-db-backups/
 
 # Container and database data
 .containers/
@@ -51,6 +67,9 @@ node_modules
 .next/
 out/
 
+# Local standalone website repository
+/ASquare-Main-Website/
+
 # Frontend local environment and debug output
 .env*.local
 npm-debug.log*
@@ -60,3 +79,12 @@ yarn-error.log*
 # TypeScript generated files
 next-env.d.ts
 *.tsbuildinfo
+
+__pycache__/
+*.py[cod]
+debug-*.log
+
+
+# OpenAPI contract output and generated frontend API types (produced in CI; see Phase 2 Block 4)
+.openapi/
+frontend/src/shared/lib/api/types/generated/

@@ -1,0 +1,15 @@
+namespace A.Square.InternalSystem.FilesRepository.Application;
+
+public static class FilesRepositoryAuditCodes
+{
+    public const string ModuleCode = "FilesRepository";
+    public const string ResourceType = "RepositoryFile";
+    public const int SnapshotSchemaVersion = 1;
+
+    public const string FileUploaded = "FileUploaded";
+    public const string FileMetadataUpdated = "FileMetadataUpdated";
+    public const string FileReplaced = "FileReplaced";
+    public const string FileArchived = "FileArchived";
+    public const string FileRestored = "FileRestored";
+    public const string FileManageDenied = "FileManageDenied";
+}

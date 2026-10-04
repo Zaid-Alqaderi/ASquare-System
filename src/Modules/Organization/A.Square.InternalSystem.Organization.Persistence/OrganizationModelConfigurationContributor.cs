@@ -2,6 +2,7 @@ using A.Square.InternalSystem.Organization.Domain;
 using A.Square.InternalSystem.Persistence.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
 namespace A.Square.InternalSystem.Organization.Persistence;
 
@@ -18,6 +19,9 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
         ConfigureRoleAssignments(modelBuilder.Entity<EmployeeRoleAssignment>());
         ConfigureOrganizationalGroups(modelBuilder.Entity<OrganizationalGroup>());
         ConfigureOrganizationalGroupMemberships(modelBuilder.Entity<OrganizationalGroupMembership>());
+        ConfigurePermissions(modelBuilder.Entity<Permission>());
+        ConfigureGroupPermissionGrants(modelBuilder.Entity<OrganizationalGroupPermissionGrant>());
+        ConfigureMembershipPermissionGrants(modelBuilder.Entity<OrganizationalGroupMembershipPermissionGrant>());
         ConfigureStatusHistory(modelBuilder.Entity<EmployeeStatusHistory>());
         ConfigureEmploymentChangeSets(modelBuilder.Entity<EmploymentChangeSet>());
     }
@@ -125,10 +129,10 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
         entity.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
         entity.HasIndex(x => x.NormalizedCode).IsUnique().HasDatabaseName("ux_roles_code");
         entity.HasData(
-            SeedRole(FoundationReferenceData.Roles.EmployeeId, "Employee", "Employee"),
-            SeedRole(FoundationReferenceData.Roles.HeadOfDepartmentId, "HeadOfDepartment", "Head of Department"),
-            SeedRole(FoundationReferenceData.Roles.AdministrationId, "Administration", "Administration"),
-            SeedRole(FoundationReferenceData.Roles.CeoId, "CEO", "CEO"));
+            SeedRole(FoundationReferenceData.Roles.EmployeeId, RoleCodes.Employee, "Employee"),
+            SeedRole(FoundationReferenceData.Roles.HeadOfDepartmentId, RoleCodes.HeadOfDepartment, "Head of Department"),
+            SeedRole(FoundationReferenceData.Roles.AdministrationId, RoleCodes.Administration, "Administration"),
+            SeedRole(FoundationReferenceData.Roles.CeoId, RoleCodes.CEO, "CEO"));
     }
 
     private static void ConfigureRoleAssignments(EntityTypeBuilder<EmployeeRoleAssignment> entity)
@@ -173,19 +177,84 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
         entity.Property(x => x.Code).HasMaxLength(64).IsRequired();
         entity.Property(x => x.NormalizedCode).HasMaxLength(64).IsRequired();
         entity.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
+        entity.Property(x => x.Description).HasMaxLength(2000);
+        entity.Property(x => x.IsSystem).HasDefaultValue(false).IsRequired();
         entity.Property(x => x.RowVersion).IsConcurrencyToken();
         entity.HasIndex(x => x.NormalizedCode).IsUnique().HasDatabaseName("ux_organizational_groups_code");
         entity.HasData(new OrganizationalGroup
         {
             Id = FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId,
-            Code = "ADMINISTRATION_COMMITTEE",
-            NormalizedCode = "ADMINISTRATION_COMMITTEE",
+            Code = OrganizationalGroupCodes.AdministrationCommittee,
+            NormalizedCode = OrganizationalGroupCodes.AdministrationCommittee,
             DisplayName = "Administration Committee",
             IsActive = true,
+            IsSystem = true,
             CreatedAt = FoundationReferenceData.SeededAt,
             UpdatedAt = FoundationReferenceData.SeededAt,
             RowVersion = Guid.Parse("30000000-0000-0000-0000-000000000099"),
         });
+    }
+
+    private static void ConfigurePermissions(EntityTypeBuilder<Permission> entity)
+    {
+        entity.ToTable("permissions", table => table.HasCheckConstraint(
+            "ck_permissions_code_not_blank", "btrim(code) <> ''"));
+        entity.HasKey(x => x.Code).HasName("pk_permissions");
+        entity.Property(x => x.Code).HasMaxLength(100);
+        entity.Property(x => x.Module).HasMaxLength(64).IsRequired();
+        entity.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
+        entity.Property(x => x.Description).HasMaxLength(1000).IsRequired();
+        entity.HasData(PermissionCodes.All.Select(permission => new Permission
+        {
+            Code = permission.Code,
+            Module = permission.Module,
+            DisplayName = permission.DisplayName,
+            Description = permission.Description,
+        }));
+    }
+
+    private static void ConfigureGroupPermissionGrants(EntityTypeBuilder<OrganizationalGroupPermissionGrant> entity)
+    {
+        const string table = "organizational_group_permission_grants";
+        entity.ToTable(table, builder => builder.HasCheckConstraint(
+            $"ck_{table}_revocation",
+            "(revoked_at IS NULL AND revoked_by_employee_id IS NULL) OR " +
+            "(revoked_at IS NOT NULL AND revoked_by_employee_id IS NOT NULL AND revoked_at >= granted_at)"));
+        entity.HasKey(x => x.Id).HasName($"pk_{table}");
+        entity.Property(x => x.PermissionCode).HasMaxLength(100).IsRequired();
+        entity.HasIndex(x => new { x.OrganizationalGroupId, x.PermissionCode }).IsUnique().HasFilter("revoked_at IS NULL")
+            .HasDatabaseName($"ux_{table}_active");
+        entity.HasOne<OrganizationalGroup>().WithMany().HasForeignKey(x => x.OrganizationalGroupId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName($"fk_{table}_group");
+        entity.HasOne<Permission>().WithMany().HasForeignKey(x => x.PermissionCode)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName($"fk_{table}_permission");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.GrantedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName($"fk_{table}_granted_by_employee");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.RevokedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName($"fk_{table}_revoked_by_employee");
+    }
+
+    private static void ConfigureMembershipPermissionGrants(
+        EntityTypeBuilder<OrganizationalGroupMembershipPermissionGrant> entity)
+    {
+        const string table = "organizational_group_membership_permission_grants";
+        entity.ToTable(table, builder => builder.HasCheckConstraint(
+            $"ck_{table}_revocation",
+            "(revoked_at IS NULL AND revoked_by_employee_id IS NULL) OR " +
+            "(revoked_at IS NOT NULL AND revoked_by_employee_id IS NOT NULL AND revoked_at >= granted_at)"));
+        entity.HasKey(x => x.Id).HasName($"pk_{table}");
+        entity.Property(x => x.PermissionCode).HasMaxLength(100).IsRequired();
+        entity.HasIndex(x => new { x.OrganizationalGroupMembershipId, x.PermissionCode }).IsUnique()
+            .HasFilter("revoked_at IS NULL")
+            .HasDatabaseName($"ux_{table}_active");
+        entity.HasOne<OrganizationalGroupMembership>().WithMany().HasForeignKey(x => x.OrganizationalGroupMembershipId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName($"fk_{table}_membership");
+        entity.HasOne<Permission>().WithMany().HasForeignKey(x => x.PermissionCode)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName($"fk_{table}_permission");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.GrantedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName($"fk_{table}_granted_by_employee");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.RevokedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName($"fk_{table}_revoked_by_employee");
     }
 
     private static void ConfigureOrganizationalGroupMemberships(EntityTypeBuilder<OrganizationalGroupMembership> entity)
@@ -233,7 +302,7 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
         {
             table.HasCheckConstraint(
                 "ck_employment_change_sets_operation_type",
-                "operation_type IN ('Hire', 'Activate', 'Deactivate', 'Promote', 'Transfer', 'AssignRole', 'RevokeRole', 'CommitteeChange')");
+                "operation_type IN ('Hire', 'Activate', 'Deactivate', 'Reactivate', 'Promote', 'Transfer', 'RevokeDepartment', 'AssignRole', 'RevokeRole', 'CommitteeChange', 'UpdateEmployee', 'CeoHandover')");
             table.HasCheckConstraint(
                 "ck_employment_change_sets_no_authentication_secrets",
                 "internal.is_valid_employment_snapshot(before_snapshot) AND internal.is_valid_employment_snapshot(after_snapshot)");

@@ -1,0 +1,35 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "target": "ES2020",
+    "noEmit": false,
+    "incremental": false,
+    "isolatedModules": false,
+    "plugins": [],
+    "types": ["node"],
+    "rootDir": "src",
+    "outDir": ".test-out"
+  },
+  "include": [
+    "src/shared/components/data-panels/format.test.ts",
+    "src/shared/helpers/relative-time.helpers.test.ts",
+    "src/shared/providers/sessionCheck.test.ts",
+    "src/features/chat/lib/chat-state.test.ts",
+    "src/features/services/utils/website-form.test.ts",
+    "src/features/services/utils/availability-grid.test.ts",
+    "src/shared/lib/api/parsers/chat.parse.test.ts",
+    "src/shared/lib/api/parsers/submissions.parse.test.ts",
+    "src/shared/lib/api/parsers/vendors.parse.test.ts",
+    "src/features/vendors/utils/vendor-actions.utils.test.ts",
+    "src/features/dashboard/utils/dashboard-data.utils.test.ts",
+    "src/features/profile/utils/profile-summary.utils.test.ts",
+    "src/features/profile/utils/profile-activity.utils.test.ts",
+    "src/features/projects/utils/board-dnd.utils.test.ts",
+    "src/features/employment-portal/utils/permission-sources.utils.test.ts",
+    "src/features/files/utils/repository-view.utils.test.ts",
+    "src/shared/lib/authorization.test.ts",
+    "src/shared/helpers/workspace-search.helpers.test.ts"
+  ]
+}

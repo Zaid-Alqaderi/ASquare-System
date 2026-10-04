@@ -2,6 +2,8 @@
 
 **Status:** Not started
 
+> **Amended 2026-09-25 (Phase 0):** the public-site reconciliation gate is **closed for persistence source of truth** (D-026, D-027; see D-036). The internal database owns website persistence; statements below that the public migration stream is authoritative are historical. The **internal submissions review screen is a pre-launch item** (D-036): committee members list/view, only the CEO transitions, each transition needs a note.
+
 > Coordination only. This page does not define a new submission model, status set or public API.
 
 ## Purpose

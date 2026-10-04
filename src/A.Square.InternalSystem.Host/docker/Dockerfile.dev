@@ -1,0 +1,27 @@
+# Development Host image — runs `dotnet run` against bind-mounted source.
+# Build context: repository root (the Host project references sibling projects
+# under src/, plus Directory.Build.props / Directory.Packages.props / global.json).
+#   docker build -f src/A.Square.InternalSystem.Host/docker/Dockerfile.dev -t asquare-backend-dev .
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0
+
+WORKDIR /workspace
+
+ENV ASPNETCORE_ENVIRONMENT=Development \
+    DOTNET_USE_POLLING_FILE_WATCHER=1 \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    NUGET_PACKAGES=/root/.nuget/packages
+
+# Prefetch restore into the image NuGet cache. Runtime bind-mount overlays /workspace.
+COPY Directory.Build.props Directory.Packages.props global.json ./
+COPY src/ ./src/
+
+RUN dotnet restore src/A.Square.InternalSystem.Host/A.Square.InternalSystem.Host.csproj \
+ && dotnet restore src/Tools/A.Square.InternalSystem.Bootstrap.Cli/A.Square.InternalSystem.Bootstrap.Cli.csproj
+
+COPY src/A.Square.InternalSystem.Host/docker/backend-entrypoint.sh /usr/local/bin/backend-entrypoint.sh
+RUN chmod +x /usr/local/bin/backend-entrypoint.sh
+
+EXPOSE 8080
+
+ENTRYPOINT ["/usr/local/bin/backend-entrypoint.sh"]

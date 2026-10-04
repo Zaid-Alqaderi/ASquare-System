@@ -13,7 +13,7 @@ This root `features/` directory is a non-normative coordination index for the th
 - `src/Modules/`: ASP.NET Core production modules.
 - `tests/`: ASP.NET Core automated tests.
 
-The shared foundation supplies common architecture, persistence, identity-handoff contracts and health checks. It does not implement any of the business features below; every feature remains `Not started`.
+The shared foundation supplies common architecture, persistence, identity-handoff contracts and health checks. Shared Audit, Profiles V1, Calendar, and Meeting Details backends are **implemented** ([D-010](../docs/internal-system/decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified**; migration `20260910165614_AddMeetingDetails`; inventory **5 / 5 / 1 / 1 / 1**). Other business features remain unimplemented unless their status below says otherwise.
 
 ## Feature index
 
@@ -24,14 +24,16 @@ The shared foundation supplies common architecture, persistence, identity-handof
 | 03 | Career Submissions | [Open](03-career-submissions/README.md) | Not started | Public website migration stream plus an approved internal adapter/contract; internal owner remains gated | Required |
 | 04 | Services | [Open](04-services/README.md) | Not started | Public website migration stream plus an approved internal adapter/contract; internal owner remains gated | Required |
 | 05 | Service Submissions | [Open](05-service-submissions/README.md) | Not started | Public website migration stream plus an approved internal adapter/contract; internal owner remains gated | Required |
-| 06 | Calendar | [Open](06-calendar/README.md) | Not started | Calendar | No public overlap currently approved; reconcile any discovered overlap |
+| 06 | Calendar | [Open](06-calendar/README.md) | **Implemented** (backend; D-009 Accepted / owner-ratified; migration `20260909194410_AddCalendarEntries`) | Calendar | No public overlap currently approved; reconcile any discovered overlap |
 | 07 | Task Management | [Open](07-task-management/README.md) | Not started | Tasks | No public overlap currently identified |
 | 08 | Vendors Directory | [Open](08-vendors-directory/README.md) | Not started | Vendors | No public overlap currently identified |
-| 09 | Files Repository | [Open](09-files-repository/README.md) | Not started | Files Repository, using File-storage foundation | Public attachment reuse/adaptation remains gated if introduced |
-| 10 | Profiles | [Open](10-profiles/README.md) | Not started | Profiles | No public overlap currently identified |
-| 11 | Meeting Details | [Open](11-meeting-details/README.md) | Not started | Meeting Details | No public overlap currently identified |
-| 12 | Employment Portal | [Open](12-employment-portal/README.md) | Not started | Employment Portal; identity operations remain Authentication integration-owned | No public overlap currently identified |
+| 09 | Files Repository | [Open](09-files-repository/README.md) | Backend implemented (D-014); automated validation complete; manual acceptance pending | Files Repository + File Storage foundation | Public attachment reuse/adaptation remains gated if introduced |
+| 10 | Profiles | [Open](10-profiles/README.md) | **Implemented** (V1 bio/phone backend per D-008) | Profiles | No public overlap currently identified |
+| 11 | Meeting Details | [Open](11-meeting-details/README.md) | **Implemented** (backend; [D-010](../docs/internal-system/decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) **Accepted / owner-ratified**; migration `20260910165614_AddMeetingDetails`) | Meeting Details | No public overlap currently identified |
+| 12 | Employment Portal | [Open](12-employment-portal/README.md) | Backend implemented (D-015 Accepted / owner-ratified); automated validation complete; manual acceptance pending | Employment Portal (`src/Modules/EmploymentPortal`); Bootstrap/D-011 remains `src/Modules/Employment`; identity-link writes remain Authentication-owned; committee membership writes via Organization contract | No public overlap currently identified |
 | 13 | Chat System | [Open](13-chat-system/README.md) | Not started | Chat, using File-storage foundation for attachments | No public overlap currently identified |
+
+**Also implemented (foundation, not a numbered feature row):** Shared Audit (`shared_audit_events`) via migration `AddSharedAuditFoundation`.
 
 ## Common workflow
 

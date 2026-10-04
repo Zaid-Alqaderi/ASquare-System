@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+    <PackageReference Include="Microsoft.IdentityModel.Tokens" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="A.Square.InternalSystem.FunctionalTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Organization\A.Square.InternalSystem.Organization.Application\A.Square.InternalSystem.Organization.Application.csproj" />
+    <ProjectReference Include="..\..\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Infrastructure\A.Square.InternalSystem.Email\A.Square.InternalSystem.Email.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.Identity.Application\A.Square.InternalSystem.Identity.Application.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.Identity.Domain\A.Square.InternalSystem.Identity.Domain.csproj" />
+  </ItemGroup>
+</Project>

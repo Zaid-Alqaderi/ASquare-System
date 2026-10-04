@@ -1,0 +1,47 @@
+import type { Meeting } from "../types";
+
+export const MEETINGS: Meeting[] = [
+  {
+    id: "MET-22",
+    title: "Brand campaign alignment",
+    department: "marketing",
+    date: "Today",
+    time: "10:30 AM – 11:15 AM",
+    type: "Department Meeting",
+    attendees: 7,
+    status: "Upcoming",
+    project: "Q4 Brand Campaign",
+  },
+  {
+    id: "MET-23",
+    title: "Client Portal design review",
+    department: "it",
+    date: "Today",
+    time: "2:00 PM – 3:00 PM",
+    type: "Project Meeting",
+    attendees: 5,
+    status: "Upcoming",
+    project: "Client Portal v2",
+  },
+  {
+    id: "MET-24",
+    title: "Venue walkthrough",
+    department: "events",
+    date: "Sep 03",
+    time: "9:00 AM – 11:00 AM",
+    type: "On-site Meeting",
+    attendees: 4,
+    status: "Upcoming",
+    project: "Amman Tech Summit",
+  },
+  {
+    id: "MET-19",
+    title: "Monthly leadership review",
+    department: "marketing",
+    date: "Aug 28",
+    time: "1:00 PM – 2:00 PM",
+    type: "Internal Meeting",
+    attendees: 9,
+    status: "Completed",
+  },
+];

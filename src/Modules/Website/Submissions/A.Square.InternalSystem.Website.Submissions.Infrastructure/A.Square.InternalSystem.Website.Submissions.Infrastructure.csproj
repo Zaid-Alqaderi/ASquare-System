@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="A.Square.InternalSystem.FunctionalTests" />
+    <InternalsVisibleTo Include="A.Square.InternalSystem.PostgreSqlIntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\BuildingBlocks\A.Square.InternalSystem.Persistence.Abstractions\A.Square.InternalSystem.Persistence.Abstractions.csproj" />
+    <ProjectReference Include="..\..\..\..\Infrastructure\A.Square.InternalSystem.Email\A.Square.InternalSystem.Email.csproj" />
+    <ProjectReference Include="..\..\..\..\Modules\FileStorage\A.Square.InternalSystem.FileStorage.Application\A.Square.InternalSystem.FileStorage.Application.csproj" />
+    <ProjectReference Include="..\..\..\..\Infrastructure\A.Square.InternalSystem.Turnstile\A.Square.InternalSystem.Turnstile.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.Website.Submissions.Application\A.Square.InternalSystem.Website.Submissions.Application.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.Website.Submissions.Domain\A.Square.InternalSystem.Website.Submissions.Domain.csproj" />
+    <ProjectReference Include="..\..\Content\A.Square.InternalSystem.Website.Content.Domain\A.Square.InternalSystem.Website.Content.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Calendar\A.Square.InternalSystem.Calendar.Application\A.Square.InternalSystem.Calendar.Application.csproj" />
+    <ProjectReference Include="..\..\..\Careers\A.Square.InternalSystem.Careers.Domain\A.Square.InternalSystem.Careers.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Services\A.Square.InternalSystem.Services.Domain\A.Square.InternalSystem.Services.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Organization\A.Square.InternalSystem.Organization.Domain\A.Square.InternalSystem.Organization.Domain.csproj" />
+  </ItemGroup>
+</Project>

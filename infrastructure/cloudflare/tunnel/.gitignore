@@ -1,0 +1,11 @@
+# Local secrets for Compose / cloudflared (never commit)
+.env
+.env.*
+!.env.example
+
+# Legacy locally-managed Tunnel credentials (if ever used)
+credentials.json
+*-credentials.json
+cert.pem
+config.yml
+config.yaml

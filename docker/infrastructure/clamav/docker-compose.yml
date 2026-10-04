@@ -1,0 +1,31 @@
+# ClamAV daemon for the shared file scanner (Files, Chat and Submissions; clamd INSTREAM over TCP).
+#
+#   docker compose -f docker/infrastructure/clamav/docker-compose.yml up -d
+#
+# Then set (appsettings or environment variables):
+#   FileStorage__Scanner__Provider=ClamAv
+#   FileStorage__Scanner__Host=localhost
+#   FileStorage__Scanner__Port=3310
+#   FileStorage__Scanner__TimeoutSeconds=30
+#
+# The first start downloads the virus signatures and can take a few minutes; wait for "healthy".
+# Apple Silicon: the image is amd64-only, so it runs under emulation (slower start and scans).
+# To run the opt-in real-scanner test: CLAMD_HOST=127.0.0.1 dotnet <PostgreSqlIntegrationTests>.dll
+services:
+  clamav:
+    image: clamav/clamav:stable
+    platform: linux/amd64
+    ports:
+      - "3310:3310"
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+    restart: unless-stopped
+
+volumes:
+  clamav-signatures:

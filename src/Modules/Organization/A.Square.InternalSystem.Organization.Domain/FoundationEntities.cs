@@ -103,10 +103,45 @@ public sealed class OrganizationalGroup : IOptimisticallyConcurrent
     public string Code { get; set; } = string.Empty;
     public string NormalizedCode { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
+    public string? Description { get; set; }
     public bool IsActive { get; set; }
+    public bool IsSystem { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public Guid RowVersion { get; set; }
+}
+
+/// <summary>Seeded reference catalog row (D-042); generated from <c>PermissionCodes.All</c>.</summary>
+public sealed class Permission
+{
+    public string Code { get; set; } = string.Empty;
+    public string Module { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+}
+
+/// <summary>Dated committee-level permission grant (D-042). Revoked, never deleted.</summary>
+public sealed class OrganizationalGroupPermissionGrant
+{
+    public Guid Id { get; set; }
+    public Guid OrganizationalGroupId { get; set; }
+    public string PermissionCode { get; set; } = string.Empty;
+    public DateTimeOffset GrantedAt { get; set; }
+    public Guid GrantedByEmployeeId { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+    public Guid? RevokedByEmployeeId { get; set; }
+}
+
+/// <summary>Dated member-specific permission grant on one committee membership (D-042). Revoked, never deleted.</summary>
+public sealed class OrganizationalGroupMembershipPermissionGrant
+{
+    public Guid Id { get; set; }
+    public Guid OrganizationalGroupMembershipId { get; set; }
+    public string PermissionCode { get; set; } = string.Empty;
+    public DateTimeOffset GrantedAt { get; set; }
+    public Guid GrantedByEmployeeId { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+    public Guid? RevokedByEmployeeId { get; set; }
 }
 
 public sealed class OrganizationalGroupMembership

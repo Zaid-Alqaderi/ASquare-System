@@ -1,12 +1,30 @@
 "use client";
 
 import { MdMenu } from "react-icons/md";
-import { AccountMenu } from "./AccountMenu";
+import { useState } from "react";
 import { DarkThemeButton } from "./DarkThemeButton";
 import { NotificationButton } from "./NotificationButton";
+import type { ReactNode } from "react";
+import { useRecentSearches } from "@/shared/hooks/useRecentSearches";
+import { useWorkspaceSearch } from "@/shared/hooks/useWorkspaceSearch";
+import { useChatSearchStore } from "@/shared/stores/chat-search.store";
 import { SearchBar } from "./SearchBar";
 
-export function Topbar({ onClick }: { onClick: () => void }) {
+interface TopbarProps {
+  onClick: () => void;
+  accountMenu: ReactNode;
+}
+
+export function Topbar({ onClick, accountMenu }: TopbarProps) {
+  const chatItems = useChatSearchStore((s) => s.items);
+  const [query, setQuery] = useState("");
+  const recent = useRecentSearches();
+  const search = useWorkspaceSearch(
+    query,
+    recent.recentSearches,
+    chatItems,
+  );
+
   return (
     <header className="sticky top-0 z-20 border-b border-asquare-border bg-asquare-surface-elevated/90 shadow-card backdrop-blur-xl">
       <div
@@ -23,13 +41,24 @@ export function Topbar({ onClick }: { onClick: () => void }) {
           <MdMenu className="size-5" aria-hidden />
         </button>
 
-        <SearchBar />
+        <SearchBar
+          results={search.results}
+          recentSearches={search.validatedRecentSearches}
+          loading={search.loading}
+          failed={search.failed}
+          truncated={search.truncated}
+          onQueryChange={setQuery}
+          onRemember={recent.rememberSearch}
+          onForget={recent.forgetSearch}
+          onClearRecent={recent.clearSearches}
+        />
 
         <div className="ml-auto flex items-center gap-2">
           <DarkThemeButton />
-          <NotificationButton isThereNotifications={true} />
+          <NotificationButton />
           <div className="mx-1 hidden h-6 w-px bg-asquare-border sm:block" />
-          <AccountMenu />
+          {/* RSC slot: keep out of sibling list so React 19 does not warn for a missing key. */}
+          <div className="contents">{accountMenu}</div>
         </div>
       </div>
     </header>

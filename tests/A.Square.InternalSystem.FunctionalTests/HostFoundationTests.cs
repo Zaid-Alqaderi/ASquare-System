@@ -1,5 +1,6 @@
 using System.Net;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Identity.Application;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -30,6 +31,17 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:InternalDatabase"] = "Host=127.0.0.1;Port=1;Database=unavailable;Username=none;Password=none;Timeout=1;Command Timeout=1",
+                    [MfaPendingProof.PrivateKeyConfigurationKey] =
+                        SignedProofTests.CreatePrivateKeyPem(),
+                    [MachineClientSecretPepper.ConfigurationKey] =
+                        InternalSystemWebApplicationFactory.MachineClientSecretPepperValue,
+                    ["Resend:ApiKey"] = "functional-test-resend-api-key",
+                    ["Resend:FromEmail"] = "noreply@a-square.org",
+                    ["Resend:FromName"] = "A Square Tests",
+                    ["TestIntake:Careers"] = "false",
+                    ["TestIntake:ServiceRequests"] = "false",
+                    ["TestIntake:MeetingBookings"] = "false",
+                    ["Submissions:Workers:Enabled"] = "false",
                 }));
         });
         using var client = unavailableFactory.CreateClient();
@@ -46,6 +58,10 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
         {
             Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(route, cancellationToken)).StatusCode);
         }
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await client.GetAsync("/api/v1/profiles", cancellationToken)).StatusCode);
     }
 
     [Fact]
@@ -63,5 +79,20 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
         Assert.False(identity.IsAuthenticated);
         Assert.Null(identity.Provider);
         Assert.Null(identity.SubjectId);
+    }
+}
+
+public sealed class ChatDefaultConfigurationTests
+{
+    [Fact]
+    public void Committed_configuration_enables_chat_and_attachments_by_default()
+    {
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: false)
+            .Build();
+
+        Assert.True(configuration.GetValue<bool>("Chat:Persistence:Enabled"));
+        Assert.Equal(25 * 1024 * 1024, configuration.GetValue<long>("Chat:Attachments:MaxBytes"));
     }
 }

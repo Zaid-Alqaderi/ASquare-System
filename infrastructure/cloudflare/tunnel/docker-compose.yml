@@ -1,0 +1,78 @@
+# Production-oriented stack: Cloudflare Tunnel → Host + main frontend.
+# Build context is the repository root (three levels above this file).
+#
+# Remotely-managed Tunnel (preferred): set TUNNEL_TOKEN from the Cloudflare
+# dashboard. Ingress is configured in the dashboard:
+#   api.a-square.org → http://asquare-backend:8080
+#   app.a-square.org → http://asquare-frontend:3002
+# No local config.yml is required.
+
+name: asquare-tunnel
+
+services:
+  asquare-backend:
+    build:
+      context: ../../..
+      dockerfile: src/A.Square.InternalSystem.Host/docker/Dockerfile
+    image: asquare-backend:local
+    container_name: asquare-backend
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+      ConnectionStrings__InternalDatabase: ${ConnectionStrings__InternalDatabase}
+      Resend__ApiKey: ${Resend__ApiKey:-}
+      Resend__FromEmail: ${Resend__FromEmail:-}
+      Resend__FromName: ${Resend__FromName:-}
+      Identity__HumanIdentityFrontendOrigin: ${Identity__HumanIdentityFrontendOrigin:-https://human-identity.a-square.org}
+      Identity__HumanIdentityWorkerOrigin: ${Identity__HumanIdentityWorkerOrigin:-https://human-identity.a-square.org}
+      Identity__InternalFrontendOrigin: ${Identity__InternalFrontendOrigin:-https://app.a-square.org}
+      Identity__MfaFrontendOrigin: ${Identity__MfaFrontendOrigin:-https://mfa.a-square.org}
+      MACHINE_CLIENT_SECRET_PEPPER: ${MACHINE_CLIENT_SECRET_PEPPER}
+      MFA_PENDING_PRIVATE_KEY: ${MFA_PENDING_PRIVATE_KEY:-}
+    # Intentionally not publishing host ports. Reachable only on the Docker
+    # network (cloudflared → http://asquare-backend:8080).
+    expose:
+      - "8080"
+    networks:
+      - asquare-internal
+
+  asquare-frontend:
+    build:
+      context: ../../../frontend
+      dockerfile: docker/Dockerfile
+      args:
+        NEXT_PUBLIC_INTERNAL_API_URL: ${NEXT_PUBLIC_INTERNAL_API_URL:-https://api.a-square.org}
+        NEXT_PUBLIC_HUMAN_IDENTITY_LOGIN_URL: ${NEXT_PUBLIC_HUMAN_IDENTITY_LOGIN_URL:-https://human-identity.a-square.org/login}
+    image: asquare-frontend:local
+    container_name: asquare-frontend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3002"
+      HOSTNAME: 0.0.0.0
+    expose:
+      - "3002"
+    networks:
+      - asquare-internal
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: asquare-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on:
+      asquare-backend:
+        condition: service_started
+      asquare-frontend:
+        condition: service_started
+    networks:
+      - asquare-internal
+
+networks:
+  asquare-internal:
+    name: asquare-internal
+    driver: bridge
+    internal: false

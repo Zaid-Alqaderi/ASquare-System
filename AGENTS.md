@@ -23,6 +23,7 @@ If code, comments, issues or older notes conflict with these locked documents, s
 - The combined repository places the Next.js frontend under `frontend/`.
 - The shared ASP.NET Core foundation uses the root solution, `src/`, and `tests/` structure.
 - The root `features/` directory contains coordination documentation only; business features remain unimplemented unless their status is explicitly updated through the approved workflow.
+- **Backblaze B2 is the only object store.** Files Repository, Reports, Chat attachments, Website Submissions, and Profile avatars all use `IFileObjectStore` → Backblaze B2. There is no local-disk fallback (`FileStorage:RootPath` is gone). Repo-root `.env` may contain mock `FileStorage__BackblazeB2__*` values so Compose can start the Host; **replace them with real B2 application-key credentials before testing any upload/download.** Never commit real keys.
 
 Before every task, report the current branch, HEAD, working-tree state and relationship to `origin/main`. Preserve unrelated user and teammate changes.
 
@@ -63,7 +64,7 @@ Logical tables in `CANONICAL_DATA_MODEL.md` are requirements, not automatic perm
 - PostgreSQL is the canonical business-data store.
 - Aggregate identifiers use UUIDs.
 - Database names use lowercase `snake_case`.
-- UTC instants use `timestamptz`; calendar entries retain the applicable time-zone identifier.
+- UTC instants use `timestamptz`; timed Calendar entries retain their applicable IANA time-zone identifier, while all-day entries (including `Project`) use date-only intent and store `time_zone_id = NULL` per D-009 decision G.
 - Normal hard deletion of employees, business records, audit records and histories is prohibited.
 - Historical foreign keys default to `RESTRICT` or `NO ACTION`.
 - Editable aggregates use optimistic concurrency.
@@ -74,16 +75,22 @@ Logical tables in `CANONICAL_DATA_MODEL.md` are requirements, not automatic perm
 
 ## 6. Identity and authorization boundaries
 
-- Cloudflare Access, authentication and external identity provisioning are owned by another contributor.
-- The internal backend stores no employee password.
-- Business tables reference the local `employee_id`, not external provider subjects.
-- Resolve the external subject through `employee_identity_links`, then require an active employee.
+Ratified by [D-028](docs/internal-system/decisions/D-028-IDENTITY-VS-ORGANIZATION.md), [D-035](docs/internal-system/decisions/D-035-REQUEST-IDENTITY-ADAPTER.md) and [D-037](docs/internal-system/decisions/D-037-SESSION-CSRF-ORIGINS-AND-EDGE.md). This replaces the earlier "no passwords" rule.
+
+- Human authentication **is in scope** for the backend: activation → credentials → MFA → access. Identity owns credentials, password hashing, sessions and refresh tokens, MFA enrollment (TOTP), activation and password-reset tokens, workers, machine clients and scopes. Identity owns nothing about employment.
+- **Organization** owns employees, roles, departments and role assignments, and only Organization. Identity tables reference `employees.id` with a real foreign key; the JWT `sub` is `employees.id`.
+- Cloudflare Tunnel provides network protection only. Cloudflare is not an identity source and no `Cf-Access-*` header is trusted.
+- Business tables reference the local `employee_id`, not external provider subjects. `employee_identity_links` is kept at launch only because two consumers still read it (D-028 exception); no new code may depend on it.
+- Employment status is Organization's (`PendingOnboarding`, `Active`, `Deactivated`). `Suspended` and `Locked` are credential-level security state in Identity, not employee status.
+- Authorization is Organization role codes (`CEO`, `Administration`, `HeadOfDepartment`, `Employee`, defined once in `BuildingBlocks …Authorization.RoleCodes`) plus Administration Committee membership, **extended additively** by committee permissions per [D-042](docs/internal-system/decisions/D-042-COMMITTEE-PERMISSIONS.md): effective permissions (committee grants plus member-specific grants, catalog in `BuildingBlocks …Authorization.PermissionCodes`) can only add access, never remove it. Identity has no separate permission system; permissions are Organization data. Only the CEO manages committees and permissions, and Chat has no grantable permissions. Every `Active` employee may use Chat.
 - Load active role assignments, department membership and organizational-group memberships separately.
 - `HeadOfDepartment` is department-scoped.
-- `Administration` belongs only to the two global administrators and has no required department.
+- `Administration` is global, has no required department and has no fixed holder-count limit.
 - Administration Committee membership is explicit and is never inferred from roles.
 - The CEO has the highest business authority, but authentication, validation, concurrency and auditing remain mandatory.
+- Active global `Administration` has default full management authority for Careers, Career Applications, Service Requests and Vendors under D-049; Meeting Booking rules are unchanged.
 - The CEO does not receive automatic access to private Chat content.
+- Identity writes audit events (sign-in, failed sign-in, lockout, password change, MFA enroll/reset, worker-secret operations) through `ISharedAuditEventWriter`. Identity's seeders must not write Organization tables.
 
 ## 7. Employment source of truth
 
@@ -100,28 +107,38 @@ Logical tables in `CANONICAL_DATA_MODEL.md` are requirements, not automatic perm
 - Profiles own only self-service profile fields and normalized skills.
 - Employment name, email, title, department, status and roles come from their authoritative owners.
 - Active employees may view the active directory; employees edit only their own permitted profile fields; CEO may edit any profile.
+- **V1 scope note (does not change self/CEO authority):** [D-008](docs/internal-system/decisions/D-008-PROFILES-V1-PHOTO-AND-SKILLS-DEFERRAL.md) is **Accepted / owner-ratified**. Profiles V1 biography and work phone are **implemented**. Profile photograph and normalized skills remain approved product requirements **deferred** by D-008 (not cancelled). Do **not** implement photograph or skills.
 
 ### Calendar
 
 - Supported types: `DepartmentMeeting`, `EventDate`, `Project`, `ClientMeeting`, `OnSiteMeeting`.
+- Active global `Administration` role holders may create and manage every supported Calendar type across departments; this owner-directed rule in D-048 supersedes narrower Administration rules in D-009.
 - Visibility is type-derived. Never accept a user-selected visibility role.
 - The `All` filter returns all and only entries visible to the caller.
 - Hidden client meetings must not leak through IDs, counts, search, exports, participants or related records.
-- `Project` is only a Calendar date-range entry, not a project-management feature or separate table. Do not add project status, budgets, members, files, tasks, progress tracking or a project-to-departments association.
+- Per [D-049](docs/internal-system/decisions/D-049-PARTICIPANT-VISIBILITY-ADMINISTRATION-AND-PROJECT-WORKFLOW.md), an active internal participant may view that participant's `ClientMeeting` and inherited Meeting Details; this grants no manage authority, and removed participants lose access.
+- The schema-backed Projects module (`internal.projects`, see [D-041](docs/internal-system/decisions/D-041-PROJECTS-MODULE-UI-MERGE.md)) now provides full project-management capability — status, members, tasks, files, docs, chat — at `/projects/{id}`, surfaced via `/work/projects`. Calendar's own `Project` entry type retains no independent project-management concept; [D-040](docs/internal-system/decisions/D-040-PROJECTS-MODULE.md) is superseded by D-041.
 - A `Project` has exactly one scope: `Department`, with exactly one required `department_id`, or `CompanyWide`, with `department_id` null.
 - Project `start_date` and inclusive-deadline `end_date` are date-only values; `end_date >= start_date`, equality means one day, and no time or time-zone conversion applies.
 - CEO and active global `Administration` role holders manage Projects of either scope. A `HeadOfDepartment` manages only `Department` Projects matching the Head's active department and active role scope; Employee or Administration Committee membership alone grants no authority. Manage means create, edit, reschedule and cancel, while preserving cancelled history.
 - A department Project is visible only to CEO, active global `Administration` role holders and active employees currently in its department. A `CompanyWide` Project is visible to every active employee. Historical department membership grants no visibility.
 - The `Projects` filter returns all and only authorized `Project` entries.
 - Recurring series are deferred from version one.
+- **Physical/behavior packet:** [D-009](docs/internal-system/decisions/D-009-CALENDAR-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified**. Decisions A–S govern Calendar V1. Calendar backend is **implemented** (module under `src/Modules/Calendar`, migration `20260909194410_AddCalendarEntries`); Meeting Details backend is **implemented** (module under `src/Modules/MeetingDetails`, migration `20260910165614_AddMeetingDetails`); recurrence remains deferred.
+
+### Reports
+
+- Upward routing remains Employee to department Head, Head to global Administration plus CEO, and Administration/committee to CEO.
+- CEO-authored reports route downward in stages: all active global Administration holders, then all active Heads, then regular active Employees. Every recipient in a stage must approve before the next stage begins; a return at any stage returns the report to the CEO author with the comment visible in list/detail history.
 
 ### Meeting Details
 
 - A maximum of one main details record belongs to an eligible calendar entry.
 - Eligible parents: `DepartmentMeeting`, `ClientMeeting`, `OnSiteMeeting`.
-- `EventDate` and `Project` are ineligible.
+- `EventDate` and `Project` are ineligible. (`Event` is the human/product label for the Calendar value `EventDate`.)
 - Visibility is inherited exclusively from the parent calendar entry.
-- Creating an action item does not automatically create a Task; linking a later authorized Task is explicit.
+- Creating an action item does not automatically create a Task; V1 does not include a Task link column.
+- **Physical/behavior packet:** [D-010](docs/internal-system/decisions/D-010-MEETING-DETAILS-PHYSICAL-AND-BEHAVIOR.md) is **Accepted / owner-ratified** (MD-1 through MD-27). Meeting Details backend is **implemented** (migration `20260910165614_AddMeetingDetails`). Do not modify migrations 1–4.
 
 ## 9. Required quality checks
 
