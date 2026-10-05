@@ -6,6 +6,7 @@ function createBindings() {
 	const humanIdentityFrontend = { fetch: vi.fn(async () => new Response('hi-fe')) };
 	const mfaApi = { fetch: vi.fn(async () => new Response('mfa-api')) };
 	const mfaFrontend = { fetch: vi.fn(async () => new Response('mfa-fe')) };
+	const machineIdentityApi = { fetch: vi.fn(async () => new Response('mi-api')) };
 
 	return {
 		bindings: {
@@ -13,11 +14,13 @@ function createBindings() {
 			HUMAN_IDENTITY_FRONTEND: humanIdentityFrontend,
 			MFA_API: mfaApi,
 			MFA_FRONTEND: mfaFrontend,
+			MACHINE_IDENTITY_API: machineIdentityApi,
 		} as unknown as GatewayBindings,
 		humanIdentityApi,
 		humanIdentityFrontend,
 		mfaApi,
 		mfaFrontend,
+		machineIdentityApi,
 	};
 }
 
@@ -132,7 +135,42 @@ describe('handleGatewayRequest', () => {
 		expect(mfaFrontend.fetch).not.toHaveBeenCalled();
 	});
 
-	it('returns 404 for Tunnel-owned hosts (app and api)', async () => {
+	it('forwards api.a-square.org/machine-clients* to the Machine Identity binding', async () => {
+		const { bindings, machineIdentityApi, humanIdentityApi, mfaApi } = createBindings();
+		const request = new Request('https://api.a-square.org/machine-clients/authenticate', {
+			method: 'POST',
+			headers: {
+				Host: 'api.a-square.org',
+				'X-Client-Id': 'main-website-api',
+				'X-Client-Secret': 'secret',
+			},
+		});
+
+		const response = await handleGatewayRequest(request, bindings);
+		expect(response.status).toBe(200);
+		expect(await response.text()).toBe('mi-api');
+		expect(machineIdentityApi.fetch).toHaveBeenCalledOnce();
+		expect(humanIdentityApi.fetch).not.toHaveBeenCalled();
+		expect(mfaApi.fetch).not.toHaveBeenCalled();
+
+		const forwarded = machineIdentityApi.fetch.mock.calls[0]![0] as Request;
+		expect(new URL(forwarded.url).pathname).toBe('/machine-clients/authenticate');
+		expect(forwarded.headers.get('X-Client-Id')).toBe('main-website-api');
+	});
+
+	it('returns 404 for non-machine-identity paths on api.a-square.org (Tunnel owns them)', async () => {
+		const { bindings, machineIdentityApi } = createBindings();
+		const response = await handleGatewayRequest(
+			new Request('https://api.a-square.org/health', {
+				headers: { Host: 'api.a-square.org' },
+			}),
+			bindings,
+		);
+		expect(response.status).toBe(404);
+		expect(machineIdentityApi.fetch).not.toHaveBeenCalled();
+	});
+
+	it('returns 404 for Tunnel-owned app host', async () => {
 		const { bindings } = createBindings();
 
 		const app = await handleGatewayRequest(
@@ -142,13 +180,5 @@ describe('handleGatewayRequest', () => {
 			bindings,
 		);
 		expect(app.status).toBe(404);
-
-		const api = await handleGatewayRequest(
-			new Request('https://api.a-square.org/health', {
-				headers: { Host: 'api.a-square.org' },
-			}),
-			bindings,
-		);
-		expect(api.status).toBe(404);
 	});
 });

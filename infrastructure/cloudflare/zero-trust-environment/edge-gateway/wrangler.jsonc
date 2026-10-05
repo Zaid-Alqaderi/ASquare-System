@@ -10,9 +10,10 @@
     "enabled": true,
   },
   "upload_source_maps": true,
-  // Sole public Worker. Owns all listed hostnames; private Workers do not.
+  // Sole public Worker. Owns listed hostnames/paths; private Workers do not.
+  // api.a-square.org is path-shared with Tunnel: only /machine-clients* hits this Worker.
   "vars": {
-    "INTENDED_PUBLIC_HOSTNAMES": "human-identity.a-square.org,mfa.a-square.org",
+    "INTENDED_PUBLIC_HOSTNAMES": "human-identity.a-square.org,mfa.a-square.org,api.a-square.org/machine-clients",
   },
   "services": [
     {
@@ -43,6 +44,14 @@
     },
     {
       "pattern": "mfa.a-square.org/*",
+      "zone_name": "a-square.org",
+    },
+    {
+      "pattern": "api.a-square.org/machine-clients",
+      "zone_name": "a-square.org",
+    },
+    {
+      "pattern": "api.a-square.org/machine-clients/*",
       "zone_name": "a-square.org",
     },
   ],

@@ -1,23 +1,38 @@
 # Zero-trust Cloudflare deployment
 
-Private Workers (`workers_dev: false`, no `routes` / `custom_domains`) plus one public [`edge-gateway/`](edge-gateway/) Worker with Service Bindings and zone routes for Human Identity and MFA. The ASP.NET Host and main internal frontend are exposed through Cloudflare Tunnel (`infrastructure/cloudflare/tunnel/`).
+Private Workers (`workers_dev: false`, no `routes` / `custom_domains`) plus one public [`edge-gateway/`](edge-gateway/) Worker with Service Bindings and zone routes for Human Identity, MFA, and Machine Identity path traffic. The ASP.NET Host and main internal frontend are exposed through Cloudflare Tunnel (`infrastructure/cloudflare/tunnel/`).
 
 ## Worker names and intended public hostnames
 
-Each Worker declares its intended public hostname as Wrangler metadata (`INTENDED_PUBLIC_HOSTNAME` / `INTENDED_PUBLIC_HOSTNAMES`). Private Workers must **not** attach that hostname themselves; only the edge gateway owns the public DNS routes for identity/MFA.
+Each Worker declares its intended public hostname as Wrangler metadata (`INTENDED_PUBLIC_HOSTNAME` / `INTENDED_PUBLIC_HOSTNAMES`). Private Workers must **not** attach that hostname themselves; only the edge gateway owns the public DNS routes for identity/MFA/Machine Identity.
 
 | Service | Wrangler `name` | Intended public hostname |
 | --- | --- | --- |
-| Edge gateway (public) | `asquare-edge-gateway` | `human-identity.a-square.org`, `mfa.a-square.org` |
+| Edge gateway (public) | `asquare-edge-gateway` | `human-identity.a-square.org`, `mfa.a-square.org`, `api.a-square.org/machine-clients*` |
 | Human Identity frontend | `asquare-human-identity-frontend` | `human-identity.a-square.org` |
 | Human Identity API | `asquare-human-identity-api` | `human-identity.a-square.org` |
 | MFA frontend | `asquare-mfa-frontend` | `mfa.a-square.org` |
 | MFA API | `asquare-mfa-api` | `mfa.a-square.org` |
-| Machine Identity API | `asquare-machine-identity-api` | *(private Service Binding only; no public hostname)* |
-| .NET Host (Docker + Tunnel) | — | `api.a-square.org` via Cloudflare Tunnel |
+| Machine Identity API | `asquare-machine-identity-api` | `api.a-square.org` (path `/machine-clients*` only, via gateway Service Binding) |
+| .NET Host (Docker + Tunnel) | — | `api.a-square.org` via Cloudflare Tunnel (all paths except `/machine-clients*`) |
 | Main frontend (Docker + Tunnel) | — | `app.a-square.org` via Cloudflare Tunnel |
 
-`api.a-square.org` and `app.a-square.org` are reserved for Cloudflare Tunnel. They must **not** be attached as Edge Gateway Worker routes.
+`app.a-square.org` is reserved for Cloudflare Tunnel and must **not** be attached as an Edge Gateway Worker route.
+
+`api.a-square.org` is **path-shared**: Tunnel owns Host/API traffic; the edge gateway owns only `api.a-square.org/machine-clients` and `api.a-square.org/machine-clients/*` (Worker routes take precedence over Tunnel for those paths). Machine Identity remains a private Worker (`workers_dev: false`, no Worker-owned public hostname); callers reach it through the gateway Service Binding.
+
+Production Machine Identity flow:
+
+```text
+Express BFF
+  POST https://api.a-square.org/machine-clients/authenticate
+        ↓
+asquare-edge-gateway (route match)
+        ↓ Service Binding MACHINE_IDENTITY_API
+asquare-machine-identity-api
+        ↓ HTTPS + worker bearer
+.NET Host (BACKEND_BASE_URL / Tunnel)
+```
 
 ## Production URLs
 
@@ -34,8 +49,9 @@ Use these in Cloudflare dashboard / CI Worker vars and frontend `NEXT_PUBLIC_*` 
 | `NEXT_PUBLIC_MAIN_FRONTEND_URL` | `https://app.a-square.org` |
 | `HUMAN_IDENTITY_FRONTEND_ORIGIN` | `https://human-identity.a-square.org` |
 | `HUMAN_IDENTITY_LOGIN_URL` | `https://human-identity.a-square.org/login` |
-| `MFA_FRONTEND_ORIGIN` | `https://mfa.a-square.org` (MFA API: HTTP fallback; it uses the `MFA_FRONTEND` Service Binding in production) |
+| `MFA_FRONTEND_ORIGIN` | `https://mfa.a-square.org` (MFA API CORS / redirects; MFA API has no frontend Service Binding) |
 | `MAIN_FRONTEND_URL` | `https://app.a-square.org` (Human Identity API: where a visitor with a valid session is sent from login, skipping login and MFA) |
+| `MACHINE_IDENTITY_BASE_URL` | `https://api.a-square.org` (Express BFF → gateway `/machine-clients*`; local dev still uses `http://127.0.0.1:8789`) |
 | Host `Identity__InternalFrontendOrigin` | `https://app.a-square.org` |
 | Host `Identity__MfaFrontendOrigin` | `https://mfa.a-square.org` |
 | Workers `BACKEND_BASE_URL` | `https://api.a-square.org` |

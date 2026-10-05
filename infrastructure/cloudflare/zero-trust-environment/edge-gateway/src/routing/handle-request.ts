@@ -1,22 +1,35 @@
-import { PUBLIC_HOSTS, resolvePublicHost } from '../config/hosts';
+import { isSharedApiHost, PUBLIC_HOSTS, resolvePublicHost } from '../config/hosts';
 import { forwardRequest } from './forward';
-import { selectHumanIdentityTarget, selectMfaTarget } from './path-rules';
+import {
+	isMachineIdentityPath,
+	selectHumanIdentityTarget,
+	selectMfaTarget,
+} from './path-rules';
 
 export interface GatewayBindings {
 	HUMAN_IDENTITY_FRONTEND: Fetcher;
 	HUMAN_IDENTITY_API: Fetcher;
 	MFA_FRONTEND: Fetcher;
 	MFA_API: Fetcher;
+	MACHINE_IDENTITY_API: Fetcher;
 }
 
 export async function handleGatewayRequest(request: Request, env: GatewayBindings): Promise<Response> {
-	const host = resolvePublicHost(request.headers.get('Host'));
+	const hostHeader = request.headers.get('Host');
+	const url = new URL(request.url);
+
+	// Path-scoped on api.a-square.org: Express BFF → gateway → Machine Identity Worker.
+	// Tunnel continues to own all other paths on that hostname.
+	if (isSharedApiHost(hostHeader) && isMachineIdentityPath(url.pathname)) {
+		return forwardRequest(env.MACHINE_IDENTITY_API, request);
+	}
+
+	const host = resolvePublicHost(hostHeader);
 	if (!host) {
 		return new Response('Unknown host', { status: 404 });
 	}
 
 	if (host === PUBLIC_HOSTS.mfa) {
-		const url = new URL(request.url);
 		const target = selectMfaTarget(url.pathname);
 		const worker = target === 'api' ? env.MFA_API : env.MFA_FRONTEND;
 		return forwardRequest(worker, request);
@@ -26,7 +39,6 @@ export async function handleGatewayRequest(request: Request, env: GatewayBinding
 		return new Response('Unknown host', { status: 404 });
 	}
 
-	const url = new URL(request.url);
 	const target = selectHumanIdentityTarget(url.pathname);
 	const worker = target === 'api' ? env.HUMAN_IDENTITY_API : env.HUMAN_IDENTITY_FRONTEND;
 

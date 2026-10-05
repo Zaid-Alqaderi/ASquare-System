@@ -28,3 +28,11 @@ export function isMfaApiPath(pathname: string): boolean {
 export function selectMfaTarget(pathname: string): BindingTarget {
 	return isMfaApiPath(pathname) ? 'api' : 'frontend';
 }
+
+/**
+ * Machine Identity API is mounted under `/machine-clients` on the private Worker.
+ * Gateway only terminates these paths on `api.a-square.org`; Tunnel owns the rest.
+ */
+export function isMachineIdentityPath(pathname: string): boolean {
+	return pathname === '/machine-clients' || pathname.startsWith('/machine-clients/');
+}

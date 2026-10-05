@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	isHumanIdentityApiPath,
+	isMachineIdentityPath,
 	isMfaApiPath,
 	selectHumanIdentityTarget,
 	selectMfaTarget,
@@ -44,5 +45,20 @@ describe('MFA path rules', () => {
 		expect(selectMfaTarget('/enrollment')).toBe('frontend');
 		expect(selectMfaTarget('/_next/static/chunk.js')).toBe('frontend');
 		expect(selectMfaTarget('/api-docs')).toBe('frontend');
+	});
+});
+
+describe('Machine Identity path rules', () => {
+	it('matches /machine-clients and nested paths', () => {
+		expect(isMachineIdentityPath('/machine-clients')).toBe(true);
+		expect(isMachineIdentityPath('/machine-clients/authenticate')).toBe(true);
+		expect(isMachineIdentityPath('/machine-clients/authenticate/')).toBe(true);
+	});
+
+	it('rejects unrelated api host paths', () => {
+		expect(isMachineIdentityPath('/health')).toBe(false);
+		expect(isMachineIdentityPath('/api/v1/me')).toBe(false);
+		expect(isMachineIdentityPath('/machine-client')).toBe(false);
+		expect(isMachineIdentityPath('/machine-clients-extra')).toBe(false);
 	});
 });

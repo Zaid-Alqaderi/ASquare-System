@@ -24,8 +24,10 @@
 
 	// Non-secret production config. WORKER_SECRET_KEY stays out of vars —
 	// use Cloudflare Secrets in production and `.dev.vars` locally.
+	// Public path is owned by asquare-edge-gateway (api.a-square.org/machine-clients*).
 	"vars": {
 		"BACKEND_BASE_URL": "https://api.a-square.org",
 		"WORKER_NAME": "machine-identity-worker",
+		"INTENDED_PUBLIC_HOSTNAME": "api.a-square.org",
 	},
 }

@@ -1,4 +1,4 @@
-/** Hostnames this Worker terminates (zone routes). */
+/** Hostnames this Worker fully terminates (zone routes for all paths). */
 export const PUBLIC_HOSTS = {
 	humanIdentity: 'human-identity.a-square.org',
 	mfa: 'mfa.a-square.org',
@@ -7,12 +7,19 @@ export const PUBLIC_HOSTS = {
 export type PublicHost = (typeof PUBLIC_HOSTS)[keyof typeof PUBLIC_HOSTS];
 
 /**
- * Hostnames owned by Cloudflare Tunnel (Host + main frontend), not this Worker.
- * Documented here so callers do not route them through the edge gateway.
+ * Hostname shared with Cloudflare Tunnel.
+ * The gateway only terminates Machine Identity paths (`/machine-clients`);
+ * all other paths on this host remain Tunnel → ASP.NET Host.
+ */
+export const SHARED_API_HOST = 'api.a-square.org';
+
+/**
+ * Hostnames owned by Cloudflare Tunnel (Host + main frontend).
+ * `api` is path-shared: Tunnel owns everything except Machine Identity routes.
  */
 export const TUNNEL_HOSTS = {
 	app: 'app.a-square.org',
-	api: 'api.a-square.org',
+	api: SHARED_API_HOST,
 } as const;
 
 /** Intended public hostname metadata for private Workers that the gateway fronts. */
@@ -21,6 +28,7 @@ export const WORKER_INTENDED_PUBLIC_HOSTNAME = {
 	'asquare-human-identity-api': PUBLIC_HOSTS.humanIdentity,
 	'asquare-mfa-frontend': PUBLIC_HOSTS.mfa,
 	'asquare-mfa-api': PUBLIC_HOSTS.mfa,
+	'asquare-machine-identity-api': SHARED_API_HOST,
 } as const;
 
 export function normalizeHost(hostHeader: string | null): string | null {
@@ -50,4 +58,8 @@ export function resolvePublicHost(hostHeader: string | null): PublicHost | null 
 	}
 
 	return null;
+}
+
+export function isSharedApiHost(hostHeader: string | null): boolean {
+	return normalizeHost(hostHeader) === SHARED_API_HOST;
 }
