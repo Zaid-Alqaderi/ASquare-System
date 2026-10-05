@@ -4,6 +4,12 @@
 	"main": "src/index.ts",
 	"compatibility_date": "2026-09-03",
 	"compatibility_flags": ["nodejs_compat"],
+
+	// Scaffold only (see README.md: "Postponed for the MVC/MVP"). Not on the live authentication path yet, but
+	// this must stay locked down from the first deploy — do not wait until the real routing logic is built.
+	"workers_dev": false,
+	"preview_urls": false,
+
 	"observability": {
 		"enabled": true
 	},

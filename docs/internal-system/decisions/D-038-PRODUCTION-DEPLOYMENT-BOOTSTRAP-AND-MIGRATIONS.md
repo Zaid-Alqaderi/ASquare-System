@@ -12,6 +12,8 @@ Go-live is a fixed date under two weeks away. Deployment is production only, on 
 
 Hosting facts: a Render **private service** (no public URL) runs the Host; `cloudflared` runs as a Render background worker and reaches the Host over Render's private network (Cloudflare gives network and tunnel protection only, not identity); the internal app and the public site are separate Render services; `clamd` is a Render private service on TCP 3310 with about 2 GB RAM; Postgres is Render managed Postgres (development uses the same major version, 18 only if Render offers it); `/storage` is a Render **persistent disk** on the Host, which pins the Host to one instance with no zero-downtime deploys (accepted for launch; `IFileObjectStore` stays so S3 can be added later).
 
+> **Amended 2026-10-05.** The `/storage` persistent-disk plan above is superseded: `FileStorage` now uses Backblaze B2 exclusively (`BackblazeB2ObjectStore` is the only `IFileObjectStore` implementation; there is no local-disk code path), so the Host needs no persistent disk and `render.yaml` declares none for `asquare-host`. The single-instance constraint for launch is unchanged, but its cause is not storage — it is SignalR having no backplane (D-030). See `docs/reviews/PRODUCTION_DEPLOYMENT_READINESS_AUDIT.md` for the current analysis. The rest of this decision record is left as originally ratified.
+
 ## Decision
 
 | Question | Decision |
@@ -22,7 +24,7 @@ Hosting facts: a Render **private service** (no public URL) runs the Host; `clou
 | Who is the named migration maintainer? | **Amby (IT lead).** |
 | How are the first CEO and administrators created in production? | With a **production-safe `Bootstrap.Cli` command** that refuses to run if any CEO exists, requires an explicit confirmation flag, and writes a shared audit event. |
 | How are Data Protection keys stored? | In Postgres (`PersistKeysToDbContext`), protected with a certificate from a Render secret file. Loss of the keys is documented as "all MFA enrollments are lost". |
-| Which deployment artifacts are needed? | A backend Host Dockerfile, Next.js `output: "standalone"` for both frontends, and a Render blueprint (`render.yaml`) declaring: the Host (private, with the `/storage` disk), `cloudflared` (worker), both frontends, `clamd` (private) and Postgres. |
+| Which deployment artifacts are needed? | A backend Host Dockerfile, Next.js `output: "standalone"` for both frontends, and a Render blueprint (`render.yaml`) declaring: the Host (private; no disk needed — see 2026-10-05 amendment above), `cloudflared` (worker), both frontends, `clamd` (private) and Postgres. |
 | Forwarded headers | Trust only Render's private network; the client IP comes from `CF-Connecting-IP` (D-037). |
 | MFA | Human-identity and MFA frontends and workers stay as currently built. |
 
@@ -30,14 +32,14 @@ Hosting facts: a Render **private service** (no public URL) runs the Host; `clou
 
 - The first production migration runs on day 8 or earlier, so D-033's regeneration and the D-028 schema changes must finish before then. Regeneration is impossible afterwards.
 - Because production doubles as staging, test employees created before go-live must be deactivated (never deleted, per AGENTS.md §5) and their history stays.
-- The single Host instance plus persistent disk means a deploy briefly interrupts service; SignalR has no backplane (D-030).
+- The single Host instance means a deploy briefly interrupts service; SignalR has no backplane (D-030), which is the actual reason horizontal scaling isn't possible yet — not local storage (see 2026-10-05 amendment above).
 - The runbook and the production bootstrap command are new artifacts; the Development-only guards on the existing CLI stay.
 - The existing Host `Dockerfile` must be checked against these requirements (non-root user, port 8080, health checks) rather than assumed sufficient.
 
 ## Open items (recorded 2026-09-25; the decision above is unchanged)
 
 - **Render's private-network CIDR is unconfirmed.** The "Forwarded headers" row says to trust only Render's private network, but no document in this repository states that range. The `10.0.0.0/8` default in `EdgeServiceCollectionExtensions.cs` and `appsettings.Example.json` is an unsourced guess. The real range must be read from the Render dashboard once the private network exists, and set as `Edge__TrustedProxyNetworks__0` (declared `sync: false` in `render.yaml`) before this Host serves production traffic. Render's published private-network page does not state a CIDR either. See [RENDER_SETUP.md](../deployment/RENDER_SETUP.md).
-- **Data Protection storage is not yet implemented.** The Host still uses `PersistKeysToFileSystem`; the container file system is not durable, so deploying before the D8 change loses the key ring and every MFA enrollment with it.
+- ~~Data Protection storage is not yet implemented...~~ **Resolved 2026-10-05.** The Host now persists the key ring in Postgres outside Development (`PersistKeysToDbContext` via the existing `InternalSystemDbContext`, registered in `Program.cs`) and protects it at rest with a certificate (`DataProtectionCertificate.Resolve`, `Identity.Infrastructure/Security/`); it refuses to start outside Development without one. What remains is infrastructure, not code: create the certificate and set `DataProtection__CertificatePath` (`render.yaml`, `sync: false`) once the Render account exists.
 
 ## Implementing phase
 

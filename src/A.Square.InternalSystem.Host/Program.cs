@@ -27,6 +27,10 @@ using A.Square.InternalSystem.Website.Cms.Api;
 using A.Square.InternalSystem.Website.Cms.Infrastructure;
 using A.Square.InternalSystem.Website.Content.Infrastructure;
 using A.Square.InternalSystem.Website.Submissions.Infrastructure;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.XmlEncryption;
+using Microsoft.Extensions.Options;
 using global::A.Square.InternalSystem.Email;
 using global::A.Square.InternalSystem.Turnstile;
 
@@ -43,6 +47,31 @@ builder.Services.AddTurnstileInfrastructure(builder.Configuration, builder.Envir
 builder.Services.AddOrganizationInfrastructure();
 builder.Services.AddScoped<ICurrentEmployeeAccessor, HttpCurrentEmployeeAccessor>();
 builder.Services.AddIdentityInfrastructure();
+// D-038: outside Development the container filesystem does not survive a redeploy, so the Data Protection key
+// ring moves from FileSystemXmlRepository (Identity.Infrastructure's default) to Postgres via the existing
+// InternalSystemDbContext, protected at rest with a certificate. This lives here, not in Identity.Infrastructure,
+// because only the Host and Bootstrap.Cli may reference A.Square.InternalSystem.Persistence directly
+// (enforced by Only_host_references_the_central_writable_persistence_project). PostConfigureOptions always
+// runs after every IConfigureOptions, so this reliably overrides Identity.Infrastructure's registration
+// regardless of call order.
+builder.Services.AddSingleton<IPostConfigureOptions<KeyManagementOptions>>(provider =>
+    new PostConfigureOptions<KeyManagementOptions>(Options.DefaultName, options =>
+    {
+        if (builder.Environment.IsDevelopment())
+        {
+            return;
+        }
+
+        var loggerFactory = provider.GetRequiredService<ILoggerFactory>();
+        options.XmlRepository = new EntityFrameworkCoreXmlRepository<InternalSystemDbContext>(provider, loggerFactory);
+
+        var certificate = DataProtectionCertificate.Resolve(builder.Configuration)
+            ?? throw new InvalidOperationException(
+                $"{DataProtectionCertificate.PathConfigurationKey} is required outside Development: Data " +
+                "Protection keys are stored in Postgres (D-038) and must be protected at rest with a " +
+                "certificate, not persisted as plaintext XML. See docs/security/data-protection-key-revocation.md.");
+        options.XmlEncryptor = new CertificateXmlEncryptor(certificate, loggerFactory);
+    }));
 builder.Services.Configure<CeoBootstrapOptions>(builder.Configuration.GetSection(CeoBootstrapOptions.SectionName));
 builder.Services.AddWebsiteContentInfrastructure();
 builder.Services.AddWebsiteCmsInfrastructure();

@@ -1,9 +1,12 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Careers.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Email;
 using A.Square.InternalSystem.FileStorage.Application;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
+using A.Square.InternalSystem.Identity.Infrastructure.Security;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.Profiles.Application;
 using A.Square.InternalSystem.Website.Cms.Infrastructure.Persistence.Seeding;
@@ -39,6 +42,13 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
     private bool _identitySeeded;
     private bool _schemaMigrated;
     private bool _websiteContentSeeded;
+
+    // The "Testing" environment is not Development, so Program.cs's PostConfigureOptions<KeyManagementOptions>
+    // requires a Data Protection certificate (D-038) the same way it does in Production. This is a throwaway
+    // cert generated per factory instance, never committed, matching how SignedProofTests.CreatePrivateKeyPem
+    // already generates throwaway key material for MfaPendingProof.PrivateKeyConfigurationKey.
+    internal const string DataProtectionCertificatePassword = "functional-test-cert-password";
+    private readonly string _dataProtectionCertificatePath = CreateDataProtectionTestCertificateFile();
 
     /// <summary>Every e-mail the host would send is captured here instead of reaching Resend.</summary>
     public RecordingEmailSender Emails { get; } = new();
@@ -246,6 +256,8 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
                 [IdentityWorkerSeeder.SecretConfigurationKey] = WorkerSecret,
                 [MfaPendingProof.PrivateKeyConfigurationKey] = SignedProofTests.CreatePrivateKeyPem(),
                 [MachineClientSecretPepper.ConfigurationKey] = MachineClientSecretPepperValue,
+                [DataProtectionCertificate.PathConfigurationKey] = _dataProtectionCertificatePath,
+                [DataProtectionCertificate.PasswordConfigurationKey] = DataProtectionCertificatePassword,
                 ["Resend:ApiKey"] = "functional-test-resend-api-key",
                 ["Resend:FromEmail"] = "noreply@a-square.org",
                 ["Resend:FromName"] = "A Square Tests",
@@ -269,6 +281,36 @@ public sealed class InternalSystemWebApplicationFactory : WebApplicationFactory<
     {
         await _container.DisposeAsync();
         await base.DisposeAsync();
+        try
+        {
+            File.Delete(_dataProtectionCertificatePath);
+        }
+        catch (IOException)
+        {
+            // Best-effort: a leaked temp file here does not affect test correctness.
+        }
+    }
+
+    /// <summary>
+    /// Also used directly by <see cref="HostFoundationTests"/>, which builds its own minimal
+    /// <c>WebApplicationFactory</c> (a different Testing-environment host, not this shared factory) and so needs
+    /// its own copy of this certificate to satisfy the same Program.cs requirement.
+    /// </summary>
+    internal static string CreateDataProtectionTestCertificateFile()
+    {
+        using var rsa = RSA.Create(2048);
+        var request = new CertificateRequest(
+            "CN=asquare-functional-tests-data-protection",
+            rsa,
+            HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(
+            DateTimeOffset.UtcNow.AddMinutes(-5),
+            DateTimeOffset.UtcNow.AddDays(1));
+
+        var path = Path.Combine(Path.GetTempPath(), $"asquare-functional-tests-dp-{Guid.NewGuid():N}.pfx");
+        File.WriteAllBytes(path, certificate.Export(X509ContentType.Pfx, DataProtectionCertificatePassword));
+        return path;
     }
 }
 

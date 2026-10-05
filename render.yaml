@@ -36,8 +36,10 @@ services:
         value: http://0.0.0.0:8080
 
       # --- Database (Npgsql key/value format, NOT the postgres:// URL Render shows) ---
-      # Build it from the database's internal host, port, database and user/password shown in the dashboard:
-      #   Host=<internal host>;Port=5432;Database=a_square_internal;Username=<user>;Password=<password>
+      # Build it from the database's internal host, port, database and user/password shown in the dashboard,
+      # and explicitly require TLS on the connection (Render's private network isolates the traffic, but the
+      # connection string should not rely on that alone):
+      #   Host=<internal host>;Port=5432;Database=a_square_internal;Username=<user>;Password=<password>;SSL Mode=Require
       - key: ConnectionStrings__InternalDatabase
         sync: false
 
@@ -132,9 +134,16 @@ services:
       - key: MFA_PENDING_PRIVATE_KEY
         sync: false
 
-      # NOT DECLARED, because the code reads no such setting today:
-      #   - Data Protection key storage. D-038 specifies PersistKeysToDbContext + a certificate from a Render secret
-      #     file, but the Host still calls PersistKeysToFileSystem (Identity.Infrastructure). See RENDER_SETUP.md.
+      # --- Data Protection key storage (D-038) ---
+      # Outside Development the Host persists the Data Protection key ring in Postgres (PersistKeysToDbContext,
+      # via the existing InternalSystemDbContext) instead of the container filesystem, and protects it at rest
+      # with a certificate. Add this certificate as a Render secret file, then point this at its mounted path.
+      # If unset, the Host refuses to start (it will not store an unprotected key ring in the database).
+      - key: DataProtection__CertificatePath
+        sync: false
+      # Only needed if the PFX itself has a password.
+      - key: DataProtection__CertificatePassword
+        sync: false
 
   # ---------------------------------------------------------------------------------------------------------------
   # ClamAV daemon (clamd INSTREAM over TCP 3310). Private service, image from docker/infrastructure/clamav/docker-compose.yml.

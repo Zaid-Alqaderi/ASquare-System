@@ -41,6 +41,6 @@ MFA enrollments encrypted with the old key become unreadable once the key is rem
 
 ## Follow-ups (Phase 1, not done in Phase 0)
 
-- Replace `PersistKeysToFileSystem` with `PersistKeysToDbContext` + certificate protection (D8). This is code and is out of Phase 0 scope.
+- ~~Replace `PersistKeysToFileSystem` with `PersistKeysToDbContext` + certificate protection (D8).~~ **Done 2026-10-05:** `Program.cs` now registers a `PostConfigureOptions<KeyManagementOptions>` that uses `EntityFrameworkCoreXmlRepository<InternalSystemDbContext>` and `CertificateXmlEncryptor` outside Development, overriding Identity.Infrastructure's `FileSystemXmlRepository` (which still applies in Development only). Still required before production go-live: create the certificate and set `DataProtection__CertificatePath` as a Render secret (`docs/internal-system/deployment/RENDER_SETUP.md`).
 - Optional guard: at Development start-up, revoke key id `913f4121-…` through `IKeyManager.RevokeKey` so a stale ring cannot silently keep using it.
 - Keep `**/keys/` in `.gitignore`; consider an architecture test that fails if any tracked file matches `**/keys/**`.

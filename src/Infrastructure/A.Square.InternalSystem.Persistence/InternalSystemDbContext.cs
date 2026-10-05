@@ -12,6 +12,7 @@ using A.Square.InternalSystem.Reports.Domain;
 using A.Square.InternalSystem.SharedAudit.Domain;
 using A.Square.InternalSystem.TaskManagement.Domain;
 using A.Square.InternalSystem.VendorDirectory.Domain;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions.Infrastructure;
@@ -22,8 +23,14 @@ namespace A.Square.InternalSystem.Persistence;
 public sealed class InternalSystemDbContext(
     DbContextOptions<InternalSystemDbContext> options,
     IEnumerable<IInternalModelConfigurationContributor> configurationContributors)
-    : DbContext(options), IInternalSystemDbSession
+    : DbContext(options), IInternalSystemDbSession, IDataProtectionKeyContext
 {
+    // D-038: the ASP.NET Core Data Protection key ring, outside Development (see
+    // IdentityInfrastructureServiceCollectionExtensions.ConfigureKeyManagement). Table name/column naming for
+    // DataProtectionKey is set in Identity.Persistence's DataProtectionKeyConfiguration, same as every other
+    // module-owned entity.
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<EmployeeIdentityLink> EmployeeIdentityLinks => Set<EmployeeIdentityLink>();

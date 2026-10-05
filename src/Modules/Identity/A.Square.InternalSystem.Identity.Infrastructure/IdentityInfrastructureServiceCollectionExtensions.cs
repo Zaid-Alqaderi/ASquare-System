@@ -78,6 +78,9 @@ public static class IdentityInfrastructureServiceCollectionExtensions
                 }
             }));
         // Built lazily: the ring location depends on configuration and the environment (see IdentityKeyDirectory).
+        // Outside Development this is overridden by the Host's own PostConfigureOptions (Program.cs), which
+        // moves the key ring to Postgres per D-038 — see the comment there for why this lives in the Host and
+        // not here (A.Square.InternalSystem.Persistence may only be referenced by Host/Bootstrap.Cli).
         services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(provider =>
             new ConfigureOptions<KeyManagementOptions>(options =>
                 options.XmlRepository = new FileSystemXmlRepository(

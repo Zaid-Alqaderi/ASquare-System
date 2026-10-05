@@ -259,8 +259,9 @@ public sealed partial class FoundationArchitectureTests
 
         var productionModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(productionModel, approved);
-        // Previous baseline 120 tables; D-047 adds reports, report_recipients, report_attachments and personal_notes.
-        Assert.Equal(124, productionModel.Model.GetEntityTypes().Count());
+        // Previous baseline 120 tables; D-047 adds reports, report_recipients, report_attachments and personal_notes
+        // (124); meeting_notes (ReworkMeetingDetailsAppendOnly) and identity_data_protection_keys (D-038) add two more.
+        Assert.Equal(126, productionModel.Model.GetEntityTypes().Count());
 
         var extensibilityModel = new ModelBuilder();
         InternalModelConfigurationCatalog.Apply(
