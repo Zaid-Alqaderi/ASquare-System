@@ -65,7 +65,7 @@ services:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN}
     depends_on:
       asquare-backend:
-        condition: service_started
+        condition: service_healthy
       asquare-frontend:
         condition: service_started
     networks:

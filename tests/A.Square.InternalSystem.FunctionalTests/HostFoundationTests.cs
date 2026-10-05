@@ -1,6 +1,7 @@
 using System.Net;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Identity.Application;
+using A.Square.InternalSystem.Identity.Infrastructure.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -35,6 +36,10 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
                         SignedProofTests.CreatePrivateKeyPem(),
                     [MachineClientSecretPepper.ConfigurationKey] =
                         InternalSystemWebApplicationFactory.MachineClientSecretPepperValue,
+                    [DataProtectionCertificate.PathConfigurationKey] =
+                        InternalSystemWebApplicationFactory.CreateDataProtectionTestCertificateFile(),
+                    [DataProtectionCertificate.PasswordConfigurationKey] =
+                        InternalSystemWebApplicationFactory.DataProtectionCertificatePassword,
                     ["Resend:ApiKey"] = "functional-test-resend-api-key",
                     ["Resend:FromEmail"] = "noreply@a-square.org",
                     ["Resend:FromName"] = "A Square Tests",
@@ -42,6 +47,12 @@ public sealed class HostFoundationTests(InternalSystemWebApplicationFactory fact
                     ["TestIntake:ServiceRequests"] = "false",
                     ["TestIntake:MeetingBookings"] = "false",
                     ["Submissions:Workers:Enabled"] = "false",
+                    ["FileStorage:ContainerName"] = "internal-files",
+                    ["FileStorage:BackblazeB2:KeyId"] = "functional-test-key-id",
+                    ["FileStorage:BackblazeB2:ApplicationKey"] = "functional-test-application-key",
+                    ["FileStorage:BackblazeB2:BucketName"] = "functional-test-bucket",
+                    ["FileStorage:BackblazeB2:Endpoint"] = "s3.us-west-002.backblazeb2.com",
+                    ["FileStorage:BackblazeB2:Region"] = "us-west-002",
                 }));
         });
         using var client = unavailableFactory.CreateClient();

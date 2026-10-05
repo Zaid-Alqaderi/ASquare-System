@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // D-038: produces a self-contained server (node_modules pruned to only what's traced as used) so the
+  // production image doesn't have to copy the full node_modules tree. docker/Dockerfile's final stage
+  // depends on this output shape (.next/standalone + .next/static).
+  output: "standalone",
   experimental: { typedRoutes: false },
   images: {
     // ASquareTextLogo uses quality={100}; Next 16 requires every used quality to be listed.

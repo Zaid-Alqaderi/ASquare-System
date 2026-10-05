@@ -30,12 +30,15 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3002
 ENV HOSTNAME=0.0.0.0
 
-COPY --from=build /app/package.json /app/package-lock.json ./
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/.next ./.next
+# output: "standalone" (next.config.mjs) traces the server's actual dependency graph into
+# .next/standalone, so the final image ships a pruned node_modules instead of the full tree.
+# .next/static and public/ are not included in that output and must be copied in separately.
 COPY --from=build /app/public ./public
-COPY --from=build /app/next.config.mjs ./next.config.mjs
+COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/.next/static ./.next/static
 
 EXPOSE 3002
 USER node
-CMD ["npx", "next", "start", "-p", "3002", "-H", "0.0.0.0"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+	CMD wget --quiet --tries=1 --spider http://127.0.0.1:3002/api/health || exit 1
+CMD ["node", "server.js"]

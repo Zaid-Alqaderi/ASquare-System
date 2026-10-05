@@ -40,6 +40,7 @@
     <ProjectReference Include="..\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Infrastructure\A.Square.InternalSystem.Website.Submissions.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
