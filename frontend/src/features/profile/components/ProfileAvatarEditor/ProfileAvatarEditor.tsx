@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MdPhotoCamera } from "react-icons/md";
 import { UserAvatar } from "@/shared/components/ui";
-import { describeApiError } from "@/shared/lib/api";
+import { describeApiError, type ProfileGender } from "@/shared/lib/api";
 import {
   AVATAR_ACCEPT,
   AVATAR_CONTENT_TYPES,
@@ -16,7 +16,13 @@ import { saveMyAvatar, useMyAvatar } from "../../hooks";
  * The large avatar. Hover, focus or tap opens the file picker; the chosen image shows as a local preview and nothing
  * is sent until Save. The saved photo replaces the current one on the server; Cancel drops the preview.
  */
-export default function ProfileAvatarEditor({ name }: { name: string }) {
+export default function ProfileAvatarEditor({
+  name,
+  gender,
+}: {
+  name: string;
+  gender?: ProfileGender | null;
+}) {
   const copy = PROFILE_CONTENT.avatar;
   const avatar = useMyAvatar();
   const input = useRef<HTMLInputElement>(null);
@@ -79,6 +85,7 @@ export default function ProfileAvatarEditor({ name }: { name: string }) {
         <UserAvatar
           name={name}
           image={preview ?? avatar.url}
+          gender={gender}
           size="xl"
           showStatus={false}
           className="[&>span]:size-28 [&>span]:text-3xl"

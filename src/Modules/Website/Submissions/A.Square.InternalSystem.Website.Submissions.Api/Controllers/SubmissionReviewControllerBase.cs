@@ -10,38 +10,48 @@ namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
 
 /// <summary>
 /// Shared plumbing for the reviewer endpoints. Career applications and service requests additionally grant active
-/// global Administration the full review/status-management authority ratified by D-049; meeting bookings retain
-/// the CEO/Administration-Committee read and CEO-only status rules.
+/// global Administration the full review/status-management authority ratified by D-049, and grant a department
+/// head read-only access scoped to their own department's submissions; meeting bookings retain the
+/// CEO/Administration-Committee read and CEO-only status rules.
 /// </summary>
 public abstract class SubmissionReviewControllerBase(
     IExternalRequestIdentityAccessor identityAccessor,
     ICurrentEmployeeContextResolver employeeResolver) : ControllerBase
 {
-    protected Task<(ServiceActor? Actor, IActionResult? Failure)> RequireReviewerAsync(
+    protected Task<(ServiceActor? Actor, Guid? DepartmentScopeId, IActionResult? Failure)> RequireReviewerAsync(
         CancellationToken cancellationToken) =>
-        RequireAuthorizedEmployeeAsync(requireCeo: false, allowGlobalAdministration: false, cancellationToken);
+        RequireAuthorizedEmployeeAsync(
+            requireCeo: false, allowGlobalAdministration: false, allowDepartmentHead: false, cancellationToken);
 
-    protected Task<(ServiceActor? Actor, IActionResult? Failure)> RequireBusinessSubmissionReviewerAsync(
+    /// <summary>
+    /// CEO, global Administration and Administration Committee see every submission; a department head sees only
+    /// submissions scoped to their own department (<c>DepartmentScopeId</c> is non-null in that case).
+    /// </summary>
+    protected Task<(ServiceActor? Actor, Guid? DepartmentScopeId, IActionResult? Failure)> RequireBusinessSubmissionReviewerAsync(
         CancellationToken cancellationToken) =>
-        RequireAuthorizedEmployeeAsync(requireCeo: false, allowGlobalAdministration: true, cancellationToken);
+        RequireAuthorizedEmployeeAsync(
+            requireCeo: false, allowGlobalAdministration: true, allowDepartmentHead: true, cancellationToken);
 
-    protected Task<(ServiceActor? Actor, IActionResult? Failure)> RequireBusinessSubmissionManagerAsync(
+    protected Task<(ServiceActor? Actor, Guid? DepartmentScopeId, IActionResult? Failure)> RequireBusinessSubmissionManagerAsync(
         CancellationToken cancellationToken) =>
-        RequireAuthorizedEmployeeAsync(requireCeo: true, allowGlobalAdministration: true, cancellationToken);
+        RequireAuthorizedEmployeeAsync(
+            requireCeo: true, allowGlobalAdministration: true, allowDepartmentHead: false, cancellationToken);
 
-    protected Task<(ServiceActor? Actor, IActionResult? Failure)> RequireStatusManagerAsync(
+    protected Task<(ServiceActor? Actor, Guid? DepartmentScopeId, IActionResult? Failure)> RequireStatusManagerAsync(
         CancellationToken cancellationToken) =>
-        RequireAuthorizedEmployeeAsync(requireCeo: true, allowGlobalAdministration: false, cancellationToken);
+        RequireAuthorizedEmployeeAsync(
+            requireCeo: true, allowGlobalAdministration: false, allowDepartmentHead: false, cancellationToken);
 
-    private async Task<(ServiceActor? Actor, IActionResult? Failure)> RequireAuthorizedEmployeeAsync(
+    private async Task<(ServiceActor? Actor, Guid? DepartmentScopeId, IActionResult? Failure)> RequireAuthorizedEmployeeAsync(
         bool requireCeo,
         bool allowGlobalAdministration,
+        bool allowDepartmentHead,
         CancellationToken cancellationToken)
     {
         var identity = await identityAccessor.ReadAsync(cancellationToken);
         if (!identity.IsAuthenticated)
         {
-            return (null, Problem(
+            return (null, null, Problem(
                 statusCode: StatusCodes.Status401Unauthorized,
                 title: "ASQ-UNAUTHENTICATED",
                 detail: "Authentication required."));
@@ -50,7 +60,7 @@ public abstract class SubmissionReviewControllerBase(
         var employee = await employeeResolver.ResolveAsync(identity, cancellationToken);
         if (employee is null || !string.Equals(employee.EmploymentStatus, "Active", StringComparison.Ordinal))
         {
-            return (null, Problem(
+            return (null, null, Problem(
                 statusCode: StatusCodes.Status403Forbidden,
                 title: "ASQ-FORBIDDEN",
                 detail: "An active employee is required."));
@@ -63,12 +73,20 @@ public abstract class SubmissionReviewControllerBase(
         var isGlobalAdministration = employee.Roles.Any(role =>
             string.Equals(role.RoleCode, RoleCodes.Administration, StringComparison.Ordinal) &&
             role.ScopeDepartmentId is null);
+        var headOfDepartmentScopeId = employee.ActiveDepartmentId is { } activeDepartmentId &&
+            employee.Roles.Any(role =>
+                string.Equals(role.RoleCode, RoleCodes.HeadOfDepartment, StringComparison.Ordinal) &&
+                role.ScopeDepartmentId == activeDepartmentId)
+            ? activeDepartmentId
+            : (Guid?)null;
+        var isDepartmentHead = headOfDepartmentScopeId is not null;
         var allowed = isCeo ||
             (allowGlobalAdministration && isGlobalAdministration) ||
-            (!requireCeo && isAdministrationCommitteeMember);
+            (!requireCeo && isAdministrationCommitteeMember) ||
+            (!requireCeo && allowDepartmentHead && isDepartmentHead);
         if (!allowed)
         {
-            return (null, Problem(
+            return (null, null, Problem(
                 statusCode: StatusCodes.Status403Forbidden,
                 title: "ASQ-FORBIDDEN",
                 detail: requireCeo
@@ -78,7 +96,12 @@ public abstract class SubmissionReviewControllerBase(
                     : "Submission review access is required."));
         }
 
-        return (new ServiceActor(employee.EmployeeId, ReadCorrelationId()), null);
+        // Unrestricted reviewers see every submission; a department head is scoped to their own department only.
+        var departmentScopeId = isCeo || isGlobalAdministration || isAdministrationCommitteeMember
+            ? null
+            : headOfDepartmentScopeId;
+
+        return (new ServiceActor(employee.EmployeeId, ReadCorrelationId()), departmentScopeId, null);
     }
 
     protected bool TryBuildListQuery(
@@ -89,7 +112,8 @@ public abstract class SubmissionReviewControllerBase(
         DateTimeOffset? to,
         IReadOnlyList<string> allowedStatuses,
         out SubmissionListQuery query,
-        out IActionResult? failure)
+        out IActionResult? failure,
+        Guid? departmentId = null)
     {
         query = default!;
         failure = null;
@@ -124,7 +148,8 @@ public abstract class SubmissionReviewControllerBase(
             pageSize,
             normalizedStatus,
             from?.ToUniversalTime(),
-            to?.ToUniversalTime());
+            to?.ToUniversalTime(),
+            departmentId);
         return true;
     }
 

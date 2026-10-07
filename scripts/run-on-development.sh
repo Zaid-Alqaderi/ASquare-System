@@ -38,10 +38,12 @@ for arg in "$@"; do
   fi
 done
 
-echo "Starting A-Square Internal System (Docker Compose)..."
+echo "Starting A-Square Internal System (LOCAL DEV Compose only)..."
 echo "  Login     http://localhost:3000"
 echo "  App       http://localhost:3002"
 echo "  API       http://localhost:8080"
+echo "  File      docker-compose.dev.yml  (not tunnel/production)"
+echo "  Order     postgres → backend healthy → workers → frontends"
 echo "  Stop      docker compose -f docker-compose.dev.yml down"
 echo
 

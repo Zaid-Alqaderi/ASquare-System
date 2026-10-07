@@ -22,6 +22,11 @@ RUN dotnet restore src/A.Square.InternalSystem.Host/A.Square.InternalSystem.Host
 COPY src/A.Square.InternalSystem.Host/docker/backend-entrypoint.sh /usr/local/bin/backend-entrypoint.sh
 RUN chmod +x /usr/local/bin/backend-entrypoint.sh
 
+# curl only: needed for Compose healthchecks in docker-compose.dev.yml (SDK image ships neither curl nor wget).
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends curl \
+	&& rm -rf /var/lib/apt/lists/*
+
 EXPOSE 8080
 
 ENTRYPOINT ["/usr/local/bin/backend-entrypoint.sh"]

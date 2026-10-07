@@ -41,7 +41,7 @@ export function MembersCard({ members }: { members: ProjectMemberSummary[] }) {
                 <div className="flex min-w-0 items-center gap-2.5">
                   <UserAvatar
                     name={member.name}
-                    initials={member.initials ?? undefined}
+                    employeeId={member.employeeId}
                     size="sm"
                     showStatus={false}
                   />

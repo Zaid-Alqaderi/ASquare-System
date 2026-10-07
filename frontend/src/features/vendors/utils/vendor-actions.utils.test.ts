@@ -13,6 +13,19 @@ import {
 const active = { isArchived: false };
 const archived = { isArchived: true };
 
+const departmentId = "10000000-0000-0000-0000-000000000001";
+const caps = (
+  overrides: Partial<{ canView: boolean; canOpen: boolean; canManage: boolean }>,
+) => ({
+  departmentId,
+  code: "IT_SOLUTIONS",
+  label: "IT",
+  canView: false,
+  canOpen: false,
+  canManage: false,
+  ...overrides,
+});
+
 test("no capabilities offers nothing", () => {
   assert.deepEqual(vendorActions(null, active), {
     open: false,
@@ -24,10 +37,7 @@ test("no capabilities offers nothing", () => {
 });
 
 test("view only cannot open or manage", () => {
-  const actions = vendorActions(
-    { canView: true, canOpen: false, canManage: false },
-    active,
-  );
+  const actions = vendorActions(caps({ canView: true }), active);
   assert.equal(actions.open, false);
   assert.equal(actions.create, false);
   assert.equal(actions.edit, false);
@@ -35,7 +45,7 @@ test("view only cannot open or manage", () => {
 
 test("open can open but not manage", () => {
   const actions = vendorActions(
-    { canView: true, canOpen: true, canManage: false },
+    caps({ canView: true, canOpen: true }),
     active,
   );
   assert.equal(actions.open, true);
@@ -44,8 +54,8 @@ test("open can open but not manage", () => {
 });
 
 test("manage edits and archives an active vendor", () => {
-  const caps = { canView: true, canOpen: true, canManage: true };
-  assert.deepEqual(vendorActions(caps, active), {
+  const manage = caps({ canView: true, canOpen: true, canManage: true });
+  assert.deepEqual(vendorActions(manage, active), {
     open: true,
     create: true,
     edit: true,
@@ -55,8 +65,8 @@ test("manage edits and archives an active vendor", () => {
 });
 
 test("manage only restores an archived vendor", () => {
-  const caps = { canView: true, canOpen: true, canManage: true };
-  assert.deepEqual(vendorActions(caps, archived), {
+  const manage = caps({ canView: true, canOpen: true, canManage: true });
+  assert.deepEqual(vendorActions(manage, archived), {
     open: true,
     create: true,
     edit: false,
@@ -95,8 +105,9 @@ test("create omits child ids and update keeps existing ones", () => {
     { ...emptyContact(), fullName: "B" },
   ];
 
-  const created = toCreateInput(form);
+  const created = toCreateInput(form, departmentId);
   assert.equal(created.displayName, "Acme");
+  assert.equal(created.departmentId, departmentId);
   assert.equal("id" in created.contacts[0], false);
   assert.equal(created.contacts[0].email, null);
 

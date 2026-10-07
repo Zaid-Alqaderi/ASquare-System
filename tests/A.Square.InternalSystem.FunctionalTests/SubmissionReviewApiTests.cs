@@ -137,6 +137,157 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
     }
 
     [Fact]
+    public async Task Department_head_sees_and_opens_only_their_own_departments_service_requests()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
+        var head = await SeedEmployeeAsync(
+            roleId: FoundationReferenceData.Roles.HeadOfDepartmentId,
+            departmentId: FoundationReferenceData.Departments.MarketingId);
+        var ownRequest = await SeedServiceRequestAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-2),
+            ServiceRequestBusinessStatuses.Submitted,
+            factory,
+            Encoding.UTF8.GetBytes("own-department-service-request"),
+            departmentId: FoundationReferenceData.Departments.MarketingId);
+        var otherRequest = await SeedServiceRequestAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-1),
+            ServiceRequestBusinessStatuses.Submitted,
+            factory,
+            Encoding.UTF8.GetBytes("other-department-service-request"),
+            departmentId: FoundationReferenceData.Departments.ItSolutionsId);
+        using var client = Client(head).CreateClient();
+
+        // The suite seeds other service requests concurrently, so assert membership rather than an exact count.
+        var list = await GetJsonAsync(client, $"{ListRoot}/service-requests?pageSize=100", cancellationToken);
+        var ids = list.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("id").GetGuid())
+            .ToArray();
+        Assert.Contains(ownRequest.Id, ids);
+        Assert.DoesNotContain(otherRequest.Id, ids);
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await client.GetAsync($"{ListRoot}/service-requests/{ownRequest.Id}", cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await client.GetAsync($"{ListRoot}/service-requests/{otherRequest.Id}", cancellationToken)).StatusCode);
+
+        var ownAttachmentId = await AttachmentIdAsync(ownRequest.Id);
+        var otherAttachmentId = await AttachmentIdAsync(otherRequest.Id);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await client.GetAsync(
+                $"{ListRoot}/service-requests/{ownRequest.Id}/attachments/{ownAttachmentId}",
+                cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await client.GetAsync(
+                $"{ListRoot}/service-requests/{otherRequest.Id}/attachments/{otherAttachmentId}",
+                cancellationToken)).StatusCode);
+
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await client.PostAsJsonAsync(
+                $"{ListRoot}/service-requests/{ownRequest.Id}/status",
+                new { status = ServiceRequestBusinessStatuses.InReview },
+                cancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Department_head_sees_and_opens_only_their_own_departments_career_applications()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
+        var head = await SeedEmployeeAsync(
+            roleId: FoundationReferenceData.Roles.HeadOfDepartmentId,
+            departmentId: FoundationReferenceData.Departments.ItSolutionsId);
+        var ownApplication = await SeedCareerApplicationAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-2),
+            CareerApplicationBusinessStatuses.Submitted);
+        var otherOpportunityId = await SeedCareerOpportunityAsync(FoundationReferenceData.Departments.MarketingId);
+        var otherApplication = await SeedCareerApplicationAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-1),
+            CareerApplicationBusinessStatuses.Submitted,
+            opportunityId: otherOpportunityId);
+        using var client = Client(head).CreateClient();
+
+        // The suite seeds other career applications concurrently against the same shared opportunity, so assert
+        // membership rather than an exact count.
+        var list = await GetJsonAsync(client, $"{ListRoot}/career-applications?pageSize=100", cancellationToken);
+        var ids = list.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("id").GetGuid())
+            .ToArray();
+        Assert.Contains(ownApplication.Id, ids);
+        Assert.DoesNotContain(otherApplication.Id, ids);
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await client.GetAsync($"{ListRoot}/career-applications/{ownApplication.Id}", cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await client.GetAsync($"{ListRoot}/career-applications/{otherApplication.Id}", cancellationToken)).StatusCode);
+
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await client.PostAsJsonAsync(
+                $"{ListRoot}/career-applications/{ownApplication.Id}/status",
+                new { status = CareerApplicationBusinessStatuses.UnderReview },
+                cancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Unrestricted_reviewer_can_narrow_service_requests_and_career_applications_by_department()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
+        var administrator = await SeedEmployeeAsync(roleId: FoundationReferenceData.Roles.AdministrationId);
+
+        var marketingRequest = await SeedServiceRequestAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-2),
+            ServiceRequestBusinessStatuses.Submitted,
+            factory,
+            Encoding.UTF8.GetBytes("marketing-filtered-service-request"),
+            departmentId: FoundationReferenceData.Departments.MarketingId);
+        var itSolutionsRequest = await SeedServiceRequestAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-1),
+            ServiceRequestBusinessStatuses.Submitted,
+            factory,
+            Encoding.UTF8.GetBytes("it-solutions-filtered-service-request"),
+            departmentId: FoundationReferenceData.Departments.ItSolutionsId);
+
+        var marketingOpportunityId = await SeedCareerOpportunityAsync(FoundationReferenceData.Departments.MarketingId);
+        var marketingApplication = await SeedCareerApplicationAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-2),
+            CareerApplicationBusinessStatuses.Submitted,
+            opportunityId: marketingOpportunityId);
+        var itSolutionsApplication = await SeedCareerApplicationAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-1),
+            CareerApplicationBusinessStatuses.Submitted);
+        using var client = Client(administrator).CreateClient();
+
+        var requests = await GetJsonAsync(
+            client,
+            $"{ListRoot}/service-requests?pageSize=100&departmentId={FoundationReferenceData.Departments.MarketingId:D}",
+            cancellationToken);
+        var requestIds = requests.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("id").GetGuid())
+            .ToArray();
+        Assert.Contains(marketingRequest.Id, requestIds);
+        Assert.DoesNotContain(itSolutionsRequest.Id, requestIds);
+
+        var applications = await GetJsonAsync(
+            client,
+            $"{ListRoot}/career-applications?pageSize=100&departmentId={FoundationReferenceData.Departments.MarketingId:D}",
+            cancellationToken);
+        var applicationIds = applications.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("id").GetGuid())
+            .ToArray();
+        Assert.Contains(marketingApplication.Id, applicationIds);
+        Assert.DoesNotContain(itSolutionsApplication.Id, applicationIds);
+    }
+
+    [Fact]
     public async Task Career_applications_list_filters_paginates_and_hides_unscanned_intake()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -538,7 +689,8 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
     private async Task<SeededEmployee> SeedEmployeeAsync(
         EmploymentStatus status = EmploymentStatus.Active,
         Guid? roleId = null,
-        bool committeeMember = false)
+        bool committeeMember = false,
+        Guid? departmentId = null)
     {
         await factory.EnsureSchemaMigratedAsync(TestContext.Current.CancellationToken);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -558,6 +710,19 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
             RowVersion = Guid.NewGuid(),
         };
         database.Employees.Add(employee);
+        if (departmentId is not null)
+        {
+            database.EmployeeDepartmentMemberships.Add(new EmployeeDepartmentMembership
+            {
+                Id = Guid.NewGuid(),
+                EmployeeId = employee.Id,
+                DepartmentId = departmentId.Value,
+                StartedAt = now,
+                AssignedByEmployeeId = employee.Id,
+                CreatedAt = now,
+            });
+        }
+
         if (roleId is not null)
         {
             if (roleId == FoundationReferenceData.Roles.CeoId)
@@ -578,6 +743,9 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
                 Id = Guid.NewGuid(),
                 EmployeeId = employee.Id,
                 RoleId = roleId.Value,
+                ScopeDepartmentId = roleId == FoundationReferenceData.Roles.HeadOfDepartmentId
+                    ? departmentId
+                    : null,
                 StartedAt = now,
                 AssignedByEmployeeId = employee.Id,
                 CreatedAt = now,
@@ -606,12 +774,13 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
         string? businessStatus,
         WebApplicationFactory<Program>? storageHost = null,
         byte[]? cvContent = null,
-        string cvScanStatus = "Clean")
+        string cvScanStatus = "Clean",
+        Guid? opportunityId = null)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
-        var opportunityId = await db.Set<CareerOpportunity>()
+        opportunityId ??= await db.Set<CareerOpportunity>()
             .Where(item => item.Slug == OpenOpportunitySlug)
             .Select(item => item.Id)
             .SingleAsync(cancellationToken);
@@ -623,7 +792,7 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
             ReferenceCode = NewReferenceCode(),
             IdempotencyKey = Guid.NewGuid(),
             RequestFingerprint = new string('a', 64),
-            OpportunityId = opportunityId,
+            OpportunityId = opportunityId.Value,
             ApplicantName = "Ada Reviewer",
             Email = "ada.reviewer@example.com",
             CoverNote = "Hello",
@@ -676,7 +845,8 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
         string? businessStatus,
         WebApplicationFactory<Program> storageHost,
         byte[] attachmentContent,
-        string attachmentScanStatus = "Clean")
+        string attachmentScanStatus = "Clean",
+        Guid? departmentId = null)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var scope = factory.Services.CreateAsyncScope();
@@ -689,7 +859,7 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
             ReferenceCode = NewReferenceCode(),
             IdempotencyKey = Guid.NewGuid(),
             RequestFingerprint = new string('c', 64),
-            DepartmentId = FoundationReferenceData.Departments.ItSolutionsId,
+            DepartmentId = departmentId ?? FoundationReferenceData.Departments.ItSolutionsId,
             RequesterName = "Grace Client",
             Email = "grace.client@example.com",
             Organization = "Client Co",
@@ -733,6 +903,31 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
         await db.SaveChangesAsync(cancellationToken);
         await StoreAsync(storageHost, key, attachmentContent, cancellationToken);
         return request;
+    }
+
+    private async Task<Guid> SeedCareerOpportunityAsync(Guid departmentId)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
+        var now = DateTimeOffset.UtcNow;
+        var opportunity = new CareerOpportunity
+        {
+            Id = Guid.NewGuid(),
+            DepartmentId = departmentId,
+            Title = "Other Department Opportunity",
+            Slug = $"other-department-opportunity-{Guid.NewGuid():N}",
+            Summary = "Seeded for department-scoping tests.",
+            Description = "Seeded for department-scoping tests.",
+            EngagementType = "full-time",
+            Status = CareerOpportunityStatuses.Open,
+            DisplayOrder = 99,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        db.Set<CareerOpportunity>().Add(opportunity);
+        await db.SaveChangesAsync(cancellationToken);
+        return opportunity.Id;
     }
 
     private async Task<Guid> AttachmentIdAsync(Guid serviceRequestId)

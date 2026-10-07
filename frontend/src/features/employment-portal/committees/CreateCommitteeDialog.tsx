@@ -17,8 +17,6 @@ import {
 } from "../ui";
 import { PermissionPicker } from "./PermissionPicker";
 
-const CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,63}$/;
-
 export function CreateCommitteeDialog({
   catalog,
   onClose,
@@ -28,7 +26,6 @@ export function CreateCommitteeDialog({
   onClose: () => void;
   onCreated: (committee: CommitteeDetail) => void;
 }) {
-  const [code, setCode] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [description, setDescription] = useState("");
   const [permissionCodes, setPermissionCodes] = useState<string[]>([]);
@@ -37,13 +34,6 @@ export function CreateCommitteeDialog({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const normalizedCode = code.trim().toUpperCase();
-    if (!CODE_PATTERN.test(normalizedCode)) {
-      setError(
-        "Code must start with a letter and use 2–64 letters, digits or underscores.",
-      );
-      return;
-    }
     if (!displayName.trim()) {
       setError("Name is required.");
       return;
@@ -54,7 +44,6 @@ export function CreateCommitteeDialog({
     try {
       const committee = await committeesApi.create(
         {
-          code: normalizedCode,
           displayName: displayName.trim(),
           description: description.trim() || null,
           permissionCodes,
@@ -76,15 +65,6 @@ export function CreateCommitteeDialog({
       onClose={onClose}
     >
       <form className="grid gap-4" onSubmit={submit}>
-        <Field label="Code *" hint="Uppercase, e.g. MANAGEMENT_COMMITTEE">
-          <input
-            required
-            className={inputClass}
-            value={code}
-            maxLength={64}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-          />
-        </Field>
         <Field label="Name *">
           <input
             required

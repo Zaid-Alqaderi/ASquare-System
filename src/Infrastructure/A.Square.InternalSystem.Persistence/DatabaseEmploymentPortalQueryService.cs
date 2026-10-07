@@ -105,6 +105,7 @@ public sealed class DatabaseEmploymentPortalQueryService(
                 employee.EmployeeNumber,
                 employee.DisplayName,
                 employee.WorkEmail,
+                employee.Gender?.ToString() ?? string.Empty,
                 employee.EmploymentStatus.ToString(),
                 job?.JobTitle,
                 department?.DepartmentId,

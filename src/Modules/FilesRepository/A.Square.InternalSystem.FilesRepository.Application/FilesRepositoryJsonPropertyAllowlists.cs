@@ -13,4 +13,19 @@ public static class FilesRepositoryJsonPropertyAllowlists
     {
         "rowVersion",
     };
+
+    public static readonly HashSet<string> ExternalLinkCreate = new(StringComparer.Ordinal)
+    {
+        "displayName",
+        "url",
+        "description",
+    };
+
+    public static readonly HashSet<string> ExternalLinkUpdate = new(StringComparer.Ordinal)
+    {
+        "rowVersion",
+        "displayName",
+        "url",
+        "description",
+    };
 }

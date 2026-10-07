@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { FiSearch } from "react-icons/fi";
 import { api, describeApiError, isStaleVersionError } from "@/shared/lib/api";
 import type {
   CalendarEntryDetail,
@@ -9,6 +10,7 @@ import type {
 } from "@/shared/lib/api";
 import { CALENDAR_PARTICIPANT_ROLES } from "@/shared/lib/api/types/calendar.types";
 import { Notice } from "@/shared/components/data-panels/Notice";
+import { Avatar } from "@/shared/components/ui";
 
 const inputClass =
   "rounded border p-2 outline-none focus:border-asquare-primary";
@@ -58,13 +60,24 @@ export function ParticipantsEditor({
       email: participant.email ?? "",
     })),
   );
-  const [addId, setAddId] = useState("");
+  const [addSearch, setAddSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const available = people.filter(
-    (person) => !internal.some((row) => row.employeeId === person.employeeId),
-  );
+  const available = useMemo(() => {
+    const needle = addSearch.trim().toLowerCase();
+    return people
+      .filter((person) => !internal.some((row) => row.employeeId === person.employeeId))
+      .filter((person) => !needle || person.displayName.toLowerCase().includes(needle));
+  }, [people, internal, addSearch]);
+
+  const addParticipant = (person: ProfileListItem) => {
+    setInternal((current) => [
+      ...current,
+      { employeeId: person.employeeId, displayName: person.displayName, role: "Attendee" },
+    ]);
+    setAddSearch("");
+  };
 
   const save = async () => {
     setError(null);
@@ -108,6 +121,7 @@ export function ParticipantsEditor({
       <ul className="space-y-1.5">
         {internal.map((row) => (
           <li key={row.employeeId} className="flex items-center gap-2">
+            <Avatar name={row.displayName} employeeId={row.employeeId} size="sm" />
             <span className="flex-1 font-medium text-primary">
               {row.displayName}
             </span>
@@ -148,39 +162,33 @@ export function ParticipantsEditor({
         ))}
       </ul>
 
-      <div className="flex gap-2">
-        <select
-          value={addId}
-          onChange={(event) => setAddId(event.target.value)}
-          className={`${inputClass} flex-1`}
-        >
-          <option value="">Add a person...</option>
-          {available.map((person) => (
-            <option key={person.employeeId} value={person.employeeId}>
-              {person.displayName}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          disabled={!addId}
-          onClick={() => {
-            const person = people.find((item) => item.employeeId === addId);
-            if (!person) return;
-            setInternal((current) => [
-              ...current,
-              {
-                employeeId: person.employeeId,
-                displayName: person.displayName,
-                role: "Attendee",
-              },
-            ]);
-            setAddId("");
-          }}
-          className="rounded border border-asquare-input px-3 font-semibold text-primary hover:bg-asquare-primary/10 disabled:opacity-50"
-        >
-          Add
-        </button>
+      <div className="rounded-lg border border-asquare-border bg-asquare-muted/20 p-2">
+        <div className="relative mb-2">
+          <FiSearch aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-subtle" />
+          <input
+            placeholder="Search people to add"
+            value={addSearch}
+            onChange={(event) => setAddSearch(event.target.value)}
+            className="w-full rounded-lg border border-asquare-input bg-asquare-panel py-1.5 pl-7 pr-2 text-xs text-primary outline-none focus:border-asquare-primary"
+          />
+        </div>
+        <div className="max-h-40 space-y-0.5 overflow-y-auto">
+          {available.length === 0 ? (
+            <p className="px-1 py-2 text-subtle">No matching people.</p>
+          ) : (
+            available.map((person) => (
+              <button
+                key={person.employeeId}
+                type="button"
+                onClick={() => addParticipant(person)}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted transition-colors duration-150 hover:bg-asquare-primary/5 hover:text-primary"
+              >
+                <Avatar name={person.displayName} employeeId={person.employeeId} size="sm" />
+                <span className="min-w-0 flex-1 truncate font-medium">{person.displayName}</span>
+              </button>
+            ))
+          )}
+        </div>
       </div>
 
       {entry.entryType === "ClientMeeting" && (

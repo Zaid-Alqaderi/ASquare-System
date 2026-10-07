@@ -4,7 +4,8 @@ export type ReportView = "mine" | "inbox";
 
 export interface ReportCapabilities { canCreate: boolean; canSubmit: boolean; canReview: boolean }
 export interface ReportRecipient {
-  id: string; submissionNumber: number; reviewerEmployeeId: string; recipientKind: string; decision: "Pending" | "Approved" | "Returned";
+  id: string; submissionNumber: number; reviewerEmployeeId: string; reviewerDisplayName: string; reviewerInitials: string | null;
+  recipientKind: string; decision: "Pending" | "Approved" | "Returned";
   comment: string | null; assignedAt: string; reviewedAt: string | null;
 }
 export interface ReportAttachment {

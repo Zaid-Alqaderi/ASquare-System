@@ -534,7 +534,11 @@ export function EmploymentPortalPage() {
                     >
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-3">
-                          <Avatar name={employee.displayName} />
+                          <Avatar
+                            name={employee.displayName}
+                            employeeId={employee.id}
+                            gender={employee.gender}
+                          />
                           <div className="min-w-0">
                             <Link
                               className="font-medium text-primary hover:underline"

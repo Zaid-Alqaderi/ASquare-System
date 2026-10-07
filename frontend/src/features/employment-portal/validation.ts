@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ROLE_CODES, type RoleCode } from "@/shared/lib/api";
+import { GENDERS, ROLE_CODES, type RoleCode } from "@/shared/lib/api";
 
 // Limits follow the backend's column sizes (display name 200, work email 320) and its validation limits
 // (job title 255, reason 1000). The backend stays the authority; this only saves a round trip.
@@ -56,6 +56,7 @@ export function validateRolePlan(
 export const employeeDetailsSchema = z.object({
   displayName: displayNameSchema,
   workEmail: workEmailSchema,
+  gender: z.enum(GENDERS, { message: "Select the employee's gender." }),
   hiredAt: z.string().min(1, "Hire date is required."),
   jobTitle: jobTitleSchema,
 });

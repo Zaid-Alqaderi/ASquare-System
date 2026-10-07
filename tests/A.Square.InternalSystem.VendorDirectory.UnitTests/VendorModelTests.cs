@@ -1,3 +1,4 @@
+using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.VendorDirectory.Domain;
 
 namespace A.Square.InternalSystem.VendorDirectory.UnitTests;
@@ -30,6 +31,22 @@ public sealed class VendorModelTests
 
         Assert.Throws<ArgumentException>(() => vendor.ApplyHeader(
             "Acme", "Venue", null, null, null, "Archived", Now.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void Vendor_requires_an_owning_department()
+    {
+        Assert.Throws<ArgumentException>(() => new Vendor(
+            Guid.NewGuid(), "Acme", "Venue", null, null, null,
+            VendorStatuses.Active, Guid.NewGuid(), Now, Guid.NewGuid(), Guid.Empty));
+    }
+
+    [Fact]
+    public void Vendor_retains_its_owning_department()
+    {
+        var vendor = NewVendor();
+
+        Assert.Equal(WellKnownDepartmentIds.Events, vendor.OwningDepartmentId);
     }
 
     [Fact]
@@ -121,5 +138,6 @@ public sealed class VendorModelTests
             status,
             Guid.NewGuid(),
             Now,
-            Guid.NewGuid());
+            Guid.NewGuid(),
+            WellKnownDepartmentIds.Events);
 }

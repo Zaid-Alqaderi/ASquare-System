@@ -219,7 +219,11 @@ public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixtu
         Guid employeeId;
         await using (var before = upgradeDatabase.CreateDbContext())
         {
-            var employee = await SeedEmployeeAsync(before, "Pre Vendor Employee");
+            var employee = NewEmployee("Pre Vendor Employee");
+            await PostgreSqlUpgradePathTestHelpers.InsertEmployeeForOldSchemaAsync(
+                before,
+                employee,
+                TestContext.Current.CancellationToken);
             employeeId = employee.Id;
             MigrationHistoryAssert.AppliedThrough(
                 before,
@@ -515,13 +519,10 @@ public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixtu
             [new ActiveRoleGrant(RoleCodes.CEO, null)],
             ImmutableArray<ActiveOrganizationalGroup>.Empty);
 
-    private static async Task<Employee> SeedEmployeeAsync(
-        InternalSystemDbContext database,
-        string displayName,
-        Guid? roleId = null)
+    private static Employee NewEmployee(string displayName)
     {
         var now = DateTimeOffset.UtcNow;
-        var employee = new Employee
+        return new Employee
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N"),
@@ -533,6 +534,15 @@ public sealed class VendorDirectoryPersistenceProofTests(PostgreSqlFixture fixtu
             CreatedAt = now,
             UpdatedAt = now,
         };
+    }
+
+    private static async Task<Employee> SeedEmployeeAsync(
+        InternalSystemDbContext database,
+        string displayName,
+        Guid? roleId = null)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var employee = NewEmployee(displayName);
         database.Employees.Add(employee);
         if (roleId is Guid role)
         {

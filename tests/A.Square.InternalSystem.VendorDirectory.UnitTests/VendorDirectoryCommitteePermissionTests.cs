@@ -7,14 +7,18 @@ namespace A.Square.InternalSystem.VendorDirectory.UnitTests;
 
 public sealed class VendorDirectoryCommitteePermissionTests
 {
+    private static readonly Guid DepartmentId = WellKnownDepartmentIds.Marketing;
+    private static readonly Guid OtherDepartmentId = WellKnownDepartmentIds.Events;
+
     [Fact]
-    public void View_permission_lists_but_does_not_open_or_manage()
+    public void View_permission_lists_every_department_but_does_not_open_or_manage()
     {
         var caller = Employee(PermissionCodes.Vendors.View);
 
-        Assert.True(VendorDirectoryAuthorization.CanView(caller));
-        Assert.False(VendorDirectoryAuthorization.CanOpen(caller));
-        Assert.False(VendorDirectoryAuthorization.CanManage(caller));
+        Assert.True(VendorDirectoryAuthorization.CanView(caller, DepartmentId));
+        Assert.True(VendorDirectoryAuthorization.CanView(caller, OtherDepartmentId));
+        Assert.False(VendorDirectoryAuthorization.CanOpen(caller, DepartmentId));
+        Assert.False(VendorDirectoryAuthorization.CanManage(caller, DepartmentId));
     }
 
     [Fact]
@@ -22,9 +26,9 @@ public sealed class VendorDirectoryCommitteePermissionTests
     {
         var caller = Employee(PermissionCodes.Vendors.Open);
 
-        Assert.True(VendorDirectoryAuthorization.CanView(caller));
-        Assert.True(VendorDirectoryAuthorization.CanOpen(caller));
-        Assert.False(VendorDirectoryAuthorization.CanManage(caller));
+        Assert.True(VendorDirectoryAuthorization.CanView(caller, DepartmentId));
+        Assert.True(VendorDirectoryAuthorization.CanOpen(caller, DepartmentId));
+        Assert.False(VendorDirectoryAuthorization.CanManage(caller, DepartmentId));
     }
 
     [Fact]
@@ -32,19 +36,19 @@ public sealed class VendorDirectoryCommitteePermissionTests
     {
         var caller = Employee(PermissionCodes.Vendors.Edit);
 
-        Assert.True(VendorDirectoryAuthorization.CanView(caller));
-        Assert.True(VendorDirectoryAuthorization.CanOpen(caller));
-        Assert.True(VendorDirectoryAuthorization.CanManage(caller));
+        Assert.True(VendorDirectoryAuthorization.CanView(caller, DepartmentId));
+        Assert.True(VendorDirectoryAuthorization.CanOpen(caller, DepartmentId));
+        Assert.True(VendorDirectoryAuthorization.CanManage(caller, DepartmentId));
     }
 
     [Fact]
-    public void Non_events_employee_without_permissions_gets_nothing()
+    public void Non_department_employee_without_permissions_gets_nothing()
     {
         var caller = Employee();
 
-        Assert.False(VendorDirectoryAuthorization.CanView(caller));
-        Assert.False(VendorDirectoryAuthorization.CanOpen(caller));
-        Assert.False(VendorDirectoryAuthorization.CanManage(caller));
+        Assert.False(VendorDirectoryAuthorization.CanView(caller, OtherDepartmentId));
+        Assert.False(VendorDirectoryAuthorization.CanOpen(caller, OtherDepartmentId));
+        Assert.False(VendorDirectoryAuthorization.CanManage(caller, OtherDepartmentId));
     }
 
     [Fact]
@@ -60,8 +64,8 @@ public sealed class VendorDirectoryCommitteePermissionTests
             Permissions = [PermissionCodes.Vendors.Edit],
         };
 
-        Assert.False(VendorDirectoryAuthorization.CanView(caller));
-        Assert.False(VendorDirectoryAuthorization.CanManage(caller));
+        Assert.False(VendorDirectoryAuthorization.CanView(caller, DepartmentId));
+        Assert.False(VendorDirectoryAuthorization.CanManage(caller, DepartmentId));
     }
 
     private static CurrentEmployeeAuthorizationContext Employee(params string[] permissions) =>

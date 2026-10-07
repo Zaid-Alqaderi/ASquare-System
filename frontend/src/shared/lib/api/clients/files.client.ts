@@ -5,11 +5,17 @@ import {
   requestInternalJsonOrNotFound,
 } from "../client/api.client";
 import {
+  parseRepositoryExternalLink,
+  parseRepositoryExternalLinkListResult,
   parseRepositoryFile,
   parseRepositoryFileListResult,
   parseRepositoryFileVersions,
 } from "../parsers/files.parse";
 import type {
+  RepositoryExternalLinkCreateInput,
+  RepositoryExternalLinkLifecycleInput,
+  RepositoryExternalLinkListQuery,
+  RepositoryExternalLinkUpdateInput,
   RepositoryFileDownload,
   RepositoryFileLifecycleInput,
   RepositoryFileListQuery,
@@ -86,6 +92,22 @@ function buildFilesListPath(query: RepositoryFileListQuery = {}) {
 
   const qs = params.toString();
   return qs ? `${API_PATHS.files.list}?${qs}` : API_PATHS.files.list;
+}
+
+function buildExternalLinksListPath(
+  query: RepositoryExternalLinkListQuery = {},
+) {
+  const params = new URLSearchParams();
+  if (query.page != null) params.set("page", String(query.page));
+  if (query.pageSize != null) params.set("pageSize", String(query.pageSize));
+  if (query.includeArchived != null) {
+    params.set("includeArchived", String(query.includeArchived));
+  }
+
+  const qs = params.toString();
+  return qs
+    ? `${API_PATHS.files.links.list}?${qs}`
+    : API_PATHS.files.links.list;
 }
 
 function fileNameFromDisposition(header: string | null): string | null {
@@ -237,5 +259,82 @@ export const filesApi = {
       blob,
       fileName: fileNameFromDisposition(headers.get("content-disposition")),
     };
+  },
+
+  links: {
+    list: async (
+      query: RepositoryExternalLinkListQuery = {},
+      signal?: AbortSignal,
+    ) =>
+      parseRepositoryExternalLinkListResult(
+        await requestInternalJson(buildExternalLinksListPath(query), {
+          signal,
+        }),
+      ),
+
+    create: async (
+      input: RepositoryExternalLinkCreateInput,
+      signal?: AbortSignal,
+    ) =>
+      parseRepositoryExternalLink(
+        await requestInternalJson(API_PATHS.files.links.create, {
+          method: "POST",
+          body: jsonBody({
+            displayName: input.displayName.trim(),
+            url: input.url.trim(),
+            description: input.description?.trim() || null,
+          }),
+          signal,
+        }),
+      ),
+
+    /** JSON PATCH. `rowVersion` required; at least one of displayName/url/description. */
+    update: async (
+      externalLinkId: string,
+      input: RepositoryExternalLinkUpdateInput,
+      signal?: AbortSignal,
+    ) =>
+      parseRepositoryExternalLink(
+        await requestInternalJson(API_PATHS.files.links.byId(externalLinkId), {
+          method: "PATCH",
+          body: jsonBody({
+            rowVersion: input.rowVersion,
+            ...(input.displayName !== undefined
+              ? { displayName: input.displayName.trim() }
+              : {}),
+            ...(input.url !== undefined ? { url: input.url.trim() } : {}),
+            ...(input.description !== undefined
+              ? { description: input.description?.trim() || null }
+              : {}),
+          }),
+          signal,
+        }),
+      ),
+
+    archive: async (
+      externalLinkId: string,
+      input: RepositoryExternalLinkLifecycleInput,
+      signal?: AbortSignal,
+    ) =>
+      parseRepositoryExternalLink(
+        await requestInternalJson(API_PATHS.files.links.archive(externalLinkId), {
+          method: "POST",
+          body: jsonBody({ rowVersion: input.rowVersion }),
+          signal,
+        }),
+      ),
+
+    restore: async (
+      externalLinkId: string,
+      input: RepositoryExternalLinkLifecycleInput,
+      signal?: AbortSignal,
+    ) =>
+      parseRepositoryExternalLink(
+        await requestInternalJson(API_PATHS.files.links.restore(externalLinkId), {
+          method: "POST",
+          body: jsonBody({ rowVersion: input.rowVersion }),
+          signal,
+        }),
+      ),
   },
 } as const;

@@ -13,9 +13,22 @@ import type {
   ProfileActivityResult,
   ProfileDepartment,
   ProfileDetail,
+  ProfileGender,
   ProfileListItem,
   ProfileListResult,
 } from "../types/profiles.types";
+
+function parseGender(value: unknown): ProfileGender | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+
+  if (value === "Female" || value === "Male") {
+    return value;
+  }
+
+  throw new InternalApiIntegrityError("Profile gender was not recognized.");
+}
 
 function parseDepartment(value: unknown): ProfileDepartment | null {
   if (value === null || value === undefined) {
@@ -51,6 +64,7 @@ export function parseProfileListItem(value: unknown): ProfileListItem {
       "professionalBiography",
     ),
     workPhone: requireNullableString(value.workPhone, "workPhone"),
+    gender: parseGender(value.gender),
   };
 }
 
@@ -88,6 +102,7 @@ export function parseProfileDetail(payload: unknown): ProfileDetail {
     ),
     workPhone: requireNullableString(payload.workPhone, "workPhone"),
     rowVersion: requireGuid(payload.rowVersion, "rowVersion"),
+    gender: parseGender(payload.gender),
   };
 }
 

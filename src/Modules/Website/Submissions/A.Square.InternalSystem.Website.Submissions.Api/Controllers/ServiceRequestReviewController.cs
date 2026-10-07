@@ -8,7 +8,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
 
-/// <summary>Service request review for the CEO, global Administration, and Administration Committee; committee access is read-only.</summary>
+/// <summary>
+/// Service request review for the CEO, global Administration, and Administration Committee (committee access is
+/// read-only), plus a department head for the requests routed to their own department (also read-only).
+/// </summary>
 [ApiController]
 [Authorize(Policy = InternalAuthorizationPolicies.AuthenticatedInternalUser)]
 [Route("api/v1/submissions/service-requests")]
@@ -27,6 +30,7 @@ public sealed class ServiceRequestReviewController(
         [FromQuery] string? status = null,
         [FromQuery] DateTimeOffset? from = null,
         [FromQuery] DateTimeOffset? to = null,
+        [FromQuery] Guid? departmentId = null,
         CancellationToken cancellationToken = default)
     {
         var caller = await RequireBusinessSubmissionReviewerAsync(cancellationToken);
@@ -35,12 +39,13 @@ public sealed class ServiceRequestReviewController(
             return caller.Failure;
         }
 
-        if (!TryBuildListQuery(page, pageSize, status, from, to, ServiceRequestBusinessStatuses.All, out var query, out var failure))
+        if (!TryBuildListQuery(
+                page, pageSize, status, from, to, ServiceRequestBusinessStatuses.All, out var query, out var failure, departmentId))
         {
             return failure!;
         }
 
-        return Ok(await queries.ListServiceRequestsAsync(query, cancellationToken));
+        return Ok(await queries.ListServiceRequestsAsync(query, caller.DepartmentScopeId, cancellationToken));
     }
 
     [HttpGet("{id:guid}")]
@@ -54,7 +59,7 @@ public sealed class ServiceRequestReviewController(
             return caller.Failure;
         }
 
-        var detail = await queries.GetServiceRequestAsync(id, cancellationToken);
+        var detail = await queries.GetServiceRequestAsync(id, caller.DepartmentScopeId, cancellationToken);
         return detail is null ? NotFoundFailure() : Ok(detail);
     }
 
@@ -106,7 +111,7 @@ public sealed class ServiceRequestReviewController(
             return caller.Failure;
         }
 
-        var result = await queries.OpenServiceRequestAttachmentAsync(id, attachmentId, cancellationToken);
+        var result = await queries.OpenServiceRequestAttachmentAsync(id, attachmentId, caller.DepartmentScopeId, cancellationToken);
         return result.Value is { } download ? Download(download) : Failure(result);
     }
 }

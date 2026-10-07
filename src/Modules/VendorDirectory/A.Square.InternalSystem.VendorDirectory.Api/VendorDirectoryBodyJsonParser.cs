@@ -19,7 +19,8 @@ internal static class VendorDirectoryBodyJsonParser
             return false;
         }
 
-        if (!VendorDirectoryJsonStrictObjectParser.TryParseRequiredString(root, "displayName", seen, out var displayName, out error) ||
+        if (!TryParseDepartmentId(root, seen, out var departmentId, out error) ||
+            !VendorDirectoryJsonStrictObjectParser.TryParseRequiredString(root, "displayName", seen, out var displayName, out error) ||
             !VendorDirectoryJsonStrictObjectParser.TryParseRequiredString(root, "category", seen, out var category, out error) ||
             !VendorDirectoryJsonStrictObjectParser.TryParseOptionalString(root, "description", seen, out var description, out error) ||
             !VendorDirectoryJsonStrictObjectParser.TryParseOptionalString(root, "address", seen, out var address, out error) ||
@@ -33,6 +34,7 @@ internal static class VendorDirectoryBodyJsonParser
         }
 
         if (!VendorDirectoryAggregateValidation.TryNormalizeCreateOrUpdate(
+                departmentId,
                 displayName,
                 category,
                 description,
@@ -50,6 +52,35 @@ internal static class VendorDirectoryBodyJsonParser
             return false;
         }
 
+        return true;
+    }
+
+    private static bool TryParseDepartmentId(
+        JsonElement root,
+        HashSet<string> seen,
+        out Guid departmentId,
+        out string error)
+    {
+        departmentId = Guid.Empty;
+        error = string.Empty;
+        if (!VendorDirectoryJsonStrictObjectParser.TryParseOptionalGuid(root, "departmentId", seen, out var id, out error))
+        {
+            return false;
+        }
+
+        if (id is null)
+        {
+            error = "departmentId is required.";
+            return false;
+        }
+
+        if (!VendorDirectoryAuthorization.IsManagedDepartment(id.Value))
+        {
+            error = "departmentId is not a recognized vendor directory department.";
+            return false;
+        }
+
+        departmentId = id.Value;
         return true;
     }
 
@@ -81,6 +112,7 @@ internal static class VendorDirectoryBodyJsonParser
         }
 
         if (!VendorDirectoryAggregateValidation.TryNormalizeCreateOrUpdate(
+                Guid.Empty,
                 displayName,
                 category,
                 description,

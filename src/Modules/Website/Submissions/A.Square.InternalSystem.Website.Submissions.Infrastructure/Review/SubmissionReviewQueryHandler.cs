@@ -19,9 +19,18 @@ internal sealed class SubmissionReviewQueryHandler(
 {
     public async Task<SubmissionPage<CareerApplicationListItemDto>> ListCareerApplicationsAsync(
         SubmissionListQuery query,
+        Guid? departmentScopeId,
         CancellationToken cancellationToken)
     {
-        var source = VisibleCareerApplications();
+        var source = VisibleCareerApplications(departmentScopeId);
+        if (query.DepartmentId is { } filterDepartmentId)
+        {
+            var filteredOpportunityIds = dbContext.Set<CareerOpportunity>().AsNoTracking()
+                .Where(opportunity => opportunity.DepartmentId == filterDepartmentId)
+                .Select(opportunity => opportunity.Id);
+            source = source.Where(row => filteredOpportunityIds.Contains(row.OpportunityId));
+        }
+
         if (query.Status is not null)
         {
             source = source.Where(row => row.BusinessStatus == query.Status);
@@ -60,9 +69,11 @@ internal sealed class SubmissionReviewQueryHandler(
 
     public async Task<CareerApplicationDetailDto?> GetCareerApplicationAsync(
         Guid id,
+        Guid? departmentScopeId,
         CancellationToken cancellationToken)
     {
-        var row = await VisibleCareerApplications().SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        var row = await VisibleCareerApplications(departmentScopeId)
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (row is null)
         {
             return null;
@@ -112,9 +123,10 @@ internal sealed class SubmissionReviewQueryHandler(
 
     public async Task<ServiceOperationResult<SubmissionFileDownload>> OpenCareerApplicationCvAsync(
         Guid id,
+        Guid? departmentScopeId,
         CancellationToken cancellationToken)
     {
-        var visible = await VisibleCareerApplications().AnyAsync(item => item.Id == id, cancellationToken);
+        var visible = await VisibleCareerApplications(departmentScopeId).AnyAsync(item => item.Id == id, cancellationToken);
         var cv = visible
             ? await dbContext.Set<CvFile>().AsNoTracking()
                 .Where(item => item.ApplicationId == id && item.ScanStatus == FileScanStatuses.Clean)
@@ -131,9 +143,15 @@ internal sealed class SubmissionReviewQueryHandler(
 
     public async Task<SubmissionPage<ServiceRequestListItemDto>> ListServiceRequestsAsync(
         SubmissionListQuery query,
+        Guid? departmentScopeId,
         CancellationToken cancellationToken)
     {
-        var source = VisibleServiceRequests();
+        var source = VisibleServiceRequests(departmentScopeId);
+        if (query.DepartmentId is { } filterDepartmentId)
+        {
+            source = source.Where(row => row.DepartmentId == filterDepartmentId);
+        }
+
         if (query.Status is not null)
         {
             source = source.Where(row => row.BusinessStatus == query.Status);
@@ -168,9 +186,13 @@ internal sealed class SubmissionReviewQueryHandler(
         return new SubmissionPage<ServiceRequestListItemDto>(query.Page, query.PageSize, total, items);
     }
 
-    public async Task<ServiceRequestDetailDto?> GetServiceRequestAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<ServiceRequestDetailDto?> GetServiceRequestAsync(
+        Guid id,
+        Guid? departmentScopeId,
+        CancellationToken cancellationToken)
     {
-        var row = await VisibleServiceRequests().SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        var row = await VisibleServiceRequests(departmentScopeId)
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (row is null)
         {
             return null;
@@ -227,9 +249,10 @@ internal sealed class SubmissionReviewQueryHandler(
     public async Task<ServiceOperationResult<SubmissionFileDownload>> OpenServiceRequestAttachmentAsync(
         Guid id,
         Guid attachmentId,
+        Guid? departmentScopeId,
         CancellationToken cancellationToken)
     {
-        var visible = await VisibleServiceRequests().AnyAsync(item => item.Id == id, cancellationToken);
+        var visible = await VisibleServiceRequests(departmentScopeId).AnyAsync(item => item.Id == id, cancellationToken);
         var attachment = visible
             ? await dbContext.Set<ServiceRequestAttachment>().AsNoTracking()
                 .Where(item =>
@@ -341,13 +364,36 @@ internal sealed class SubmissionReviewQueryHandler(
             history);
     }
 
-    private IQueryable<CareerApplication> VisibleCareerApplications() =>
-        dbContext.Set<CareerApplication>().AsNoTracking()
+    /// <summary>
+    /// Career applications have no department column of their own; a department-scoped reviewer is restricted to
+    /// applications against opportunities owned by their department.
+    /// </summary>
+    private IQueryable<CareerApplication> VisibleCareerApplications(Guid? departmentScopeId = null)
+    {
+        var source = dbContext.Set<CareerApplication>().AsNoTracking()
             .Where(row => row.SecurityStatus == SubmissionSecurityStatuses.Clean && row.BusinessStatus != null);
+        if (departmentScopeId is { } departmentId)
+        {
+            var scopedOpportunityIds = dbContext.Set<CareerOpportunity>().AsNoTracking()
+                .Where(opportunity => opportunity.DepartmentId == departmentId)
+                .Select(opportunity => opportunity.Id);
+            source = source.Where(row => scopedOpportunityIds.Contains(row.OpportunityId));
+        }
 
-    private IQueryable<ServiceRequest> VisibleServiceRequests() =>
-        dbContext.Set<ServiceRequest>().AsNoTracking()
+        return source;
+    }
+
+    private IQueryable<ServiceRequest> VisibleServiceRequests(Guid? departmentScopeId = null)
+    {
+        var source = dbContext.Set<ServiceRequest>().AsNoTracking()
             .Where(row => row.SecurityStatus == SubmissionSecurityStatuses.Clean && row.BusinessStatus != null);
+        if (departmentScopeId is { } departmentId)
+        {
+            source = source.Where(row => row.DepartmentId == departmentId);
+        }
+
+        return source;
+    }
 
     private IQueryable<MeetingBooking> VisibleMeetingBookings() =>
         dbContext.Set<MeetingBooking>().AsNoTracking()

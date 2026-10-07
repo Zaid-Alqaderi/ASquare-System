@@ -1,9 +1,10 @@
+import type { ProfileGender } from "@/shared/lib/api";
 import { Avatar } from "./Avatar";
 
 export interface AvatarStackPerson {
   employeeId: string;
   name: string;
-  initials?: string | null;
+  gender?: ProfileGender | null;
 }
 
 /** Overlapping avatars with a "+N" overflow chip once `max` is exceeded. No equivalent existed; composed from `Avatar`. */
@@ -28,7 +29,7 @@ export function AvatarStack({
           key={person.employeeId}
           className="rounded-full ring-2 ring-[var(--asquare-panel)]"
         >
-          <Avatar name={person.name} initials={person.initials ?? undefined} />
+          <Avatar name={person.name} employeeId={person.employeeId} gender={person.gender} />
         </span>
       ))}
       {extra > 0 && (

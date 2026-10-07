@@ -5,6 +5,7 @@ namespace A.Square.InternalSystem.VendorDirectory.Application;
 public static class VendorDirectoryAggregateValidation
 {
     public static bool TryNormalizeCreateOrUpdate(
+        Guid departmentId,
         string? displayName,
         string? category,
         string? description,
@@ -115,6 +116,7 @@ public static class VendorDirectoryAggregateValidation
         }
 
         document = new VendorCreateDocument(
+            departmentId,
             normalizedDisplayName,
             normalizedCategory,
             normalizedDescription,

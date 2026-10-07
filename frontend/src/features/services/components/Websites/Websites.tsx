@@ -10,7 +10,7 @@ import { TogglesSection } from "./TogglesSection";
 import { primaryButtonClass, secondaryButtonClass } from "./ui";
 import { useWebsitePanel } from "./useWebsitePanel";
 import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
-import { canAccessCms } from "@/shared/lib/authorization";
+import { isCeo } from "@/shared/lib/authorization";
 
 /**
  * The single "Main Website" control panel: the public site's connection, metadata, availability and visibility toggles,
@@ -39,7 +39,7 @@ export default function Websites() {
                 ? WEBSITES_CONTENT.statusMaintenance
                 : WEBSITES_CONTENT.statusLive}
             </Badge>
-            {canAccessCms(permissions) && (
+            {isCeo(permissions) && (
               <button
                 type="button"
                 className={secondaryButtonClass}
@@ -93,19 +93,27 @@ export default function Websites() {
 
       {panel.load.status === "ready" && draft ? (
         <>
-          <ConnectionSection
-            client={panel.client}
-            error={panel.clientError}
-            busy={panel.clientBusy}
-            secret={panel.secret}
-            onRotate={() => void panel.rotate()}
-            onRevokePrevious={() => void panel.revokePrevious()}
-            onDismissSecret={panel.dismissSecret}
-          />
-          <MetadataSection draft={draft} onChange={panel.update} />
-          <TogglesSection draft={draft} onChange={panel.update} />
+          {isCeo(permissions) ? (
+            <ConnectionSection
+              client={panel.client}
+              error={panel.clientError}
+              busy={panel.clientBusy}
+              secret={panel.secret}
+              onRotate={() => void panel.rotate()}
+              onRevokePrevious={() => void panel.revokePrevious()}
+              onDismissSecret={panel.dismissSecret}
+            />
+          ) : null}
+          {isCeo(permissions) ? (
+            <>
+              <MetadataSection draft={draft} onChange={panel.update} />
+              <TogglesSection draft={draft} onChange={panel.update} />
+            </>
+          ) : null}
           <AvailabilitySection draft={draft} onChange={panel.update} />
-          <AnalyticsSection draft={draft} onChange={panel.update} />
+          {isCeo(permissions) ? (
+            <AnalyticsSection draft={draft} onChange={panel.update} />
+          ) : null}
 
           <div
             className="sticky bottom-0 z-10 -mx-1 rounded-xl border border-asquare-border bg-asquare-panel/95 p-4 shadow-card backdrop-blur"

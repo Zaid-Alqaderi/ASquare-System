@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge } from "@/shared/components/ui";
+import { Avatar, Badge } from "@/shared/components/ui";
 import { api, describeApiError, isStaleVersionError } from "@/shared/lib/api";
 import type { CalendarEntryDetail, ProfileListItem } from "@/shared/lib/api";
 import { Modal } from "@/shared/components/data-panels/Modal";
@@ -247,6 +247,11 @@ export function CalendarEntryDetailModal({
                       key={participant.participantId}
                       className="flex items-center gap-2"
                     >
+                      <Avatar
+                        name={participant.displayName}
+                        employeeId={participant.employeeId}
+                        size="sm"
+                      />
                       <span className="font-medium text-primary">
                         {participant.displayName}
                       </span>
@@ -266,6 +271,7 @@ export function CalendarEntryDetailModal({
                       key={participant.externalParticipantId}
                       className="flex flex-wrap items-center gap-2"
                     >
+                      <Avatar name={participant.displayName} size="sm" />
                       <span className="font-medium text-primary">
                         {participant.displayName}
                       </span>

@@ -95,7 +95,7 @@ internal sealed class SubmissionReviewCommandHandler(
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        var detail = await queries.GetCareerApplicationAsync(id, cancellationToken);
+        var detail = await queries.GetCareerApplicationAsync(id, departmentScopeId: null, cancellationToken);
         return ServiceOperationResult<CareerApplicationDetailDto>.Success(detail!);
     }
 
@@ -175,7 +175,7 @@ internal sealed class SubmissionReviewCommandHandler(
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        var detail = await queries.GetServiceRequestAsync(id, cancellationToken);
+        var detail = await queries.GetServiceRequestAsync(id, departmentScopeId: null, cancellationToken);
         return ServiceOperationResult<ServiceRequestDetailDto>.Success(detail!);
     }
 

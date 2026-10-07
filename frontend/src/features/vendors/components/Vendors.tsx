@@ -20,11 +20,31 @@ const PAGE_SIZE = 25;
 const isAbort = (error: unknown) =>
   error instanceof DOMException && error.name === "AbortError";
 
-/** Vendor Directory (D-012). What is shown and offered follows the caller's capabilities (D-042). */
+/**
+ * Vendor Directory (D-012). One directory per department (one per HoD); the CEO and Administration may switch
+ * between every department theirs, a Head of Department or employee only ever sees their own (D-042). What is
+ * shown and offered follows the caller's capabilities for whichever department is currently selected.
+ */
 export default function Vendors() {
   const capabilities = useVendorCapabilities();
-  const actions = vendorActions(capabilities);
-  const canView = capabilities?.canView ?? false;
+  const departments = capabilities?.departments ?? [];
+
+  const [activeDepartmentId, setActiveDepartmentId] = useState<string | null>(
+    null,
+  );
+  useEffect(() => {
+    if (departments.length === 0) return;
+    if (!departments.some((department) => department.departmentId === activeDepartmentId)) {
+      setActiveDepartmentId(departments[0].departmentId);
+    }
+  }, [departments, activeDepartmentId]);
+
+  const activeDepartment =
+    departments.find(
+      (department) => department.departmentId === activeDepartmentId,
+    ) ?? null;
+  const actions = vendorActions(activeDepartment);
+  const canView = activeDepartment?.canView ?? false;
 
   const [includeArchived, setIncludeArchived] = useState(false);
   const [page, setPage] = useState(1);
@@ -38,11 +58,24 @@ export default function Vendors() {
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    if (!canView) return;
+    setPage(1);
+    setResult(null);
+  }, [activeDepartmentId]);
+
+  useEffect(() => {
+    if (!canView || !activeDepartmentId) return;
     const controller = new AbortController();
     setLoading(true);
     api.vendors
-      .list({ page, pageSize: PAGE_SIZE, includeArchived }, controller.signal)
+      .list(
+        {
+          departmentId: activeDepartmentId,
+          page,
+          pageSize: PAGE_SIZE,
+          includeArchived,
+        },
+        controller.signal,
+      )
       .then((data) => {
         setResult(data);
         setError(null);
@@ -57,7 +90,7 @@ export default function Vendors() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [canView, page, includeArchived, reloadKey]);
+  }, [canView, activeDepartmentId, page, includeArchived, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
@@ -94,11 +127,11 @@ export default function Vendors() {
     );
   }
 
-  if (!canView || forbidden) {
+  if (departments.length === 0 || !canView || forbidden) {
     return (
       <ForbiddenPage
         title="Forbidden"
-        message="You do not have access to the vendor directory. Ask the CEO for a committee permission if you need it."
+        message="You do not have access to any vendor directory. Ask the CEO for a committee permission if you need it."
       />
     );
   }
@@ -107,12 +140,16 @@ export default function Vendors() {
     ? Math.max(1, Math.ceil(result.totalCount / result.pageSize))
     : 1;
   const columns = actions.open ? 6 : 5;
+  const sub =
+    departments.length > 1
+      ? `${activeDepartment!.label} suppliers and partners.`
+      : "Suppliers and partners used by the company.";
 
   return (
     <div className="space-y-6">
       <Panel
         title="Vendors"
-        sub="Suppliers and partners used by the company."
+        sub={sub}
         action={
           <div className="flex items-center gap-3">
             <button
@@ -135,6 +172,26 @@ export default function Vendors() {
         }
       >
         <div className="p-6">
+          {departments.length > 1 && (
+            <div className="mb-4 flex flex-wrap gap-2">
+              {departments.map((department) => (
+                <button
+                  key={department.departmentId}
+                  type="button"
+                  onClick={() => setActiveDepartmentId(department.departmentId)}
+                  aria-pressed={department.departmentId === activeDepartmentId}
+                  className={
+                    department.departmentId === activeDepartmentId
+                      ? "rounded-full bg-asquare-primary px-3 py-1.5 text-xs font-semibold text-on-primary"
+                      : "rounded-full border border-asquare-input px-3 py-1.5 text-xs font-semibold text-primary hover:bg-asquare-primary/10"
+                  }
+                >
+                  {department.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-xs font-medium text-primary">
               <input
@@ -277,7 +334,7 @@ export default function Vendors() {
         <VendorDetailDrawer
           key={selected.id}
           initial={selected}
-          capabilities={capabilities}
+          capabilities={activeDepartment!}
           onClose={() => setSelected(null)}
           onChanged={onChanged}
         />
@@ -286,6 +343,7 @@ export default function Vendors() {
       {creating && (
         <VendorFormDialog
           vendor={null}
+          departmentId={activeDepartmentId!}
           onClose={() => setCreating(false)}
           onSaved={(detail) => {
             setCreating(false);

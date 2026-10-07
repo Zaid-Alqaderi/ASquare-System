@@ -95,6 +95,16 @@ export const API_PATHS = {
       `/api/v1/files/${encodeURIComponent(repositoryFileId)}/restore`,
     download: (repositoryFileId: string) =>
       `/api/v1/files/${encodeURIComponent(repositoryFileId)}/download`,
+    links: {
+      list: "/api/v1/files/links",
+      create: "/api/v1/files/links",
+      byId: (externalLinkId: string) =>
+        `/api/v1/files/links/${encodeURIComponent(externalLinkId)}`,
+      archive: (externalLinkId: string) =>
+        `/api/v1/files/links/${encodeURIComponent(externalLinkId)}/archive`,
+      restore: (externalLinkId: string) =>
+        `/api/v1/files/links/${encodeURIComponent(externalLinkId)}/restore`,
+    },
   },
   reports: {
     list: "/api/v1/reports",
@@ -196,6 +206,10 @@ export const API_PATHS = {
       `/api/v1/employment/employees/${encodeURIComponent(employeeId)}/committee-memberships`,
     revokeCommittee: (employeeId: string, membershipId: string) =>
       `/api/v1/employment/employees/${encodeURIComponent(employeeId)}/committee-memberships/${encodeURIComponent(membershipId)}/revoke`,
+    addStrike: (employeeId: string) =>
+      `/api/v1/employment/employees/${encodeURIComponent(employeeId)}/strikes`,
+    removeStrike: (employeeId: string, strikeId: string) =>
+      `/api/v1/employment/employees/${encodeURIComponent(employeeId)}/strikes/${encodeURIComponent(strikeId)}/revoke`,
     ceoHandover: "/api/v1/employment/ceo/handover",
     permissions: "/api/v1/employment/permissions",
     committees: "/api/v1/employment/committees",

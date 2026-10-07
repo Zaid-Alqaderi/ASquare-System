@@ -19,7 +19,8 @@ public sealed class DatabaseVendorDirectoryCommandService(
     {
         ArgumentNullException.ThrowIfNull(document);
 
-        if (!VendorDirectoryAuthorization.CanManage(caller))
+        if (!VendorDirectoryAuthorization.IsManagedDepartment(document.DepartmentId) ||
+            !VendorDirectoryAuthorization.CanManage(caller, document.DepartmentId))
         {
             await AppendDeniedAsync(
                 caller.EmployeeId,
@@ -42,7 +43,8 @@ public sealed class DatabaseVendorDirectoryCommandService(
             document.Status,
             caller.EmployeeId,
             now,
-            Guid.NewGuid());
+            Guid.NewGuid(),
+            document.DepartmentId);
 
         foreach (var contact in document.Contacts)
         {
@@ -116,18 +118,13 @@ public sealed class DatabaseVendorDirectoryCommandService(
     {
         ArgumentNullException.ThrowIfNull(document);
 
-        if (!VendorDirectoryAuthorization.CanView(caller))
-        {
-            return new VendorUpdateResult.NotFound();
-        }
-
         var vendor = await LoadTrackedAsync(vendorId, cancellationToken);
-        if (vendor is null)
+        if (vendor is null || !VendorDirectoryAuthorization.CanView(caller, vendor.OwningDepartmentId))
         {
             return new VendorUpdateResult.NotFound();
         }
 
-        if (!VendorDirectoryAuthorization.CanManage(caller))
+        if (!VendorDirectoryAuthorization.CanManage(caller, vendor.OwningDepartmentId))
         {
             await AppendDeniedAsync(
                 caller.EmployeeId,
@@ -270,18 +267,13 @@ public sealed class DatabaseVendorDirectoryCommandService(
         Func<Vendor, DateTimeOffset, bool> mutate,
         CancellationToken cancellationToken)
     {
-        if (!VendorDirectoryAuthorization.CanView(caller))
-        {
-            return new VendorLifecycleResult.NotFound();
-        }
-
         var vendor = await LoadTrackedAsync(vendorId, cancellationToken);
-        if (vendor is null)
+        if (vendor is null || !VendorDirectoryAuthorization.CanView(caller, vendor.OwningDepartmentId))
         {
             return new VendorLifecycleResult.NotFound();
         }
 
-        if (!VendorDirectoryAuthorization.CanManage(caller))
+        if (!VendorDirectoryAuthorization.CanManage(caller, vendor.OwningDepartmentId))
         {
             await AppendDeniedAsync(
                 caller.EmployeeId,

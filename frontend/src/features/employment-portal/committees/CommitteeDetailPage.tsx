@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Badge, Panel } from "@/shared/components/ui";
 import {
   committeesApi,
+  InternalApiError,
   newEmploymentMutationIds,
   type CommitteeDetail,
   type CommitteeMember,
@@ -26,6 +28,7 @@ import {
 } from "../ui";
 import {
   AddMemberDialog,
+  DeleteCommitteeDialog,
   MemberPermissionsDialog,
   RevokeMemberDialog,
 } from "./CommitteeMemberDialogs";
@@ -45,7 +48,9 @@ export function CommitteeDetailPage({ committeeId }: { committeeId: string }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [dialog, setDialog] = useState<MemberDialog | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const canManage = hasRole(useEffectivePermissions(), "CEO");
+  const router = useRouter();
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -59,7 +64,11 @@ export function CommitteeDetailPage({ committeeId }: { committeeId: string }) {
         setCatalog(permissions);
       } catch (cause) {
         if (!signal?.aborted) {
-          setError(describeError(cause, "Could not load the committee."));
+          setError(
+            cause instanceof InternalApiError && cause.status === 404
+              ? "That committee does not exist."
+              : describeError(cause, "Could not load the committee."),
+          );
         }
       }
     },
@@ -125,6 +134,7 @@ export function CommitteeDetailPage({ committeeId }: { committeeId: string }) {
         canManage={canManage}
         onSaved={(next) => applySaved(next, "Committee saved.")}
         onConflict={() => void onConflict()}
+        onDelete={() => setDeleting(true)}
       />
 
       <CommitteePermissionsPanel
@@ -291,6 +301,13 @@ export function CommitteeDetailPage({ committeeId }: { committeeId: string }) {
           onConflict={() => void onConflict()}
         />
       ) : null}
+      {deleting ? (
+        <DeleteCommitteeDialog
+          committee={committee}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => router.push("/employment-portal/committees")}
+        />
+      ) : null}
     </PortalShell>
   );
 }
@@ -300,11 +317,13 @@ function CommitteeInfoPanel({
   canManage,
   onSaved,
   onConflict,
+  onDelete,
 }: {
   committee: CommitteeDetail;
   canManage: boolean;
   onSaved: (committee: CommitteeDetail) => void;
   onConflict: () => void;
+  onDelete: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState(committee.displayName);
@@ -397,6 +416,14 @@ function CommitteeInfoPanel({
                 {committee.isActive ? "Deactivate" : "Reactivate"}
               </button>
             ) : null}
+            <button
+              type="button"
+              className={dangerButtonClass}
+              onClick={onDelete}
+              disabled={busy}
+            >
+              Delete
+            </button>
           </span>
         ) : null
       }

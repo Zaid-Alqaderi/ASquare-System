@@ -44,6 +44,7 @@ public sealed class VendorDirectoryModelConfigurationContributor : IInternalMode
                 """);
         });
         entity.HasKey(vendor => vendor.Id).HasName("pk_vendors");
+        entity.Property(vendor => vendor.OwningDepartmentId).IsRequired();
         entity.Property(vendor => vendor.DisplayName).HasMaxLength(255).IsRequired();
         entity.Property(vendor => vendor.Category).HasMaxLength(128).IsRequired();
         entity.Property(vendor => vendor.Description).HasMaxLength(4000);
@@ -56,6 +57,8 @@ public sealed class VendorDirectoryModelConfigurationContributor : IInternalMode
             .HasDatabaseName("ix_vendors_status_category_display_name");
         entity.HasIndex(vendor => vendor.ArchivedAt)
             .HasDatabaseName("ix_vendors_archived_at");
+        entity.HasIndex(vendor => new { vendor.OwningDepartmentId, vendor.Status, vendor.DisplayName })
+            .HasDatabaseName("ix_vendors_owning_department_id_status_display_name");
         entity.HasMany(vendor => vendor.Contacts)
             .WithOne(contact => contact.Vendor)
             .HasForeignKey(contact => contact.VendorId)

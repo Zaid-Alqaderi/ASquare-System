@@ -44,7 +44,10 @@ export default function DashboardTaskRow({
       </td>
       <td className="px-3 py-3.5">
         <div className="flex items-center gap-2 text-muted">
-          <Avatar name={owner ?? DASHBOARD_CONTENT.tasks.unassigned} />
+          <Avatar
+            name={owner ?? DASHBOARD_CONTENT.tasks.unassigned}
+            employeeId={assignments[0]?.assigneeEmployeeId}
+          />
           <span className="whitespace-nowrap text-xs">
             {owner ?? DASHBOARD_CONTENT.tasks.unassigned}
             {extraOwners > 0 && ` +${extraOwners}`}

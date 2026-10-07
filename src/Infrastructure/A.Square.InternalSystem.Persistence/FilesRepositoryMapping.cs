@@ -86,4 +86,18 @@ internal static class FilesRepositoryMapping
         var items = await versions.ToListAsync(cancellationToken);
         return items.Select(MapVersion).ToArray();
     }
+
+    public static RepositoryExternalLinkDto MapLink(RepositoryExternalLink link) =>
+        new(
+            link.Id,
+            link.DisplayName,
+            link.Url,
+            link.Description,
+            link.OwnerEmployeeId,
+            link.CreatedAt,
+            link.UpdatedAt,
+            link.ArchivedAt,
+            link.ArchivedByEmployeeId,
+            link.IsArchived,
+            link.RowVersion);
 }

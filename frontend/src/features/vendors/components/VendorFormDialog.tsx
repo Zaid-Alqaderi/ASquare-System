@@ -94,13 +94,18 @@ function Section({
   );
 }
 
-/** Create (vendor = null) or fully replace a vendor. Removing a row here soft-removes it on save. */
+/**
+ * Create (vendor = null) or fully replace a vendor. Removing a row here soft-removes it on save.
+ * `departmentId` is only used on create — a vendor's department is fixed once created.
+ */
 export function VendorFormDialog({
   vendor,
+  departmentId,
   onClose,
   onSaved,
 }: {
   vendor: VendorDetail | null;
+  departmentId: string;
   onClose: () => void;
   onSaved: (detail: VendorDetail) => void;
 }) {
@@ -148,7 +153,7 @@ export function VendorFormDialog({
             current.id,
             toUpdateInput(form, current.rowVersion),
           )
-        : await api.vendors.create(toCreateInput(form));
+        : await api.vendors.create(toCreateInput(form, departmentId));
       onSaved(saved);
     } catch (caught) {
       if (current && isStaleVersionError(caught)) {

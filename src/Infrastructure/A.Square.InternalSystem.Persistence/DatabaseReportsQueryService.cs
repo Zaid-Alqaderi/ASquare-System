@@ -94,11 +94,24 @@ public sealed class DatabaseReportsQueryService(
 
     internal async Task<ReportDetailDto> MapDetailAsync(Report report, CancellationToken cancellationToken)
     {
-        var recipients = await database.ReportRecipients.AsNoTracking()
+        var recipientRows = await database.ReportRecipients.AsNoTracking()
             .Where(recipient => recipient.ReportId == report.Id)
             .OrderBy(recipient => recipient.SubmissionNumber).ThenBy(recipient => recipient.RecipientKind).ThenBy(recipient => recipient.ReviewerEmployeeId)
-            .Select(recipient => new ReportRecipientDto(recipient.Id, recipient.SubmissionNumber, recipient.ReviewerEmployeeId, recipient.RecipientKind, recipient.Decision, recipient.Comment, recipient.AssignedAt, recipient.ReviewedAt))
             .ToListAsync(cancellationToken);
+        var names = await LoadNamesAsync(recipientRows.Select(recipient => recipient.ReviewerEmployeeId), cancellationToken);
+        var recipients = recipientRows
+            .Select(recipient => new ReportRecipientDto(
+                recipient.Id,
+                recipient.SubmissionNumber,
+                recipient.ReviewerEmployeeId,
+                names.GetValueOrDefault(recipient.ReviewerEmployeeId, "Unknown"),
+                ComputeInitials(names.GetValueOrDefault(recipient.ReviewerEmployeeId, "Unknown")),
+                recipient.RecipientKind,
+                recipient.Decision,
+                recipient.Comment,
+                recipient.AssignedAt,
+                recipient.ReviewedAt))
+            .ToList();
         var attachments = await database.ReportAttachments.AsNoTracking()
             .Where(attachment => attachment.ReportId == report.Id)
             .Join(database.StoredFileObjects.AsNoTracking(), attachment => attachment.StoredFileObjectId, stored => stored.Id,
@@ -107,5 +120,24 @@ public sealed class DatabaseReportsQueryService(
             .Select(item => new ReportAttachmentDto(item.attachment.Id, item.attachment.OriginalFileName, item.stored.ContentType, item.stored.SizeBytes, item.attachment.UploadedAt, item.attachment.UploadedByEmployeeId))
             .ToListAsync(cancellationToken);
         return new ReportDetailDto(report.Id, report.AuthorEmployeeId, report.Title, report.Body, report.Status, report.SubmissionNumber, report.CreatedAt, report.UpdatedAt, report.SubmittedAt, report.CompletedAt, report.RowVersion, recipients, attachments);
+    }
+
+    private async Task<Dictionary<Guid, string>> LoadNamesAsync(IEnumerable<Guid> employeeIds, CancellationToken cancellationToken)
+    {
+        var ids = employeeIds.Distinct().ToArray();
+        if (ids.Length == 0) return [];
+        return await database.Employees.AsNoTracking()
+            .Where(employee => ids.Contains(employee.Id))
+            .ToDictionaryAsync(employee => employee.Id, employee => employee.DisplayName, cancellationToken);
+    }
+
+    private static string? ComputeInitials(string name)
+    {
+        var initials = name
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Take(2)
+            .Select(word => char.ToUpperInvariant(word[0]))
+            .ToArray();
+        return initials.Length == 0 ? null : new string(initials);
     }
 }

@@ -1,7 +1,7 @@
 import type {
-  VendorCapabilities,
   VendorContactInput,
   VendorCreateInput,
+  VendorDepartmentCapabilities,
   VendorDetail,
   VendorLinkInput,
   VendorServiceOfferingInput,
@@ -26,7 +26,7 @@ export type VendorActions = {
 
 /** Which controls to show. The backend re-checks every one; this only avoids offering what would be refused. */
 export function vendorActions(
-  capabilities: VendorCapabilities | null,
+  capabilities: VendorDepartmentCapabilities | null,
   vendor: { isArchived: boolean } | null = null,
 ): VendorActions {
   const manage = capabilities?.canManage ?? false;
@@ -201,8 +201,11 @@ function header(form: VendorForm) {
   };
 }
 
-export function toCreateInput(form: VendorForm): VendorCreateInput {
-  return { ...header(form), ...children(form, false) };
+export function toCreateInput(
+  form: VendorForm,
+  departmentId: string,
+): VendorCreateInput {
+  return { departmentId, ...header(form), ...children(form, false) };
 }
 
 export function toUpdateInput(

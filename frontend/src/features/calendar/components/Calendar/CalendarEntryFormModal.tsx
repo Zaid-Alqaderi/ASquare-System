@@ -20,6 +20,7 @@ import {
 } from "@/shared/lib/api/types/calendar.types";
 import { Modal } from "@/shared/components/data-panels/Modal";
 import { Notice } from "@/shared/components/data-panels/Notice";
+import { PeoplePicker } from "@/shared/components/data-panels/PeoplePicker";
 import { SEEDED_DEPARTMENTS } from "@/shared/components/data-panels/departments";
 import {
   instantToLocalInput,
@@ -369,7 +370,6 @@ export function CalendarEntryFormModal({
     [],
   );
   const [form, setForm] = useState<FormState>(initial);
-  const [attendeeSearch, setAttendeeSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -409,16 +409,6 @@ export function CalendarEntryFormModal({
       setForm((current) => ({ ...current, departmentId: available[0].id }));
     }
   }, [entry, form.departmentId, form.entryType, form.projectScope, permissions]);
-
-  const candidates = useMemo(() => {
-    const needle = attendeeSearch.trim().toLowerCase();
-    return people
-      .filter((person) => person.employeeId !== myEmployeeId)
-      .filter(
-        (person) =>
-          !needle || person.displayName.toLowerCase().includes(needle),
-      );
-  }, [people, attendeeSearch, myEmployeeId]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -729,45 +719,14 @@ export function CalendarEntryFormModal({
             )}
 
             {!editing && (
-              <fieldset className="rounded border p-3">
-                <legend className="px-1 font-medium text-primary">
-                  Attendees ({form.attendeeIds.length}) - you are added as
-                  organizer
-                </legend>
-                <input
-                  placeholder="Search people"
-                  value={attendeeSearch}
-                  onChange={(event) => setAttendeeSearch(event.target.value)}
-                  className="mb-2 w-full rounded border p-2 outline-none focus:border-asquare-primary"
-                />
-                <div className="max-h-32 space-y-1 overflow-y-auto">
-                  {candidates.map((person) => (
-                    <label
-                      key={person.employeeId}
-                      className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-asquare-primary/10"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={form.attendeeIds.includes(person.employeeId)}
-                        onChange={() =>
-                          set(
-                            "attendeeIds",
-                            form.attendeeIds.includes(person.employeeId)
-                              ? form.attendeeIds.filter(
-                                  (id) => id !== person.employeeId,
-                                )
-                              : [...form.attendeeIds, person.employeeId],
-                          )
-                        }
-                      />
-                      {person.displayName}
-                    </label>
-                  ))}
-                  {candidates.length === 0 && (
-                    <p className="text-subtle">No matching people.</p>
-                  )}
-                </div>
-              </fieldset>
+              <PeoplePicker
+                people={people}
+                selectedIds={form.attendeeIds}
+                onChange={(ids) => set("attendeeIds", ids)}
+                excludeIds={myEmployeeId ? [myEmployeeId] : undefined}
+                label="Attendees"
+                emptyHint="Click a name on the right, or drag it here, to invite them. You are added as organizer."
+              />
             )}
 
             {!editing && form.entryType === "ClientMeeting" && (

@@ -23,6 +23,7 @@ public static partial class EmploymentPortalModuleExtensions
         group.MapMethods("/committees/{committeeId:guid}", ["PATCH"], UpdateCommitteeAsync);
         group.MapPost("/committees/{committeeId:guid}/deactivate", DeactivateCommitteeAsync);
         group.MapPost("/committees/{committeeId:guid}/reactivate", ReactivateCommitteeAsync);
+        group.MapDelete("/committees/{committeeId:guid}", DeleteCommitteeAsync);
         group.MapPut("/committees/{committeeId:guid}/permissions", SetCommitteePermissionsAsync);
         group.MapPost("/committees/{committeeId:guid}/members", AddCommitteeMemberAsync);
         group.MapPost("/committees/{committeeId:guid}/members/{membershipId:guid}/revoke", RevokeCommitteeMemberAsync);
@@ -164,6 +165,30 @@ public static partial class EmploymentPortalModuleExtensions
             employeeResolver,
             committeeCommands,
             commands,
+            cancellationToken);
+
+    private static Task<IResult> DeleteCommitteeAsync(
+        Guid committeeId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IOrganizationalGroupCommandService committeeCommands,
+        IEmploymentPortalCommandService commands,
+        CancellationToken cancellationToken) =>
+        MutateCommitteeAsync(
+            request,
+            identityAccessor,
+            employeeResolver,
+            commands,
+            async (caller, correlationId, json) =>
+                EmploymentPortalCommitteeBodyJsonParser.TryParseRowVersionOnly(json, out var rowVersion, out var error)
+                    ? MapCommitteeResult(await committeeCommands.DeleteAsync(
+                        caller,
+                        committeeId,
+                        rowVersion,
+                        correlationId,
+                        cancellationToken))
+                    : Results.BadRequest(new { detail = error }),
             cancellationToken);
 
     private static Task<IResult> SetCommitteeActiveAsync(
@@ -393,6 +418,7 @@ public static partial class EmploymentPortalModuleExtensions
                 $"/api/v1/employment/committees/{created.Committee.Id}",
                 created.Committee),
             CommitteeMutationResult.Success success => Results.Ok(success.Committee),
+            CommitteeMutationResult.Deleted => Results.NoContent(),
             CommitteeMutationResult.Denied => Results.StatusCode(StatusCodes.Status403Forbidden),
             CommitteeMutationResult.NotFound => Results.NotFound(),
             CommitteeMutationResult.Conflict conflict => Results.Conflict(new { detail = conflict.Detail }),

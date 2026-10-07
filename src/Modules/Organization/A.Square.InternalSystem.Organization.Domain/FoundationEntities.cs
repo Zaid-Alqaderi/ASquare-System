@@ -11,6 +11,12 @@ public enum EmploymentStatus
     Deactivated,
 }
 
+public enum Gender
+{
+    Female,
+    Male,
+}
+
 public sealed class Department : IOptimisticallyConcurrent
 {
     public Guid Id { get; set; }
@@ -30,6 +36,7 @@ public sealed class Employee : IOptimisticallyConcurrent
     public string DisplayName { get; set; } = string.Empty;
     public string WorkEmail { get; set; } = string.Empty;
     public string NormalizedWorkEmail { get; set; } = string.Empty;
+    public Gender? Gender { get; set; }
     public EmploymentStatus EmploymentStatus { get; set; }
     public DateTimeOffset HiredAt { get; set; }
     public DateTimeOffset? ActivatedAt { get; set; }
@@ -106,6 +113,8 @@ public sealed class OrganizationalGroup : IOptimisticallyConcurrent
     public string? Description { get; set; }
     public bool IsActive { get; set; }
     public bool IsSystem { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
+    public Guid? DeletedByEmployeeId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public Guid RowVersion { get; set; }
@@ -245,11 +254,25 @@ public sealed class EmploymentChangeSet
         JsonSerializer.Serialize(snapshot ?? throw new ArgumentNullException(nameof(snapshot)), SnapshotSerializerOptions);
 }
 
+public sealed class EmployeeStrike
+{
+    public Guid Id { get; set; }
+    public Guid EmployeeId { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public Guid IssuedByEmployeeId { get; set; }
+    public DateTimeOffset IssuedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? RemovedAt { get; set; }
+    public Guid? RemovedByEmployeeId { get; set; }
+    public string? RemovalReason { get; set; }
+}
+
 public sealed record EmploymentAuditSnapshot(
     int SchemaVersion = 1,
     string? EmployeeNumber = null,
     string? DisplayName = null,
     string? WorkEmail = null,
+    string? Gender = null,
     string? EmploymentStatus = null,
     DateTimeOffset? HiredAt = null,
     DateTimeOffset? ActivatedAt = null,

@@ -88,6 +88,8 @@ export default function ProfileSidebar({ open, onClose }: ProfileSidebarProps) {
           <UserAvatar
             name={name}
             image={avatar.url}
+            employeeId={employee?.employeeId}
+            gender={summary?.profile?.gender}
             size="xl"
             showStatus={false}
           />

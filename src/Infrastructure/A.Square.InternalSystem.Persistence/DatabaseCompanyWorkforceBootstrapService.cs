@@ -293,6 +293,7 @@ public sealed class DatabaseCompanyWorkforceBootstrapService(
             DisplayName = employee.DisplayName,
             WorkEmail = employee.WorkEmail,
             NormalizedWorkEmail = employee.NormalizedWorkEmail,
+            Gender = Gender.Male,
             EmploymentStatus = status,
             HiredAt = employee.HiredAt,
             ActivatedAt = employee.ActivatedAt,

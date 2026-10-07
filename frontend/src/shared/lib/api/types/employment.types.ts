@@ -6,6 +6,10 @@ export const EMPLOYMENT_STATUSES = [
 ] as const;
 export type EmploymentStatus = (typeof EMPLOYMENT_STATUSES)[number];
 
+/** Backend `Gender` (on `Employee`). */
+export const GENDERS = ["Female", "Male"] as const;
+export type Gender = (typeof GENDERS)[number];
+
 /** Backend `RoleCodes`. */
 export const ROLE_CODES = [
   "CEO",
@@ -29,6 +33,7 @@ export interface EmploymentListItem {
   employeeNumber: string;
   displayName: string;
   workEmail: string;
+  gender: Gender;
   employmentStatus: EmploymentStatus;
   currentJobTitle: string | null;
   currentDepartmentId: string | null;
@@ -101,6 +106,13 @@ export interface EmploymentStatusHistoryEntry {
   operationId: string;
 }
 
+export interface EmploymentStrike {
+  id: string;
+  reason: string;
+  issuedByEmployeeId: string;
+  issuedAt: string;
+}
+
 export interface EmploymentChangeSet {
   id: string;
   operationType: string;
@@ -115,6 +127,7 @@ export interface EmploymentDetail {
   employeeNumber: string;
   displayName: string;
   workEmail: string;
+  gender: Gender;
   employmentStatus: EmploymentStatus;
   hiredAt: string;
   activatedAt: string | null;
@@ -131,6 +144,7 @@ export interface EmploymentDetail {
   committeeHistory: EmploymentCommitteeMembership[];
   statusHistory: EmploymentStatusHistoryEntry[];
   changeSets: EmploymentChangeSet[];
+  strikes: EmploymentStrike[];
 }
 
 export interface EmploymentRoleAssignmentInput {
@@ -145,6 +159,7 @@ export interface EmploymentRoleAssignmentInput {
 export interface EmploymentCreateInput {
   displayName: string;
   workEmail: string;
+  gender: Gender;
   /** ISO-8601 timestamp. */
   hiredAt: string;
   jobTitle: string;
@@ -278,7 +293,6 @@ export interface CommitteeDetail {
 }
 
 export interface CommitteeCreateInput {
-  code: string;
   displayName: string;
   description?: string | null;
   permissionCodes: string[];

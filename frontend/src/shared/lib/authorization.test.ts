@@ -38,7 +38,7 @@ const context = (
   ...changes,
 });
 
-test("submission access includes global Administration while committee access remains read-only", () => {
+test("submission access includes global Administration and department heads, while committee and head access remain read-only", () => {
   const regular = context();
   const committee = context({
     organizationalGroupCodes: [ADMINISTRATION_COMMITTEE_CODE],
@@ -51,6 +51,10 @@ test("submission access includes global Administration while committee access re
     roleCodes: ["CEO"],
     roles: [{ roleCode: "CEO", scopeDepartmentId: null }],
   });
+  const head = context({
+    roleCodes: ["HeadOfDepartment"],
+    roles: [{ roleCode: "HeadOfDepartment", scopeDepartmentId: marketingId }],
+  });
 
   assert.equal(canReviewSubmissions(regular), false);
   assert.equal(canReviewSubmissions(committee), true);
@@ -58,6 +62,8 @@ test("submission access includes global Administration while committee access re
   assert.equal(canReviewSubmissions(administration), true);
   assert.equal(canChangeSubmissionStatus(administration), true);
   assert.equal(canChangeSubmissionStatus(ceo), true);
+  assert.equal(canReviewSubmissions(head), true);
+  assert.equal(canChangeSubmissionStatus(head), false);
 });
 
 test("additive grants reveal only their matching capabilities", () => {

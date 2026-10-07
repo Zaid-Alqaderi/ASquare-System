@@ -1110,6 +1110,81 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.FilesRepository.Domain.RepositoryExternalLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<Guid?>("ArchivedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("archived_by_employee_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("display_name");
+
+                    b.Property<Guid>("OwnerEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_employee_id");
+
+                    b.Property<Guid>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("row_version");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_repository_external_links");
+
+                    b.HasIndex("ArchivedByEmployeeId")
+                        .HasDatabaseName("ix_repository_external_links_archived_by_employee_id");
+
+                    b.HasIndex("ArchivedAt", "UpdatedAt")
+                        .HasDatabaseName("ix_repository_external_links_archived_at_updated_at");
+
+                    b.HasIndex("OwnerEmployeeId", "ArchivedAt")
+                        .HasDatabaseName("ix_repository_external_links_owner_archived_at");
+
+                    b.ToTable("repository_external_links", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_repository_external_links_archive_pair", "(archived_at IS NULL AND archived_by_employee_id IS NULL)\nOR\n(archived_at IS NOT NULL AND archived_by_employee_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_repository_external_links_description", "description IS NULL OR (description = btrim(description, E' \\t\\n\\r') AND char_length(description) BETWEEN 1 AND 4000)");
+
+                            t.HasCheckConstraint("ck_repository_external_links_display_name", "display_name = btrim(display_name, E' \\t\\n\\r') AND char_length(display_name) BETWEEN 1 AND 255");
+
+                            t.HasCheckConstraint("ck_repository_external_links_timestamp_chronology", "updated_at >= created_at\nAND (archived_at IS NULL OR archived_at >= created_at)\nAND (archived_at IS NULL OR updated_at >= archived_at)");
+
+                            t.HasCheckConstraint("ck_repository_external_links_url", "url = btrim(url, E' \\t\\n\\r') AND char_length(url) BETWEEN 1 AND 2048");
+                        });
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.FilesRepository.Domain.RepositoryFile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2585,6 +2660,11 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("employment_status");
 
+                    b.Property<string>("Gender")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("gender");
+
                     b.Property<DateTimeOffset>("HiredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("hired_at");
@@ -2627,6 +2707,8 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.ToTable("employees", "internal", t =>
                         {
                             t.HasCheckConstraint("ck_employees_employment_status", "employment_status IN ('PendingOnboarding', 'Active', 'Deactivated')");
+
+                            t.HasCheckConstraint("ck_employees_gender", "gender IS NULL OR gender IN ('Female', 'Male')");
 
                             t.HasCheckConstraint("ck_employees_work_email_normalized", "btrim(work_email) <> '' AND normalized_work_email = upper(btrim(work_email))");
                         });
@@ -2944,6 +3026,66 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.EmployeeStrike", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<Guid>("IssuedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issued_by_employee_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RemovalReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("removal_reason");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<Guid?>("RemovedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("removed_by_employee_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_employee_strikes");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_employee_strikes_employee_id");
+
+                    b.HasIndex("IssuedByEmployeeId")
+                        .HasDatabaseName("ix_employee_strikes_issued_by_employee_id");
+
+                    b.HasIndex("RemovedByEmployeeId")
+                        .HasDatabaseName("ix_employee_strikes_removed_by_employee_id");
+
+                    b.ToTable("employee_strikes", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_employee_strikes_removal", "(removed_at IS NULL AND removed_by_employee_id IS NULL AND removal_reason IS NULL) OR (removed_at IS NOT NULL AND removed_by_employee_id IS NOT NULL AND removal_reason IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.EmploymentChangeSet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3005,7 +3147,7 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_employment_change_sets_no_authentication_secrets", "internal.is_valid_employment_snapshot(before_snapshot) AND internal.is_valid_employment_snapshot(after_snapshot)");
 
-                            t.HasCheckConstraint("ck_employment_change_sets_operation_type", "operation_type IN ('Hire', 'Activate', 'Deactivate', 'Reactivate', 'Promote', 'Transfer', 'RevokeDepartment', 'AssignRole', 'RevokeRole', 'CommitteeChange', 'UpdateEmployee', 'CeoHandover')");
+                            t.HasCheckConstraint("ck_employment_change_sets_operation_type", "operation_type IN ('Hire', 'Activate', 'Deactivate', 'Reactivate', 'Promote', 'Transfer', 'RevokeDepartment', 'AssignRole', 'RevokeRole', 'CommitteeChange', 'UpdateEmployee', 'CeoHandover', 'Strike', 'RemoveStrike')");
                         });
                 });
 
@@ -3025,6 +3167,14 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by_employee_id");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
@@ -3065,6 +3215,9 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_organizational_groups");
 
+                    b.HasIndex("DeletedByEmployeeId")
+                        .HasDatabaseName("ix_organizational_groups_deleted_by_employee_id");
+
                     b.HasIndex("NormalizedCode")
                         .IsUnique()
                         .HasDatabaseName("ux_organizational_groups_code");
@@ -3072,6 +3225,8 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.ToTable("organizational_groups", "internal", t =>
                         {
                             t.HasCheckConstraint("ck_organizational_groups_code_normalized", "btrim(code) <> '' AND normalized_code = upper(btrim(code))");
+
+                            t.HasCheckConstraint("ck_organizational_groups_deletion", "(deleted_at IS NULL AND deleted_by_employee_id IS NULL) OR (deleted_at IS NOT NULL AND deleted_by_employee_id IS NOT NULL)");
                         });
 
                     b.HasData(
@@ -4879,6 +5034,10 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("internal_notes");
 
+                    b.Property<Guid>("OwningDepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owning_department_id");
+
                     b.Property<Guid>("RowVersion")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid")
@@ -4899,6 +5058,9 @@ namespace A.Square.InternalSystem.Persistence.Migrations
 
                     b.HasIndex("ArchivedAt")
                         .HasDatabaseName("ix_vendors_archived_at");
+
+                    b.HasIndex("OwningDepartmentId", "Status", "DisplayName")
+                        .HasDatabaseName("ix_vendors_owning_department_id_status_display_name");
 
                     b.HasIndex("Status", "Category", "DisplayName")
                         .HasDatabaseName("ix_vendors_status_category_display_name");
@@ -8613,6 +8775,22 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasConstraintName("fk_chat_notification_preferences_employee");
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.FilesRepository.Domain.RepositoryExternalLink", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ArchivedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_repository_external_links_archived_by");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_repository_external_links_owner");
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.FilesRepository.Domain.RepositoryFile", b =>
                 {
                     b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
@@ -9044,6 +9222,29 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasConstraintName("fk_employee_status_history_employee");
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.EmployeeStrike", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_employee_strikes_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_employee_strikes_issued_by_employee");
+
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("RemovedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_employee_strikes_removed_by_employee");
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.EmploymentChangeSet", b =>
                 {
                     b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
@@ -9059,6 +9260,15 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_employment_change_sets_target_employee");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.OrganizationalGroup", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedByEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_organizational_groups_deleted_by_employee");
                 });
 
             modelBuilder.Entity("A.Square.InternalSystem.Organization.Domain.OrganizationalGroupMembership", b =>

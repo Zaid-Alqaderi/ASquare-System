@@ -43,4 +43,14 @@ export const REPOSITORY_CONTENT = {
       body: "Try a different word or clear the search.",
     },
   },
+  links: {
+    title: "External links",
+    sub: "Point to content hosted on an external drive (Google Drive, Dropbox, etc.) for anything too large to upload here.",
+    add: "Add link",
+    empty: {
+      title: "No external links yet",
+      body: "Add a named link to a Google Drive, Dropbox or other external folder.",
+    },
+    archivedEmpty: "No archived links.",
+  },
 } as const;

@@ -263,6 +263,28 @@ export const employmentApi = {
       false,
       signal,
     ),
+
+  addStrike: (
+    employeeId: string,
+    input: EmploymentLifecycleInput,
+    ids: EmploymentMutationIds,
+    signal?: AbortSignal,
+  ) => post(employment.addStrike(employeeId), input, ids, false, signal),
+
+  removeStrike: (
+    employeeId: string,
+    strikeId: string,
+    input: EmploymentLifecycleInput,
+    ids: EmploymentMutationIds,
+    signal?: AbortSignal,
+  ) =>
+    post(
+      employment.removeStrike(employeeId, strikeId),
+      input,
+      ids,
+      false,
+      signal,
+    ),
 } as const;
 
 async function committeeMutation<TBody>(
@@ -342,6 +364,20 @@ export const committeesApi = {
       ids,
       signal,
     ),
+
+  remove: async (
+    committeeId: string,
+    rowVersion: string,
+    ids: EmploymentMutationIds,
+    signal?: AbortSignal,
+  ): Promise<void> => {
+    await requestInternalJson(employment.committeeById(committeeId), {
+      method: "DELETE",
+      body: JSON.stringify({ rowVersion }),
+      headers: mutationHeaders(ids, false),
+      signal,
+    });
+  },
 
   setPermissions: (
     committeeId: string,

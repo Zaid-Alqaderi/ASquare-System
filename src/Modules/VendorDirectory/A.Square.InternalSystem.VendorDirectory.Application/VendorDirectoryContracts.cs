@@ -26,6 +26,7 @@ public sealed record VendorLinkDto(
 
 public sealed record VendorDetailDto(
     Guid Id,
+    Guid DepartmentId,
     string DisplayName,
     string Category,
     string? Description,
@@ -49,6 +50,7 @@ public sealed record VendorDetailDto(
 /// </summary>
 public sealed record VendorSummaryDto(
     Guid Id,
+    Guid DepartmentId,
     string DisplayName,
     string Category,
     string Status,
@@ -60,7 +62,20 @@ public sealed record VendorSummaryDto(
     int ServiceOfferingCount,
     int LinkCount);
 
-public sealed record VendorCapabilitiesDto(bool CanView, bool CanOpen, bool CanManage);
+/// <summary>One of the three departmental vendor directories a caller may be offered (IT, Marketing, Events).</summary>
+public sealed record VendorDepartmentDto(Guid Id, string Code, string Label);
+
+/// <summary>What the caller may do in one departmental vendor directory (D-012 / D-042). UI gating only.</summary>
+public sealed record VendorDepartmentCapabilitiesDto(
+    Guid DepartmentId,
+    string Code,
+    string Label,
+    bool CanView,
+    bool CanOpen,
+    bool CanManage);
+
+/// <summary>Only the departmental directories the caller may at least view are included.</summary>
+public sealed record VendorCapabilitiesDto(IReadOnlyList<VendorDepartmentCapabilitiesDto> Departments);
 
 public sealed record VendorListResult(
     IReadOnlyList<VendorSummaryDto> Items,
@@ -69,6 +84,7 @@ public sealed record VendorListResult(
     int TotalCount);
 
 public sealed record VendorListQuery(
+    Guid DepartmentId,
     int Page,
     int PageSize,
     bool IncludeArchived);
@@ -92,6 +108,7 @@ public sealed record VendorLinkInput(
     string Url);
 
 public sealed record VendorCreateDocument(
+    Guid DepartmentId,
     string DisplayName,
     string Category,
     string? Description,

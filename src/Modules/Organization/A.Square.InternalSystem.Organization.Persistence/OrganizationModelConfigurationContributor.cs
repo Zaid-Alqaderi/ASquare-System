@@ -24,6 +24,7 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
         ConfigureMembershipPermissionGrants(modelBuilder.Entity<OrganizationalGroupMembershipPermissionGrant>());
         ConfigureStatusHistory(modelBuilder.Entity<EmployeeStatusHistory>());
         ConfigureEmploymentChangeSets(modelBuilder.Entity<EmploymentChangeSet>());
+        ConfigureStrikes(modelBuilder.Entity<EmployeeStrike>());
     }
 
     private static void ConfigureDepartments(EntityTypeBuilder<Department> entity)
@@ -53,12 +54,16 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
             table.HasCheckConstraint(
                 "ck_employees_work_email_normalized",
                 "btrim(work_email) <> '' AND normalized_work_email = upper(btrim(work_email))");
+            table.HasCheckConstraint(
+                "ck_employees_gender",
+                "gender IS NULL OR gender IN ('Female', 'Male')");
         });
         entity.HasKey(x => x.Id).HasName("pk_employees");
         entity.Property(x => x.EmployeeNumber).HasMaxLength(32).IsRequired();
         entity.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
         entity.Property(x => x.WorkEmail).HasMaxLength(320).IsRequired();
         entity.Property(x => x.NormalizedWorkEmail).HasMaxLength(320).IsRequired();
+        entity.Property(x => x.Gender).HasConversion<string>().HasMaxLength(16);
         entity.Property(x => x.EmploymentStatus).HasConversion<string>().HasMaxLength(32).IsRequired();
         entity.Property(x => x.RowVersion).IsConcurrencyToken();
         entity.HasIndex(x => x.EmployeeNumber).IsUnique().HasDatabaseName("ux_employees_employee_number");
@@ -170,9 +175,16 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
 
     private static void ConfigureOrganizationalGroups(EntityTypeBuilder<OrganizationalGroup> entity)
     {
-        entity.ToTable("organizational_groups", table => table.HasCheckConstraint(
-            "ck_organizational_groups_code_normalized",
-            "btrim(code) <> '' AND normalized_code = upper(btrim(code))"));
+        entity.ToTable("organizational_groups", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_organizational_groups_code_normalized",
+                "btrim(code) <> '' AND normalized_code = upper(btrim(code))");
+            table.HasCheckConstraint(
+                "ck_organizational_groups_deletion",
+                "(deleted_at IS NULL AND deleted_by_employee_id IS NULL) OR " +
+                "(deleted_at IS NOT NULL AND deleted_by_employee_id IS NOT NULL)");
+        });
         entity.HasKey(x => x.Id).HasName("pk_organizational_groups");
         entity.Property(x => x.Code).HasMaxLength(64).IsRequired();
         entity.Property(x => x.NormalizedCode).HasMaxLength(64).IsRequired();
@@ -181,6 +193,8 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
         entity.Property(x => x.IsSystem).HasDefaultValue(false).IsRequired();
         entity.Property(x => x.RowVersion).IsConcurrencyToken();
         entity.HasIndex(x => x.NormalizedCode).IsUnique().HasDatabaseName("ux_organizational_groups_code");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.DeletedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_organizational_groups_deleted_by_employee");
         entity.HasData(new OrganizationalGroup
         {
             Id = FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId,
@@ -302,7 +316,7 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
         {
             table.HasCheckConstraint(
                 "ck_employment_change_sets_operation_type",
-                "operation_type IN ('Hire', 'Activate', 'Deactivate', 'Reactivate', 'Promote', 'Transfer', 'RevokeDepartment', 'AssignRole', 'RevokeRole', 'CommitteeChange', 'UpdateEmployee', 'CeoHandover')");
+                "operation_type IN ('Hire', 'Activate', 'Deactivate', 'Reactivate', 'Promote', 'Transfer', 'RevokeDepartment', 'AssignRole', 'RevokeRole', 'CommitteeChange', 'UpdateEmployee', 'CeoHandover', 'Strike', 'RemoveStrike')");
             table.HasCheckConstraint(
                 "ck_employment_change_sets_no_authentication_secrets",
                 "internal.is_valid_employment_snapshot(before_snapshot) AND internal.is_valid_employment_snapshot(after_snapshot)");
@@ -318,6 +332,24 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employment_change_sets_target_employee");
         entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.PerformedByEmployeeId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employment_change_sets_performed_by_employee");
+    }
+
+    private static void ConfigureStrikes(EntityTypeBuilder<EmployeeStrike> entity)
+    {
+        entity.ToTable("employee_strikes", table => table.HasCheckConstraint(
+            "ck_employee_strikes_removal",
+            "(removed_at IS NULL AND removed_by_employee_id IS NULL AND removal_reason IS NULL) OR " +
+            "(removed_at IS NOT NULL AND removed_by_employee_id IS NOT NULL AND removal_reason IS NOT NULL)"));
+        entity.HasKey(x => x.Id).HasName("pk_employee_strikes");
+        entity.Property(x => x.Reason).HasMaxLength(1000).IsRequired();
+        entity.Property(x => x.RemovalReason).HasMaxLength(1000);
+        entity.HasIndex(x => x.EmployeeId).HasDatabaseName("ix_employee_strikes_employee_id");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_strikes_employee");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.IssuedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_strikes_issued_by_employee");
+        entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.RemovedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employee_strikes_removed_by_employee");
     }
 
     private static Department SeedDepartment(Guid id, string code, string name) => new()

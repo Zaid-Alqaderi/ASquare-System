@@ -227,6 +227,20 @@ internal static class CrossModuleRelationshipConfiguration
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_repository_files_project");
 
+        modelBuilder.Entity<RepositoryExternalLink>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(link => link.OwnerEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_repository_external_links_owner");
+
+        modelBuilder.Entity<RepositoryExternalLink>()
+            .HasOne<Employee>()
+            .WithMany()
+            .HasForeignKey(link => link.ArchivedByEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_repository_external_links_archived_by");
+
         modelBuilder.Entity<RepositoryFileVersion>()
             .HasOne<StoredFileObject>()
             .WithMany()

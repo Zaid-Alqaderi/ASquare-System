@@ -102,4 +102,60 @@ public static class FilesRepositoryAuthorization
             caller.HasPermission(PermissionCodes.Files.ManageAll) ||
             file.OwnerEmployeeId == caller.EmployeeId;
     }
+
+    /// <summary>External links are company-wide (no project scoping): visible to every active employee while not archived.</summary>
+    public static bool CanViewExternalLink(
+        CurrentEmployeeAuthorizationContext caller,
+        RepositoryExternalLink link,
+        bool includeArchivedContext)
+    {
+        if (!IsActiveEmployee(caller))
+        {
+            return false;
+        }
+
+        if (!link.IsArchived)
+        {
+            return true;
+        }
+
+        return includeArchivedContext && CanManage(caller, link.OwnerEmployeeId);
+    }
+
+    public static bool IsVisibleForLinkMutationPreCheck(
+        CurrentEmployeeAuthorizationContext caller,
+        RepositoryExternalLink link)
+    {
+        if (!IsActiveEmployee(caller))
+        {
+            return false;
+        }
+
+        if (!link.IsArchived)
+        {
+            return true;
+        }
+
+        return CanManage(caller, link.OwnerEmployeeId);
+    }
+
+    public static bool MatchesLinkListArchiveRule(
+        CurrentEmployeeAuthorizationContext caller,
+        RepositoryExternalLink link,
+        bool includeArchived)
+    {
+        if (!link.IsArchived)
+        {
+            return true;
+        }
+
+        if (!includeArchived)
+        {
+            return false;
+        }
+
+        return IsCeo(caller) ||
+            caller.HasPermission(PermissionCodes.Files.ManageAll) ||
+            link.OwnerEmployeeId == caller.EmployeeId;
+    }
 }

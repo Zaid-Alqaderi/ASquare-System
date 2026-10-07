@@ -17,6 +17,7 @@ import type {
 } from "@/shared/lib/api";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { formatInstant } from "@/shared/components/data-panels/format";
+import { SEEDED_DEPARTMENTS } from "@/shared/components/data-panels/departments";
 import { CareerApplicationModal } from "./CareerApplicationModal";
 import { CareerOpportunityFormDialog } from "./CareerOpportunityFormDialog";
 import { statusLabel, statusTone } from "./career-applications.utils";
@@ -24,6 +25,10 @@ import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions"
 import {
   canChangeSubmissionStatus,
   canReviewSubmissions,
+  headDepartmentIds,
+  isAdministrationCommitteeMember,
+  isCeo,
+  isGlobalAdministration,
 } from "@/shared/lib/authorization";
 
 const PAGE_SIZE = 25;
@@ -42,6 +47,17 @@ const engagementLabel: Record<string, string> = {
 export default function Careers() {
   const permissions = useEffectivePermissions();
   const canReview = canReviewSubmissions(permissions);
+  const isUnrestrictedReviewer =
+    isCeo(permissions) ||
+    isGlobalAdministration(permissions) ||
+    isAdministrationCommitteeMember(permissions);
+  const headDepartments = headDepartmentIds(permissions);
+  const filterDepartments = isUnrestrictedReviewer
+    ? SEEDED_DEPARTMENTS
+    : SEEDED_DEPARTMENTS.filter((department) =>
+        headDepartments.has(department.id),
+      );
+  const [departmentId, setDepartmentId] = useState<string | null>(null);
   const [capabilities, setCapabilities] =
     useState<CareerManagementCapabilities | null>(null);
   const [opportunities, setOpportunities] =
@@ -107,7 +123,15 @@ export default function Careers() {
     const controller = new AbortController();
     setLoading(true);
     api.submissions.careerApplications
-      .list({ page, pageSize: PAGE_SIZE, status }, controller.signal)
+      .list(
+        {
+          page,
+          pageSize: PAGE_SIZE,
+          status,
+          departmentId: departmentId ?? undefined,
+        },
+        controller.signal,
+      )
       .then((data) => {
         setResult(data);
         setApplicationError(null);
@@ -126,7 +150,7 @@ export default function Careers() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [canReview, page, status, reloadKey]);
+  }, [canReview, page, status, departmentId, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
@@ -302,6 +326,44 @@ export default function Careers() {
           }
         >
           <div className="p-6">
+            {filterDepartments.length > 1 && (
+              <div className="mb-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDepartmentId(null);
+                    setPage(1);
+                  }}
+                  aria-pressed={departmentId === null}
+                  className={
+                    departmentId === null
+                      ? "rounded-full bg-asquare-primary px-3 py-1.5 text-xs font-semibold text-on-primary"
+                      : "rounded-full border border-asquare-input px-3 py-1.5 text-xs font-semibold text-primary hover:bg-asquare-primary/10"
+                  }
+                >
+                  All departments
+                </button>
+                {filterDepartments.map((department) => (
+                  <button
+                    key={department.id}
+                    type="button"
+                    onClick={() => {
+                      setDepartmentId(department.id);
+                      setPage(1);
+                    }}
+                    aria-pressed={departmentId === department.id}
+                    className={
+                      departmentId === department.id
+                        ? "rounded-full bg-asquare-primary px-3 py-1.5 text-xs font-semibold text-on-primary"
+                        : "rounded-full border border-asquare-input px-3 py-1.5 text-xs font-semibold text-primary hover:bg-asquare-primary/10"
+                    }
+                  >
+                    {department.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="mb-4 flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2 text-xs font-medium text-primary">
                 Status

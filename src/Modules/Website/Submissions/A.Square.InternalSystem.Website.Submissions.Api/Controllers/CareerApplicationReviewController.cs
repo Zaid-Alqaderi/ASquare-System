@@ -8,7 +8,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
 
-/// <summary>Career application review for the CEO, global Administration, and Administration Committee; committee access is read-only.</summary>
+/// <summary>
+/// Career application review for the CEO, global Administration, and Administration Committee (committee access is
+/// read-only), plus a department head for applications against opportunities owned by their own department (also
+/// read-only).
+/// </summary>
 [ApiController]
 [Authorize(Policy = InternalAuthorizationPolicies.AuthenticatedInternalUser)]
 [Route("api/v1/submissions/career-applications")]
@@ -27,6 +31,7 @@ public sealed class CareerApplicationReviewController(
         [FromQuery] string? status = null,
         [FromQuery] DateTimeOffset? from = null,
         [FromQuery] DateTimeOffset? to = null,
+        [FromQuery] Guid? departmentId = null,
         CancellationToken cancellationToken = default)
     {
         var caller = await RequireBusinessSubmissionReviewerAsync(cancellationToken);
@@ -35,12 +40,13 @@ public sealed class CareerApplicationReviewController(
             return caller.Failure;
         }
 
-        if (!TryBuildListQuery(page, pageSize, status, from, to, CareerApplicationBusinessStatuses.All, out var query, out var failure))
+        if (!TryBuildListQuery(
+                page, pageSize, status, from, to, CareerApplicationBusinessStatuses.All, out var query, out var failure, departmentId))
         {
             return failure!;
         }
 
-        return Ok(await queries.ListCareerApplicationsAsync(query, cancellationToken));
+        return Ok(await queries.ListCareerApplicationsAsync(query, caller.DepartmentScopeId, cancellationToken));
     }
 
     [HttpGet("{id:guid}")]
@@ -54,7 +60,7 @@ public sealed class CareerApplicationReviewController(
             return caller.Failure;
         }
 
-        var detail = await queries.GetCareerApplicationAsync(id, cancellationToken);
+        var detail = await queries.GetCareerApplicationAsync(id, caller.DepartmentScopeId, cancellationToken);
         return detail is null ? NotFoundFailure() : Ok(detail);
     }
 
@@ -103,7 +109,7 @@ public sealed class CareerApplicationReviewController(
             return caller.Failure;
         }
 
-        var result = await queries.OpenCareerApplicationCvAsync(id, cancellationToken);
+        var result = await queries.OpenCareerApplicationCvAsync(id, caller.DepartmentScopeId, cancellationToken);
         return result.Value is { } download ? Download(download) : Failure(result);
     }
 }

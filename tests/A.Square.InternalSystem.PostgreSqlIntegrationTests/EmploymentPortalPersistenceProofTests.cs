@@ -1234,6 +1234,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
                     new EmploymentPortalCreateDocument(
                         "Transfer Head",
                         $"{Guid.NewGuid():N}@example.test",
+                        "Female",
                         DateTimeOffset.UtcNow,
                         "Marketing Head",
                         FoundationReferenceData.Departments.MarketingId,
@@ -1563,6 +1564,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             new EmploymentPortalCreateDocument(
                 "Conflict Hire",
                 document.WorkEmail,
+                "Male",
                 DateTimeOffset.UtcNow,
                 "Analyst",
                 FoundationReferenceData.Departments.MarketingId,
@@ -1710,6 +1712,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
         new(
             "Pending Hire",
             $"{Guid.NewGuid():N}@example.test",
+            "Female",
             DateTimeOffset.UtcNow,
             "Analyst",
             FoundationReferenceData.Departments.MarketingId,

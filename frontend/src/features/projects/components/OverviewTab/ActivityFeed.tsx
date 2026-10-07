@@ -14,7 +14,7 @@ export function ActivityFeed({ items }: { items: ProjectActivityItem[] }) {
               {item.actor ? (
                 <UserAvatar
                   name={item.actor.name}
-                  initials={item.actor.initials ?? undefined}
+                  employeeId={item.actor.employeeId}
                   size="xs"
                   showStatus={false}
                 />

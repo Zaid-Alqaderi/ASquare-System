@@ -54,7 +54,6 @@ public sealed class CommitteePermissionPersistenceTests(PostgreSqlFixture fixtur
             var created = Assert.IsType<CommitteeMutationResult.Created>(await Commands(database).CreateAsync(
                 ceo,
                 new CommitteeCreateCommand(
-                    "PROOF_COMMITTEE",
                     "Proof Committee",
                     null,
                     [PermissionCodes.Cms.Edit, PermissionCodes.Vendors.View]),
@@ -130,14 +129,16 @@ public sealed class CommitteePermissionPersistenceTests(PostgreSqlFixture fixtur
         var cancellationToken = TestContext.Current.CancellationToken;
         var ceoId = await SeedEmployeeAsync("Committee Guard CEO");
         var ceo = CeoContext(ceoId);
+        string guardCode;
 
         await using (var database = _testDatabase.CreateDbContext())
         {
             var created = Assert.IsType<CommitteeMutationResult.Created>(await Commands(database).CreateAsync(
                 ceo,
-                new CommitteeCreateCommand("GUARD_COMMITTEE", "Guard", null, []),
+                new CommitteeCreateCommand("Guard", null, []),
                 Guid.NewGuid(),
                 cancellationToken));
+            guardCode = created.Committee.Code;
 
             Assert.IsType<CommitteeMutationResult.Conflict>(await Commands(database).UpdateAsync(
                 ceo,
@@ -149,11 +150,14 @@ public sealed class CommitteePermissionPersistenceTests(PostgreSqlFixture fixtur
 
         await using (var database = _testDatabase.CreateDbContext())
         {
-            Assert.IsType<CommitteeMutationResult.Conflict>(await Commands(database).CreateAsync(
+            // Same display name as above: the generated code must not collide with the one already in use.
+            var again = Assert.IsType<CommitteeMutationResult.Created>(await Commands(database).CreateAsync(
                 ceo,
-                new CommitteeCreateCommand("GUARD_COMMITTEE", "Duplicate", null, []),
+                new CommitteeCreateCommand("Guard", null, []),
                 Guid.NewGuid(),
                 cancellationToken));
+            Assert.NotEqual(guardCode, again.Committee.Code);
+            Assert.StartsWith(guardCode, again.Committee.Code);
         }
 
         await using (var database = _testDatabase.CreateDbContext())
@@ -181,7 +185,7 @@ public sealed class CommitteePermissionPersistenceTests(PostgreSqlFixture fixtur
         {
             Assert.IsType<CommitteeMutationResult.Denied>(await Commands(database).CreateAsync(
                 employee,
-                new CommitteeCreateCommand("DENIED_COMMITTEE", "Denied", null, []),
+                new CommitteeCreateCommand("Denied", null, []),
                 Guid.NewGuid(),
                 cancellationToken));
         }
@@ -240,12 +244,12 @@ public sealed class CommitteePermissionPersistenceTests(PostgreSqlFixture fixtur
         {
             active = Assert.IsType<CommitteeMutationResult.Created>(await Commands(database).CreateAsync(
                 ceo,
-                new CommitteeCreateCommand("BREAKDOWN_ACTIVE", "Breakdown Active", null, [PermissionCodes.Vendors.View]),
+                new CommitteeCreateCommand("Breakdown Active", null, [PermissionCodes.Vendors.View]),
                 Guid.NewGuid(),
                 cancellationToken)).Committee;
             former = Assert.IsType<CommitteeMutationResult.Created>(await Commands(database).CreateAsync(
                 ceo,
-                new CommitteeCreateCommand("BREAKDOWN_FORMER", "Breakdown Former", null, [PermissionCodes.Tasks.ViewAll]),
+                new CommitteeCreateCommand("Breakdown Former", null, [PermissionCodes.Tasks.ViewAll]),
                 Guid.NewGuid(),
                 cancellationToken)).Committee;
         }
@@ -283,6 +287,94 @@ public sealed class CommitteePermissionPersistenceTests(PostgreSqlFixture fixtur
         }
 
         Assert.Equal([PermissionCodes.Cms.Edit, PermissionCodes.Vendors.View], await LoadPermissionsAsync(memberId));
+    }
+
+    [Fact]
+    public async Task Delete_removes_a_committee_and_its_grants_but_guards_system_committees_and_active_members()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ceoId = await SeedEmployeeAsync("Committee Delete CEO");
+        var memberId = await SeedEmployeeAsync("Committee Delete Member");
+        var ceo = CeoContext(ceoId);
+
+        CommitteeDetailDto committee;
+        await using (var database = _testDatabase.CreateDbContext())
+        {
+            committee = Assert.IsType<CommitteeMutationResult.Created>(await Commands(database).CreateAsync(
+                ceo,
+                new CommitteeCreateCommand("Deletable", null, [PermissionCodes.Cms.Edit]),
+                Guid.NewGuid(),
+                cancellationToken)).Committee;
+        }
+
+        var membershipId = await SeedMembershipAsync(committee.Id, memberId, ceoId);
+
+        await using (var database = _testDatabase.CreateDbContext())
+        {
+            Assert.IsType<CommitteeMutationResult.Invalid>(await Commands(database).DeleteAsync(
+                ceo,
+                committee.Id,
+                committee.RowVersion,
+                Guid.NewGuid(),
+                cancellationToken));
+        }
+
+        await using (var database = _testDatabase.CreateDbContext())
+        {
+            var membership = await database.OrganizationalGroupMemberships
+                .SingleAsync(candidate => candidate.Id == membershipId, cancellationToken);
+            membership.EndedAt = DateTimeOffset.UtcNow;
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        await using (var database = _testDatabase.CreateDbContext())
+        {
+            var systemRowVersion = await database.OrganizationalGroups
+                .Where(group => group.Id == FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId)
+                .Select(group => group.RowVersion)
+                .SingleAsync(cancellationToken);
+            Assert.IsType<CommitteeMutationResult.Invalid>(await Commands(database).DeleteAsync(
+                ceo,
+                FoundationReferenceData.OrganizationalGroups.AdministrationCommitteeId,
+                systemRowVersion,
+                Guid.NewGuid(),
+                cancellationToken));
+        }
+
+        await using (var database = _testDatabase.CreateDbContext())
+        {
+            Assert.IsType<CommitteeMutationResult.Deleted>(await Commands(database).DeleteAsync(
+                ceo,
+                committee.Id,
+                committee.RowVersion,
+                Guid.NewGuid(),
+                cancellationToken));
+        }
+
+        await using (var database = _testDatabase.CreateDbContext())
+        {
+            // Append-only model: the row, its grants and its (ended) membership all survive the delete.
+            var deleted = await database.OrganizationalGroups
+                .SingleAsync(group => group.Id == committee.Id, cancellationToken);
+            Assert.False(deleted.IsActive);
+            Assert.NotNull(deleted.DeletedAt);
+            Assert.Equal(ceoId, deleted.DeletedByEmployeeId);
+            Assert.True(await database.OrganizationalGroupPermissionGrants.AnyAsync(
+                grant => grant.OrganizationalGroupId == committee.Id, cancellationToken));
+            Assert.True(await database.OrganizationalGroupMemberships.AnyAsync(
+                membership => membership.OrganizationalGroupId == committee.Id, cancellationToken));
+            Assert.True(await database.SharedAuditEvents.AnyAsync(
+                audit => audit.ModuleCode == OrganizationAuditCodes.ModuleCode
+                         && audit.ActionCode == OrganizationAuditCodes.CommitteeDeleted
+                         && audit.ResourceId == committee.Id,
+                cancellationToken));
+
+            var queries = new OrganizationalGroupQueryService(database);
+            Assert.Null(await queries.GetAsync(committee.Id, cancellationToken));
+            Assert.DoesNotContain(
+                await queries.ListAsync(cancellationToken),
+                summary => summary.Id == committee.Id);
+        }
     }
 
     private static OrganizationalGroupCommandService Commands(InternalSystemDbContext database) =>

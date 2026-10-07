@@ -85,6 +85,8 @@ public static class InternalPersistenceExtensions
         services.AddScoped<IStoredFileObjectService, DatabaseStoredFileObjectService>();
         services.AddScoped<IFilesRepositoryQueryService, DatabaseFilesRepositoryQueryService>();
         services.AddScoped<IFilesRepositoryCommandService, DatabaseFilesRepositoryCommandService>();
+        services.AddScoped<IFilesRepositoryExternalLinkQueryService, DatabaseFilesRepositoryExternalLinkQueryService>();
+        services.AddScoped<IFilesRepositoryExternalLinkCommandService, DatabaseFilesRepositoryExternalLinkCommandService>();
         services.AddScoped<IProjectsQueryService, DatabaseProjectsQueryService>();
         services.AddScoped<IProjectsCommandService, DatabaseProjectsCommandService>();
         services.AddScoped<IReportsQueryService, DatabaseReportsQueryService>();

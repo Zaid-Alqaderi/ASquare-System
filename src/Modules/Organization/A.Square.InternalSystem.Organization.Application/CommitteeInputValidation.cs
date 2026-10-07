@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 
@@ -11,17 +12,68 @@ public static partial class CommitteeInputValidation
     public const int DescriptionMaxLength = 2000;
     public const int MaxPermissionsPerRequest = 100;
 
-    public static bool TryNormalizeCode(string? raw, out string code, out string error)
+    private const string FallbackCodeBase = "COMMITTEE";
+
+    /// <summary>
+    /// Derives a machine code from a committee's display name (the CEO no longer supplies one). The result always
+    /// matches <see cref="CodePattern"/>; the caller is responsible for resolving collisions with
+    /// <see cref="BuildCodeCandidate"/>.
+    /// </summary>
+    public static string BuildCodeBase(string displayName)
     {
-        code = (raw ?? string.Empty).Trim().ToUpperInvariant();
-        error = string.Empty;
-        if (!CodePattern().IsMatch(code))
+        var builder = new StringBuilder(CodeMaxLength);
+        foreach (var character in displayName.ToUpperInvariant())
         {
-            error = $"code must be 2-{CodeMaxLength} characters of A-Z, 0-9 or underscore, starting with a letter.";
-            return false;
+            if (character is >= 'A' and <= 'Z' or >= '0' and <= '9')
+            {
+                builder.Append(character);
+            }
+            else if (builder.Length > 0 && builder[^1] != '_')
+            {
+                builder.Append('_');
+            }
+
+            if (builder.Length == CodeMaxLength)
+            {
+                break;
+            }
         }
 
-        return true;
+        var code = builder.ToString().Trim('_');
+        if (code.Length == 0)
+        {
+            code = FallbackCodeBase;
+        }
+        else if (code[0] is < 'A' or > 'Z')
+        {
+            code = FallbackCodeBase + "_" + code;
+        }
+
+        if (code.Length > CodeMaxLength)
+        {
+            code = code[..CodeMaxLength].TrimEnd('_');
+        }
+
+        if (code.Length < 2)
+        {
+            code = code.PadRight(2, 'X');
+        }
+
+        return code;
+    }
+
+    /// <summary>Appends a numeric disambiguator to a code base for the Nth collision, trimming to stay in range.</summary>
+    public static string BuildCodeCandidate(string codeBase, int attempt)
+    {
+        if (attempt <= 0)
+        {
+            return codeBase;
+        }
+
+        var suffix = "_" + attempt;
+        var maxBaseLength = CodeMaxLength - suffix.Length;
+        var trimmedBase = codeBase.Length > maxBaseLength ? codeBase[..maxBaseLength] : codeBase;
+        return trimmedBase + suffix;
     }
 
     public static bool TryNormalizeDisplayName(string? raw, out string displayName, out string error)

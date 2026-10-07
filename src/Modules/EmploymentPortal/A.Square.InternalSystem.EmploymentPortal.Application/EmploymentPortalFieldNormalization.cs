@@ -12,6 +12,7 @@ public static class EmploymentPortalFieldNormalization
     public const int JobTitleMaxScalars = 255;
     public const int ReasonMaxScalars = 1000;
     public const int RoleCodeMaxScalars = 64;
+    public const int GenderMaxScalars = 16;
     public const int SearchMaxScalars = 100;
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 100;
@@ -109,6 +110,30 @@ public static class EmploymentPortalFieldNormalization
 
     public static string NormalizeWorkEmailKey(string workEmail) =>
         TrimCanonicalEdges(workEmail).ToUpperInvariant();
+
+    public static bool TryNormalizeGender(string? value, out string normalized, out string error)
+    {
+        if (!TryNormalizeRequired(value, GenderMaxScalars, "gender", out var trimmed, out error))
+        {
+            normalized = string.Empty;
+            return false;
+        }
+
+        normalized = trimmed switch
+        {
+            var code when string.Equals(code, "Female", StringComparison.OrdinalIgnoreCase) => "Female",
+            var code when string.Equals(code, "Male", StringComparison.OrdinalIgnoreCase) => "Male",
+            _ => string.Empty,
+        };
+
+        if (normalized.Length == 0)
+        {
+            error = "The gender must be 'Female' or 'Male'.";
+            return false;
+        }
+
+        return true;
+    }
 
     public static bool TryNormalizeRoleCode(string? value, out string normalized, out string error)
     {

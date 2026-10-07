@@ -103,7 +103,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               isSidebarItemVisible(
                 item,
                 permissions,
-                vendorCapabilities?.canView,
+                (vendorCapabilities?.departments.length ?? 0) > 0,
               ),
             );
             if (visibleItems.length === 0) return null;
@@ -153,7 +153,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         <div className="absolute bottom-5 left-4 right-4 mt-auto shrink-0 border-t border-asquare-border bg-asquare-panel pt-4 md:static">
           {name && employee ? (
             <div className="flex items-center gap-2" data-testid="sidebar-user">
-              <Avatar name={name} />
+              <Avatar name={name} employeeId={employee?.employeeId} />
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold">{name}</p>
                 <p className="truncate text-[10px] text-muted">

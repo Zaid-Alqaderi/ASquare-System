@@ -8,8 +8,9 @@ import {
   type ReactNode,
 } from "react";
 import { FiUsers } from "react-icons/fi";
+import { defaultAvatarImage } from "@/shared/config/avatar-defaults.config";
+import { useEmployeeGender } from "@/shared/hooks/useEmployeeGender";
 import type { ChatConnectionStatus } from "../../lib/chat-connection";
-import { initialsOf } from "../../lib/chat-format";
 import { useEmployeeAvatar, useGroupPicture } from "../../hooks/useAvatarImage";
 
 /** A stable colour per person so a thread is easy to scan. Works on both themes (white text on a mid-tone). */
@@ -56,12 +57,14 @@ export function ChatAvatar({
     groupPicture?.conversationId,
     groupPicture?.updatedAt,
   );
+  const gender = useEmployeeGender(group ? undefined : employeeId);
   const image = groupPicture ? groupImage : personImage;
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     setFailed(null);
   }, [image]);
   const showImage = image !== null && failed !== image;
+  const showGroupIcon = group && !employeeId;
   return (
     <span className="relative inline-flex shrink-0">
       <span
@@ -71,14 +74,18 @@ export function ChatAvatar({
         className={`relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold text-white ${SIZES[size]} ${className}`}
         style={{ background: `hsl(${hue} 52% 40%)` }}
       >
-        {!showImage && (
+        {!showImage && showGroupIcon && (
           <span aria-hidden className="flex items-center justify-center">
-            {group && !employeeId ? (
-              <FiUsers className="h-[45%] w-[45%]" />
-            ) : (
-              initialsOf(name)
-            )}
+            <FiUsers className="h-[45%] w-[45%]" />
           </span>
+        )}
+        {!showImage && !showGroupIcon && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={defaultAvatarImage(gender)}
+            alt=""
+            className="absolute inset-0 z-[1] size-full object-cover object-top"
+          />
         )}
         {showImage && (
           // eslint-disable-next-line @next/next/no-img-element

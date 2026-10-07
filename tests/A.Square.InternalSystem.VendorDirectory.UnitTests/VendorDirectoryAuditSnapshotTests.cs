@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.SharedAudit.Domain;
 using A.Square.InternalSystem.VendorDirectory.Application;
@@ -155,5 +156,6 @@ public sealed class VendorDirectoryAuditSnapshotTests
             VendorStatuses.Active,
             Guid.NewGuid(),
             new DateTimeOffset(2026, 9, 18, 12, 0, 0, TimeSpan.Zero),
-            Guid.NewGuid());
+            Guid.NewGuid(),
+            WellKnownDepartmentIds.Events);
 }

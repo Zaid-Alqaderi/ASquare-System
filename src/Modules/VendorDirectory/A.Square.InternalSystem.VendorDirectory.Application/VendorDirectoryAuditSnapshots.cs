@@ -32,6 +32,7 @@ public static class VendorDirectoryAuditSnapshots
         var payload = new Dictionary<string, object?>
         {
             ["id"] = vendor.Id,
+            ["owning_department_id"] = vendor.OwningDepartmentId,
             ["category"] = vendor.Category,
             ["status"] = vendor.Status,
             ["is_archived"] = vendor.IsArchived,

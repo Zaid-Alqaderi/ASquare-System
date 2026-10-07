@@ -40,7 +40,7 @@ export default function ProfileMenu() {
         data-testid="account-menu-trigger"
         className="flex cursor-pointer items-center gap-2 rounded-xl border border-transparent py-1 pl-1 pr-1 transition-colors duration-200 hover:border-asquare-border hover:bg-asquare-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-asquare-ring sm:pr-2"
       >
-        <UserAvatar name={label} image={avatar.url} />
+        <UserAvatar name={label} image={avatar.url} employeeId={employee?.employeeId} />
         <span className="hidden min-w-0 text-left lg:block">
           <span className="block max-w-40 truncate text-xs font-semibold text-primary">
             {label}

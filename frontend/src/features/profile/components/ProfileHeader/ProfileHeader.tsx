@@ -24,7 +24,7 @@ export default function ProfileHeader({
 
   return (
     <header className="flex flex-col items-center gap-6 rounded-xl border border-asquare-border bg-asquare-panel p-6 shadow-card sm:flex-row sm:items-start">
-      <ProfileAvatarEditor name={name} />
+      <ProfileAvatarEditor name={name} gender={summary?.profile?.gender} />
       <div className="min-w-0 space-y-3 text-center sm:pt-2 sm:text-left">
         <div>
           <h1 className="truncate text-2xl font-semibold">{name}</h1>

@@ -24,6 +24,7 @@ internal static class VendorDirectoryMapping
     public static VendorDetailDto Map(Vendor vendor) =>
         new(
             vendor.Id,
+            vendor.OwningDepartmentId,
             vendor.DisplayName,
             vendor.Category,
             vendor.Description,

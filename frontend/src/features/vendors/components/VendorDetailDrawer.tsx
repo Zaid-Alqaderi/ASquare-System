@@ -8,7 +8,10 @@ import {
   describeApiError,
   isStaleVersionError,
 } from "@/shared/lib/api";
-import type { VendorCapabilities, VendorDetail } from "@/shared/lib/api";
+import type {
+  VendorDepartmentCapabilities,
+  VendorDetail,
+} from "@/shared/lib/api";
 import { Modal } from "@/shared/components/data-panels/Modal";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { formatInstant } from "@/shared/components/data-panels/format";
@@ -33,7 +36,7 @@ export function VendorDetailDrawer({
   onChanged,
 }: {
   initial: VendorDetail;
-  capabilities: VendorCapabilities;
+  capabilities: VendorDepartmentCapabilities;
   onClose: () => void;
   onChanged: (detail: VendorDetail) => void;
 }) {
@@ -83,6 +86,7 @@ export function VendorDetailDrawer({
     return (
       <VendorFormDialog
         vendor={vendor}
+        departmentId={vendor.departmentId}
         onClose={() => setEditing(false)}
         onSaved={(updated) => {
           accept(updated);

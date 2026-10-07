@@ -11,6 +11,7 @@ public static class OrganizationAuditCodes
     public const string CommitteeUpdated = "CommitteeUpdated";
     public const string CommitteeDeactivated = "CommitteeDeactivated";
     public const string CommitteeReactivated = "CommitteeReactivated";
+    public const string CommitteeDeleted = "CommitteeDeleted";
     public const string CommitteePermissionsChanged = "CommitteePermissionsChanged";
     public const string CommitteeMemberPermissionsChanged = "CommitteeMemberPermissionsChanged";
 
@@ -20,6 +21,7 @@ public static class OrganizationAuditCodes
         CommitteeUpdated,
         CommitteeDeactivated,
         CommitteeReactivated,
+        CommitteeDeleted,
         CommitteePermissionsChanged,
         CommitteeMemberPermissionsChanged,
     };
@@ -78,6 +80,14 @@ public interface IOrganizationalGroupCommandService
         Guid correlationId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Hard-deletes a non-system committee with no active members, along with its permission grants.</summary>
+    Task<CommitteeMutationResult> DeleteAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid committeeId,
+        Guid rowVersion,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
     Task<CommitteeMutationResult> SetPermissionsAsync(
         CurrentEmployeeAuthorizationContext caller,
         Guid committeeId,
@@ -95,7 +105,6 @@ public interface IOrganizationalGroupCommandService
 }
 
 public sealed record CommitteeCreateCommand(
-    string Code,
     string DisplayName,
     string? Description,
     IReadOnlyList<string> PermissionCodes);
@@ -188,6 +197,8 @@ public abstract record CommitteeMutationResult
     public sealed record Success(CommitteeDetailDto Committee) : CommitteeMutationResult;
 
     public sealed record Created(CommitteeDetailDto Committee) : CommitteeMutationResult;
+
+    public sealed record Deleted() : CommitteeMutationResult;
 
     public sealed record Denied() : CommitteeMutationResult;
 

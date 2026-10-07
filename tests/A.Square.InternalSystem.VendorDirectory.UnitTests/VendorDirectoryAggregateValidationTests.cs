@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.Persistence;
 using A.Square.InternalSystem.VendorDirectory.Application;
 using A.Square.InternalSystem.VendorDirectory.Domain;
@@ -151,6 +152,7 @@ public sealed class VendorDirectoryAggregateValidationTests
         out string? error,
         bool allowChildIds = false) =>
         VendorDirectoryAggregateValidation.TryNormalizeCreateOrUpdate(
+            WellKnownDepartmentIds.Events,
             "Acme",
             "Venue",
             null,
@@ -175,7 +177,8 @@ public sealed class VendorDirectoryAggregateValidationTests
             VendorStatuses.Active,
             Guid.NewGuid(),
             Now,
-            Guid.NewGuid());
+            Guid.NewGuid(),
+            WellKnownDepartmentIds.Events);
 
     private static VendorContactInput Contact(Guid? id, string name, bool isPrimary = false) =>
         new(id, name, null, null, null, isPrimary);

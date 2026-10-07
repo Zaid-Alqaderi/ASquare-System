@@ -1,16 +1,28 @@
 export const VENDOR_STATUSES = ["Active", "Inactive"] as const;
 export type VendorStatus = (typeof VENDOR_STATUSES)[number];
 
-/** What the caller may do in the Vendor Directory (D-012 / D-042). UI gating only. */
-export type VendorCapabilities = {
+/**
+ * What the caller may do in one departmental Vendor Directory (D-012 / D-042). UI gating only; the
+ * backend re-checks every rule itself.
+ */
+export type VendorDepartmentCapabilities = {
+  departmentId: string;
+  code: string;
+  label: string;
   canView: boolean;
   canOpen: boolean;
   canManage: boolean;
 };
 
+/** Only the departmental directories the caller may at least view are included. */
+export type VendorCapabilities = {
+  departments: VendorDepartmentCapabilities[];
+};
+
 /** List row. Detail content needs `canOpen` and is read by id. */
 export type VendorSummary = {
   id: string;
+  departmentId: string;
   displayName: string;
   category: string;
   status: VendorStatus;
@@ -31,6 +43,7 @@ export type VendorListResult = {
 };
 
 export type VendorListQuery = {
+  departmentId: string;
   page?: number;
   pageSize?: number;
   includeArchived?: boolean;
@@ -63,6 +76,7 @@ export type VendorLink = {
 
 export type VendorDetail = {
   id: string;
+  departmentId: string;
   displayName: string;
   category: string;
   description: string | null;
@@ -103,7 +117,7 @@ export type VendorLinkInput = {
   url: string;
 };
 
-export type VendorCreateInput = {
+type VendorDocumentFields = {
   displayName: string;
   category: string;
   description: string | null;
@@ -115,4 +129,7 @@ export type VendorCreateInput = {
   links: VendorLinkInput[];
 };
 
-export type VendorUpdateInput = VendorCreateInput & { rowVersion: string };
+/** `departmentId` is fixed at create time; a vendor cannot move between departments afterward. */
+export type VendorCreateInput = VendorDocumentFields & { departmentId: string };
+
+export type VendorUpdateInput = VendorDocumentFields & { rowVersion: string };

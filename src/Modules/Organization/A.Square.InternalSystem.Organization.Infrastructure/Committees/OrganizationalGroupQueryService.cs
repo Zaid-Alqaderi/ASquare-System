@@ -23,6 +23,7 @@ public sealed class OrganizationalGroupQueryService(IInternalSystemDbSession dat
     public async Task<IReadOnlyList<CommitteeSummaryDto>> ListAsync(CancellationToken cancellationToken = default)
     {
         var groups = await database.Set<OrganizationalGroup>().AsNoTracking()
+            .Where(group => group.DeletedAt == null)
             .OrderByDescending(group => group.IsActive)
             .ThenBy(group => group.DisplayName)
             .ToListAsync(cancellationToken);
@@ -82,7 +83,7 @@ public sealed class OrganizationalGroupQueryService(IInternalSystemDbSession dat
                 from membership in database.Set<OrganizationalGroupMembership>().AsNoTracking()
                 join grp in database.Set<OrganizationalGroup>().AsNoTracking()
                     on membership.OrganizationalGroupId equals grp.Id
-                where membership.EmployeeId == employeeId && membership.EndedAt == null
+                where membership.EmployeeId == employeeId && membership.EndedAt == null && grp.DeletedAt == null
                 orderby grp.DisplayName
                 select new
                 {
@@ -140,7 +141,7 @@ public sealed class OrganizationalGroupQueryService(IInternalSystemDbSession dat
         CancellationToken cancellationToken)
     {
         var group = await database.Set<OrganizationalGroup>().AsNoTracking()
-            .SingleOrDefaultAsync(candidate => candidate.Id == committeeId, cancellationToken);
+            .SingleOrDefaultAsync(candidate => candidate.Id == committeeId && candidate.DeletedAt == null, cancellationToken);
         if (group is null)
         {
             return null;

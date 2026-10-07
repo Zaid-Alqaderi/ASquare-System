@@ -62,8 +62,10 @@ public sealed class CalendarProductionPathPersistenceTests(PostgreSqlFixture fix
         await using (var before = upgradeDatabase.CreateDbContext())
         {
             var employee = NewEmployee("Pre Calendar Upgrade");
-            before.Employees.Add(employee);
-            await before.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await PostgreSqlUpgradePathTestHelpers.InsertEmployeeForOldSchemaAsync(
+                before,
+                employee,
+                TestContext.Current.CancellationToken);
             employeeId = employee.Id;
             Assert.False(await TableExistsAsync(before, "calendar_entries"));
         }

@@ -9,7 +9,9 @@ public sealed record ProfileListItemDto(
     ProfileDepartmentDto? Department,
     string? JobTitle,
     string? ProfessionalBiography,
-    string? WorkPhone);
+    string? WorkPhone,
+    /// <summary>"Female" or "Male"; null when the employee's gender was never recorded. Used by the frontend to pick a default avatar.</summary>
+    string? Gender);
 
 public sealed record ProfileDetailDto(
     Guid EmployeeId,
@@ -19,7 +21,8 @@ public sealed record ProfileDetailDto(
     string? JobTitle,
     string? ProfessionalBiography,
     string? WorkPhone,
-    Guid RowVersion);
+    Guid RowVersion,
+    string? Gender);
 
 public sealed record ProfileListResult(int Page, int PageSize, int TotalCount, IReadOnlyList<ProfileListItemDto> Items);
 

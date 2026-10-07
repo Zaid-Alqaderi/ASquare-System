@@ -1,4 +1,5 @@
-﻿using A.Square.InternalSystem.Persistence;
+﻿using A.Square.InternalSystem.Organization.Domain;
+using A.Square.InternalSystem.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -147,4 +148,36 @@ public sealed class PostgreSqlTestDatabase(
 public sealed class PostgreSqlCollection : ICollectionFixture<PostgreSqlFixture>
 {
     public const string Name = "PostgreSQL foundation";
+}
+
+public static class PostgreSqlUpgradePathTestHelpers
+{
+    /// <summary>
+    /// Inserts an employee row using only the columns that have existed on the "employees" table since its
+    /// very first migration. Use this (instead of <c>database.Employees.Add(...)</c>) in "upgrade path" tests
+    /// that seed data against a database pinned at an old migration checkpoint: EF Core always includes every
+    /// mapped property of the *current* compiled model in a generated INSERT (even nullable ones, as explicit
+    /// NULLs), so inserting via the normal DbSet would fail once any new nullable column (e.g. "gender") is
+    /// added to Employee, because that column does not exist yet at the older checkpoint.
+    /// </summary>
+    public static Task InsertEmployeeForOldSchemaAsync(
+        InternalSystemDbContext database,
+        Employee employee,
+        CancellationToken cancellationToken)
+    {
+        var normalizedWorkEmail = employee.WorkEmail.Trim().ToUpperInvariant();
+        var rowVersion = Guid.NewGuid();
+        return database.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO internal.employees (
+                id, employee_number, display_name, work_email, normalized_work_email,
+                employment_status, hired_at, activated_at, deactivated_at,
+                created_by_employee_id, created_at, updated_at, row_version)
+            VALUES (
+                {employee.Id}, {employee.EmployeeNumber}, {employee.DisplayName}, {employee.WorkEmail}, {normalizedWorkEmail},
+                {employee.EmploymentStatus.ToString()}, {employee.HiredAt}, {employee.ActivatedAt}, {employee.DeactivatedAt},
+                {employee.CreatedByEmployeeId}, {employee.CreatedAt}, {employee.UpdatedAt}, {rowVersion})
+            """,
+            cancellationToken);
+    }
 }

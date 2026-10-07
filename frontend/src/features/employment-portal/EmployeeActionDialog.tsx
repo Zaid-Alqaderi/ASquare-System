@@ -30,7 +30,9 @@ export type EmployeeAction =
   | { kind: "assignRole" }
   | { kind: "revokeRole"; roleCode: string }
   | { kind: "assignCommittee" }
-  | { kind: "revokeCommittee"; membershipId: string; groupName: string };
+  | { kind: "revokeCommittee"; membershipId: string; groupName: string }
+  | { kind: "addStrike" }
+  | { kind: "removeStrike"; strikeId: string };
 
 interface Props {
   action: EmployeeAction;
@@ -134,6 +136,37 @@ export function EmployeeActionDialog({ action, employee, ...rest }: Props) {
             employmentApi.revokeCommittee(
               id,
               action.membershipId,
+              { rowVersion, reason },
+              ids,
+            )
+          }
+        />
+      );
+    case "addStrike":
+      return (
+        <ActionDialog
+          {...common}
+          title={`Add strike to ${employee.displayName}`}
+          description="Records a disciplinary strike on this employee's record."
+          submitLabel="Add strike"
+          destructive
+          run={(reason, ids) =>
+            employmentApi.addStrike(id, { rowVersion, reason }, ids)
+          }
+        />
+      );
+    case "removeStrike":
+      return (
+        <ActionDialog
+          {...common}
+          title="Remove strike"
+          description="Permanently removes this disciplinary strike from the employee's record."
+          submitLabel="Remove strike"
+          destructive
+          run={(reason, ids) =>
+            employmentApi.removeStrike(
+              id,
+              action.strikeId,
               { rowVersion, reason },
               ids,
             )

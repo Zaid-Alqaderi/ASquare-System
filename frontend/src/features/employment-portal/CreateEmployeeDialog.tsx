@@ -14,6 +14,7 @@ import {
   newEmploymentMutationIds,
   type CommitteeSummary,
   type EmploymentCreateResult,
+  type Gender,
   type PermissionDefinition,
   type RoleCode,
 } from "@/shared/lib/api";
@@ -100,6 +101,40 @@ function Stepper({ step }: { step: number }) {
   );
 }
 
+/** Required two-way toggle: no unselected state once a value is chosen, matching the backend's non-nullable field. */
+function GenderToggle({
+  value,
+  onChange,
+}: {
+  value: Gender | null;
+  onChange: (next: Gender) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Gender"
+      className="inline-flex rounded-lg border border-asquare-input bg-asquare-panel p-1"
+    >
+      {(["Female", "Male"] as const).map((option) => (
+        <button
+          key={option}
+          type="button"
+          role="radio"
+          aria-checked={value === option}
+          onClick={() => onChange(option)}
+          className={`rounded-md px-4 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+            value === option
+              ? "bg-asquare-primary text-on-primary"
+              : "text-muted hover:bg-asquare-primary/10 hover:text-primary"
+          }`}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function ReviewRow({
   label,
   children,
@@ -134,6 +169,7 @@ export function CreateEmployeeDialog({
   const [step, setStep] = useState(0);
   const [displayName, setDisplayName] = useState("");
   const [workEmail, setWorkEmail] = useState("");
+  const [gender, setGender] = useState<Gender | null>(null);
   const [hiredAt, setHiredAt] = useState(nowLocalValue);
   const [jobTitle, setJobTitle] = useState("");
   const [departmentId, setDepartmentId] = useState("");
@@ -220,6 +256,7 @@ export function CreateEmployeeDialog({
         employeeDetailsSchema.safeParse({
           displayName,
           workEmail,
+          gender,
           hiredAt,
           jobTitle,
         }),
@@ -324,6 +361,7 @@ export function CreateEmployeeDialog({
     const details = employeeDetailsSchema.parse({
       displayName,
       workEmail,
+      gender,
       hiredAt,
       jobTitle,
     });
@@ -339,6 +377,7 @@ export function CreateEmployeeDialog({
         {
           displayName: details.displayName,
           workEmail: details.workEmail,
+          gender: details.gender,
           hiredAt: hiredAtIso,
           jobTitle: details.jobTitle,
           departmentId: departmentId || null,
@@ -409,6 +448,9 @@ export function CreateEmployeeDialog({
                 onChange={(e) => setWorkEmail(e.target.value)}
                 autoComplete="off"
               />
+            </Field>
+            <Field label="Gender *">
+              <GenderToggle value={gender} onChange={setGender} />
             </Field>
             <Field label="Job title *">
               <input
@@ -556,6 +598,7 @@ export function CreateEmployeeDialog({
                 </span>
               </ReviewRow>
               <ReviewRow label="Work email">{workEmail.trim()}</ReviewRow>
+              <ReviewRow label="Gender">{gender}</ReviewRow>
               <ReviewRow label="Job title">{jobTitle.trim()}</ReviewRow>
               <ReviewRow label="Department">
                 {departmentName(departmentId || null)}

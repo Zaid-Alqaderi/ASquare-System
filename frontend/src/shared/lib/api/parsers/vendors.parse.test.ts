@@ -10,8 +10,11 @@ const id = "11111111-1111-4111-8111-111111111111";
 const employeeId = "22222222-2222-4222-8222-222222222222";
 const at = "2026-09-01T10:00:00Z";
 
+const departmentId = "10000000-0000-0000-0000-000000000001";
+
 const summary = {
   id,
+  departmentId,
   displayName: "Acme Catering",
   category: "Catering",
   status: "Active",
@@ -26,6 +29,7 @@ const summary = {
 
 const detail = {
   id,
+  departmentId,
   displayName: "Acme Catering",
   category: "Catering",
   description: null,
@@ -63,19 +67,26 @@ const detail = {
 };
 
 test("parses capabilities", () => {
-  assert.deepEqual(
-    parseVendorCapabilities({
-      canView: true,
-      canOpen: false,
-      canManage: false,
-    }),
-    { canView: true, canOpen: false, canManage: false },
-  );
+  const department = {
+    departmentId,
+    code: "IT_SOLUTIONS",
+    label: "IT",
+    canView: true,
+    canOpen: false,
+    canManage: false,
+  };
+  assert.deepEqual(parseVendorCapabilities({ departments: [department] }), {
+    departments: [department],
+  });
 });
 
-test("rejects capabilities with a missing flag", () => {
+test("rejects a department capability with a missing flag", () => {
   assert.throws(() =>
-    parseVendorCapabilities({ canView: true, canOpen: true }),
+    parseVendorCapabilities({
+      departments: [
+        { departmentId, code: "IT_SOLUTIONS", label: "IT", canView: true },
+      ],
+    }),
   );
 });
 

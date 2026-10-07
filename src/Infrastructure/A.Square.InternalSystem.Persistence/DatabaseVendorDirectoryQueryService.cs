@@ -12,7 +12,7 @@ public sealed class DatabaseVendorDirectoryQueryService(InternalSystemDbContext 
         VendorListQuery query,
         CancellationToken cancellationToken = default)
     {
-        if (!VendorDirectoryAuthorization.CanView(caller))
+        if (!VendorDirectoryAuthorization.CanView(caller, query.DepartmentId))
         {
             return null;
         }
@@ -22,7 +22,8 @@ public sealed class DatabaseVendorDirectoryQueryService(InternalSystemDbContext 
             return new VendorListResult([], query.Page, query.PageSize, 0);
         }
 
-        var vendors = database.Vendors.AsNoTracking().AsQueryable();
+        var vendors = database.Vendors.AsNoTracking()
+            .Where(vendor => vendor.OwningDepartmentId == query.DepartmentId);
         if (!query.IncludeArchived)
         {
             vendors = vendors.Where(vendor => vendor.ArchivedAt == null);
@@ -36,6 +37,7 @@ public sealed class DatabaseVendorDirectoryQueryService(InternalSystemDbContext 
             .Take(query.PageSize)
             .Select(vendor => new VendorSummaryDto(
                 vendor.Id,
+                vendor.OwningDepartmentId,
                 vendor.DisplayName,
                 vendor.Category,
                 vendor.Status,
@@ -56,14 +58,12 @@ public sealed class DatabaseVendorDirectoryQueryService(InternalSystemDbContext 
         Guid vendorId,
         CancellationToken cancellationToken = default)
     {
-        if (!VendorDirectoryAuthorization.CanOpen(caller))
+        var detail = await VendorDirectoryMapping.LoadDetailAsync(database, vendorId, cancellationToken);
+        if (detail is null || !VendorDirectoryAuthorization.CanOpen(caller, detail.DepartmentId))
         {
             return new VendorGetResult.NotFound();
         }
 
-        var detail = await VendorDirectoryMapping.LoadDetailAsync(database, vendorId, cancellationToken);
-        return detail is null
-            ? new VendorGetResult.NotFound()
-            : new VendorGetResult.Success(detail);
+        return new VendorGetResult.Success(detail);
     }
 }

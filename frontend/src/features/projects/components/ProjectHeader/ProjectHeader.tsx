@@ -129,7 +129,7 @@ export function ProjectHeader({
           <div className="flex items-center gap-2">
             <UserAvatar
               name={project.owner.name}
-              initials={project.owner.initials ?? undefined}
+              employeeId={project.owner.employeeId}
               size="sm"
               showStatus={false}
             />

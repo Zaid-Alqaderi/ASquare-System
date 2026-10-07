@@ -82,3 +82,48 @@ export interface RepositoryFileDownload {
   /** File name from Content-Disposition when the server sent one. */
   fileName: string | null;
 }
+
+/** A named pointer to content on an external drive (Google Drive, Dropbox, etc.); no bytes pass through this system. */
+export interface RepositoryExternalLink {
+  id: string;
+  displayName: string;
+  url: string;
+  description: string | null;
+  ownerEmployeeId: string;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt: string | null;
+  archivedByEmployeeId: string | null;
+  isArchived: boolean;
+  rowVersion: string;
+}
+
+export interface RepositoryExternalLinkListResult {
+  items: RepositoryExternalLink[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export interface RepositoryExternalLinkListQuery {
+  page?: number;
+  pageSize?: number;
+  includeArchived?: boolean;
+}
+
+export interface RepositoryExternalLinkCreateInput {
+  displayName: string;
+  url: string;
+  description?: string;
+}
+
+export interface RepositoryExternalLinkUpdateInput {
+  rowVersion: string;
+  displayName?: string;
+  url?: string;
+  description?: string | null;
+}
+
+export interface RepositoryExternalLinkLifecycleInput {
+  rowVersion: string;
+}

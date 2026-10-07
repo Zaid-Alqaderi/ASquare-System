@@ -9,7 +9,13 @@ artifacts/
 # IDE and user state
 .vs/
 .idea/
-.cursor/
+.cursor/*
+!.cursor/skills
+!.cursor/skills/**
+!.cursor/rules
+!.cursor/rules/**
+!.cursor/commands
+!.cursor/commands/**
 *.user
 *.suo
 *.userosscache

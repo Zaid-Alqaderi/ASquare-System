@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { FiSearch } from "react-icons/fi";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { useEmployeeDirectory } from "@/shared/components/data-panels/useEmployeeDirectory";
-import { Badge, UserAvatar } from "@/shared/components/ui";
+import { Avatar, Badge, UserAvatar } from "@/shared/components/ui";
 import type { ProjectMemberRole, ProjectMemberSummary } from "@/shared/lib/api";
 import { PROJECT_MEMBER_ROLES } from "@/shared/lib/api/types/projects.types";
 import { PROJECT_MEMBER_ROLE_LABEL } from "../../config";
@@ -23,15 +24,17 @@ function AddMemberControl({
   const directory = useEmployeeDirectory();
   const [open, setOpen] = useState(false);
   const [employeeId, setEmployeeId] = useState("");
+  const [search, setSearch] = useState("");
   const [role, setRole] = useState<ProjectMemberRole>("Member");
 
-  const candidates = useMemo(
-    () =>
-      directory.people
-        .filter((person) => !existingEmployeeIds.has(person.employeeId))
-        .sort((a, b) => a.displayName.localeCompare(b.displayName)),
-    [directory.people, existingEmployeeIds],
-  );
+  const candidates = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return directory.people
+      .filter((person) => !existingEmployeeIds.has(person.employeeId))
+      .filter((person) => !needle || person.displayName.toLowerCase().includes(needle))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  }, [directory.people, existingEmployeeIds, search]);
+  const selectedPerson = directory.people.find((person) => person.employeeId === employeeId) ?? null;
 
   if (!open) {
     return (
@@ -50,55 +53,77 @@ function AddMemberControl({
     const ok = await onAdd(employeeId, role);
     if (ok) {
       setEmployeeId("");
+      setSearch("");
       setRole("Member");
       setOpen(false);
     }
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-asquare-border bg-asquare-panel p-2">
-      <select
-        aria-label="Employee to add"
-        value={employeeId}
-        onChange={(event) => setEmployeeId(event.target.value)}
-        className="min-h-9 min-w-48 cursor-pointer rounded-lg border border-asquare-input bg-asquare-panel px-2.5 py-1.5 text-xs text-primary outline-none focus:border-asquare-primary"
-      >
-        <option value="">
-          {directory.loading ? "Loading people..." : "Select a person"}
-        </option>
-        {candidates.map((person) => (
-          <option key={person.employeeId} value={person.employeeId}>
-            {person.displayName}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Role"
-        value={role}
-        onChange={(event) => setRole(event.target.value as ProjectMemberRole)}
-        className="min-h-9 cursor-pointer rounded-lg border border-asquare-input bg-asquare-panel px-2.5 py-1.5 text-xs text-primary outline-none focus:border-asquare-primary"
-      >
-        {PROJECT_MEMBER_ROLES.map((value) => (
-          <option key={value} value={value}>
-            {PROJECT_MEMBER_ROLE_LABEL[value]}
-          </option>
-        ))}
-      </select>
-      <button
-        type="button"
-        disabled={!employeeId || adding}
-        onClick={submit}
-        className="min-h-9 cursor-pointer rounded-lg bg-asquare-primary px-3 text-xs font-semibold text-on-primary transition-colors duration-200 hover:bg-asquare-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {adding ? "Adding..." : "Add"}
-      </button>
-      <button
-        type="button"
-        onClick={() => setOpen(false)}
-        className="cursor-pointer text-xs font-semibold text-muted hover:text-primary"
-      >
-        Cancel
-      </button>
+    <div className="space-y-2 rounded-lg border border-asquare-border bg-asquare-panel p-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-48 flex-1">
+          <FiSearch aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-subtle" />
+          <input
+            placeholder={directory.loading ? "Loading people..." : "Search people"}
+            value={selectedPerson ? selectedPerson.displayName : search}
+            onChange={(event) => {
+              setEmployeeId("");
+              setSearch(event.target.value);
+            }}
+            className="w-full rounded-lg border border-asquare-input bg-asquare-panel py-1.5 pl-7 pr-2 text-xs text-primary outline-none focus:border-asquare-primary"
+          />
+        </div>
+        <select
+          aria-label="Role"
+          value={role}
+          onChange={(event) => setRole(event.target.value as ProjectMemberRole)}
+          className="min-h-9 cursor-pointer rounded-lg border border-asquare-input bg-asquare-panel px-2.5 py-1.5 text-xs text-primary outline-none focus:border-asquare-primary"
+        >
+          {PROJECT_MEMBER_ROLES.map((value) => (
+            <option key={value} value={value}>
+              {PROJECT_MEMBER_ROLE_LABEL[value]}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          disabled={!employeeId || adding}
+          onClick={submit}
+          className="min-h-9 cursor-pointer rounded-lg bg-asquare-primary px-3 text-xs font-semibold text-on-primary transition-colors duration-200 hover:bg-asquare-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {adding ? "Adding..." : "Add"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="cursor-pointer text-xs font-semibold text-muted hover:text-primary"
+        >
+          Cancel
+        </button>
+      </div>
+      {!selectedPerson && search.trim() && (
+        <div className="max-h-40 space-y-0.5 overflow-y-auto rounded-lg border border-asquare-border bg-asquare-muted/20 p-1">
+          {candidates.length === 0 ? (
+            <p className="px-1 py-2 text-xs text-subtle">No matching people.</p>
+          ) : (
+            candidates.map((person) => (
+              <button
+                key={person.employeeId}
+                type="button"
+                onClick={() => {
+                  setEmployeeId(person.employeeId);
+                  setSearch("");
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted transition-colors duration-150 hover:bg-asquare-primary/5 hover:text-primary"
+              >
+                <Avatar name={person.displayName} employeeId={person.employeeId} size="sm" />
+                <span className="min-w-0 flex-1 truncate font-medium">{person.displayName}</span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -161,7 +186,7 @@ export function MembersTab({
               <div className="flex min-w-0 items-center gap-3">
                 <UserAvatar
                   name={member.name}
-                  initials={member.initials ?? undefined}
+                  employeeId={member.employeeId}
                   size="sm"
                   showStatus={false}
                 />

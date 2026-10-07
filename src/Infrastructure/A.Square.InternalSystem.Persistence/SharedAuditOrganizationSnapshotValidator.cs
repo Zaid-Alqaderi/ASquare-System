@@ -18,6 +18,7 @@ internal static class SharedAuditOrganizationSnapshotValidator
         "permission_codes",
         "membership_id",
         "employee_id",
+        "deleted",
     };
 
     public static void Validate(SharedAuditEventAppendRequest request)

@@ -39,20 +39,14 @@ public sealed class OrganizationalGroupCommandService(
             return new CommitteeMutationResult.Denied();
         }
 
-        if (!CommitteeInputValidation.TryNormalizeCode(command.Code, out var code, out var error)
-            || !CommitteeInputValidation.TryNormalizeDisplayName(command.DisplayName, out var displayName, out error)
+        if (!CommitteeInputValidation.TryNormalizeDisplayName(command.DisplayName, out var displayName, out var error)
             || !CommitteeInputValidation.TryNormalizeDescription(command.Description, out var description, out error)
             || !CommitteeInputValidation.TryNormalizePermissionCodes(command.PermissionCodes, out var codes, out error))
         {
             return new CommitteeMutationResult.ValidationFailed(error);
         }
 
-        if (await database.Set<OrganizationalGroup>().AsNoTracking()
-                .AnyAsync(group => group.NormalizedCode == code, cancellationToken))
-        {
-            return new CommitteeMutationResult.Conflict("A committee with this code already exists.");
-        }
-
+        var code = await GenerateUniqueCodeAsync(displayName, cancellationToken);
         var now = timeProvider.GetUtcNow();
         var group = new OrganizationalGroup
         {
@@ -293,6 +287,92 @@ public sealed class OrganizationalGroupCommandService(
             },
             cancellationToken);
 
+    public async Task<CommitteeMutationResult> DeleteAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid committeeId,
+        Guid rowVersion,
+        Guid correlationId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsActiveCeo(caller))
+        {
+            return new CommitteeMutationResult.Denied();
+        }
+
+        var group = await database.Set<OrganizationalGroup>()
+            .SingleOrDefaultAsync(candidate => candidate.Id == committeeId && candidate.DeletedAt == null, cancellationToken);
+        if (group is null)
+        {
+            return new CommitteeMutationResult.NotFound();
+        }
+
+        if (group.RowVersion != rowVersion)
+        {
+            return new CommitteeMutationResult.Conflict("The committee was modified by another request.");
+        }
+
+        if (group.IsSystem)
+        {
+            return new CommitteeMutationResult.Invalid("A system committee cannot be deleted.");
+        }
+
+        var activeMemberCount = await database.Set<OrganizationalGroupMembership>().AsNoTracking()
+            .CountAsync(
+                membership => membership.OrganizationalGroupId == committeeId && membership.EndedAt == null,
+                cancellationToken);
+        if (activeMemberCount > 0)
+        {
+            return new CommitteeMutationResult.Invalid("Remove all members before deleting the committee.");
+        }
+
+        // The data model is append-only: deletion is a permanent soft-delete (never a row removal), matching every
+        // other lifecycle change in this service. Existing permission/membership history rows are left untouched.
+        var codes = await ActiveGroupCodesAsync(committeeId, cancellationToken);
+        var before = Snapshot(group, codes);
+        var now = timeProvider.GetUtcNow();
+        group.IsActive = false;
+        group.DeletedAt = now;
+        group.DeletedByEmployeeId = caller.EmployeeId;
+        group.UpdatedAt = now;
+        await AppendAuditAsync(
+            caller,
+            correlationId,
+            OrganizationAuditCodes.CommitteeDeleted,
+            committeeId,
+            before,
+            after: new { SchemaVersion = SnapshotSchemaVersion, Deleted = true },
+            now,
+            cancellationToken);
+
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            database.ChangeTracker.Clear();
+            return new CommitteeMutationResult.Conflict("The committee was modified by another request.");
+        }
+
+        database.ChangeTracker.Clear();
+        return new CommitteeMutationResult.Deleted();
+    }
+
+    private async Task<string> GenerateUniqueCodeAsync(string displayName, CancellationToken cancellationToken)
+    {
+        var codeBase = CommitteeInputValidation.BuildCodeBase(displayName);
+        for (var attempt = 0; ; attempt++)
+        {
+            var candidate = CommitteeInputValidation.BuildCodeCandidate(codeBase, attempt);
+            var exists = await database.Set<OrganizationalGroup>().AsNoTracking()
+                .AnyAsync(group => group.NormalizedCode == candidate, cancellationToken);
+            if (!exists)
+            {
+                return candidate;
+            }
+        }
+    }
+
     internal static bool IsActiveCeo(CurrentEmployeeAuthorizationContext caller) =>
         string.Equals(caller.EmploymentStatus, "Active", StringComparison.Ordinal)
         && caller.Roles.Any(role =>
@@ -312,7 +392,7 @@ public sealed class OrganizationalGroupCommandService(
         }
 
         var group = await database.Set<OrganizationalGroup>()
-            .SingleOrDefaultAsync(candidate => candidate.Id == committeeId, cancellationToken);
+            .SingleOrDefaultAsync(candidate => candidate.Id == committeeId && candidate.DeletedAt == null, cancellationToken);
         if (group is null)
         {
             return new CommitteeMutationResult.NotFound();

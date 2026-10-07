@@ -63,6 +63,12 @@ public static class EmploymentPortalMapping
             .ThenBy(changeSet => changeSet.Id)
             .ToListAsync(cancellationToken);
 
+        var strikes = await database.Set<EmployeeStrike>().AsNoTracking()
+            .Where(strike => strike.EmployeeId == employeeId && strike.RemovedAt == null)
+            .OrderByDescending(strike => strike.IssuedAt)
+            .ThenBy(strike => strike.Id)
+            .ToListAsync(cancellationToken);
+
         var hasCredential = await identityCredentials.HasActiveCredentialAsync(employeeId, cancellationToken);
 
         var jobDtos = jobs.Select(MapJob).ToArray();
@@ -75,6 +81,7 @@ public static class EmploymentPortalMapping
             employee.EmployeeNumber,
             employee.DisplayName,
             employee.WorkEmail,
+            employee.Gender?.ToString() ?? string.Empty,
             employee.EmploymentStatus.ToString(),
             employee.HiredAt,
             employee.ActivatedAt,
@@ -91,7 +98,8 @@ public static class EmploymentPortalMapping
             roleDtos,
             committeeDtos,
             statusHistory.Select(MapStatus).ToArray(),
-            changeSets.Select(MapChangeSet).ToArray());
+            changeSets.Select(MapChangeSet).ToArray(),
+            strikes.Select(MapStrike).ToArray());
     }
 
     public static EmploymentPortalJobAssignmentDto MapJob(EmployeeJobAssignment job) =>
@@ -155,6 +163,9 @@ public static class EmploymentPortalMapping
             history.ChangedAt,
             history.OperationId);
 
+    public static EmploymentPortalStrikeDto MapStrike(EmployeeStrike strike) =>
+        new(strike.Id, strike.Reason, strike.IssuedByEmployeeId, strike.IssuedAt);
+
     public static EmploymentPortalChangeSetDto MapChangeSet(EmploymentChangeSet changeSet) =>
         new(
             changeSet.Id,
@@ -201,6 +212,7 @@ public static class EmploymentPortalMapping
             EmployeeNumber: employee.EmployeeNumber,
             DisplayName: employee.DisplayName,
             WorkEmail: employee.WorkEmail,
+            Gender: employee.Gender?.ToString(),
             EmploymentStatus: employee.EmploymentStatus.ToString(),
             HiredAt: employee.HiredAt,
             ActivatedAt: employee.ActivatedAt,
@@ -221,6 +233,7 @@ public static class EmploymentPortalMapping
             EmployeeNumber: employee.EmployeeNumber,
             DisplayName: employee.DisplayName,
             WorkEmail: employee.WorkEmail,
+            Gender: employee.Gender?.ToString(),
             EmploymentStatus: employee.EmploymentStatus.ToString(),
             HiredAt: employee.HiredAt,
             ActivatedAt: employee.ActivatedAt,

@@ -59,6 +59,12 @@ public static class FilesRepositoryModuleExtensions
         group.MapPost("/{repositoryFileId:guid}/archive", ArchiveAsync);
         group.MapPost("/{repositoryFileId:guid}/restore", RestoreAsync);
         group.MapGet("/{repositoryFileId:guid}/download", DownloadAsync);
+
+        group.MapGet("/links", ListExternalLinksAsync);
+        group.MapPost("/links", CreateExternalLinkAsync);
+        group.MapPatch("/links/{externalLinkId:guid}", UpdateExternalLinkAsync);
+        group.MapPost("/links/{externalLinkId:guid}/archive", ArchiveExternalLinkAsync);
+        group.MapPost("/links/{externalLinkId:guid}/restore", RestoreExternalLinkAsync);
         return app;
     }
 
@@ -472,6 +478,246 @@ public static class FilesRepositoryModuleExtensions
             FilesRepositoryMutationResult.NotFound => Results.NotFound(),
             _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
         };
+
+    private static async Task<IResult> ListExternalLinksAsync(
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IFilesRepositoryExternalLinkQueryService queries,
+        CancellationToken cancellationToken)
+    {
+        var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
+        if (caller.Failure is not null)
+        {
+            return caller.Failure;
+        }
+
+        if (!TryParseExternalLinkListQuery(request, out var query, out var parseError))
+        {
+            return Results.BadRequest(new { detail = parseError });
+        }
+
+        var result = await queries.ListAsync(caller.Context!, query, cancellationToken);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> CreateExternalLinkAsync(
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IFilesRepositoryExternalLinkCommandService commands,
+        CancellationToken cancellationToken)
+    {
+        var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
+        if (caller.Failure is not null)
+        {
+            return caller.Failure;
+        }
+
+        var json = await ReadJsonAsync(request, cancellationToken);
+        if (json.FailureDetail is not null)
+        {
+            return Results.BadRequest(new { detail = json.FailureDetail });
+        }
+
+        if (!FilesRepositoryBodyJsonParser.TryParseExternalLinkCreate(
+                json.Document!.RootElement,
+                out var document,
+                out var parseError) ||
+            document is null)
+        {
+            return Results.BadRequest(new { detail = parseError });
+        }
+
+        var correlationId = ReadOrCreateCorrelationId(request);
+        var result = await commands.CreateAsync(caller.Context!, document, correlationId, cancellationToken);
+        return result switch
+        {
+            FilesRepositoryExternalLinkCreateResult.Success success =>
+                Results.Created($"/api/v1/files/links/{success.Link.Id}", success.Link),
+            FilesRepositoryExternalLinkCreateResult.ValidationFailed failed => Results.BadRequest(new { detail = failed.Detail }),
+            FilesRepositoryExternalLinkCreateResult.Denied => Results.StatusCode(StatusCodes.Status403Forbidden),
+            _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
+        };
+    }
+
+    private static async Task<IResult> UpdateExternalLinkAsync(
+        Guid externalLinkId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IFilesRepositoryExternalLinkCommandService commands,
+        CancellationToken cancellationToken)
+    {
+        var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
+        if (caller.Failure is not null)
+        {
+            return caller.Failure;
+        }
+
+        var preAuth = await commands.EvaluateMutationAccessAsync(
+            caller.Context!,
+            externalLinkId,
+            FilesRepositoryExternalLinkMutationKind.Update,
+            cancellationToken);
+        if (preAuth is FilesRepositoryExternalLinkPreAuthResult.NotFound)
+        {
+            return Results.NotFound();
+        }
+
+        if (preAuth is FilesRepositoryExternalLinkPreAuthResult.Denied)
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var json = await ReadJsonAsync(request, cancellationToken);
+        if (json.FailureDetail is not null)
+        {
+            return Results.BadRequest(new { detail = json.FailureDetail });
+        }
+
+        if (!FilesRepositoryBodyJsonParser.TryParseExternalLinkUpdate(
+                json.Document!.RootElement,
+                out var document,
+                out var parseError) ||
+            document is null)
+        {
+            return Results.BadRequest(new { detail = parseError });
+        }
+
+        var correlationId = ReadOrCreateCorrelationId(request);
+        var result = await commands.UpdateAsync(caller.Context!, externalLinkId, document, correlationId, cancellationToken);
+        return MapExternalLinkMutation(result);
+    }
+
+    private static Task<IResult> ArchiveExternalLinkAsync(
+        Guid externalLinkId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IFilesRepositoryExternalLinkCommandService commands,
+        CancellationToken cancellationToken) =>
+        MutateExternalLinkLifecycleAsync(
+            externalLinkId,
+            request,
+            identityAccessor,
+            employeeResolver,
+            commands,
+            FilesRepositoryExternalLinkMutationKind.Archive,
+            cancellationToken);
+
+    private static Task<IResult> RestoreExternalLinkAsync(
+        Guid externalLinkId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IFilesRepositoryExternalLinkCommandService commands,
+        CancellationToken cancellationToken) =>
+        MutateExternalLinkLifecycleAsync(
+            externalLinkId,
+            request,
+            identityAccessor,
+            employeeResolver,
+            commands,
+            FilesRepositoryExternalLinkMutationKind.Restore,
+            cancellationToken);
+
+    private static async Task<IResult> MutateExternalLinkLifecycleAsync(
+        Guid externalLinkId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IFilesRepositoryExternalLinkCommandService commands,
+        FilesRepositoryExternalLinkMutationKind kind,
+        CancellationToken cancellationToken)
+    {
+        var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
+        if (caller.Failure is not null)
+        {
+            return caller.Failure;
+        }
+
+        var preAuth = await commands.EvaluateMutationAccessAsync(caller.Context!, externalLinkId, kind, cancellationToken);
+        if (preAuth is FilesRepositoryExternalLinkPreAuthResult.NotFound)
+        {
+            return Results.NotFound();
+        }
+
+        if (preAuth is FilesRepositoryExternalLinkPreAuthResult.Denied)
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var json = await ReadJsonAsync(request, cancellationToken);
+        if (json.FailureDetail is not null)
+        {
+            return Results.BadRequest(new { detail = json.FailureDetail });
+        }
+
+        if (!FilesRepositoryBodyJsonParser.TryParseLifecycle(json.Document!.RootElement, out var rowVersion, out var parseError))
+        {
+            return Results.BadRequest(new { detail = parseError });
+        }
+
+        var correlationId = ReadOrCreateCorrelationId(request);
+        var result = kind switch
+        {
+            FilesRepositoryExternalLinkMutationKind.Archive =>
+                await commands.ArchiveAsync(caller.Context!, externalLinkId, rowVersion, correlationId, cancellationToken),
+            FilesRepositoryExternalLinkMutationKind.Restore =>
+                await commands.RestoreAsync(caller.Context!, externalLinkId, rowVersion, correlationId, cancellationToken),
+            _ => throw new InvalidOperationException("Unsupported external link lifecycle mutation."),
+        };
+        return MapExternalLinkMutation(result);
+    }
+
+    private static IResult MapExternalLinkMutation(FilesRepositoryExternalLinkMutationResult result) =>
+        result switch
+        {
+            FilesRepositoryExternalLinkMutationResult.Success success => Results.Ok(success.Link),
+            FilesRepositoryExternalLinkMutationResult.NoOp noOp => Results.Ok(noOp.Link),
+            FilesRepositoryExternalLinkMutationResult.ValidationFailed failed => Results.BadRequest(new { detail = failed.Detail }),
+            FilesRepositoryExternalLinkMutationResult.InvalidLifecycle invalid => Results.UnprocessableEntity(new { detail = invalid.Detail }),
+            FilesRepositoryExternalLinkMutationResult.Denied => Results.StatusCode(StatusCodes.Status403Forbidden),
+            FilesRepositoryExternalLinkMutationResult.ConcurrencyConflict => Results.Conflict(
+                new { detail = "The link was modified by another request." }),
+            FilesRepositoryExternalLinkMutationResult.NotFound => Results.NotFound(),
+            _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
+        };
+
+    private static bool TryParseExternalLinkListQuery(HttpRequest request, out RepositoryExternalLinkListQuery query, out string error)
+    {
+        query = default!;
+        error = null!;
+        var page = 1;
+        var pageSize = 50;
+        var includeArchived = false;
+
+        if (request.Query.TryGetValue("page", out var pageValue) &&
+            (!int.TryParse(pageValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out page) || page < 1))
+        {
+            error = "page must be an integer greater than or equal to 1.";
+            return false;
+        }
+
+        if (request.Query.TryGetValue("pageSize", out var pageSizeValue) &&
+            (!int.TryParse(pageSizeValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out pageSize) ||
+             pageSize is < 1 or > 100))
+        {
+            error = "pageSize must be an integer between 1 and 100.";
+            return false;
+        }
+
+        if (request.Query.TryGetValue("includeArchived", out var includeArchivedValue) &&
+            !bool.TryParse(includeArchivedValue, out includeArchived))
+        {
+            error = "includeArchived must be true or false.";
+            return false;
+        }
+
+        query = new RepositoryExternalLinkListQuery(page, pageSize, includeArchived);
+        return true;
+    }
 
     private static bool TryParseListQuery(HttpRequest request, out RepositoryFileListQuery query, out string error)
     {

@@ -11,6 +11,7 @@ import {
 } from "../guards";
 import {
   EMPLOYMENT_STATUSES,
+  GENDERS,
   type EmploymentChangeSet,
   type EmploymentCommitteeMembership,
   type EmploymentDepartmentMembership,
@@ -21,6 +22,8 @@ import {
   type EmploymentRoleAssignment,
   type EmploymentStatus,
   type EmploymentStatusHistoryEntry,
+  type EmploymentStrike,
+  type Gender,
   type CommitteeDetail,
   type CommitteeMember,
   type CommitteePermissionGrantHistoryEntry,
@@ -41,6 +44,15 @@ export function parseEmploymentStatus(value: unknown): EmploymentStatus {
   }
 
   throw new InternalApiIntegrityError("Employment status was not recognized.");
+}
+
+/** Accepts exactly the backend's `Gender` strings ("Female" / "Male"); anything else is a contract violation. */
+export function parseGender(value: unknown): Gender {
+  if (typeof value === "string" && (GENDERS as readonly string[]).includes(value)) {
+    return value as Gender;
+  }
+
+  throw new InternalApiIntegrityError("Gender was not recognized.");
 }
 
 function record(value: unknown, what: string): Record<string, unknown> {
@@ -158,6 +170,16 @@ function parseStatusHistory(value: unknown): EmploymentStatusHistoryEntry {
   };
 }
 
+function parseStrike(value: unknown): EmploymentStrike {
+  const v = record(value, "Strike");
+  return {
+    id: requireGuid(v.id, "id"),
+    reason: requireString(v.reason, "reason"),
+    issuedByEmployeeId: requireGuid(v.issuedByEmployeeId, "issuedByEmployeeId"),
+    issuedAt: requireString(v.issuedAt, "issuedAt"),
+  };
+}
+
 /** Before/after snapshots are audit blobs the page does not render, so they are deliberately not carried. */
 function parseChangeSet(value: unknown): EmploymentChangeSet {
   const v = record(value, "Change set");
@@ -189,6 +211,7 @@ export function parseEmploymentListItem(value: unknown): EmploymentListItem {
     employeeNumber: requireString(v.employeeNumber, "employeeNumber"),
     displayName: requireString(v.displayName, "displayName"),
     workEmail: requireString(v.workEmail, "workEmail"),
+    gender: parseGender(v.gender),
     employmentStatus: parseEmploymentStatus(v.employmentStatus),
     currentJobTitle: requireNullableString(
       v.currentJobTitle,
@@ -230,6 +253,7 @@ export function parseEmploymentDetail(payload: unknown): EmploymentDetail {
     employeeNumber: requireString(v.employeeNumber, "employeeNumber"),
     displayName: requireString(v.displayName, "displayName"),
     workEmail: requireString(v.workEmail, "workEmail"),
+    gender: parseGender(v.gender),
     employmentStatus: parseEmploymentStatus(v.employmentStatus),
     hiredAt: requireString(v.hiredAt, "hiredAt"),
     activatedAt: requireNullableString(v.activatedAt, "activatedAt"),
@@ -263,6 +287,7 @@ export function parseEmploymentDetail(payload: unknown): EmploymentDetail {
       parseStatusHistory,
     ),
     changeSets: parseList(v.changeSets, "changeSets", parseChangeSet),
+    strikes: parseList(v.strikes, "strikes", parseStrike),
   };
 }
 

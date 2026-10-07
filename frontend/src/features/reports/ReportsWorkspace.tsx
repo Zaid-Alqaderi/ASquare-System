@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { MdAttachFile, MdDownload, MdSend } from "react-icons/md";
 import { Notice } from "@/shared/components/data-panels/Notice";
-import { Badge, Panel } from "@/shared/components/ui";
+import { Badge, Panel, UserAvatar } from "@/shared/components/ui";
+import { useEmployeeAvatar } from "@/shared/hooks/useEmployeeAvatar";
 import {
   api,
   describeApiError,
   type ReportCapabilities,
   type ReportDetail,
+  type ReportRecipient,
   type ReportSummary,
   type ReportView,
 } from "@/shared/lib/api";
@@ -31,6 +33,38 @@ const tone = (status: string) =>
       : status === "Submitted"
         ? "amber"
         : "slate";
+
+function RecipientRow({ recipient }: { recipient: ReportRecipient }) {
+  const avatar = useEmployeeAvatar(recipient.reviewerEmployeeId);
+  return (
+    <div className="rounded-lg bg-asquare-muted px-3 py-2 text-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <UserAvatar
+            name={recipient.reviewerDisplayName}
+            image={avatar}
+            employeeId={recipient.reviewerEmployeeId}
+            size="sm"
+            showStatus={false}
+          />
+          <div className="min-w-0">
+            <p className="truncate font-medium text-primary">
+              {recipient.reviewerDisplayName}
+            </p>
+            <p className="text-xs text-muted">
+              Submission {recipient.submissionNumber} ·{" "}
+              {recipient.recipientKind}
+            </p>
+          </div>
+        </div>
+        <Badge tone={tone(recipient.decision)}>{recipient.decision}</Badge>
+      </div>
+      {recipient.comment && (
+        <p className="mt-2 text-muted">{recipient.comment}</p>
+      )}
+    </div>
+  );
+}
 
 export function ReportsWorkspace() {
   const [capabilities, setCapabilities] = useState<ReportCapabilities | null>(
@@ -350,20 +384,7 @@ export function ReportsWorkspace() {
                 </h3>
                 <div className="space-y-2">
                   {selected.recipients.map((r) => (
-                    <div
-                      key={r.id}
-                      className="rounded-lg bg-asquare-muted px-3 py-2 text-sm"
-                    >
-                      <div className="flex justify-between">
-                        <span>
-                          Submission {r.submissionNumber} · {r.recipientKind}
-                        </span>
-                        <Badge tone={tone(r.decision)}>{r.decision}</Badge>
-                      </div>
-                      {r.comment && (
-                        <p className="mt-2 text-muted">{r.comment}</p>
-                      )}
-                    </div>
+                    <RecipientRow key={r.id} recipient={r} />
                   ))}
                 </div>
               </div>

@@ -4,6 +4,9 @@ export interface ProfileDepartment {
   displayName: string;
 }
 
+/** Mirrors the backend's `Gender` ("Female" / "Male"); null when never recorded. Drives the default avatar picture. */
+export type ProfileGender = "Female" | "Male";
+
 export interface ProfileListItem {
   employeeId: string;
   displayName: string;
@@ -12,6 +15,7 @@ export interface ProfileListItem {
   jobTitle: string | null;
   professionalBiography: string | null;
   workPhone: string | null;
+  gender: ProfileGender | null;
 }
 
 export interface ProfileDetail {
@@ -23,6 +27,7 @@ export interface ProfileDetail {
   professionalBiography: string | null;
   workPhone: string | null;
   rowVersion: string;
+  gender: ProfileGender | null;
 }
 
 export interface ProfileListResult {

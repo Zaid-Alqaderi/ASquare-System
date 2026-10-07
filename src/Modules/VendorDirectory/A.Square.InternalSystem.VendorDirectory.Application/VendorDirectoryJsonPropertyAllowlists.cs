@@ -4,6 +4,7 @@ public static class VendorDirectoryJsonPropertyAllowlists
 {
     public static readonly HashSet<string> CreateBody = new(StringComparer.Ordinal)
     {
+        "departmentId",
         "displayName",
         "category",
         "description",

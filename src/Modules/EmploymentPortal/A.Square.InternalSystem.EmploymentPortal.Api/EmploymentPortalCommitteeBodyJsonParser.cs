@@ -16,7 +16,6 @@ internal static class EmploymentPortalCommitteeBodyJsonParser
                 "committee create body",
                 out var seen,
                 out error)
-            || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredString(root, "code", seen, out var code, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredString(root, "displayName", seen, out var displayName, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseOptionalString(root, "description", seen, out var description, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseStringArray(
@@ -30,7 +29,7 @@ internal static class EmploymentPortalCommitteeBodyJsonParser
             return false;
         }
 
-        command = new CommitteeCreateCommand(code!, displayName!, description, permissionCodes);
+        command = new CommitteeCreateCommand(displayName!, description, permissionCodes);
         return true;
     }
 

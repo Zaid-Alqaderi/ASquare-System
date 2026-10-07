@@ -39,6 +39,8 @@ public static partial class EmploymentPortalModuleExtensions
         group.MapPost("/employees/{employeeId:guid}/roles/{roleCode}/revoke", RevokeRoleAsync);
         group.MapPost("/employees/{employeeId:guid}/committee-memberships", AssignCommitteeAsync);
         group.MapPost("/employees/{employeeId:guid}/committee-memberships/{membershipId:guid}/revoke", RevokeCommitteeAsync);
+        group.MapPost("/employees/{employeeId:guid}/strikes", AddStrikeAsync);
+        group.MapPost("/employees/{employeeId:guid}/strikes/{strikeId:guid}/revoke", RemoveStrikeAsync);
         group.MapPost("/ceo/handover", HandoverCeoAsync);
         MapCommitteeEndpoints(group);
         return app;
@@ -514,6 +516,71 @@ public static partial class EmploymentPortalModuleExtensions
                         caller,
                         employeeId,
                         membershipId,
+                        document,
+                        correlationId,
+                        cancellationToken));
+            },
+            cancellationToken);
+
+    private static Task<IResult> AddStrikeAsync(
+        Guid employeeId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IEmploymentPortalQueryService queries,
+        IEmploymentPortalCommandService commands,
+        CancellationToken cancellationToken) =>
+        MutateTargetAsync(
+            employeeId,
+            request,
+            identityAccessor,
+            employeeResolver,
+            queries,
+            commands,
+            requireOperationId: false,
+            async (caller, correlationId, _, json) =>
+            {
+                if (!EmploymentPortalBodyJsonParser.TryParseLifecycle(json, out var document, out var parseError)
+                    || document is null)
+                {
+                    return Results.BadRequest(new { detail = parseError });
+                }
+
+                return MapMutationResult(
+                    await commands.AddStrikeAsync(caller, employeeId, document, correlationId, cancellationToken));
+            },
+            cancellationToken);
+
+    private static Task<IResult> RemoveStrikeAsync(
+        Guid employeeId,
+        Guid strikeId,
+        HttpRequest request,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IEmploymentPortalQueryService queries,
+        IEmploymentPortalCommandService commands,
+        CancellationToken cancellationToken) =>
+        MutateTargetAsync(
+            employeeId,
+            request,
+            identityAccessor,
+            employeeResolver,
+            queries,
+            commands,
+            requireOperationId: false,
+            async (caller, correlationId, _, json) =>
+            {
+                if (!EmploymentPortalBodyJsonParser.TryParseLifecycle(json, out var document, out var parseError)
+                    || document is null)
+                {
+                    return Results.BadRequest(new { detail = parseError });
+                }
+
+                return MapMutationResult(
+                    await commands.RemoveStrikeAsync(
+                        caller,
+                        employeeId,
+                        strikeId,
                         document,
                         correlationId,
                         cancellationToken));

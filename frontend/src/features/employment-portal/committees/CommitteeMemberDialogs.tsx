@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { FiSearch } from "react-icons/fi";
 import {
   committeesApi,
   employmentApi,
@@ -10,6 +11,7 @@ import {
   type EmploymentListItem,
   type PermissionDefinition,
 } from "@/shared/lib/api";
+import { Avatar } from "@/shared/components/ui";
 import { describeError, isConflict } from "../errors";
 import {
   Field,
@@ -65,6 +67,8 @@ export function AddMemberDialog({ committee, onClose, onSaved }: DialogBase) {
     };
   }, [search, committee.members]);
 
+  const selectedCandidate = candidates.find((candidate) => candidate.id === employeeId) ?? null;
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!employeeId) {
@@ -102,19 +106,42 @@ export function AddMemberDialog({ committee, onClose, onSaved }: DialogBase) {
       <form className="grid gap-4" onSubmit={submit}>
 
         <Field label="Employee *">
-          <select
-            required
-            className={inputClass}
-            value={employeeId}
-            onChange={(e) => setEmployeeId(e.target.value)}
-          >
-            <option value="">Select…</option>
-            {candidates.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.displayName} · #{candidate.employeeNumber}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <FiSearch aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-subtle" />
+            <input
+              placeholder="Search people"
+              value={selectedCandidate ? selectedCandidate.displayName : search}
+              onChange={(e) => {
+                setEmployeeId("");
+                setSearch(e.target.value);
+              }}
+              className={`${inputClass} pl-7`}
+            />
+          </div>
+          {!selectedCandidate && (
+            <div className="mt-1 max-h-40 space-y-0.5 overflow-y-auto rounded-lg border border-asquare-border bg-asquare-muted/20 p-1">
+              {candidates.length === 0 ? (
+                <p className="px-1 py-2 text-xs text-subtle">No matching people.</p>
+              ) : (
+                candidates.map((candidate) => (
+                  <button
+                    key={candidate.id}
+                    type="button"
+                    onClick={() => {
+                      setEmployeeId(candidate.id);
+                      setSearch("");
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted transition-colors duration-150 hover:bg-asquare-primary/5 hover:text-primary"
+                  >
+                    <Avatar name={candidate.displayName} employeeId={candidate.id} gender={candidate.gender} size="sm" />
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      {candidate.displayName} · #{candidate.employeeNumber}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
         </Field>
         <Field label="Reason *">
           <input
@@ -218,6 +245,76 @@ export function RevokeMemberDialog({
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+export function DeleteCommitteeDialog({
+  committee,
+  onClose,
+  onDeleted,
+}: {
+  committee: CommitteeDetail;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const hasMembers = committee.members.length > 0;
+
+  async function confirmDelete() {
+    setBusy(true);
+    setError("");
+    try {
+      await committeesApi.remove(
+        committee.id,
+        committee.rowVersion,
+        newEmploymentMutationIds(),
+      );
+      onDeleted();
+    } catch (cause) {
+      setError(describeError(cause, "Could not delete the committee."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={`Delete ${committee.displayName}`}
+      description="This permanently removes the committee and its permission grants. This cannot be undone."
+      onClose={onClose}
+    >
+      <div className="grid gap-4">
+        {hasMembers ? (
+          <p className="text-xs text-asquare-destructive" role="alert">
+            Remove all members before deleting this committee.
+          </p>
+        ) : null}
+        {error ? (
+          <p className="text-xs text-asquare-destructive" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            onClick={onClose}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={dangerButtonClass}
+            onClick={() => void confirmDelete()}
+            disabled={busy || hasMembers}
+          >
+            {busy ? "Deleting…" : "Delete committee"}
+          </button>
+        </div>
+      </div>
     </Modal>
   );
 }

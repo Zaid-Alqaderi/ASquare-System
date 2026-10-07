@@ -24,6 +24,7 @@ function buildQuery(query: {
   status?: string;
   from?: string;
   to?: string;
+  departmentId?: string;
 }) {
   const params = new URLSearchParams();
   if (query.page != null) params.set("page", String(query.page));
@@ -31,6 +32,7 @@ function buildQuery(query: {
   if (query.status) params.set("status", query.status);
   if (query.from) params.set("from", query.from);
   if (query.to) params.set("to", query.to);
+  if (query.departmentId) params.set("departmentId", query.departmentId);
   return params.toString();
 }
 

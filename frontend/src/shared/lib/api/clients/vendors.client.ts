@@ -16,11 +16,11 @@ import type {
 
 function buildListPath(query: VendorListQuery) {
   const params = new URLSearchParams();
+  params.set("departmentId", query.departmentId);
   if (query.page != null) params.set("page", String(query.page));
   if (query.pageSize != null) params.set("pageSize", String(query.pageSize));
   if (query.includeArchived) params.set("includeArchived", "true");
-  const qs = params.toString();
-  return qs ? `${API_PATHS.vendors.list}?${qs}` : API_PATHS.vendors.list;
+  return `${API_PATHS.vendors.list}?${params.toString()}`;
 }
 
 /**
@@ -33,7 +33,7 @@ export const vendorsApi = {
       await requestInternalJson(API_PATHS.vendors.capabilities, { signal }),
     ),
 
-  list: async (query: VendorListQuery = {}, signal?: AbortSignal) =>
+  list: async (query: VendorListQuery, signal?: AbortSignal) =>
     parseVendorListResult(
       await requestInternalJson(buildListPath(query), { signal }),
     ),

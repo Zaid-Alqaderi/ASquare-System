@@ -14,6 +14,8 @@ public static class EmploymentPortalOperationTypes
     public const string CommitteeChange = "CommitteeChange";
     public const string UpdateEmployee = "UpdateEmployee";
     public const string CeoHandover = "CeoHandover";
+    public const string Strike = "Strike";
+    public const string RemoveStrike = "RemoveStrike";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -29,5 +31,7 @@ public static class EmploymentPortalOperationTypes
         CommitteeChange,
         UpdateEmployee,
         CeoHandover,
+        Strike,
+        RemoveStrike,
     ];
 }

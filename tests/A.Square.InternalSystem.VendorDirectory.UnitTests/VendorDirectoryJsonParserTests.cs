@@ -7,13 +7,15 @@ namespace A.Square.InternalSystem.VendorDirectory.UnitTests;
 public sealed class VendorDirectoryJsonParserTests
 {
     private const string RowVersion = "11111111-1111-1111-1111-111111111111";
+    private const string DepartmentId = "10000000-0000-0000-0000-000000000003";
 
     [Fact]
     public void Create_accepts_allowlisted_body_and_normalizes_values()
     {
         using var json = JsonDocument.Parse(
-            """
+            $$"""
             {
+              "departmentId":"{{DepartmentId}}",
               "displayName":"  Acme  ",
               "category":" Venue ",
               "status":"Active",
@@ -26,9 +28,24 @@ public sealed class VendorDirectoryJsonParserTests
         Assert.True(VendorDirectoryBodyJsonParser.TryParseCreate(
             json.RootElement, out var document, out var error));
         Assert.Equal(string.Empty, error);
-        Assert.Equal("Acme", document!.DisplayName);
+        Assert.Equal(Guid.Parse(DepartmentId), document!.DepartmentId);
+        Assert.Equal("Acme", document.DisplayName);
         Assert.Equal("ada@example.com", document.Contacts.Single().Email);
         Assert.Equal(VendorStatuses.Active, document.Status);
+    }
+
+    [Theory]
+    [InlineData("""{"displayName":"Acme","category":"Venue"}""")]
+    [InlineData("""{"departmentId":null,"displayName":"Acme","category":"Venue"}""")]
+    [InlineData("""{"departmentId":"00000000-0000-0000-0000-000000000000","displayName":"Acme","category":"Venue"}""")]
+    public void Create_requires_a_recognized_departmentId(string raw)
+    {
+        using var json = JsonDocument.Parse(raw);
+
+        Assert.False(VendorDirectoryBodyJsonParser.TryParseCreate(
+            json.RootElement, out var document, out var error));
+        Assert.Null(document);
+        Assert.Contains("departmentId", error, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -53,7 +70,7 @@ public sealed class VendorDirectoryJsonParserTests
     public void Create_cannot_accept_child_ids(string collectionName, string child)
     {
         using var json = JsonDocument.Parse(
-            $$"""{"displayName":"Acme","category":"Venue","{{collectionName}}":[{{child}}]}""");
+            $$"""{"departmentId":"{{DepartmentId}}","displayName":"Acme","category":"Venue","{{collectionName}}":[{{child}}]}""");
 
         Assert.False(VendorDirectoryBodyJsonParser.TryParseCreate(
             json.RootElement, out _, out var error));
@@ -106,10 +123,10 @@ public sealed class VendorDirectoryJsonParserTests
 
     [Theory]
     [InlineData("""[]""", "object")]
-    [InlineData("""{"displayName":1,"category":"Venue"}""", "string")]
-    [InlineData("""{"displayName":"Acme","category":"Venue","contacts":{}}""", "array")]
-    [InlineData("""{"displayName":"Acme","category":"Venue","contacts":[{"fullName":"Ada","isPrimary":"yes"}]}""", "boolean")]
-    [InlineData("""{"displayName":"Acme","category":"Venue","links":[{"linkType":"Web","url":false}]}""", "string")]
+    [InlineData("""{"departmentId":"10000000-0000-0000-0000-000000000003","displayName":1,"category":"Venue"}""", "string")]
+    [InlineData("""{"departmentId":"10000000-0000-0000-0000-000000000003","displayName":"Acme","category":"Venue","contacts":{}}""", "array")]
+    [InlineData("""{"departmentId":"10000000-0000-0000-0000-000000000003","displayName":"Acme","category":"Venue","contacts":[{"fullName":"Ada","isPrimary":"yes"}]}""", "boolean")]
+    [InlineData("""{"departmentId":"10000000-0000-0000-0000-000000000003","displayName":"Acme","category":"Venue","links":[{"linkType":"Web","url":false}]}""", "string")]
     public void Create_rejects_wrong_JSON_token_kinds(string raw, string expected)
     {
         using var json = JsonDocument.Parse(raw);
@@ -127,7 +144,7 @@ public sealed class VendorDirectoryJsonParserTests
     public void Status_allowlist_is_exact(string status, bool expected)
     {
         using var json = JsonDocument.Parse(
-            $$"""{"displayName":"Acme","category":"Venue","status":"{{status}}"}""");
+            $$"""{"departmentId":"{{DepartmentId}}","displayName":"Acme","category":"Venue","status":"{{status}}"}""");
 
         Assert.Equal(expected, VendorDirectoryBodyJsonParser.TryParseCreate(
             json.RootElement, out var document, out var error));
@@ -138,7 +155,8 @@ public sealed class VendorDirectoryJsonParserTests
     [Fact]
     public void Omitted_status_defaults_to_Active()
     {
-        using var json = JsonDocument.Parse("""{"displayName":"Acme","category":"Venue"}""");
+        using var json = JsonDocument.Parse(
+            $$"""{"departmentId":"{{DepartmentId}}","displayName":"Acme","category":"Venue"}""");
 
         Assert.True(VendorDirectoryBodyJsonParser.TryParseCreate(
             json.RootElement, out var document, out var error));

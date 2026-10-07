@@ -18,7 +18,8 @@ public sealed class Vendor : IOptimisticallyConcurrent
         string status,
         Guid createdByEmployeeId,
         DateTimeOffset createdAt,
-        Guid rowVersion)
+        Guid rowVersion,
+        Guid owningDepartmentId)
     {
         if (id == Guid.Empty)
         {
@@ -35,12 +36,18 @@ public sealed class Vendor : IOptimisticallyConcurrent
             throw new ArgumentException("A row version is required.", nameof(rowVersion));
         }
 
+        if (owningDepartmentId == Guid.Empty)
+        {
+            throw new ArgumentException("An owning department id is required.", nameof(owningDepartmentId));
+        }
+
         if (!VendorStatuses.All.Contains(status))
         {
             throw new ArgumentException("Vendor status must be Active or Inactive.", nameof(status));
         }
 
         Id = id;
+        OwningDepartmentId = owningDepartmentId;
         DisplayName = displayName;
         Category = category;
         Description = description;
@@ -57,6 +64,7 @@ public sealed class Vendor : IOptimisticallyConcurrent
     }
 
     public Guid Id { get; private set; }
+    public Guid OwningDepartmentId { get; private set; }
     public string DisplayName { get; set; } = null!;
     public string Category { get; set; } = null!;
     public string? Description { get; set; }

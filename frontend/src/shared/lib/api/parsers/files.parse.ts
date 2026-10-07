@@ -9,6 +9,8 @@ import {
 } from "../guards";
 import { FILE_SCAN_STATUSES } from "../types/files.types";
 import type {
+  RepositoryExternalLink,
+  RepositoryExternalLinkListResult,
   RepositoryFile,
   RepositoryFileListResult,
   RepositoryFileVersion,
@@ -79,4 +81,38 @@ export function parseRepositoryFileVersions(
   payload: unknown,
 ): RepositoryFileVersion[] {
   return requireArray(payload, "versions").map(parseRepositoryFileVersion);
+}
+
+export function parseRepositoryExternalLink(
+  payload: unknown,
+): RepositoryExternalLink {
+  const record = requireObject(payload, "External link payload");
+  return {
+    id: requireGuid(record.id, "id"),
+    displayName: requireString(record.displayName, "displayName"),
+    url: requireString(record.url, "url"),
+    description: requireNullableString(record.description, "description"),
+    ownerEmployeeId: requireGuid(record.ownerEmployeeId, "ownerEmployeeId"),
+    createdAt: requireString(record.createdAt, "createdAt"),
+    updatedAt: requireString(record.updatedAt, "updatedAt"),
+    archivedAt: requireNullableString(record.archivedAt, "archivedAt"),
+    archivedByEmployeeId: requireNullableGuid(
+      record.archivedByEmployeeId,
+      "archivedByEmployeeId",
+    ),
+    isArchived: requireBoolean(record.isArchived, "isArchived"),
+    rowVersion: requireGuid(record.rowVersion, "rowVersion"),
+  };
+}
+
+export function parseRepositoryExternalLinkListResult(
+  payload: unknown,
+): RepositoryExternalLinkListResult {
+  const record = requireObject(payload, "External link list payload");
+  return {
+    items: requireArray(record.items, "items").map(parseRepositoryExternalLink),
+    page: requireNumber(record.page, "page"),
+    pageSize: requireNumber(record.pageSize, "pageSize"),
+    totalCount: requireNumber(record.totalCount, "totalCount"),
+  };
 }

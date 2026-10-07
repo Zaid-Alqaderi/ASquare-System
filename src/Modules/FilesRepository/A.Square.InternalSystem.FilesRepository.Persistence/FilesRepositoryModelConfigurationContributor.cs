@@ -12,6 +12,7 @@ public sealed class FilesRepositoryModelConfigurationContributor : IInternalMode
         ConfigureRepositoryFiles(modelBuilder.Entity<RepositoryFile>());
         ConfigureVersions(modelBuilder.Entity<RepositoryFileVersion>());
         ConfigureAccessAudit(modelBuilder.Entity<RepositoryFileAccessAuditEvent>());
+        ConfigureExternalLinks(modelBuilder.Entity<RepositoryExternalLink>());
     }
 
     private static void ConfigureRepositoryFiles(EntityTypeBuilder<RepositoryFile> entity)
@@ -115,5 +116,47 @@ public sealed class FilesRepositoryModelConfigurationContributor : IInternalMode
             .HasForeignKey(audit => audit.RepositoryFileVersionId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_repository_file_access_audit_version");
+    }
+
+    private static void ConfigureExternalLinks(EntityTypeBuilder<RepositoryExternalLink> entity)
+    {
+        entity.ToTable("repository_external_links", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_repository_external_links_display_name",
+                "display_name = btrim(display_name, E' \\t\\n\\r') AND char_length(display_name) BETWEEN 1 AND 255");
+            table.HasCheckConstraint(
+                "ck_repository_external_links_url",
+                "url = btrim(url, E' \\t\\n\\r') AND char_length(url) BETWEEN 1 AND 2048");
+            table.HasCheckConstraint(
+                "ck_repository_external_links_description",
+                "description IS NULL OR (description = btrim(description, E' \\t\\n\\r') AND char_length(description) BETWEEN 1 AND 4000)");
+            table.HasCheckConstraint(
+                "ck_repository_external_links_archive_pair",
+                """
+                (archived_at IS NULL AND archived_by_employee_id IS NULL)
+                OR
+                (archived_at IS NOT NULL AND archived_by_employee_id IS NOT NULL)
+                """);
+            table.HasCheckConstraint(
+                "ck_repository_external_links_timestamp_chronology",
+                """
+                updated_at >= created_at
+                AND (archived_at IS NULL OR archived_at >= created_at)
+                AND (archived_at IS NULL OR updated_at >= archived_at)
+                """);
+        });
+        entity.HasKey(link => link.Id).HasName("pk_repository_external_links");
+        entity.Property(link => link.DisplayName).HasMaxLength(255).IsRequired();
+        entity.Property(link => link.Url).HasMaxLength(2048).IsRequired();
+        entity.Property(link => link.Description).HasMaxLength(4000);
+        entity.Property(link => link.RowVersion).IsConcurrencyToken().IsRequired();
+        entity.Ignore(link => link.IsArchived);
+        entity.HasIndex(link => new { link.ArchivedAt, link.UpdatedAt })
+            .HasDatabaseName("ix_repository_external_links_archived_at_updated_at");
+        entity.HasIndex(link => new { link.OwnerEmployeeId, link.ArchivedAt })
+            .HasDatabaseName("ix_repository_external_links_owner_archived_at");
+        entity.HasIndex(link => link.ArchivedByEmployeeId)
+            .HasDatabaseName("ix_repository_external_links_archived_by_employee_id");
     }
 }

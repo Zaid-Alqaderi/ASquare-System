@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { api, describeApiError, isStaleVersionError } from "@/shared/lib/api";
 import type {
   ProfileListItem,
@@ -10,6 +10,7 @@ import type {
 import { TASK_PRIORITIES } from "@/shared/lib/api/types/tasks.types";
 import { Modal } from "@/shared/components/data-panels/Modal";
 import { Notice } from "@/shared/components/data-panels/Notice";
+import { PeoplePicker } from "@/shared/components/data-panels/PeoplePicker";
 import {
   instantToLocalInput,
   isIanaTimeZoneId,
@@ -50,25 +51,8 @@ export function TaskFormModal({
     task?.timeZoneId ?? localTimeZoneId(),
   );
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
-  const [assigneeSearch, setAssigneeSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const visiblePeople = useMemo(() => {
-    const needle = assigneeSearch.trim().toLowerCase();
-    return needle
-      ? people.filter((person) =>
-          person.displayName.toLowerCase().includes(needle),
-        )
-      : people;
-  }, [people, assigneeSearch]);
-
-  const toggleAssignee = (id: string) =>
-    setAssigneeIds((current) =>
-      current.includes(id)
-        ? current.filter((value) => value !== id)
-        : [...current, id],
-    );
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -178,40 +162,12 @@ export function TaskFormModal({
         </label>
 
         {!task && (
-          <fieldset className="rounded border p-3">
-            <legend className="px-1 font-medium text-primary">
-              Assignees ({assigneeIds.length} selected)
-            </legend>
-            <input
-              placeholder="Search people"
-              value={assigneeSearch}
-              onChange={(event) => setAssigneeSearch(event.target.value)}
-              className="mb-2 w-full rounded border p-2 outline-none focus:border-asquare-primary"
-            />
-            <div className="max-h-40 space-y-1 overflow-y-auto">
-              {visiblePeople.length === 0 && (
-                <p className="text-subtle">No matching people.</p>
-              )}
-              {visiblePeople.map((person) => (
-                <label
-                  key={person.employeeId}
-                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-asquare-primary/10"
-                >
-                  <input
-                    type="checkbox"
-                    checked={assigneeIds.includes(person.employeeId)}
-                    onChange={() => toggleAssignee(person.employeeId)}
-                  />
-                  <span>{person.displayName}</span>
-                  {person.department && (
-                    <span className="text-subtle">
-                      {person.department.displayName}
-                    </span>
-                  )}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <PeoplePicker
+            people={people}
+            selectedIds={assigneeIds}
+            onChange={setAssigneeIds}
+            label="Assignees"
+          />
         )}
 
         <div className="flex justify-end gap-2 pt-2">

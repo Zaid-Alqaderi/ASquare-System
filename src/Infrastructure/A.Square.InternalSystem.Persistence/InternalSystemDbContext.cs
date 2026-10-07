@@ -46,6 +46,7 @@ public sealed class InternalSystemDbContext(
         Set<OrganizationalGroupMembershipPermissionGrant>();
     public DbSet<EmployeeStatusHistory> EmployeeStatusHistory => Set<EmployeeStatusHistory>();
     public DbSet<EmploymentChangeSet> EmploymentChangeSets => Set<EmploymentChangeSet>();
+    public DbSet<EmployeeStrike> EmployeeStrikes => Set<EmployeeStrike>();
     public DbSet<SharedAuditEvent> SharedAuditEvents => Set<SharedAuditEvent>();
     public DbSet<EmployeeProfile> EmployeeProfiles => Set<EmployeeProfile>();
     public DbSet<CalendarEntry> CalendarEntries => Set<CalendarEntry>();
@@ -67,6 +68,7 @@ public sealed class InternalSystemDbContext(
     public DbSet<RepositoryFile> RepositoryFiles => Set<RepositoryFile>();
     public DbSet<RepositoryFileVersion> RepositoryFileVersions => Set<RepositoryFileVersion>();
     public DbSet<RepositoryFileAccessAuditEvent> RepositoryFileAccessAuditEvents => Set<RepositoryFileAccessAuditEvent>();
+    public DbSet<RepositoryExternalLink> RepositoryExternalLinks => Set<RepositoryExternalLink>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
     public DbSet<ProjectBoard> ProjectBoards => Set<ProjectBoard>();

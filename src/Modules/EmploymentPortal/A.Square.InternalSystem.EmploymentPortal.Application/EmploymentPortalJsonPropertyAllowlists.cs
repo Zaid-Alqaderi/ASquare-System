@@ -6,6 +6,7 @@ public static class EmploymentPortalJsonPropertyAllowlists
     {
         "displayName",
         "workEmail",
+        "gender",
         "hiredAt",
         "jobTitle",
         "departmentId",
@@ -74,7 +75,6 @@ public static class EmploymentPortalJsonPropertyAllowlists
 
     public static readonly HashSet<string> CommitteeCreateBody = new(StringComparer.Ordinal)
     {
-        "code",
         "displayName",
         "description",
         "permissionCodes",

@@ -285,6 +285,55 @@ export function EmployeeDetailPage({ employeeId }: { employeeId: string }) {
           </Row>
         </dl>
       </Panel>
+
+      <Panel
+        title="Strikes"
+        sub="Disciplinary strikes recorded against this employee."
+        action={
+          canManage ? (
+            <button
+              type="button"
+              className={dangerButtonClass}
+              onClick={() => setAction({ kind: "addStrike" })}
+            >
+              Add strike
+            </button>
+          ) : undefined
+        }
+      >
+        <div className="px-5 pb-5">
+          {employee.strikes.length === 0 ? (
+            <p className="text-sm text-muted">No strikes recorded.</p>
+          ) : (
+            <ul className="divide-y divide-asquare-border rounded-lg border border-asquare-border">
+              {employee.strikes.map((strike) => (
+                <li
+                  key={strike.id}
+                  className="flex items-start justify-between gap-2 px-3 py-2.5 text-sm"
+                >
+                  <div>
+                    <p>{strike.reason}</p>
+                    <p className="mt-1 text-[11px] text-subtle">
+                      {formatDateTime(strike.issuedAt)}
+                    </p>
+                  </div>
+                  {canManage ? (
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs font-semibold text-asquare-destructive hover:underline"
+                      onClick={() =>
+                        setAction({ kind: "removeStrike", strikeId: strike.id })
+                      }
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Panel>
     </>
   ) : null;
 

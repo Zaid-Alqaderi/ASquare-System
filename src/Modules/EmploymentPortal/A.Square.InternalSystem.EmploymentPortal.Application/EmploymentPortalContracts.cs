@@ -135,6 +135,21 @@ public interface IEmploymentPortalCommandService
         Guid correlationId,
         CancellationToken cancellationToken = default);
 
+    Task<EmploymentPortalMutationResult> AddStrikeAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid employeeId,
+        EmploymentPortalLifecycleDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
+    Task<EmploymentPortalMutationResult> RemoveStrikeAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid employeeId,
+        Guid strikeId,
+        EmploymentPortalLifecycleDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
     Task AppendAccessDeniedAsync(
         CurrentEmployeeAuthorizationContext caller,
         Guid? resourceEmployeeId,
@@ -160,6 +175,7 @@ public sealed record EmploymentPortalListItem(
     string EmployeeNumber,
     string DisplayName,
     string WorkEmail,
+    string Gender,
     string EmploymentStatus,
     string? CurrentJobTitle,
     Guid? CurrentDepartmentId,
@@ -172,6 +188,7 @@ public sealed record EmploymentPortalDetail(
     string EmployeeNumber,
     string DisplayName,
     string WorkEmail,
+    string Gender,
     string EmploymentStatus,
     DateTimeOffset HiredAt,
     DateTimeOffset? ActivatedAt,
@@ -188,7 +205,8 @@ public sealed record EmploymentPortalDetail(
     IReadOnlyList<EmploymentPortalRoleAssignmentDto> RoleHistory,
     IReadOnlyList<EmploymentPortalCommitteeMembershipDto> CommitteeHistory,
     IReadOnlyList<EmploymentPortalStatusHistoryDto> StatusHistory,
-    IReadOnlyList<EmploymentPortalChangeSetDto> ChangeSets);
+    IReadOnlyList<EmploymentPortalChangeSetDto> ChangeSets,
+    IReadOnlyList<EmploymentPortalStrikeDto> Strikes);
 
 public sealed record EmploymentPortalJobAssignmentDto(
     Guid Id,
@@ -252,11 +270,18 @@ public sealed record EmploymentPortalChangeSetDto(
     Guid CorrelationId,
     DateTimeOffset PerformedAt);
 
+public sealed record EmploymentPortalStrikeDto(
+    Guid Id,
+    string Reason,
+    Guid IssuedByEmployeeId,
+    DateTimeOffset IssuedAt);
+
 public sealed record EmploymentPortalRoleAssignmentInput(string RoleCode, Guid? ScopeDepartmentId);
 
 public sealed record EmploymentPortalCreateDocument(
     string DisplayName,
     string WorkEmail,
+    string Gender,
     DateTimeOffset HiredAt,
     string JobTitle,
     Guid? DepartmentId,

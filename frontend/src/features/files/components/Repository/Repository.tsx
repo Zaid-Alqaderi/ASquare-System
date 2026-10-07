@@ -21,6 +21,8 @@ import {
   type FileSort,
   type FolderId,
 } from "../../utils/repository-view.utils";
+import { useRepositoryExternalLinks } from "../../hooks/useRepositoryExternalLinks";
+import { ExternalLinksPanel } from "./ExternalLinksPanel";
 import { FileDetailDrawer } from "./FileDetailDrawer";
 import { FileGrid } from "./FileGrid";
 import { FileList } from "./FileList";
@@ -90,6 +92,7 @@ export default function Repository() {
   const repository = useRepositoryFiles({ wantArchived: archivedRequested });
   const { files, archivedFiles, projectNames, reload, patch } = repository;
   const me = directory.myEmployeeId;
+  const externalLinks = useRepositoryExternalLinks();
 
   useEffect(() => {
     const stored = window.localStorage.getItem(VIEW_STORAGE_KEY);
@@ -211,6 +214,15 @@ export default function Repository() {
           ))}
         </div>
       </section>
+
+      <ExternalLinksPanel
+        links={externalLinks.links}
+        loading={externalLinks.loading}
+        error={externalLinks.error}
+        nameOf={directory.nameOf}
+        onReload={externalLinks.reload}
+        onChanged={externalLinks.patch}
+      />
 
       <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <aside className="lg:sticky lg:top-6 lg:self-start">

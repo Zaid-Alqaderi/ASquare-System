@@ -16,6 +16,7 @@ internal static class EmploymentPortalBodyJsonParser
                 out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredString(root, "displayName", seen, out var displayName, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredString(root, "workEmail", seen, out var workEmail, out error)
+            || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredString(root, "gender", seen, out var gender, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredDateTimeOffset(root, "hiredAt", seen, out var hiredAt, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseRequiredString(root, "jobTitle", seen, out var jobTitle, out error)
             || !EmploymentPortalJsonStrictObjectParser.TryParseOptionalGuid(root, "departmentId", seen, out var departmentId, out error)
@@ -32,6 +33,7 @@ internal static class EmploymentPortalBodyJsonParser
                 out var normalizedName,
                 out error)
             || !EmploymentPortalFieldNormalization.TryNormalizeWorkEmail(workEmail, out var normalizedEmail, out error)
+            || !EmploymentPortalFieldNormalization.TryNormalizeGender(gender, out var normalizedGender, out error)
             || !EmploymentPortalAggregateValidation.TryNormalizeJobTitle(jobTitle, out var normalizedTitle, out error)
             || !EmploymentPortalAggregateValidation.TryNormalizeReason(reason, out var normalizedReason, out error)
             || !EmploymentPortalAggregateValidation.TryValidateRolePlan(
@@ -47,6 +49,7 @@ internal static class EmploymentPortalBodyJsonParser
         document = new EmploymentPortalCreateDocument(
             normalizedName,
             normalizedEmail,
+            normalizedGender,
             hiredAt,
             normalizedTitle,
             departmentId,

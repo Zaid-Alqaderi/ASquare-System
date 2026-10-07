@@ -13,7 +13,7 @@ function summary(value: unknown): ReportSummary {
 }
 function recipient(value: unknown): ReportRecipient {
   const r = requireObject(value,"Report recipient");
-  return { id: requireGuid(r.id,"recipient.id"), submissionNumber: requireNumber(r.submissionNumber,"submissionNumber"), reviewerEmployeeId: requireGuid(r.reviewerEmployeeId,"reviewerEmployeeId"), recipientKind: requireString(r.recipientKind,"recipientKind"), decision: requireOneOf(r.decision,["Pending","Approved","Returned"] as const,"decision"), comment: requireNullableString(r.comment,"comment"), assignedAt: requireString(r.assignedAt,"assignedAt"), reviewedAt: nullableDate(r.reviewedAt,"reviewedAt") };
+  return { id: requireGuid(r.id,"recipient.id"), submissionNumber: requireNumber(r.submissionNumber,"submissionNumber"), reviewerEmployeeId: requireGuid(r.reviewerEmployeeId,"reviewerEmployeeId"), reviewerDisplayName: requireString(r.reviewerDisplayName,"reviewerDisplayName"), reviewerInitials: requireNullableString(r.reviewerInitials,"reviewerInitials"), recipientKind: requireString(r.recipientKind,"recipientKind"), decision: requireOneOf(r.decision,["Pending","Approved","Returned"] as const,"decision"), comment: requireNullableString(r.comment,"comment"), assignedAt: requireString(r.assignedAt,"assignedAt"), reviewedAt: nullableDate(r.reviewedAt,"reviewedAt") };
 }
 function attachment(value: unknown): ReportAttachment {
   const r = requireObject(value,"Report attachment");

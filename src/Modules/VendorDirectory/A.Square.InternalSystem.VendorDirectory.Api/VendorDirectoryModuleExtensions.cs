@@ -68,13 +68,11 @@ public static class VendorDirectoryModuleExtensions
         if (context is null ||
             !string.Equals(context.EmploymentStatus, "Active", StringComparison.Ordinal))
         {
-            return Results.Ok(new VendorCapabilitiesDto(false, false, false));
+            return Results.Ok(new VendorCapabilitiesDto([]));
         }
 
         return Results.Ok(new VendorCapabilitiesDto(
-            VendorDirectoryAuthorization.CanView(context),
-            VendorDirectoryAuthorization.CanOpen(context),
-            VendorDirectoryAuthorization.CanManage(context)));
+            VendorDirectoryAuthorization.GetDepartmentCapabilities(context)));
     }
 
     private static async Task<IResult> GetByIdAsync(
@@ -226,13 +224,22 @@ public static class VendorDirectoryModuleExtensions
 
     private static bool TryParseListQuery(HttpRequest request, out VendorListQuery query, out string error)
     {
-        query = new VendorListQuery(1, VendorDirectoryFieldNormalization.DefaultPageSize, false);
+        query = new VendorListQuery(Guid.Empty, 1, VendorDirectoryFieldNormalization.DefaultPageSize, false);
         error = string.Empty;
 
-        if (!TryReadSingle(request, "page", out var pageRaw, out error) ||
+        if (!TryReadSingle(request, "departmentId", out var departmentIdRaw, out error) ||
+            !TryReadSingle(request, "page", out var pageRaw, out error) ||
             !TryReadSingle(request, "pageSize", out var pageSizeRaw, out error) ||
             !TryReadSingle(request, "includeArchived", out var includeArchivedRaw, out error))
         {
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(departmentIdRaw) ||
+            !Guid.TryParse(departmentIdRaw, out var departmentId) ||
+            !VendorDirectoryAuthorization.IsManagedDepartment(departmentId))
+        {
+            error = "departmentId must be a recognized vendor directory department.";
             return false;
         }
 
@@ -264,7 +271,7 @@ public static class VendorDirectoryModuleExtensions
             return false;
         }
 
-        query = new VendorListQuery(page, pageSize, includeArchived);
+        query = new VendorListQuery(departmentId, page, pageSize, includeArchived);
         return true;
     }
 

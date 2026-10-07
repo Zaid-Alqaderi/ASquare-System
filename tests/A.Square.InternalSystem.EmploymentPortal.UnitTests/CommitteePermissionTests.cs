@@ -41,23 +41,26 @@ public sealed class CommitteePermissionTests
     }
 
     [Theory]
-    [InlineData("management_committee", true, "MANAGEMENT_COMMITTEE")]
-    [InlineData("  OPS  ", true, "OPS")]
-    [InlineData("A", false, null)]
-    [InlineData("1ABC", false, null)]
-    [InlineData("HAS SPACE", false, null)]
-    [InlineData("", false, null)]
-    public void Committee_code_is_normalized_and_validated(string raw, bool valid, string? expected)
+    [InlineData("Management Committee", "MANAGEMENT_COMMITTEE")]
+    [InlineData("  ops  ", "OPS")]
+    [InlineData("1ABC", "COMMITTEE_1ABC")]
+    [InlineData("###", "COMMITTEE")]
+    [InlineData("A", "AX")]
+    public void Committee_code_is_generated_from_display_name(string displayName, string expected)
     {
-        Assert.Equal(valid, CommitteeInputValidation.TryNormalizeCode(raw, out var code, out var error));
-        if (valid)
-        {
-            Assert.Equal(expected, code);
-        }
-        else
-        {
-            Assert.NotEmpty(error);
-        }
+        Assert.Equal(expected, CommitteeInputValidation.BuildCodeBase(displayName));
+    }
+
+    [Fact]
+    public void Committee_code_candidate_appends_disambiguator_and_stays_in_range()
+    {
+        Assert.Equal("MGMT", CommitteeInputValidation.BuildCodeCandidate("MGMT", 0));
+        Assert.Equal("MGMT_2", CommitteeInputValidation.BuildCodeCandidate("MGMT", 2));
+
+        var longBase = new string('A', CommitteeInputValidation.CodeMaxLength);
+        var candidate = CommitteeInputValidation.BuildCodeCandidate(longBase, 3);
+        Assert.True(candidate.Length <= CommitteeInputValidation.CodeMaxLength);
+        Assert.EndsWith("_3", candidate);
     }
 
     [Fact]
@@ -93,17 +96,17 @@ public sealed class CommitteePermissionTests
     public void Create_body_parser_accepts_allowlisted_fields_and_rejects_unknown_ones()
     {
         using var valid = JsonDocument.Parse(
-            """{"code":"mgmt","displayName":"Management","description":null,"permissionCodes":["Cms.Edit"]}""");
+            """{"displayName":"Management","description":null,"permissionCodes":["Cms.Edit"]}""");
         Assert.True(EmploymentPortalCommitteeBodyJsonParser.TryParseCreate(valid.RootElement, out var command, out _));
-        Assert.Equal("mgmt", command!.Code);
+        Assert.Equal("Management", command!.DisplayName);
         Assert.Equal([PermissionCodes.Cms.Edit], command.PermissionCodes);
 
         using var extra = JsonDocument.Parse(
-            """{"code":"MGMT","displayName":"Management","permissionCodes":[],"isSystem":true}""");
+            """{"code":"MGMT","displayName":"Management","permissionCodes":[]}""");
         Assert.False(EmploymentPortalCommitteeBodyJsonParser.TryParseCreate(extra.RootElement, out _, out _));
 
         using var nonStringPermission = JsonDocument.Parse(
-            """{"code":"MGMT","displayName":"Management","permissionCodes":[42]}""");
+            """{"displayName":"Management","permissionCodes":[42]}""");
         Assert.False(EmploymentPortalCommitteeBodyJsonParser.TryParseCreate(nonStringPermission.RootElement, out _, out _));
     }
 

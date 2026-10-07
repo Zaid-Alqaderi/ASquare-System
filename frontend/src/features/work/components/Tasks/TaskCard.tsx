@@ -167,7 +167,10 @@ export function TaskCard({
                   key={assignment.id}
                   className="rounded-full ring-2 ring-[var(--asquare-panel)]"
                 >
-                  <Avatar name={nameOf(assignment.assigneeEmployeeId)} />
+                  <Avatar
+                    name={nameOf(assignment.assigneeEmployeeId)}
+                    employeeId={assignment.assigneeEmployeeId}
+                  />
                 </span>
               ))}
               {extra > 0 && (

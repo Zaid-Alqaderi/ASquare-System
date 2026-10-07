@@ -31,6 +31,22 @@ internal static class SharedAuditFilesRepositorySnapshotValidator
     private static readonly HashSet<string> SafeUpdatedKeys =
         new(SafeFileKeys, StringComparer.Ordinal) { "changed_fields" };
 
+    private static readonly HashSet<string> SafeLinkKeys = new(StringComparer.Ordinal)
+    {
+        "id",
+        "owner_employee_id",
+        "is_archived",
+        "archived_by_employee_id",
+        "archived_at",
+        "created_at",
+        "updated_at",
+        "has_description",
+        "snapshot_schema_version",
+    };
+
+    private static readonly HashSet<string> SafeLinkUpdatedKeys =
+        new(SafeLinkKeys, StringComparer.Ordinal) { "changed_fields" };
+
     private static readonly HashSet<string> ForbiddenKeys = new(StringComparer.Ordinal)
     {
         "display_name",
@@ -46,11 +62,24 @@ internal static class SharedAuditFilesRepositorySnapshotValidator
 
     public static void Validate(SharedAuditEventAppendRequest request)
     {
-        if (!string.Equals(request.ResourceType, FilesRepositoryAuditCodes.ResourceType, StringComparison.Ordinal))
+        if (string.Equals(request.ResourceType, FilesRepositoryAuditCodes.ResourceType, StringComparison.Ordinal))
         {
-            throw new ArgumentException("Files Repository audit events must use the RepositoryFile resource type.");
+            ValidateFile(request);
+            return;
         }
 
+        if (string.Equals(request.ResourceType, FilesRepositoryAuditCodes.ResourceTypeLink, StringComparison.Ordinal))
+        {
+            ValidateLink(request);
+            return;
+        }
+
+        throw new ArgumentException(
+            "Files Repository audit events must use the RepositoryFile or RepositoryExternalLink resource type.");
+    }
+
+    private static void ValidateFile(SharedAuditEventAppendRequest request)
+    {
         switch (request.ActionCode)
         {
             case FilesRepositoryAuditCodes.FileUploaded:
@@ -67,6 +96,30 @@ internal static class SharedAuditFilesRepositorySnapshotValidator
                 ValidateSuccess(request.AfterSnapshot, SafeFileKeys);
                 break;
             case FilesRepositoryAuditCodes.FileManageDenied:
+                ValidateDenied(request);
+                break;
+            default:
+                throw new ArgumentException($"Unsupported Files Repository audit action '{request.ActionCode}'.");
+        }
+    }
+
+    private static void ValidateLink(SharedAuditEventAppendRequest request)
+    {
+        switch (request.ActionCode)
+        {
+            case FilesRepositoryAuditCodes.ExternalLinkCreated:
+                ValidateSuccess(request.AfterSnapshot, SafeLinkKeys);
+                break;
+            case FilesRepositoryAuditCodes.ExternalLinkUpdated:
+                ValidateSuccess(request.BeforeSnapshot, SafeLinkKeys);
+                ValidateSuccess(request.AfterSnapshot, SafeLinkUpdatedKeys);
+                break;
+            case FilesRepositoryAuditCodes.ExternalLinkArchived:
+            case FilesRepositoryAuditCodes.ExternalLinkRestored:
+                ValidateSuccess(request.BeforeSnapshot, SafeLinkKeys);
+                ValidateSuccess(request.AfterSnapshot, SafeLinkKeys);
+                break;
+            case FilesRepositoryAuditCodes.ExternalLinkManageDenied:
                 ValidateDenied(request);
                 break;
             default:

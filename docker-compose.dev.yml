@@ -1,24 +1,25 @@
-# A-Square Internal System — local development stack.
+# A-Square Internal System — LOCAL DEVELOPMENT stack only.
 #
 #   ./scripts/run-on-development.sh          # macOS / Linux
 #   scripts\run-on-development.cmd           # Windows
 #   docker compose -f docker-compose.dev.yml up --build
-#   docker compose -f docker-compose.dev.yml up --build backend   # single service
 #   docker compose -f docker-compose.dev.yml down
-#   docker compose -f docker-compose.dev.yml logs -f
 #
-# This is the only Compose file for the full stack, and it is local-development
-# only — there is no production docker-compose.yml. Each project below is built
-# from its own docker/Dockerfile.dev, owned by that project (see each
-# project's docker/ directory). Production images (docker/Dockerfile per
-# project) are built and deployed independently of this file and of each
-# other — see infrastructure/cloudflare/tunnel/ (backend + main frontend) and
-# infrastructure/cloudflare/zero-trust-environment/DEPLOYMENT.md (Workers).
+# THIS FILE IS NOT USED FOR DEPLOYMENT.
+# Production / tunnel images live separately:
+#   - Host + main frontend + cloudflared: infrastructure/cloudflare/tunnel/docker-compose.yml
+#     (uses each project's docker/Dockerfile, not Dockerfile.dev)
+#   - Cloudflare Workers: wrangler deploy via zero-trust-environment/DEPLOYMENT.md
+# Do not merge this file with tunnel/production Compose, and do not run tunnel
+# compose for day-to-day local auth development.
+#
+# Startup order (enforced via healthchecks — not mere container start):
+#   postgres healthy → backend healthy (/health/live) → workers healthy → frontends
+# That prevents identity/machine Workers from calling the Host before it listens
+# (which previously surfaced as "Network connection lost" / 500 on login).
 #
 # Browser URLs stay on localhost. Container-to-container calls use Compose DNS.
 # Postgres credentials: docker/infrastructure/postgres/.env (env_file on services).
-# Postgres volume reuses a_square_internal_dev_pgdata (same as standalone postgres compose).
-#
 # Docs: docs/internal-system/deployment/LOCAL_DEVELOPMENT.md
 
 name: asquare-dev
@@ -79,6 +80,14 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Wait until ASP.NET is actually listening — Workers must not start earlier.
+    # start_period covers first-boot `dotnet run` compile time.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health/live >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 180s
 
   frontend:
     build:
@@ -98,7 +107,8 @@ services:
       - frontend_next:/app/.next
     command: ["npm", "run", "dev", "--", "-H", "0.0.0.0"]
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   identity-frontend:
     build:
@@ -119,7 +129,8 @@ services:
       - identity_frontend_next:/app/.next
     command: ["npx", "next", "dev", "-H", "0.0.0.0", "-p", "3000"]
     depends_on:
-      - identity-worker
+      identity-worker:
+        condition: service_healthy
 
   mfa-frontend:
     build:
@@ -140,7 +151,8 @@ services:
       - mfa_frontend_next:/app/.next
     command: ["npm", "run", "dev", "--", "-H", "0.0.0.0"]
     depends_on:
-      - mfa-worker
+      mfa-worker:
+        condition: service_healthy
 
   identity-worker:
     build:
@@ -159,7 +171,18 @@ services:
       - identity_worker_node_modules:/app/node_modules
       - ./infrastructure/cloudflare/zero-trust-environment/human-identity/worker/.dev.vars:/app/.dev.vars.host:ro
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:8787/api/auth/session').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 60s
 
   mfa-worker:
     build:
@@ -178,7 +201,19 @@ services:
       - mfa_worker_node_modules:/app/node_modules
       - ./infrastructure/cloudflare/zero-trust-environment/mfa/worker/.dev.vars:/app/.dev.vars.host:ro
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      # MFA Worker has no public `/`; hit a real route that returns without backend when cookie-less.
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:8788/api/handoff',{method:'OPTIONS'}).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 60s
 
   machine-worker:
     build:
@@ -197,7 +232,19 @@ services:
       - machine_worker_node_modules:/app/node_modules
       - ./infrastructure/cloudflare/zero-trust-environment/machine-identity/worker/.dev.vars:/app/.dev.vars.host:ro
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      # Missing client headers → 401 from the Worker itself (proves wrangler is listening).
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:8789/machine-clients/authenticate',{method:'POST'}).then(r=>process.exit(r.status===401||r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 60s
 
 volumes:
   # Same named volume as docker/infrastructure/postgres so native and Compose share data.

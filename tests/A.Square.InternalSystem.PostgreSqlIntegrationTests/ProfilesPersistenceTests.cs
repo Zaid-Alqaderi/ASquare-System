@@ -50,8 +50,10 @@ public sealed class ProfilesPersistenceTests(PostgreSqlFixture fixture) : IAsync
             TestContext.Current.CancellationToken);
         await using var database = upgradeDatabase.CreateDbContext();
         var employee = NewEmployee("Upgrade Employee");
-        database.Employees.Add(employee);
-        await database.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await PostgreSqlUpgradePathTestHelpers.InsertEmployeeForOldSchemaAsync(
+            database,
+            employee,
+            TestContext.Current.CancellationToken);
         Assert.False(await TableExistsAsync(database, "employee_profiles"));
 
         await upgradeDatabase.MigrateToAsync(targetMigration: null, TestContext.Current.CancellationToken);

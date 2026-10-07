@@ -28,11 +28,16 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
 
         var rows = BuildDirectoryQuery(query.DepartmentId, search);
         var totalCount = await rows.CountAsync(cancellationToken);
-        var items = await rows
+        var directoryRows = await rows
             .OrderBy(row => row.DisplayName)
             .ThenBy(row => row.EmployeeId)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
+            .ToListAsync(cancellationToken);
+
+        // Gender.ToString() happens client-side (DirectoryRow is already materialized): EF can't translate the
+        // nullable-enum-to-string conversion into SQL.
+        var items = directoryRows
             .Select(row => new ProfileListItemDto(
                 row.EmployeeId,
                 row.DisplayName,
@@ -42,8 +47,9 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
                     : new ProfileDepartmentDto(row.DepartmentId.Value, row.DepartmentCode!, row.DepartmentDisplayName!),
                 row.JobTitle,
                 row.ProfessionalBiography,
-                row.WorkPhone))
-            .ToListAsync(cancellationToken);
+                row.WorkPhone,
+                row.Gender?.ToString()))
+            .ToList();
 
         return new ProfileListResult(query.Page, query.PageSize, totalCount, items);
     }
@@ -52,20 +58,25 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
     {
         var row = await BuildDirectoryQuery(departmentId: null, search: null)
             .Where(item => item.EmployeeId == employeeId)
-            .Select(item => new ProfileDetailDto(
-                item.EmployeeId,
-                item.DisplayName,
-                item.WorkEmail,
-                item.DepartmentId == null
-                    ? null
-                    : new ProfileDepartmentDto(item.DepartmentId.Value, item.DepartmentCode!, item.DepartmentDisplayName!),
-                item.JobTitle,
-                item.ProfessionalBiography,
-                item.WorkPhone,
-                item.RowVersion))
             .SingleOrDefaultAsync(cancellationToken);
 
-        return row;
+        if (row is null)
+        {
+            return null;
+        }
+
+        return new ProfileDetailDto(
+            row.EmployeeId,
+            row.DisplayName,
+            row.WorkEmail,
+            row.DepartmentId == null
+                ? null
+                : new ProfileDepartmentDto(row.DepartmentId.Value, row.DepartmentCode!, row.DepartmentDisplayName!),
+            row.JobTitle,
+            row.ProfessionalBiography,
+            row.WorkPhone,
+            row.RowVersion,
+            row.Gender?.ToString());
     }
 
     public Task<bool> IsActiveEmployeeAsync(Guid employeeId, CancellationToken cancellationToken = default) =>
@@ -107,6 +118,7 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
                 ProfessionalBiography = profile.ProfessionalBiography,
                 WorkPhone = profile.WorkPhone,
                 RowVersion = profile.RowVersion,
+                Gender = employee.Gender,
             };
 
         if (departmentId is not null)
@@ -135,5 +147,6 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
         public string? ProfessionalBiography { get; init; }
         public string? WorkPhone { get; init; }
         public Guid RowVersion { get; init; }
+        public Gender? Gender { get; init; }
     }
 }

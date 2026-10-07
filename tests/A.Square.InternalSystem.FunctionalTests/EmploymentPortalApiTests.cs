@@ -1436,11 +1436,13 @@ public sealed class EmploymentPortalApiTests(InternalSystemWebApplicationFactory
         string displayName,
         string workEmail,
         Guid? departmentId = null,
-        string roleCode = "Employee") =>
+        string roleCode = "Employee",
+        string gender = "Female") =>
         new
         {
             displayName,
             workEmail,
+            gender,
             hiredAt = DateTimeOffset.UtcNow,
             jobTitle = "Engineer",
             departmentId = departmentId ?? FoundationReferenceData.Departments.ItSolutionsId,

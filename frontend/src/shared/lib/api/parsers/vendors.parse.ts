@@ -11,6 +11,7 @@ import { VENDOR_STATUSES } from "../types/vendors.types";
 import type {
   VendorCapabilities,
   VendorContact,
+  VendorDepartmentCapabilities,
   VendorDetail,
   VendorLink,
   VendorListResult,
@@ -19,12 +20,26 @@ import type {
 } from "../types/vendors.types";
 import { requireObject, requireOneOf } from "./parse.helpers";
 
-export function parseVendorCapabilities(payload: unknown): VendorCapabilities {
-  const record = requireObject(payload, "Vendor capabilities");
+function parseVendorDepartmentCapabilities(
+  value: unknown,
+): VendorDepartmentCapabilities {
+  const record = requireObject(value, "Vendor department capabilities");
   return {
+    departmentId: requireGuid(record.departmentId, "departmentId"),
+    code: requireString(record.code, "code"),
+    label: requireString(record.label, "label"),
     canView: requireBoolean(record.canView, "canView"),
     canOpen: requireBoolean(record.canOpen, "canOpen"),
     canManage: requireBoolean(record.canManage, "canManage"),
+  };
+}
+
+export function parseVendorCapabilities(payload: unknown): VendorCapabilities {
+  const record = requireObject(payload, "Vendor capabilities");
+  return {
+    departments: requireArray(record.departments, "departments").map(
+      parseVendorDepartmentCapabilities,
+    ),
   };
 }
 
@@ -32,6 +47,7 @@ export function parseVendorSummary(value: unknown): VendorSummary {
   const record = requireObject(value, "Vendor");
   return {
     id: requireGuid(record.id, "id"),
+    departmentId: requireGuid(record.departmentId, "departmentId"),
     displayName: requireString(record.displayName, "displayName"),
     category: requireString(record.category, "category"),
     status: requireOneOf(record.status, VENDOR_STATUSES, "status"),
@@ -105,6 +121,7 @@ export function parseVendorDetail(value: unknown): VendorDetail {
   const record = requireObject(value, "Vendor");
   return {
     id: requireGuid(record.id, "id"),
+    departmentId: requireGuid(record.departmentId, "departmentId"),
     displayName: requireString(record.displayName, "displayName"),
     category: requireString(record.category, "category"),
     description: requireNullableString(record.description, "description"),

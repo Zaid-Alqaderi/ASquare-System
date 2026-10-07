@@ -83,6 +83,8 @@ export interface ServiceRequestListQuery {
   from?: string;
   /** Exclusive, ISO instant. */
   to?: string;
+  /** Narrows the list to one department; combined with (never a bypass of) the caller's own review scope. */
+  departmentId?: string;
 }
 
 export interface ServiceRequestListResult {
@@ -152,6 +154,8 @@ export interface CareerApplicationListQuery {
   from?: string;
   /** Exclusive, ISO instant. */
   to?: string;
+  /** Narrows the list to applications against opportunities owned by one department. */
+  departmentId?: string;
 }
 
 export interface CareerApplicationListResult {

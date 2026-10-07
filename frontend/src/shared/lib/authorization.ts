@@ -2,6 +2,7 @@ import type {
   CalendarEntryDetail,
   CalendarEntryType,
   MyPermissions,
+  RepositoryExternalLink,
   RepositoryFile,
   TaskDetail,
 } from "@/shared/lib/api";
@@ -71,10 +72,16 @@ export const isAdministrationCommitteeMember = (
 export const canViewEmployment = (value: MyPermissions | null) =>
   isCeo(value) || hasPermission(value, PERMISSION_CODES.employeesView);
 
+/**
+ * CEO, global Administration and Administration Committee see every submission; a department head sees only
+ * service requests and career applications scoped to their own department (the backend filters the data - this
+ * flag only controls whether the page/panel renders).
+ */
 export const canReviewSubmissions = (value: MyPermissions | null) =>
   isCeo(value) ||
   isGlobalAdministration(value) ||
-  isAdministrationCommitteeMember(value);
+  isAdministrationCommitteeMember(value) ||
+  headDepartmentIds(value).size > 0;
 
 export const canChangeSubmissionStatus = (value: MyPermissions | null) =>
   isCeo(value) || isGlobalAdministration(value);
@@ -165,6 +172,14 @@ export const canManageFile = (
 ) =>
   isCeo(value) ||
   value?.employeeId === file.ownerEmployeeId ||
+  hasPermission(value, PERMISSION_CODES.filesManageAll);
+
+export const canManageExternalLink = (
+  value: MyPermissions | null,
+  link: RepositoryExternalLink,
+) =>
+  isCeo(value) ||
+  value?.employeeId === link.ownerEmployeeId ||
   hasPermission(value, PERMISSION_CODES.filesManageAll);
 
 export const canViewClientMeetings = (value: MyPermissions | null) =>

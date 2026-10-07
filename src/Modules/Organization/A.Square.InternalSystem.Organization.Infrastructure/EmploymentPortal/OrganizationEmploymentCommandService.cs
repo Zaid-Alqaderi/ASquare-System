@@ -57,6 +57,7 @@ public sealed class OrganizationEmploymentCommandService(
                         out var displayName,
                         out error)
                     || !EmploymentPortalFieldNormalization.TryNormalizeWorkEmail(document.WorkEmail, out var workEmail, out error)
+                    || !EmploymentPortalFieldNormalization.TryNormalizeGender(document.Gender, out var genderCode, out error)
                     || !EmploymentPortalAggregateValidation.TryNormalizeJobTitle(document.JobTitle, out var jobTitle, out error)
                     || !EmploymentPortalAggregateValidation.TryNormalizeReason(document.Reason, out var reason, out error)
                     || !EmploymentPortalAggregateValidation.TryValidateRolePlan(
@@ -149,6 +150,7 @@ public sealed class OrganizationEmploymentCommandService(
                         DisplayName = displayName,
                         WorkEmail = workEmail,
                         NormalizedWorkEmail = emailKey,
+                        Gender = Enum.Parse<Gender>(genderCode),
                         EmploymentStatus = EmploymentStatus.PendingOnboarding,
                         HiredAt = document.HiredAt,
                         ActivatedAt = null,
@@ -1761,6 +1763,131 @@ public sealed class OrganizationEmploymentCommandService(
                     database.ChangeTracker.Clear();
                     throw;
                 }
+            },
+            cancellationToken);
+
+    public Task<EmploymentPortalMutationResult> AddStrikeAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid employeeId,
+        EmploymentPortalLifecycleDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default) =>
+        MutateTargetAsync(
+            caller,
+            employeeId,
+            async employee =>
+            {
+                ArgumentNullException.ThrowIfNull(document);
+                if (!EmploymentPortalAggregateValidation.TryNormalizeReason(document.Reason, out var reason, out var error))
+                {
+                    return new EmploymentPortalMutationResult.ValidationFailed(error);
+                }
+
+                var replay = await TryCorrelationReplayAsync(
+                    correlationId,
+                    EmploymentPortalOperationTypes.Strike,
+                    employeeId,
+                    caller.EmployeeId,
+                    reason,
+                    fingerprint: null,
+                    cancellationToken);
+                if (replay is not null)
+                {
+                    return replay;
+                }
+
+                if (employee.RowVersion != document.RowVersion)
+                {
+                    return new EmploymentPortalMutationResult.Conflict("The employee was modified by another request.");
+                }
+
+                var before = await EmploymentPortalMapping.BuildSnapshotAsync(database, employeeId, cancellationToken);
+                var now = timeProvider.GetUtcNow();
+                database.Set<EmployeeStrike>().Add(new EmployeeStrike
+                {
+                    Id = Guid.NewGuid(),
+                    EmployeeId = employeeId,
+                    Reason = reason,
+                    IssuedByEmployeeId = caller.EmployeeId,
+                    IssuedAt = now,
+                    CreatedAt = now,
+                });
+                employee.UpdatedAt = now;
+                return await CommitMutationAsync(
+                    employeeId,
+                    EmploymentPortalOperationTypes.Strike,
+                    caller.EmployeeId,
+                    reason,
+                    before,
+                    correlationId,
+                    now,
+                    cancellationToken);
+            },
+            cancellationToken);
+
+    public Task<EmploymentPortalMutationResult> RemoveStrikeAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid employeeId,
+        Guid strikeId,
+        EmploymentPortalLifecycleDocument document,
+        Guid correlationId,
+        CancellationToken cancellationToken = default) =>
+        MutateTargetAsync(
+            caller,
+            employeeId,
+            async employee =>
+            {
+                ArgumentNullException.ThrowIfNull(document);
+                if (!EmploymentPortalAggregateValidation.TryNormalizeReason(document.Reason, out var reason, out var error))
+                {
+                    return new EmploymentPortalMutationResult.ValidationFailed(error);
+                }
+
+                var replay = await TryCorrelationReplayAsync(
+                    correlationId,
+                    EmploymentPortalOperationTypes.RemoveStrike,
+                    employeeId,
+                    caller.EmployeeId,
+                    reason,
+                    fingerprint: null,
+                    cancellationToken);
+                if (replay is not null)
+                {
+                    return replay;
+                }
+
+                if (employee.RowVersion != document.RowVersion)
+                {
+                    return new EmploymentPortalMutationResult.Conflict("The employee was modified by another request.");
+                }
+
+                var strike = await database.Set<EmployeeStrike>()
+                    .SingleOrDefaultAsync(
+                        candidate => candidate.Id == strikeId
+                                     && candidate.EmployeeId == employeeId
+                                     && candidate.RemovedAt == null,
+                        cancellationToken);
+                if (strike is null)
+                {
+                    return new EmploymentPortalMutationResult.Invalid("The strike does not exist for this employee.");
+                }
+
+                var before = await EmploymentPortalMapping.BuildSnapshotAsync(database, employeeId, cancellationToken);
+                var now = timeProvider.GetUtcNow();
+                // Append-only data model: strikes are never hard-deleted, only marked removed.
+                strike.RemovedAt = now;
+                strike.RemovedByEmployeeId = caller.EmployeeId;
+                strike.RemovalReason = reason;
+                employee.UpdatedAt = now;
+                return await CommitMutationAsync(
+                    employeeId,
+                    EmploymentPortalOperationTypes.RemoveStrike,
+                    caller.EmployeeId,
+                    reason,
+                    before,
+                    correlationId,
+                    now,
+                    cancellationToken);
             },
             cancellationToken);
 

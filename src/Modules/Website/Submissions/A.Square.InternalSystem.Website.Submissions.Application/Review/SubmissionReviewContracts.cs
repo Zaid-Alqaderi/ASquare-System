@@ -18,13 +18,18 @@ public static class SubmissionReviewLimits
     public const int ReasonMaxLength = 1000;
 }
 
-/// <summary>Filters shared by the three list endpoints. <c>From</c> is inclusive, <c>To</c> is exclusive (on <c>createdAt</c>).</summary>
+/// <summary>
+/// Filters shared by the three list endpoints. <c>From</c> is inclusive, <c>To</c> is exclusive (on <c>createdAt</c>).
+/// <c>DepartmentId</c> is an optional caller-chosen narrowing filter (service requests and career applications
+/// only); it is combined with - never a replacement for - the department-head authorization scope.
+/// </summary>
 public sealed record SubmissionListQuery(
     int Page,
     int PageSize,
     string? Status,
     DateTimeOffset? From,
-    DateTimeOffset? To);
+    DateTimeOffset? To,
+    Guid? DepartmentId = null);
 
 public sealed record SubmissionPage<T>(int Page, int PageSize, int TotalCount, IReadOnlyList<T> Items);
 
@@ -151,25 +156,43 @@ public sealed record SubmissionFileDownload(Stream Content, string ContentType, 
 
 public interface ISubmissionReviewQueries
 {
+    /// <param name="departmentScopeId">
+    /// When set, restricts results to submissions scoped to this department (a department-head reviewer); null
+    /// means unrestricted (CEO, global Administration, or Administration Committee).
+    /// </param>
     Task<SubmissionPage<CareerApplicationListItemDto>> ListCareerApplicationsAsync(
         SubmissionListQuery query,
+        Guid? departmentScopeId,
         CancellationToken cancellationToken);
 
-    Task<CareerApplicationDetailDto?> GetCareerApplicationAsync(Guid id, CancellationToken cancellationToken);
+    Task<CareerApplicationDetailDto?> GetCareerApplicationAsync(
+        Guid id,
+        Guid? departmentScopeId,
+        CancellationToken cancellationToken);
 
     Task<ServiceOperationResult<SubmissionFileDownload>> OpenCareerApplicationCvAsync(
         Guid id,
+        Guid? departmentScopeId,
         CancellationToken cancellationToken);
 
+    /// <param name="departmentScopeId">
+    /// When set, restricts results to submissions scoped to this department (a department-head reviewer); null
+    /// means unrestricted (CEO, global Administration, or Administration Committee).
+    /// </param>
     Task<SubmissionPage<ServiceRequestListItemDto>> ListServiceRequestsAsync(
         SubmissionListQuery query,
+        Guid? departmentScopeId,
         CancellationToken cancellationToken);
 
-    Task<ServiceRequestDetailDto?> GetServiceRequestAsync(Guid id, CancellationToken cancellationToken);
+    Task<ServiceRequestDetailDto?> GetServiceRequestAsync(
+        Guid id,
+        Guid? departmentScopeId,
+        CancellationToken cancellationToken);
 
     Task<ServiceOperationResult<SubmissionFileDownload>> OpenServiceRequestAttachmentAsync(
         Guid id,
         Guid attachmentId,
+        Guid? departmentScopeId,
         CancellationToken cancellationToken);
 
     Task<SubmissionPage<MeetingBookingListItemDto>> ListMeetingBookingsAsync(
