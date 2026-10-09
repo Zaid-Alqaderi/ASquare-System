@@ -14,6 +14,16 @@ public sealed record NormalizedCareerOpportunityInput(
     int DisplayOrder,
     IReadOnlyList<string> Skills);
 
+public sealed record NormalizedCareerOpportunityUpdateInput(
+    string Title,
+    string Slug,
+    string Summary,
+    string Description,
+    string EngagementType,
+    DateTimeOffset? Deadline,
+    int DisplayOrder,
+    IReadOnlyList<string> Skills);
+
 public static partial class CareerOpportunityInputValidation
 {
     private const int MaxSkills = 50;
@@ -26,19 +36,118 @@ public static partial class CareerOpportunityInputValidation
     {
         ArgumentNullException.ThrowIfNull(document);
         normalized = null;
-        error = string.Empty;
-
-        var title = document.Title?.Trim() ?? string.Empty;
-        var slug = document.Slug?.Trim().ToLowerInvariant() ?? string.Empty;
-        var summary = document.Summary?.Trim() ?? string.Empty;
-        var description = document.Description?.Trim() ?? string.Empty;
-        var engagementType = document.EngagementType?.Trim().ToLowerInvariant() ?? string.Empty;
 
         if (document.DepartmentId == Guid.Empty)
         {
             error = "departmentId is required.";
             return false;
         }
+
+        if (!TryNormalizeFields(
+                document.Title,
+                document.Slug,
+                document.Summary,
+                document.Description,
+                document.EngagementType,
+                document.DisplayOrder,
+                document.Deadline,
+                document.Skills,
+                now,
+                out var title,
+                out var slug,
+                out var summary,
+                out var description,
+                out var engagementType,
+                out var deadline,
+                out var skills,
+                out error))
+        {
+            return false;
+        }
+
+        normalized = new NormalizedCareerOpportunityInput(
+            document.DepartmentId,
+            title,
+            slug,
+            summary,
+            description,
+            engagementType,
+            deadline,
+            document.DisplayOrder,
+            skills);
+        return true;
+    }
+
+    public static bool TryNormalizeUpdate(
+        UpdatePublishedCareerOpportunityDocument document,
+        DateTimeOffset now,
+        out NormalizedCareerOpportunityUpdateInput? normalized,
+        out string error)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        normalized = null;
+
+        if (!TryNormalizeFields(
+                document.Title,
+                document.Slug,
+                document.Summary,
+                document.Description,
+                document.EngagementType,
+                document.DisplayOrder,
+                document.Deadline,
+                document.Skills,
+                now,
+                out var title,
+                out var slug,
+                out var summary,
+                out var description,
+                out var engagementType,
+                out var deadline,
+                out var skills,
+                out error))
+        {
+            return false;
+        }
+
+        normalized = new NormalizedCareerOpportunityUpdateInput(
+            title,
+            slug,
+            summary,
+            description,
+            engagementType,
+            deadline,
+            document.DisplayOrder,
+            skills);
+        return true;
+    }
+
+    private static bool TryNormalizeFields(
+        string? rawTitle,
+        string? rawSlug,
+        string? rawSummary,
+        string? rawDescription,
+        string? rawEngagementType,
+        int displayOrder,
+        DateTimeOffset? rawDeadline,
+        IReadOnlyList<string>? rawSkills,
+        DateTimeOffset now,
+        out string title,
+        out string slug,
+        out string summary,
+        out string description,
+        out string engagementType,
+        out DateTimeOffset? deadline,
+        out List<string> skills,
+        out string error)
+    {
+        title = rawTitle?.Trim() ?? string.Empty;
+        slug = rawSlug?.Trim().ToLowerInvariant() ?? string.Empty;
+        summary = rawSummary?.Trim() ?? string.Empty;
+        description = rawDescription?.Trim() ?? string.Empty;
+        engagementType = rawEngagementType?.Trim().ToLowerInvariant() ?? string.Empty;
+        deadline = null;
+        skills = [];
+        error = string.Empty;
 
         if (title.Length is < 1 or > 160)
         {
@@ -70,29 +179,29 @@ public static partial class CareerOpportunityInputValidation
             return false;
         }
 
-        if (document.DisplayOrder < 0)
+        if (displayOrder < 0)
         {
             error = "displayOrder must be zero or greater.";
             return false;
         }
 
-        var deadline = document.Deadline?.ToUniversalTime();
+        deadline = rawDeadline?.ToUniversalTime();
         if (deadline is not null && deadline <= now)
         {
             error = "deadline must be in the future.";
             return false;
         }
 
-        var rawSkills = document.Skills ?? [];
-        if (rawSkills.Count > MaxSkills)
+        var skillValues = rawSkills ?? [];
+        if (skillValues.Count > MaxSkills)
         {
             error = $"skills may contain at most {MaxSkills} items.";
             return false;
         }
 
-        var skills = new List<string>(rawSkills.Count);
+        var normalizedSkills = new List<string>(skillValues.Count);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var rawSkill in rawSkills)
+        foreach (var rawSkill in skillValues)
         {
             var skill = rawSkill?.Trim() ?? string.Empty;
             if (skill.Length is < 1 or > 120)
@@ -107,19 +216,10 @@ public static partial class CareerOpportunityInputValidation
                 return false;
             }
 
-            skills.Add(skill);
+            normalizedSkills.Add(skill);
         }
 
-        normalized = new NormalizedCareerOpportunityInput(
-            document.DepartmentId,
-            title,
-            slug,
-            summary,
-            description,
-            engagementType,
-            deadline,
-            document.DisplayOrder,
-            skills);
+        skills = normalizedSkills;
         return true;
     }
 

@@ -1,6 +1,7 @@
 import type {
   CalendarEntryDetail,
   CalendarEntryType,
+  LeaveApprovalStage,
   MyPermissions,
   RepositoryExternalLink,
   RepositoryFile,
@@ -182,6 +183,23 @@ export const canManageExternalLink = (
   value?.employeeId === link.ownerEmployeeId ||
   hasPermission(value, PERMISSION_CODES.filesManageAll);
 
+/**
+ * UI gating only for the File Repository's visibility channels (D-049) - the backend re-checks every rule itself.
+ * Administration Only is restricted to company-wide Administration and the CEO.
+ */
+export const canUseAdministrationOnlyChannel = (value: MyPermissions | null) =>
+  isCeo(value) || isGlobalAdministration(value);
+
+/** Whether the caller may view/publish into a given department's channel: its members, its HoD, Administration or the CEO. */
+export const canUseDepartmentChannel = (
+  value: MyPermissions | null,
+  departmentId: string,
+) =>
+  isCeo(value) ||
+  isGlobalAdministration(value) ||
+  hasScopedRole(value, ROLE_CODES.headOfDepartment, departmentId) ||
+  value?.activeDepartmentId === departmentId;
+
 export const canViewClientMeetings = (value: MyPermissions | null) =>
   value !== null;
 
@@ -272,6 +290,26 @@ const MEETING_DETAILS_ELIGIBLE_TYPES: readonly CalendarEntryType[] = [
   "ClientMeeting",
   "OnSiteMeeting",
 ];
+
+/** Anyone who sits above at least one employee in the leave approval chain: a HOD, Administration or the CEO. */
+export const canReviewLeaveRequests = (value: MyPermissions | null) =>
+  isCeo(value) || isGlobalAdministration(value) || headDepartmentIds(value).size > 0;
+
+/** Mirrors the backend's `LeaveAuthorization.CanDecideStage`: approval always moves upward. */
+export function canDecideLeaveStage(
+  value: MyPermissions | null,
+  departmentId: string,
+  stage: LeaveApprovalStage,
+) {
+  switch (stage) {
+    case "HOD":
+      return hasScopedRole(value, ROLE_CODES.headOfDepartment, departmentId);
+    case "Administration":
+      return isGlobalAdministration(value) || isCeo(value);
+    case "CEO":
+      return isCeo(value);
+  }
+}
 
 /** Meeting details belong to the meeting's participants: CEO, Administration, or any active participant can add to them. */
 export function canManageMeetingDetails(

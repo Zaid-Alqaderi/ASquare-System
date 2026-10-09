@@ -24,3 +24,8 @@ export function useVendorCapabilities() {
   }, []);
   return value;
 }
+
+/** Forget the cached answer, e.g. on sign-out so the next sign-in doesn't see the previous account's capabilities. */
+export function invalidateVendorCapabilities() {
+  inFlight = null;
+}

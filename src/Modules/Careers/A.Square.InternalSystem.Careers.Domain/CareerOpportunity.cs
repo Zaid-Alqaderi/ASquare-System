@@ -1,6 +1,8 @@
+using A.Square.InternalSystem.Domain.Abstractions;
+
 namespace A.Square.InternalSystem.Careers.Domain;
 
-public sealed class CareerOpportunity
+public sealed class CareerOpportunity : IOptimisticallyConcurrent
 {
     public Guid Id { get; set; }
 
@@ -27,4 +29,6 @@ public sealed class CareerOpportunity
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
+
+    public Guid RowVersion { get; set; }
 }

@@ -17,6 +17,7 @@ import {
   localInputToInstant,
   localTimeZoneId,
 } from "@/shared/components/data-panels/format";
+import { useLeaveUnavailableIds } from "@/shared/hooks/useLeaveAvailability";
 
 const inputClass =
   "mt-1 w-full rounded border p-2 outline-none focus:border-asquare-primary";
@@ -53,6 +54,10 @@ export function TaskFormModal({
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const unavailableIds = useLeaveUnavailableIds(
+    people.map((person) => person.employeeId),
+    deadline ? deadline.slice(0, 10) : null,
+  );
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -166,6 +171,7 @@ export function TaskFormModal({
             people={people}
             selectedIds={assigneeIds}
             onChange={setAssigneeIds}
+            excludeIds={unavailableIds}
             label="Assignees"
           />
         )}

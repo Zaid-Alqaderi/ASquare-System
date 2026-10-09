@@ -24,7 +24,9 @@ public sealed class DatabaseFilesRepositoryExternalLinkQueryService(InternalSyst
             .ToListAsync(cancellationToken);
 
         var visible = links
-            .Where(link => FilesRepositoryAuthorization.MatchesLinkListArchiveRule(caller, link, query.IncludeArchived))
+            .Where(link =>
+                FilesRepositoryAuthorization.CanAccessChannel(caller, link) &&
+                FilesRepositoryAuthorization.MatchesLinkListArchiveRule(caller, link, query.IncludeArchived))
             .ToArray();
 
         var totalCount = visible.Length;

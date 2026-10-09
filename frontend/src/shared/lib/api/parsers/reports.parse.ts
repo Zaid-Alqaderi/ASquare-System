@@ -1,5 +1,5 @@
 import { requireArray, requireBoolean, requireGuid, requireNullableString, requireNumber, requireString } from "../guards";
-import { requireObject, requireOneOf } from "./parse.helpers";
+import { parseNullable, requireObject, requireOneOf } from "./parse.helpers";
 import { REPORT_STATUSES, type ReportAttachment, type ReportCapabilities, type ReportDetail, type ReportListResult, type ReportRecipient, type ReportSummary } from "../types/reports.types";
 
 const nullableDate = (value: unknown, name: string) => requireNullableString(value, name);
@@ -9,7 +9,7 @@ export function parseReportCapabilities(value: unknown): ReportCapabilities {
 }
 function summary(value: unknown): ReportSummary {
   const r = requireObject(value, "Report");
-  return { id: requireGuid(r.id,"id"), authorEmployeeId: requireGuid(r.authorEmployeeId,"authorEmployeeId"), title: requireString(r.title,"title"), status: requireOneOf(r.status, REPORT_STATUSES,"status"), submissionNumber: requireNumber(r.submissionNumber,"submissionNumber"), createdAt: requireString(r.createdAt,"createdAt"), updatedAt: requireString(r.updatedAt,"updatedAt"), submittedAt: nullableDate(r.submittedAt,"submittedAt"), completedAt: nullableDate(r.completedAt,"completedAt"), rowVersion: requireGuid(r.rowVersion,"rowVersion"), attachmentCount: requireNumber(r.attachmentCount,"attachmentCount"), pendingReviewCount: requireNumber(r.pendingReviewCount,"pendingReviewCount"), latestReturnComment: requireNullableString(r.latestReturnComment,"latestReturnComment") };
+  return { id: requireGuid(r.id,"id"), authorEmployeeId: requireGuid(r.authorEmployeeId,"authorEmployeeId"), title: requireString(r.title,"title"), status: requireOneOf(r.status, REPORT_STATUSES,"status"), submissionNumber: requireNumber(r.submissionNumber,"submissionNumber"), createdAt: requireString(r.createdAt,"createdAt"), updatedAt: requireString(r.updatedAt,"updatedAt"), submittedAt: nullableDate(r.submittedAt,"submittedAt"), completedAt: nullableDate(r.completedAt,"completedAt"), rowVersion: requireGuid(r.rowVersion,"rowVersion"), attachmentCount: requireNumber(r.attachmentCount,"attachmentCount"), pendingReviewCount: requireNumber(r.pendingReviewCount,"pendingReviewCount"), latestReturnComment: requireNullableString(r.latestReturnComment,"latestReturnComment"), viewerDecision: parseNullable(r.viewerDecision, (v) => requireOneOf(v, ["Pending","Approved","Returned"] as const, "viewerDecision")) };
 }
 function recipient(value: unknown): ReportRecipient {
   const r = requireObject(value,"Report recipient");

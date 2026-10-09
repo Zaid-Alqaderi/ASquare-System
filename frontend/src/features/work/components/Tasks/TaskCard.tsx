@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Avatar } from "@/shared/components/ui";
+import { Avatar, ProfileAvatarLink } from "@/shared/components/ui";
 import type { TaskDetail } from "@/shared/lib/api";
 import {
   formatInstant,
@@ -163,15 +163,17 @@ export function TaskCard({
           <div className="flex min-w-0 items-center md:w-48">
             <div className="flex -space-x-2">
               {visible.map((assignment) => (
-                <span
+                <ProfileAvatarLink
                   key={assignment.id}
+                  employeeId={assignment.assigneeEmployeeId}
+                  stopPropagation
                   className="rounded-full ring-2 ring-[var(--asquare-panel)]"
                 >
                   <Avatar
                     name={nameOf(assignment.assigneeEmployeeId)}
                     employeeId={assignment.assigneeEmployeeId}
                   />
-                </span>
+                </ProfileAvatarLink>
               ))}
               {extra > 0 && (
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-asquare-muted text-[11px] font-bold text-muted ring-2 ring-[var(--asquare-panel)]">

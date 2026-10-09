@@ -16,6 +16,7 @@ import { Notice } from "@/shared/components/data-panels/Notice";
 import { formatInstant } from "@/shared/components/data-panels/format";
 import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
 import { canManageExternalLink } from "@/shared/lib/authorization";
+import { seededDepartmentLabel } from "@/shared/components/data-panels/departments";
 import { REPOSITORY_CONTENT } from "../../content";
 import { ExternalLinkFormDialog } from "./ExternalLinkFormDialog";
 
@@ -147,6 +148,14 @@ export function ExternalLinksPanel({
                       <span className="truncate">{link.displayName}</span>
                       <FiExternalLink aria-hidden className="shrink-0 text-subtle" />
                     </a>
+                    <Badge tone="slate">
+                      {REPOSITORY_CONTENT.linkKind.options[link.kind]}
+                    </Badge>
+                    <Badge tone="slate">
+                      {link.visibilityChannel === "Department"
+                        ? `${REPOSITORY_CONTENT.visibility.channelLabel.Department}: ${seededDepartmentLabel(link.visibilityDepartmentId)}`
+                        : REPOSITORY_CONTENT.visibility.channelLabel[link.visibilityChannel]}
+                    </Badge>
                     {link.isArchived && <Badge tone="slate">Archived</Badge>}
                   </span>
                   <p className="mt-0.5 truncate text-[11px] text-subtle">

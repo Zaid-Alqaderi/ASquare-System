@@ -272,6 +272,7 @@ public sealed class BrowserSessionRefreshTests(InternalSystemWebApplicationFacto
         {
             Id = employeeId,
             EmployeeNumber = employeeId.ToString("N")[..16],
+            Username = $"test-{employeeId:N}",
             DisplayName = "Refresh User",
             WorkEmail = email,
             EmploymentStatus = EmploymentStatus.Active,

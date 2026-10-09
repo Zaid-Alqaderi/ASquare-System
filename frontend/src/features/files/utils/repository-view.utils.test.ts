@@ -31,6 +31,8 @@ function makeFile(
     isArchived: false,
     rowVersion: "rv",
     projectId: null,
+    visibilityChannel: "General",
+    visibilityDepartmentId: null,
     ...overrides,
     currentVersion: {
       id: `${id}-v1`,
@@ -56,6 +58,8 @@ const files = [
 const context = {
   currentEmployeeId: ME,
   projectNames: { p1: "Website", p2: "Branding" },
+  departmentChannels: [],
+  canViewAdministrationOnly: false,
 };
 
 test("categories come from the extension, case-insensitively", () => {

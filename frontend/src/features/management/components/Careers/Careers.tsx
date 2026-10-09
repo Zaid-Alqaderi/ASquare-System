@@ -13,12 +13,14 @@ import type {
   CareerApplicationListResult,
   CareerApplicationStatus,
   CareerManagementCapabilities,
+  CareerOpportunityDetail,
   PublicCareerOpportunityPage,
 } from "@/shared/lib/api";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { formatInstant } from "@/shared/components/data-panels/format";
 import { SEEDED_DEPARTMENTS } from "@/shared/components/data-panels/departments";
 import { CareerApplicationModal } from "./CareerApplicationModal";
+import { CareerOpportunityDetailModal } from "./CareerOpportunityDetailModal";
 import { CareerOpportunityFormDialog } from "./CareerOpportunityFormDialog";
 import { statusLabel, statusTone } from "./career-applications.utils";
 import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
@@ -46,7 +48,7 @@ const engagementLabel: Record<string, string> = {
 /** Public career opportunities plus internal review of their applications. */
 export default function Careers() {
   const permissions = useEffectivePermissions();
-  const canReview = canReviewSubmissions(permissions);
+  const canView = canReviewSubmissions(permissions);
   const isUnrestrictedReviewer =
     isCeo(permissions) ||
     isGlobalAdministration(permissions) ||
@@ -68,6 +70,14 @@ export default function Careers() {
   );
   const [publishedNotice, setPublishedNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [openingOpportunity, setOpeningOpportunity] = useState<string | null>(
+    null,
+  );
+  const [selectedOpportunity, setSelectedOpportunity] =
+    useState<CareerOpportunityDetail | null>(null);
+  const [opportunityError, setOpportunityError] = useState<string | null>(
+    null,
+  );
 
   const [status, setStatus] = useState<CareerApplicationStatus | "">("");
   const [page, setPage] = useState(1);
@@ -119,7 +129,7 @@ export default function Careers() {
   }, [reloadKey]);
 
   useEffect(() => {
-    if (!canReview) return;
+    if (!canView) return;
     const controller = new AbortController();
     setLoading(true);
     api.submissions.careerApplications
@@ -150,9 +160,30 @@ export default function Careers() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [canReview, page, status, departmentId, reloadKey]);
+  }, [canView, page, status, departmentId, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+
+  const openOpportunity = async (opportunityId: string) => {
+    setOpeningOpportunity(opportunityId);
+    setOpportunityError(null);
+    try {
+      const detail = await api.careers.byId(opportunityId);
+      if (detail) setSelectedOpportunity(detail);
+      else {
+        setOpportunityError(
+          "This opportunity no longer exists or is not visible to you.",
+        );
+        reload();
+      }
+    } catch (caught) {
+      setOpportunityError(
+        describeApiError(caught, "The opportunity could not be opened."),
+      );
+    } finally {
+      setOpeningOpportunity(null);
+    }
+  };
 
   const open = async (item: CareerApplicationListItem) => {
     setOpening(item.id);
@@ -256,13 +287,14 @@ export default function Careers() {
                   <th>Type</th>
                   <th>Deadline</th>
                   <th>Public URL</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
                 {opportunitiesLoading && !opportunities && (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={6}
                       className="px-5 py-8 text-center text-xs text-subtle"
                     >
                       Loading published opportunities...
@@ -274,7 +306,7 @@ export default function Careers() {
                   !opportunitiesLoading && (
                     <tr>
                       <td
-                        colSpan={5}
+                        colSpan={6}
                         className="px-5 py-8 text-center text-xs text-subtle"
                       >
                         No career opportunities are currently published.
@@ -282,7 +314,7 @@ export default function Careers() {
                     </tr>
                   )}
                 {opportunities?.items.map((item) => (
-                  <tr key={item.slug} className="border-b border-asquare-border">
+                  <tr key={item.id} className="border-b border-asquare-border">
                     <td className="max-w-[320px] px-5 py-4">
                       <span className="block font-semibold text-primary">
                         {item.title}
@@ -303,15 +335,30 @@ export default function Careers() {
                     <td className="font-mono text-xs text-muted">
                       /careers/{item.slug}/apply
                     </td>
+                    <td className="pr-5 text-right">
+                      <button
+                        type="button"
+                        disabled={openingOpportunity !== null}
+                        onClick={() => void openOpportunity(item.id)}
+                        className="rounded border border-asquare-input px-3 py-1.5 text-xs font-semibold text-primary hover:bg-asquare-primary/10 disabled:opacity-50"
+                      >
+                        {openingOpportunity === item.id ? "Opening..." : "Open"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {opportunityError && (
+            <div className="mt-3">
+              <Notice tone="error">{opportunityError}</Notice>
+            </div>
+          )}
         </div>
       </Panel>
 
-      {canReview && (
+      {canView && (
         <Panel
           title="Career Applications"
           sub="Applications submitted through the public website. Open one to read it, download the CV and update its status."
@@ -521,12 +568,41 @@ export default function Careers() {
 
       {creating && capabilities && (
         <CareerOpportunityFormDialog
+          mode="create"
           capabilities={capabilities}
           onClose={() => setCreating(false)}
           onPublished={(opportunity) => {
             setCreating(false);
             setPublishedNotice(
               `${opportunity.title} is now published on the public careers page.`,
+            );
+            reload();
+          }}
+        />
+      )}
+
+      {selectedOpportunity && (
+        <CareerOpportunityDetailModal
+          key={selectedOpportunity.id}
+          initial={selectedOpportunity}
+          onClose={() => setSelectedOpportunity(null)}
+          onChanged={(updated) => {
+            setSelectedOpportunity(updated);
+            reload();
+          }}
+          onDeleted={(opportunityId) => {
+            setSelectedOpportunity(null);
+            setPublishedNotice("The career opportunity was deleted.");
+            setOpportunities((current) =>
+              current
+                ? {
+                    ...current,
+                    items: current.items.filter(
+                      (item) => item.id !== opportunityId,
+                    ),
+                    totalCount: Math.max(0, current.totalCount - 1),
+                  }
+                : current,
             );
             reload();
           }}

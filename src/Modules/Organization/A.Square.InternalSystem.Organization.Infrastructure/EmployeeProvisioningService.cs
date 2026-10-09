@@ -21,11 +21,16 @@ internal sealed class EmployeeProvisioningService(
 
         if (!await database.Set<Employee>().AnyAsync(employee => employee.Id == request.EmployeeId, cancellationToken))
         {
+            var username = await EmployeeUsernamePolicy.ResolveUniqueAsync(
+                request.DisplayName,
+                candidate => database.Set<Employee>().AsNoTracking()
+                    .AnyAsync(employee => employee.Username == candidate, cancellationToken));
             database.Set<Employee>().Add(new Employee
             {
                 Id = request.EmployeeId,
                 EmployeeNumber = request.EmployeeNumber,
                 DisplayName = request.DisplayName,
+                Username = username,
                 WorkEmail = request.WorkEmail,
                 EmploymentStatus = EmploymentStatus.Active,
                 HiredAt = now,

@@ -763,6 +763,7 @@ public sealed class IdentityActivationTests(PostgreSqlFixture fixture) : IAsyncL
         {
             Id = employeeId,
             EmployeeNumber = employeeId.ToString("N")[..16],
+            Username = $"test-{employeeId:N}",
             DisplayName = "Pending User",
             WorkEmail = email,
             EmploymentStatus = EmploymentStatus.PendingOnboarding,

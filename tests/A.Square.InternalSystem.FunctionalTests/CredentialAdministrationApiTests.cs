@@ -381,6 +381,7 @@ public sealed class CredentialAdministrationApiTests(InternalSystemWebApplicatio
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N")[..16],
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = displayName,
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = status,

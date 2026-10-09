@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Badge, AvatarStack, UserAvatar } from "@/shared/components/ui";
+import { Badge, AvatarStack, ProfileAvatarLink, UserAvatar } from "@/shared/components/ui";
 import { api, describeApiError } from "@/shared/lib/api";
 import type { ProjectOverview } from "@/shared/lib/api";
 import { useToast } from "@/shared/providers";
@@ -127,12 +127,14 @@ export function ProjectHeader({
 
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:gap-4">
           <div className="flex items-center gap-2">
-            <UserAvatar
-              name={project.owner.name}
-              employeeId={project.owner.employeeId}
-              size="sm"
-              showStatus={false}
-            />
+            <ProfileAvatarLink employeeId={project.owner.employeeId}>
+              <UserAvatar
+                name={project.owner.name}
+                employeeId={project.owner.employeeId}
+                size="sm"
+                showStatus={false}
+              />
+            </ProfileAvatarLink>
             <span className="hidden text-xs text-muted sm:inline">
               {project.owner.name}
             </span>

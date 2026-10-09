@@ -1,6 +1,7 @@
 namespace A.Square.InternalSystem.Careers.Application.Contracts;
 
 public sealed record CareerOpportunityListItemDto(
+    Guid Id,
     string Title,
     string Slug,
     string Summary,

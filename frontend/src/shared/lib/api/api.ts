@@ -3,6 +3,7 @@ import { calendarApi } from "./clients/calendar.client";
 import { careersApi } from "./clients/careers.client";
 import { chatApi } from "./clients/chat.client";
 import { filesApi } from "./clients/files.client";
+import { leaveApi } from "./clients/leave.client";
 import { projectsApi } from "./clients/projects.client";
 import { reportsApi } from "./clients/reports.client";
 import { notesApi } from "./clients/notes.client";
@@ -27,6 +28,7 @@ import {
   parseProfileActivityResult,
   parseProfileDetail,
   parseProfileListResult,
+  parsePublicProfile,
 } from "./parsers/profiles.parse";
 import type {
   EstablishBrowserSessionInput,
@@ -115,6 +117,11 @@ export const api = {
       pathForId: API_PATHS.profiles.byId,
       parse: parseProfileDetail,
     }),
+    /** A colleague's public-safe profile for the `/{username}` route; null (404) for an unknown username. */
+    byUsername: createInternalResourceGetOrNullById({
+      pathForId: API_PATHS.profiles.byUsername,
+      parse: parsePublicProfile,
+    }),
     patchMe: createInternalJsonMutation<
       ProfilePatchInput,
       ReturnType<typeof parseProfileDetail>
@@ -163,6 +170,7 @@ export const api = {
   website: websiteApi,
   secrets: secretsApi,
   vendors: vendorsApi,
+  leave: leaveApi,
   /** Path map for modules whose typed clients will land with their UI work. */
   paths: API_PATHS,
 } as const;

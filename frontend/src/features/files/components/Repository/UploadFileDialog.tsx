@@ -15,7 +15,9 @@ import {
 import { Modal } from "@/shared/components/data-panels/Modal";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { formatBytes } from "@/shared/components/data-panels/format";
+import type { VisibilityChannel } from "@/shared/lib/api/types/files.types";
 import { describeFileError, scanLabel } from "./files.utils";
+import { VisibilityChannelFields } from "./VisibilityChannelFields";
 
 const inputClass =
   "mt-1.5 w-full rounded-lg border border-asquare-input bg-asquare-panel p-2.5 text-xs text-primary outline-none transition-colors duration-200 focus:border-asquare-primary";
@@ -28,11 +30,16 @@ export function UploadFileDialog({
   onClose,
   onUploaded,
   projectId = null,
+  defaultVisibilityChannel = "General",
+  defaultVisibilityDepartmentId = null,
 }: {
   onClose: () => void;
   onUploaded: (file: RepositoryFile, message: string) => void;
   /** When set, the upload is attached to this project in the file repository. */
   projectId?: string | null;
+  /** Preselects the visibility channel, e.g. when opened from a channel tab. */
+  defaultVisibilityChannel?: VisibilityChannel;
+  defaultVisibilityDepartmentId?: string | null;
 }) {
   const [picked, setPicked] = useState<File | null>(null);
   const [title, setTitle] = useState("");
@@ -40,6 +47,12 @@ export function UploadFileDialog({
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [visibilityChannel, setVisibilityChannel] = useState<VisibilityChannel>(
+    defaultVisibilityChannel,
+  );
+  const [visibilityDepartmentId, setVisibilityDepartmentId] = useState<
+    string | null
+  >(defaultVisibilityDepartmentId);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const pick = (file: File | null) => {
@@ -59,6 +72,10 @@ export function UploadFileDialog({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!picked) return;
+    if (visibilityChannel === "Department" && !visibilityDepartmentId) {
+      setError("Select a department for the Department channel.");
+      return;
+    }
     setUploading(true);
     setError(null);
     try {
@@ -67,6 +84,8 @@ export function UploadFileDialog({
         displayName: title,
         description,
         projectId,
+        visibilityChannel,
+        visibilityDepartmentId,
       });
       onUploaded(
         created,
@@ -172,6 +191,14 @@ export function UploadFileDialog({
             className={inputClass}
           />
         </label>
+
+        <VisibilityChannelFields
+          channel={visibilityChannel}
+          departmentId={visibilityDepartmentId}
+          onChannelChange={setVisibilityChannel}
+          onDepartmentChange={setVisibilityDepartmentId}
+          disabled={uploading}
+        />
 
         {error && <Notice tone="error">{error}</Notice>}
 

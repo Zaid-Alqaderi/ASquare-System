@@ -14,6 +14,10 @@ export const API_PATHS = {
     publicList: "/api/v1/career-opportunities",
     management: "/api/v1/careers/opportunities",
     capabilities: "/api/v1/careers/opportunities/capabilities",
+    byId: (opportunityId: string) =>
+      `/api/v1/careers/opportunities/${encodeURIComponent(opportunityId)}`,
+    archive: (opportunityId: string) =>
+      `/api/v1/careers/opportunities/${encodeURIComponent(opportunityId)}/archive`,
   },
   profiles: {
     list: "/api/v1/profiles",
@@ -22,6 +26,8 @@ export const API_PATHS = {
     meActivity: "/api/v1/profiles/me/activity",
     byId: (employeeId: string) =>
       `/api/v1/profiles/${encodeURIComponent(employeeId)}`,
+    byUsername: (username: string) =>
+      `/api/v1/profiles/by-username/${encodeURIComponent(username)}`,
     avatarById: (employeeId: string) =>
       `/api/v1/profiles/${encodeURIComponent(employeeId)}/avatar`,
   },
@@ -46,6 +52,18 @@ export const API_PATHS = {
       `/api/v1/calendar/${encodeURIComponent(calendarEntryId)}/details/decisions`,
     detailsActionItems: (calendarEntryId: string) =>
       `/api/v1/calendar/${encodeURIComponent(calendarEntryId)}/details/action-items`,
+  },
+  leave: {
+    list: "/api/v1/leave",
+    availability: "/api/v1/leave/availability",
+    byId: (leaveRequestId: string) =>
+      `/api/v1/leave/${encodeURIComponent(leaveRequestId)}`,
+    decide: (leaveRequestId: string) =>
+      `/api/v1/leave/${encodeURIComponent(leaveRequestId)}/decide`,
+    resubmit: (leaveRequestId: string) =>
+      `/api/v1/leave/${encodeURIComponent(leaveRequestId)}/resubmit`,
+    cancel: (leaveRequestId: string) =>
+      `/api/v1/leave/${encodeURIComponent(leaveRequestId)}/cancel`,
   },
   vendors: {
     list: "/api/v1/vendors",

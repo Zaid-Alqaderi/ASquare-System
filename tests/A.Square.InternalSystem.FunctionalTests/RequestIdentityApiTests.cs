@@ -125,6 +125,7 @@ public sealed class RequestIdentityApiTests(InternalSystemWebApplicationFactory 
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N"),
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = "Request identity employee",
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = status,

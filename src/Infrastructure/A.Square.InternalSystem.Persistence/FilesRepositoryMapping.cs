@@ -42,7 +42,9 @@ internal static class FilesRepositoryMapping
             file.IsArchived,
             file.RowVersion,
             MapVersion(current),
-            file.ProjectId);
+            file.ProjectId,
+            file.VisibilityChannel.ToString(),
+            file.VisibilityDepartmentId);
 
     public static RepositoryFileVersionDto MapVersion(VersionProjection projection) =>
         new(
@@ -99,5 +101,8 @@ internal static class FilesRepositoryMapping
             link.ArchivedAt,
             link.ArchivedByEmployeeId,
             link.IsArchived,
-            link.RowVersion);
+            link.RowVersion,
+            link.Kind.ToString(),
+            link.VisibilityChannel.ToString(),
+            link.VisibilityDepartmentId);
 }

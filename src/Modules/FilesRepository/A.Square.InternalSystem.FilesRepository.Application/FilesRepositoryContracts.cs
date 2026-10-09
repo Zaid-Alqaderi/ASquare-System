@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.FilesRepository.Domain;
 
 namespace A.Square.InternalSystem.FilesRepository.Application;
 
@@ -26,7 +27,11 @@ public sealed record RepositoryFileDetailDto(
     Guid RowVersion,
     RepositoryFileVersionDto CurrentVersion,
     // Project this file is attached to (migration AddProjectLinkToRepositoryFiles, D-041); null outside any project.
-    Guid? ProjectId);
+    Guid? ProjectId,
+    // Audience channel and department (D-049); independent of ProjectId and upload-type classification.
+    // A plain string on the wire (matches ScanStatus above) so System.Text.Json never emits the enum's numeric value.
+    string VisibilityChannel,
+    Guid? VisibilityDepartmentId);
 
 public sealed record RepositoryFileListResult(
     IReadOnlyList<RepositoryFileDetailDto> Items,
@@ -57,7 +62,10 @@ public sealed record RepositoryFileUploadDocument(
     Stream Content,
     // When set, the file is attached to that project (D-041 `repository_files.project_id`) and only visible
     // to people who can view the project — not the whole company.
-    Guid? ProjectId = null);
+    Guid? ProjectId = null,
+    // Audience channel (D-049); defaults to General for backward compatibility.
+    RepositoryFileVisibilityChannel VisibilityChannel = RepositoryFileVisibilityChannel.General,
+    Guid? VisibilityDepartmentId = null);
 
 public sealed record RepositoryFileReplaceDocument(
     Guid RowVersion,

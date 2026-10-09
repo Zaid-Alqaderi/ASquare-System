@@ -16,8 +16,9 @@ The .NET side of the local auth stack. Companion to [AUTH_ECOSYSTEM_MAP.md](AUTH
 Optional synthetic role fixtures are disabled by default. In Development only, set
 `Identity__DevelopmentRoleAccounts__Enabled=true` and provide `Email`, `Password`, and `TotpSecret` under each of
 `Identity__DevelopmentRoleAccounts__Employee`, `HeadOfDepartment`, `Administration`, and `CEO`. Fixture emails must
-use the `a-square.org` domain. The Head fixture receives Employee + HeadOfDepartment roles and a Marketing
-department scope. The permission catalog is available, but no grants are created. Set
+use the `a-square.org` domain. The Employee fixture receives an IT Solutions department membership. The Head
+fixture receives Employee + HeadOfDepartment roles and a Marketing department scope. The permission catalog is
+available, but no grants are created. Set
 `Identity__DevelopmentRoleAccounts__Resync=true` only when intentionally rotating the fixture passwords and TOTP
 secrets; otherwise existing credentials are preserved. Keep all values in local process environment variables, never
 in committed files.

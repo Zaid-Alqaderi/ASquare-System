@@ -1,4 +1,4 @@
-import { EmployeeDetailPage } from "@/features/employment-portal";
+import { EmployeeDetailPage, EmploymentPortalAccessGate } from "@/features/employment-portal";
 
 export default async function EmploymentPortalEmployee({
   params,
@@ -6,5 +6,9 @@ export default async function EmploymentPortalEmployee({
   params: Promise<{ employeeId: string }>;
 }) {
   const { employeeId } = await params;
-  return <EmployeeDetailPage employeeId={employeeId} />;
+  return (
+    <EmploymentPortalAccessGate>
+      <EmployeeDetailPage employeeId={employeeId} />
+    </EmploymentPortalAccessGate>
+  );
 }

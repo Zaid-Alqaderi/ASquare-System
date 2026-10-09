@@ -26,8 +26,40 @@ public sealed record PublishedCareerOpportunityDto(
     int DisplayOrder,
     IReadOnlyList<string> Skills);
 
+/// <summary>
+/// Full detail for one opportunity, for the internal management surface. <see cref="CanManage"/> is UI guidance
+/// only - every mutating call re-checks <see cref="CareerOpportunityAuthorization.CanManageDepartment"/> itself.
+/// </summary>
+public sealed record CareerOpportunityManagementDetailDto(
+    Guid Id,
+    Guid DepartmentId,
+    string DepartmentName,
+    string Title,
+    string Slug,
+    string Summary,
+    string Description,
+    string EngagementType,
+    string Status,
+    DateTimeOffset? PublishedAt,
+    DateTimeOffset? Deadline,
+    int DisplayOrder,
+    IReadOnlyList<string> Skills,
+    Guid RowVersion,
+    bool CanManage);
+
 public sealed record CreatePublishedCareerOpportunityDocument(
     Guid DepartmentId,
+    string Title,
+    string Slug,
+    string Summary,
+    string Description,
+    string EngagementType,
+    DateTimeOffset? Deadline,
+    int DisplayOrder,
+    IReadOnlyList<string>? Skills);
+
+public sealed record UpdatePublishedCareerOpportunityDocument(
+    Guid RowVersion,
     string Title,
     string Slug,
     string Summary,
@@ -50,6 +82,41 @@ public abstract record CareerOpportunityCreateResult
     public sealed record Denied : CareerOpportunityCreateResult;
 }
 
+public abstract record CareerOpportunityGetResult
+{
+    public sealed record Success(CareerOpportunityManagementDetailDto Opportunity) : CareerOpportunityGetResult;
+
+    public sealed record NotFound : CareerOpportunityGetResult;
+}
+
+public abstract record CareerOpportunityUpdateResult
+{
+    public sealed record Success(CareerOpportunityManagementDetailDto Opportunity) : CareerOpportunityUpdateResult;
+
+    public sealed record ValidationFailed(string Detail) : CareerOpportunityUpdateResult;
+
+    public sealed record NotFound : CareerOpportunityUpdateResult;
+
+    public sealed record Denied : CareerOpportunityUpdateResult;
+
+    public sealed record SlugConflict : CareerOpportunityUpdateResult;
+
+    public sealed record ConcurrencyConflict : CareerOpportunityUpdateResult;
+}
+
+public abstract record CareerOpportunityLifecycleResult
+{
+    public sealed record Success(CareerOpportunityManagementDetailDto Opportunity) : CareerOpportunityLifecycleResult;
+
+    public sealed record NoOp(CareerOpportunityManagementDetailDto Opportunity) : CareerOpportunityLifecycleResult;
+
+    public sealed record NotFound : CareerOpportunityLifecycleResult;
+
+    public sealed record Denied : CareerOpportunityLifecycleResult;
+
+    public sealed record ConcurrencyConflict : CareerOpportunityLifecycleResult;
+}
+
 public interface ICareerOpportunityManagementService
 {
     Task<CareerManagementCapabilitiesDto> GetCapabilitiesAsync(
@@ -60,5 +127,22 @@ public interface ICareerOpportunityManagementService
         CurrentEmployeeAuthorizationContext caller,
         Guid correlationId,
         CreatePublishedCareerOpportunityDocument document,
+        CancellationToken cancellationToken = default);
+
+    Task<CareerOpportunityGetResult> GetByIdAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid opportunityId,
+        CancellationToken cancellationToken = default);
+
+    Task<CareerOpportunityUpdateResult> UpdateAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid opportunityId,
+        UpdatePublishedCareerOpportunityDocument document,
+        CancellationToken cancellationToken = default);
+
+    Task<CareerOpportunityLifecycleResult> ArchiveAsync(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid opportunityId,
+        Guid expectedRowVersion,
         CancellationToken cancellationToken = default);
 }

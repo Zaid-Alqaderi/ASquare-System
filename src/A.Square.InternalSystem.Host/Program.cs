@@ -14,6 +14,7 @@ using A.Square.InternalSystem.Identity.Api;
 using A.Square.InternalSystem.Identity.Infrastructure;
 using A.Square.InternalSystem.Identity.Infrastructure.Persistence.Seeding;
 using A.Square.InternalSystem.Identity.Infrastructure.Security;
+using A.Square.InternalSystem.Leave.Api;
 using A.Square.InternalSystem.MeetingDetails.Api;
 using A.Square.InternalSystem.Notes.Api;
 using A.Square.InternalSystem.Organization.Infrastructure;
@@ -104,6 +105,7 @@ builder.Services.AddProjectsModule();
 builder.Services.AddEmploymentPortalModule();
 builder.Services.AddReportsModule();
 builder.Services.AddNotesModule();
+builder.Services.AddLeaveModule();
 
 var app = builder.Build();
 
@@ -154,6 +156,7 @@ app.MapProjectsEndpoints();
 app.MapEmploymentPortalEndpoints();
 app.MapReportsEndpoints();
 app.MapNotesEndpoints();
+app.MapLeaveEndpoints();
 
 await app.RunAsync();
 

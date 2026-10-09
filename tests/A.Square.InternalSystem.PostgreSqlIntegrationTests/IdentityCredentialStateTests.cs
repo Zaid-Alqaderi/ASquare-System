@@ -553,6 +553,7 @@ public sealed class IdentityCredentialStateTests(PostgreSqlFixture fixture) : IA
         {
             Id = employeeId,
             EmployeeNumber = employeeId.ToString("N")[..16],
+            Username = $"test-{employeeId:N}",
             DisplayName = "Sample Person Name",
             WorkEmail = email,
             EmploymentStatus = status,

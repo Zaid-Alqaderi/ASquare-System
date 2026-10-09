@@ -607,6 +607,7 @@ public sealed class WebsiteMainPanelApiTests(InternalSystemWebApplicationFactory
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N")[..8],
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = "Website Panel Tester",
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = EmploymentStatus.Active,

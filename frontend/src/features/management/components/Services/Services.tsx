@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Panel } from "@/shared/components/ui";
+import { Badge, ForbiddenPage, Panel } from "@/shared/components/ui";
 import {
   api,
   describeApiError,
@@ -39,7 +39,7 @@ const isAbort = (error: unknown) =>
 /** Service requests that visitors submitted through the public website. */
 export default function Services() {
   const permissions = useEffectivePermissions();
-  const canReview = canReviewSubmissions(permissions);
+  const canView = canReviewSubmissions(permissions);
   const isUnrestrictedReviewer =
     isCeo(permissions) ||
     isGlobalAdministration(permissions) ||
@@ -61,7 +61,7 @@ export default function Services() {
   const [selected, setSelected] = useState<ServiceRequestDetail | null>(null);
 
   useEffect(() => {
-    if (!canReview) return;
+    if (!canView) return;
     const controller = new AbortController();
     setLoading(true);
     api.submissions.serviceRequests
@@ -88,7 +88,7 @@ export default function Services() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [canReview, page, status, departmentId, reloadKey]);
+  }, [canView, page, status, departmentId, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
@@ -127,7 +127,22 @@ export default function Services() {
     ? Math.max(1, Math.ceil(result.totalCount / result.pageSize))
     : 1;
 
-  if (!canReview) return null;
+  if (permissions === null) {
+    return (
+      <p
+        role="status"
+        className="rounded-xl border border-asquare-border bg-asquare-panel p-6 text-sm text-muted"
+      >
+        Checking access…
+      </p>
+    );
+  }
+
+  if (!canView) {
+    return (
+      <ForbiddenPage message="Only the CEO, global Administration, the Administration Committee, or your department's head may review service requests." />
+    );
+  }
 
   return (
     <div className="space-y-6">

@@ -1756,6 +1756,7 @@ public sealed class EmploymentPortalPersistenceProofTests(PostgreSqlFixture fixt
             {
                 Id = targetId,
                 EmployeeNumber = $"ADM-{Guid.NewGuid():N}"[..16],
+                Username = $"test-{Guid.NewGuid():N}",
                 DisplayName = "Admin With Department",
                 WorkEmail = $"{Guid.NewGuid():N}@example.test",
                 EmploymentStatus = EmploymentStatus.Active,

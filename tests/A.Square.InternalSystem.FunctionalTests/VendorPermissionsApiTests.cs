@@ -225,6 +225,7 @@ public sealed class VendorPermissionsApiTests(InternalSystemWebApplicationFactor
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N"),
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = displayName,
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = EmploymentStatus.Active,

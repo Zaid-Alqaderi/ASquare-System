@@ -5,6 +5,7 @@ using A.Square.InternalSystem.Chat.Persistence;
 using A.Square.InternalSystem.FilesRepository.Persistence;
 using FileStorageInfra = A.Square.InternalSystem.FileStorage.Persistence;
 using A.Square.InternalSystem.Identity.Persistence;
+using A.Square.InternalSystem.Leave.Persistence;
 using A.Square.InternalSystem.MeetingDetails.Persistence;
 using A.Square.InternalSystem.Notes.Persistence;
 using A.Square.InternalSystem.Organization.Persistence;
@@ -46,6 +47,7 @@ public static class InternalModelConfigurationCatalog
             new ProjectsModelConfigurationContributor(),
             new ReportsModelConfigurationContributor(),
             new NotesModelConfigurationContributor(),
+            new LeaveModelConfigurationContributor(),
         ];
 
     public static void Apply(

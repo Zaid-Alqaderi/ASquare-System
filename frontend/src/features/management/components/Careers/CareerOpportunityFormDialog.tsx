@@ -6,11 +6,14 @@ import { Notice } from "@/shared/components/data-panels/Notice";
 import {
   api,
   CAREER_ENGAGEMENT_TYPES,
+  CONFLICT_MESSAGE,
   describeApiError,
+  isStaleVersionError,
 } from "@/shared/lib/api";
 import type {
   CareerEngagementType,
   CareerManagementCapabilities,
+  CareerOpportunityDetail,
   PublishedCareerOpportunity,
 } from "@/shared/lib/api";
 
@@ -34,28 +37,56 @@ function slugify(value: string) {
     .replace(/-+$/g, "");
 }
 
-export function CareerOpportunityFormDialog({
-  capabilities,
-  onClose,
-  onPublished,
-}: {
-  capabilities: CareerManagementCapabilities;
-  onClose: () => void;
-  onPublished: (opportunity: PublishedCareerOpportunity) => void;
-}) {
+type CareerOpportunityFormDialogProps =
+  | {
+      mode: "create";
+      capabilities: CareerManagementCapabilities;
+      onClose: () => void;
+      onPublished: (opportunity: PublishedCareerOpportunity) => void;
+    }
+  | {
+      mode: "edit";
+      opportunity: CareerOpportunityDetail;
+      onClose: () => void;
+      onSaved: (opportunity: CareerOpportunityDetail) => void;
+    };
+
+function toLocalDateTimeInput(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function CareerOpportunityFormDialog(
+  props: CareerOpportunityFormDialogProps,
+) {
+  const { onClose } = props;
+  const existing = props.mode === "edit" ? props.opportunity : null;
+  const departments =
+    props.mode === "create" ? props.capabilities.departments : [];
+
   const [departmentId, setDepartmentId] = useState(
-    capabilities.departments[0]?.id ?? "",
+    existing?.departmentId ?? departments[0]?.id ?? "",
   );
-  const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
-  const [slugEdited, setSlugEdited] = useState(false);
-  const [summary, setSummary] = useState("");
-  const [description, setDescription] = useState("");
-  const [engagementType, setEngagementType] =
-    useState<CareerEngagementType>("full-time");
-  const [deadline, setDeadline] = useState("");
-  const [displayOrder, setDisplayOrder] = useState("0");
-  const [skillsText, setSkillsText] = useState("");
+  const [title, setTitle] = useState(existing?.title ?? "");
+  const [slug, setSlug] = useState(existing?.slug ?? "");
+  const [slugEdited, setSlugEdited] = useState(existing !== null);
+  const [summary, setSummary] = useState(existing?.summary ?? "");
+  const [description, setDescription] = useState(existing?.description ?? "");
+  const [engagementType, setEngagementType] = useState<CareerEngagementType>(
+    existing?.engagementType ?? "full-time",
+  );
+  const [deadline, setDeadline] = useState(
+    toLocalDateTimeInput(existing?.deadline ?? null),
+  );
+  const [displayOrder, setDisplayOrder] = useState(
+    String(existing?.displayOrder ?? 0),
+  );
+  const [skillsText, setSkillsText] = useState(
+    existing?.skills.join("\n") ?? "",
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,6 +115,22 @@ export function CareerOpportunityFormDialog({
     setSaving(true);
     setError(null);
     try {
+      if (props.mode === "edit") {
+        const saved = await api.careers.update(props.opportunity.id, {
+          rowVersion: props.opportunity.rowVersion,
+          title,
+          slug,
+          summary,
+          description,
+          engagementType,
+          deadline: deadline ? new Date(deadline).toISOString() : null,
+          displayOrder: order,
+          skills,
+        });
+        props.onSaved(saved);
+        return;
+      }
+
       const published = await api.careers.createPublished({
         departmentId,
         title,
@@ -95,40 +142,64 @@ export function CareerOpportunityFormDialog({
         displayOrder: order,
         skills,
       });
-      onPublished(published);
+      props.onPublished(published);
     } catch (caught) {
-      setError(
-        describeApiError(caught, "The career opportunity could not be published."),
-      );
+      if (isStaleVersionError(caught)) {
+        setError(CONFLICT_MESSAGE);
+      } else {
+        setError(
+          describeApiError(
+            caught,
+            props.mode === "edit"
+              ? "The career opportunity could not be saved."
+              : "The career opportunity could not be published.",
+          ),
+        );
+      }
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Modal wide onClose={onClose} title="Add career opportunity">
+    <Modal
+      wide
+      onClose={onClose}
+      title={
+        props.mode === "edit" ? "Edit career opportunity" : "Add career opportunity"
+      }
+    >
       <form onSubmit={submit} className="mt-4 space-y-4 text-xs">
         {error && <Notice tone="error">{error}</Notice>}
         <Notice tone="info">
-          Saving publishes the opportunity immediately on the public careers
-          page. All fields can be reviewed here before publishing.
+          {props.mode === "edit"
+            ? "Changes are visible on the public careers page immediately."
+            : "Saving publishes the opportunity immediately on the public careers page. All fields can be reviewed here before publishing."}
         </Notice>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="font-medium text-primary">
             Department <span className="text-asquare-destructive">*</span>
-            <select
-              required
-              value={departmentId}
-              onChange={(event) => setDepartmentId(event.target.value)}
-              className={inputClass}
-            >
-              {capabilities.departments.map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                </option>
-              ))}
-            </select>
+            {props.mode === "edit" ? (
+              <input
+                disabled
+                value={props.opportunity.departmentName}
+                className={`${inputClass} disabled:opacity-60`}
+              />
+            ) : (
+              <select
+                required
+                value={departmentId}
+                onChange={(event) => setDepartmentId(event.target.value)}
+                className={inputClass}
+              >
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </label>
 
           <label className="font-medium text-primary">
@@ -265,10 +336,18 @@ export function CareerOpportunityFormDialog({
           </button>
           <button
             type="submit"
-            disabled={saving || capabilities.departments.length === 0}
+            disabled={
+              saving || (props.mode === "create" && departments.length === 0)
+            }
             className="rounded-lg bg-asquare-primary px-4 py-2 font-semibold text-on-primary hover:bg-asquare-primary-600 disabled:opacity-50"
           >
-            {saving ? "Publishing..." : "Publish opportunity"}
+            {props.mode === "edit"
+              ? saving
+                ? "Saving..."
+                : "Save changes"
+              : saving
+                ? "Publishing..."
+                : "Publish opportunity"}
           </button>
         </div>
       </form>

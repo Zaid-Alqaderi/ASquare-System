@@ -33,6 +33,7 @@ import {
 } from "./shared/DeleteMessageDialog";
 import { ForwardMessageDialog } from "./shared/ForwardMessageDialog";
 import { copyText } from "../lib/clipboard";
+import { ProfileAvatarLink } from "@/shared/components/ui";
 import {
   ChatAvatar,
   IconButton,
@@ -324,12 +325,14 @@ export function MessageItem({
     >
       <div className="w-8 shrink-0">
         {showHeader && !mine && (
-          <ChatAvatar
-            name={senderName}
-            seed={message.senderEmployeeId}
-            employeeId={message.senderEmployeeId}
-            size="sm"
-          />
+          <ProfileAvatarLink employeeId={message.senderEmployeeId}>
+            <ChatAvatar
+              name={senderName}
+              seed={message.senderEmployeeId}
+              employeeId={message.senderEmployeeId}
+              size="sm"
+            />
+          </ProfileAvatarLink>
         )}
       </div>
       <div

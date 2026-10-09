@@ -246,6 +246,7 @@ public sealed class EndpointAuthorizationTests(InternalSystemWebApplicationFacto
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N"),
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = "B-01 Authorization CEO",
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = EmploymentStatus.Active,

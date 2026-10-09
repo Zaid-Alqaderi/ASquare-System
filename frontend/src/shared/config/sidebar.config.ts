@@ -5,6 +5,7 @@ import { FaBriefcase, FaFolderOpen, FaUserPlus } from "react-icons/fa6";
 import {
   MdApi,
   MdArticle,
+  MdEventBusy,
   MdLanguage,
   MdMiscellaneousServices,
   MdNoteAlt,
@@ -17,7 +18,7 @@ import { SiGooglemeet } from "react-icons/si";
 
 export const SIDEBAR_NAV = [
   ["OVERVIEW", ["dashboard", "calendar"]],
-  ["WORK", ["tasks", "projects", "meetings", "reports", "notes"]],
+  ["WORK", ["tasks", "projects", "meetings", "reports", "notes", "leave"]],
   ["PEOPLE", ["employment"]],
   ["COMMUNICATION", ["chat"]],
   ["MANAGEMENT", ["careers", "services", "vendors"]],
@@ -35,6 +36,7 @@ export const PAGE_HREFS: Record<SidebarPage, string> = {
   meetings: "/work/meeting-details",
   reports: "/work/reports",
   notes: "/work/notes",
+  leave: "/work/leave",
   chat: "/communication/chat",
   employment: "/employment-portal",
   careers: "/management/careers",
@@ -53,6 +55,7 @@ export const pageLabels: Record<SidebarPage, string> = {
   meetings: "Meeting Details",
   reports: "Reports",
   notes: "Private Notes",
+  leave: "Leave",
   chat: "Messages",
   employment: "Employment Portal",
   careers: "Careers",
@@ -71,6 +74,7 @@ export const PAGE_ICONS: Record<SidebarPage, IconType> = {
   meetings: SiGooglemeet,
   reports: MdArticle,
   notes: MdNoteAlt,
+  leave: MdEventBusy,
   chat: IoChatbubbles,
   employment: FaUserPlus,
   careers: FaBriefcase,

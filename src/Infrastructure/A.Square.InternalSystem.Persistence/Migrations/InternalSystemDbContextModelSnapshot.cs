@@ -358,6 +358,11 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
 
+                    b.Property<Guid>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("row_version");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1140,6 +1145,12 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("display_name");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
                     b.Property<Guid>("OwnerEmployeeId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_employee_id");
@@ -1159,6 +1170,16 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("character varying(2048)")
                         .HasColumnName("url");
 
+                    b.Property<string>("VisibilityChannel")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("visibility_channel");
+
+                    b.Property<Guid?>("VisibilityDepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("visibility_department_id");
+
                     b.HasKey("Id")
                         .HasName("pk_repository_external_links");
 
@@ -1171,6 +1192,9 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.HasIndex("OwnerEmployeeId", "ArchivedAt")
                         .HasDatabaseName("ix_repository_external_links_owner_archived_at");
 
+                    b.HasIndex("VisibilityChannel", "VisibilityDepartmentId")
+                        .HasDatabaseName("ix_repository_external_links_visibility_channel_department_id");
+
                     b.ToTable("repository_external_links", "internal", t =>
                         {
                             t.HasCheckConstraint("ck_repository_external_links_archive_pair", "(archived_at IS NULL AND archived_by_employee_id IS NULL)\nOR\n(archived_at IS NOT NULL AND archived_by_employee_id IS NOT NULL)");
@@ -1182,6 +1206,8 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                             t.HasCheckConstraint("ck_repository_external_links_timestamp_chronology", "updated_at >= created_at\nAND (archived_at IS NULL OR archived_at >= created_at)\nAND (archived_at IS NULL OR updated_at >= archived_at)");
 
                             t.HasCheckConstraint("ck_repository_external_links_url", "url = btrim(url, E' \\t\\n\\r') AND char_length(url) BETWEEN 1 AND 2048");
+
+                            t.HasCheckConstraint("ck_repository_external_links_visibility_department_pair", "(visibility_channel = 'Department' AND visibility_department_id IS NOT NULL)\nOR\n(visibility_channel <> 'Department' AND visibility_department_id IS NULL)");
                         });
                 });
 
@@ -1235,6 +1261,16 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("VisibilityChannel")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("visibility_channel");
+
+                    b.Property<Guid?>("VisibilityDepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("visibility_department_id");
+
                     b.HasKey("Id")
                         .HasName("pk_repository_files");
 
@@ -1250,6 +1286,9 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.HasIndex("OwnerEmployeeId", "ArchivedAt")
                         .HasDatabaseName("ix_repository_files_owner_archived_at");
 
+                    b.HasIndex("VisibilityChannel", "VisibilityDepartmentId")
+                        .HasDatabaseName("ix_repository_files_visibility_channel_department_id");
+
                     b.ToTable("repository_files", "internal", t =>
                         {
                             t.HasCheckConstraint("ck_repository_files_archive_pair", "(archived_at IS NULL AND archived_by_employee_id IS NULL)\nOR\n(archived_at IS NOT NULL AND archived_by_employee_id IS NOT NULL)");
@@ -1259,6 +1298,8 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                             t.HasCheckConstraint("ck_repository_files_display_name", "display_name = btrim(display_name, E' \\t\\n\\r') AND char_length(display_name) BETWEEN 1 AND 255");
 
                             t.HasCheckConstraint("ck_repository_files_timestamp_chronology", "updated_at >= created_at\nAND (archived_at IS NULL OR archived_at >= created_at)\nAND (archived_at IS NULL OR updated_at >= archived_at)");
+
+                            t.HasCheckConstraint("ck_repository_files_visibility_department_pair", "(visibility_channel = 'Department' AND visibility_department_id IS NOT NULL)\nOR\n(visibility_channel <> 'Department' AND visibility_department_id IS NULL)");
                         });
                 });
 
@@ -2224,6 +2265,150 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.Leave.Domain.LeaveApprovalStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_employee_id");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("decision");
+
+                    b.Property<Guid>("LeaveRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("leave_request_id");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("stage");
+
+                    b.Property<int>("StageOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("stage_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leave_approval_steps");
+
+                    b.HasIndex("LeaveRequestId", "StageOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_leave_approval_steps_request_id_stage_order");
+
+                    b.ToTable("leave_approval_steps", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_leave_approval_steps_decision", "decision IN ('Pending', 'Approved', 'Rejected', 'ChangesRequested', 'Skipped')");
+
+                            t.HasCheckConstraint("ck_leave_approval_steps_stage", "stage IN ('HOD', 'Administration', 'CEO')");
+                        });
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Leave.Domain.LeaveRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<Guid?>("CancelledByEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancelled_by_employee_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("LeaveType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("leave_type");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("row_version");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leave_requests");
+
+                    b.HasIndex("DepartmentId", "Status")
+                        .HasDatabaseName("ix_leave_requests_department_id_status");
+
+                    b.HasIndex("EmployeeId", "Status")
+                        .HasDatabaseName("ix_leave_requests_employee_id_status");
+
+                    b.HasIndex("EmployeeId", "StartDate", "EndDate")
+                        .HasDatabaseName("ix_leave_requests_employee_id_date_range");
+
+                    b.ToTable("leave_requests", "internal", t =>
+                        {
+                            t.HasCheckConstraint("ck_leave_requests_cancel_pair", "(cancelled_at IS NULL AND cancelled_by_employee_id IS NULL)\nOR\n(cancelled_at IS NOT NULL AND cancelled_by_employee_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_leave_requests_date_range", "end_date >= start_date");
+
+                            t.HasCheckConstraint("ck_leave_requests_leave_type", "leave_type IN ('Annual', 'Sick', 'Unpaid', 'Other')");
+
+                            t.HasCheckConstraint("ck_leave_requests_status", "status IN ('PendingHod', 'PendingAdministration', 'PendingCeo', 'Approved', 'Rejected', 'ChangesRequested', 'Cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.MeetingDetails.Domain.MeetingActionItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2684,6 +2869,12 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("username");
+
                     b.Property<string>("WorkEmail")
                         .IsRequired()
                         .HasMaxLength(320)
@@ -2704,11 +2895,17 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_employees_normalized_work_email");
 
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasDatabaseName("ux_employees_username");
+
                     b.ToTable("employees", "internal", t =>
                         {
                             t.HasCheckConstraint("ck_employees_employment_status", "employment_status IN ('PendingOnboarding', 'Active', 'Deactivated')");
 
                             t.HasCheckConstraint("ck_employees_gender", "gender IS NULL OR gender IN ('Female', 'Male')");
+
+                            t.HasCheckConstraint("ck_employees_username_format", "username ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
 
                             t.HasCheckConstraint("ck_employees_work_email_normalized", "btrim(work_email) <> '' AND normalized_work_email = upper(btrim(work_email))");
                         });
@@ -9015,6 +9212,18 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                         .HasConstraintName("fk_identity_employee_sessions_replaced_by_session");
                 });
 
+            modelBuilder.Entity("A.Square.InternalSystem.Leave.Domain.LeaveApprovalStep", b =>
+                {
+                    b.HasOne("A.Square.InternalSystem.Leave.Domain.LeaveRequest", "LeaveRequest")
+                        .WithMany("ApprovalSteps")
+                        .HasForeignKey("LeaveRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_leave_approval_steps_leave_request");
+
+                    b.Navigation("LeaveRequest");
+                });
+
             modelBuilder.Entity("A.Square.InternalSystem.MeetingDetails.Domain.MeetingActionItem", b =>
                 {
                     b.HasOne("A.Square.InternalSystem.Organization.Domain.Employee", null)
@@ -10403,6 +10612,11 @@ namespace A.Square.InternalSystem.Persistence.Migrations
                     b.Navigation("Mentions");
 
                     b.Navigation("Reactions");
+                });
+
+            modelBuilder.Entity("A.Square.InternalSystem.Leave.Domain.LeaveRequest", b =>
+                {
+                    b.Navigation("ApprovalSteps");
                 });
 
             modelBuilder.Entity("A.Square.InternalSystem.TaskManagement.Domain.TaskItem", b =>

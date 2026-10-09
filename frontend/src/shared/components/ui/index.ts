@@ -6,6 +6,7 @@ export { AvatarStack } from "./AvatarStack";
 export type { AvatarStackPerson } from "./AvatarStack";
 export { SidePanel } from "./SidePanel";
 export { UserAvatar } from "./UserAvatar";
+export { ProfileAvatarLink } from "./ProfileAvatarLink";
 export { Panel } from "./Panel";
 export { DepartmentDot } from "./DepartmentDot";
 export { Metric } from "./Metric";

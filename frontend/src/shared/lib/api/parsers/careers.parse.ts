@@ -8,8 +8,10 @@ import {
 } from "../guards";
 import {
   CAREER_ENGAGEMENT_TYPES,
+  CAREER_OPPORTUNITY_STATUSES,
   type CareerDepartmentOption,
   type CareerManagementCapabilities,
+  type CareerOpportunityDetail,
   type PublicCareerOpportunity,
   type PublicCareerOpportunityPage,
   type PublishedCareerOpportunity,
@@ -19,6 +21,7 @@ import { requireObject, requireOneOf } from "./parse.helpers";
 function parsePublicCareerOpportunity(value: unknown): PublicCareerOpportunity {
   const record = requireObject(value, "Career opportunity");
   return {
+    id: requireGuid(record.id, "id"),
     title: requireString(record.title, "title"),
     slug: requireString(record.slug, "slug"),
     summary: requireString(record.summary, "summary"),
@@ -93,5 +96,34 @@ export function parsePublishedCareerOpportunity(
     skills: requireArray(record.skills, "skills").map((skill) =>
       requireString(skill, "skills[]"),
     ),
+  };
+}
+
+export function parseCareerOpportunityDetail(
+  value: unknown,
+): CareerOpportunityDetail {
+  const record = requireObject(value, "Career opportunity");
+  return {
+    id: requireGuid(record.id, "id"),
+    departmentId: requireGuid(record.departmentId, "departmentId"),
+    departmentName: requireString(record.departmentName, "departmentName"),
+    title: requireString(record.title, "title"),
+    slug: requireString(record.slug, "slug"),
+    summary: requireString(record.summary, "summary"),
+    description: requireString(record.description, "description"),
+    engagementType: requireOneOf(
+      record.engagementType,
+      CAREER_ENGAGEMENT_TYPES,
+      "engagementType",
+    ),
+    status: requireOneOf(record.status, CAREER_OPPORTUNITY_STATUSES, "status"),
+    publishedAt: requireNullableString(record.publishedAt, "publishedAt"),
+    deadline: requireNullableString(record.deadline, "deadline"),
+    displayOrder: requireNumber(record.displayOrder, "displayOrder"),
+    skills: requireArray(record.skills, "skills").map((skill) =>
+      requireString(skill, "skills[]"),
+    ),
+    rowVersion: requireGuid(record.rowVersion, "rowVersion"),
+    canManage: requireBoolean(record.canManage, "canManage"),
   };
 }

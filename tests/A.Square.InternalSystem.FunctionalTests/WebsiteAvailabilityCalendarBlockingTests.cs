@@ -147,6 +147,7 @@ public sealed class WebsiteAvailabilityCalendarBlockingTests(InternalSystemWebAp
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N")[..8],
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = "Calendar Blocking Tester",
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = EmploymentStatus.Active,

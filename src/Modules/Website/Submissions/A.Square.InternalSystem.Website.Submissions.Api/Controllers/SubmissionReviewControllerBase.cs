@@ -11,8 +11,10 @@ namespace A.Square.InternalSystem.Website.Submissions.Api.Controllers;
 /// <summary>
 /// Shared plumbing for the reviewer endpoints. Career applications and service requests additionally grant active
 /// global Administration the full review/status-management authority ratified by D-049, and grant a department
-/// head read-only access scoped to their own department's submissions; meeting bookings retain the
-/// CEO/Administration-Committee read and CEO-only status rules.
+/// head read-only access scoped to their own department's submissions (status changes stay restricted to
+/// CEO/global Administration). A department's plain employees (non-heads) get no access at all - only CEO, global
+/// Administration, the Administration Committee, and that department's head may view these submissions; meeting
+/// bookings retain the CEO/Administration-Committee read and CEO-only status rules.
 /// </summary>
 public abstract class SubmissionReviewControllerBase(
     IExternalRequestIdentityAccessor identityAccessor,
@@ -21,31 +23,33 @@ public abstract class SubmissionReviewControllerBase(
     protected Task<(ServiceActor? Actor, Guid? DepartmentScopeId, IActionResult? Failure)> RequireReviewerAsync(
         CancellationToken cancellationToken) =>
         RequireAuthorizedEmployeeAsync(
-            requireCeo: false, allowGlobalAdministration: false, allowDepartmentHead: false, cancellationToken);
+            requireCeo: false, allowGlobalAdministration: false, allowDepartmentHead: false, allowDepartmentEmployee: false, cancellationToken);
 
     /// <summary>
     /// CEO, global Administration and Administration Committee see every submission; a department head sees only
-    /// submissions scoped to their own department (<c>DepartmentScopeId</c> is non-null in that case).
+    /// submissions scoped to their own department (<c>DepartmentScopeId</c> is non-null in that case). A plain
+    /// employee (not a department head) is never granted access here - only the roles above may view submissions.
     /// </summary>
     protected Task<(ServiceActor? Actor, Guid? DepartmentScopeId, IActionResult? Failure)> RequireBusinessSubmissionReviewerAsync(
         CancellationToken cancellationToken) =>
         RequireAuthorizedEmployeeAsync(
-            requireCeo: false, allowGlobalAdministration: true, allowDepartmentHead: true, cancellationToken);
+            requireCeo: false, allowGlobalAdministration: true, allowDepartmentHead: true, allowDepartmentEmployee: false, cancellationToken);
 
     protected Task<(ServiceActor? Actor, Guid? DepartmentScopeId, IActionResult? Failure)> RequireBusinessSubmissionManagerAsync(
         CancellationToken cancellationToken) =>
         RequireAuthorizedEmployeeAsync(
-            requireCeo: true, allowGlobalAdministration: true, allowDepartmentHead: false, cancellationToken);
+            requireCeo: true, allowGlobalAdministration: true, allowDepartmentHead: false, allowDepartmentEmployee: false, cancellationToken);
 
     protected Task<(ServiceActor? Actor, Guid? DepartmentScopeId, IActionResult? Failure)> RequireStatusManagerAsync(
         CancellationToken cancellationToken) =>
         RequireAuthorizedEmployeeAsync(
-            requireCeo: true, allowGlobalAdministration: false, allowDepartmentHead: false, cancellationToken);
+            requireCeo: true, allowGlobalAdministration: false, allowDepartmentHead: false, allowDepartmentEmployee: false, cancellationToken);
 
     private async Task<(ServiceActor? Actor, Guid? DepartmentScopeId, IActionResult? Failure)> RequireAuthorizedEmployeeAsync(
         bool requireCeo,
         bool allowGlobalAdministration,
         bool allowDepartmentHead,
+        bool allowDepartmentEmployee,
         CancellationToken cancellationToken)
     {
         var identity = await identityAccessor.ReadAsync(cancellationToken);
@@ -80,10 +84,12 @@ public abstract class SubmissionReviewControllerBase(
             ? activeDepartmentId
             : (Guid?)null;
         var isDepartmentHead = headOfDepartmentScopeId is not null;
+        var isDepartmentEmployee = !isDepartmentHead && employee.ActiveDepartmentId is not null;
         var allowed = isCeo ||
             (allowGlobalAdministration && isGlobalAdministration) ||
             (!requireCeo && isAdministrationCommitteeMember) ||
-            (!requireCeo && allowDepartmentHead && isDepartmentHead);
+            (!requireCeo && allowDepartmentHead && isDepartmentHead) ||
+            (!requireCeo && allowDepartmentEmployee && isDepartmentEmployee);
         if (!allowed)
         {
             return (null, null, Problem(
@@ -96,10 +102,11 @@ public abstract class SubmissionReviewControllerBase(
                     : "Submission review access is required."));
         }
 
-        // Unrestricted reviewers see every submission; a department head is scoped to their own department only.
+        // Unrestricted reviewers see every submission; a department head or that department's plain employee is
+        // scoped to their own department only.
         var departmentScopeId = isCeo || isGlobalAdministration || isAdministrationCommitteeMember
             ? null
-            : headOfDepartmentScopeId;
+            : headOfDepartmentScopeId ?? (allowDepartmentEmployee ? employee.ActiveDepartmentId : null);
 
         return (new ServiceActor(employee.EmployeeId, ReadCorrelationId()), departmentScopeId, null);
     }

@@ -91,6 +91,42 @@ public sealed class ProfilesApiTests(InternalSystemWebApplicationFactory factory
     }
 
     [Fact]
+    public async Task By_username_returns_public_safe_profile_and_404_for_unknown()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var employee = await SeedEmployeeAsync(
+            "Username Lookup Target",
+            Guid.NewGuid().ToString("N"),
+            departmentId: FoundationReferenceData.Departments.MarketingId,
+            jobTitle: "Marketer");
+
+        using var client = factory.WithVerifiedIdentity(Provider, Tenant, employee.SubjectId).CreateClient();
+        using var meResponse = await client.GetAsync("/api/v1/profiles/me", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, meResponse.StatusCode);
+        using var meDocument = JsonDocument.Parse(await meResponse.Content.ReadAsStringAsync(cancellationToken));
+        var username = meDocument.RootElement.GetProperty("username").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(username));
+
+        using var byUsernameResponse = await client.GetAsync(
+            $"/api/v1/profiles/by-username/{username}",
+            cancellationToken);
+        var body = await byUsernameResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, byUsernameResponse.StatusCode);
+        using var document = JsonDocument.Parse(body);
+        Assert.Equal(employee.EmployeeId, document.RootElement.GetProperty("employeeId").GetGuid());
+        Assert.Equal(username, document.RootElement.GetProperty("username").GetString());
+        Assert.Equal("Marketer", document.RootElement.GetProperty("jobTitle").GetString());
+        Assert.False(document.RootElement.TryGetProperty("workEmail", out _));
+        Assert.False(document.RootElement.TryGetProperty("workPhone", out _));
+        Assert.False(document.RootElement.TryGetProperty("rowVersion", out _));
+
+        using var unknown = await client.GetAsync(
+            $"/api/v1/profiles/by-username/no-such-person-{Guid.NewGuid():N}",
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
     public async Task Pagination_search_and_department_filters_work()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -783,6 +819,7 @@ public sealed class ProfilesApiTests(InternalSystemWebApplicationFactory factory
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N"),
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = displayName,
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = status,

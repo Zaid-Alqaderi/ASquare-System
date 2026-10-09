@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\A.Square.InternalSystem.Application.Abstractions\A.Square.InternalSystem.Application.Abstractions.csproj" />
+    <ProjectReference Include="..\A.Square.InternalSystem.Leave.Domain\A.Square.InternalSystem.Leave.Domain.csproj" />
+  </ItemGroup>
+</Project>

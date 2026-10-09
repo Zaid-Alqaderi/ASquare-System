@@ -462,6 +462,7 @@ public sealed class TaskManagementPersistenceProofTests(PostgreSqlFixture fixtur
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N")[..8],
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = name,
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = EmploymentStatus.Active,

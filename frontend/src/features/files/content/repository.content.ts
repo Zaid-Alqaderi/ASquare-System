@@ -9,6 +9,31 @@ export const REPOSITORY_CONTENT = {
     attention: "Needs attention",
     archived: "Archived",
   },
+  visibility: {
+    label: "Visibility",
+    help: "Who can see this. Set once at upload - it cannot be changed afterwards.",
+    channelLabel: {
+      General: "Company-wide",
+      Department: "Department",
+      AdministrationOnly: "Administration Only",
+    },
+    channelHint: {
+      General: "Visible to every active employee.",
+      Department: "Visible to the selected department, its Head, Administration and the CEO.",
+      AdministrationOnly: "Visible only to Administration and the CEO.",
+    },
+    departmentLabel: "Department",
+    departmentPlaceholder: "Select a department",
+  },
+  linkKind: {
+    label: "Link type",
+    options: {
+      Drive: "Drive / folder",
+      Video: "External video",
+      Reel: "Reel",
+      Other: "Link",
+    },
+  },
   empty: {
     all: {
       title: "No files yet",
@@ -42,10 +67,14 @@ export const REPOSITORY_CONTENT = {
       title: "No files match your search",
       body: "Try a different word or clear the search.",
     },
+    channel: {
+      title: "Nothing here yet",
+      body: "Files and links shared to this channel show up here.",
+    },
   },
   links: {
     title: "External links",
-    sub: "Point to content hosted on an external drive (Google Drive, Dropbox, etc.) for anything too large to upload here.",
+    sub: "Point to a Drive folder, an external video or a Reel - for anything too large, or not meant, to upload here.",
     add: "Add link",
     empty: {
       title: "No external links yet",

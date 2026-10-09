@@ -15,6 +15,8 @@ export interface ReportSummary {
   id: string; authorEmployeeId: string; title: string; status: ReportStatus; submissionNumber: number;
   createdAt: string; updatedAt: string; submittedAt: string | null; completedAt: string | null;
   rowVersion: string; attachmentCount: number; pendingReviewCount: number; latestReturnComment: string | null;
+  /** The caller's own recipient decision for the report's current submission; null if they aren't a recipient of it. */
+  viewerDecision: "Pending" | "Approved" | "Returned" | null;
 }
 export interface ReportDetail extends Omit<ReportSummary, "attachmentCount" | "pendingReviewCount"> {
   body: string; recipients: ReportRecipient[]; attachments: ReportAttachment[];

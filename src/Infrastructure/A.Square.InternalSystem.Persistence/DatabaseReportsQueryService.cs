@@ -54,6 +54,10 @@ public sealed class DatabaseReportsQueryService(
                     .Where(recipient => recipient.ReportId == report.Id && recipient.Decision == ReportDecisions.Returned)
                     .OrderByDescending(recipient => recipient.ReviewedAt)
                     .Select(recipient => recipient.Comment)
+                    .FirstOrDefault(),
+                database.ReportRecipients
+                    .Where(recipient => recipient.ReportId == report.Id && recipient.SubmissionNumber == report.SubmissionNumber && recipient.ReviewerEmployeeId == caller.EmployeeId)
+                    .Select(recipient => recipient.Decision)
                     .FirstOrDefault()))
             .ToListAsync(cancellationToken);
         return new ReportListResult(rows, query.Page, query.PageSize, count);
@@ -63,7 +67,7 @@ public sealed class DatabaseReportsQueryService(
     {
         var report = await LoadVisibleReportAsync(caller, reportId, cancellationToken);
         if (report is null) return new ReportGetResult.NotFound();
-        return new ReportGetResult.Success(await MapDetailAsync(report, cancellationToken));
+        return new ReportGetResult.Success(await MapDetailAsync(report, caller.EmployeeId, cancellationToken));
     }
 
     public async Task<ReportDownloadResult> DownloadAttachmentAsync(CurrentEmployeeAuthorizationContext caller, Guid reportId, Guid attachmentId, CancellationToken cancellationToken = default)
@@ -89,15 +93,16 @@ public sealed class DatabaseReportsQueryService(
         var ceo = caller.Roles.Any(role => role.RoleCode == RoleCodes.CEO && role.ScopeDepartmentId is null);
         return await database.Reports.AsNoTracking().SingleOrDefaultAsync(report =>
             report.Id == reportId &&
-            (ceo || report.AuthorEmployeeId == caller.EmployeeId || database.ReportRecipients.Any(recipient => recipient.ReportId == report.Id && recipient.ReviewerEmployeeId == caller.EmployeeId)), cancellationToken);
+            (ceo || report.AuthorEmployeeId == caller.EmployeeId || database.ReportRecipients.Any(recipient => recipient.ReportId == report.Id && recipient.SubmissionNumber == report.SubmissionNumber && recipient.ReviewerEmployeeId == caller.EmployeeId)), cancellationToken);
     }
 
-    internal async Task<ReportDetailDto> MapDetailAsync(Report report, CancellationToken cancellationToken)
+    internal async Task<ReportDetailDto> MapDetailAsync(Report report, Guid viewerEmployeeId, CancellationToken cancellationToken)
     {
         var recipientRows = await database.ReportRecipients.AsNoTracking()
             .Where(recipient => recipient.ReportId == report.Id)
             .OrderBy(recipient => recipient.SubmissionNumber).ThenBy(recipient => recipient.RecipientKind).ThenBy(recipient => recipient.ReviewerEmployeeId)
             .ToListAsync(cancellationToken);
+        var viewerDecision = recipientRows.FirstOrDefault(recipient => recipient.SubmissionNumber == report.SubmissionNumber && recipient.ReviewerEmployeeId == viewerEmployeeId)?.Decision;
         var names = await LoadNamesAsync(recipientRows.Select(recipient => recipient.ReviewerEmployeeId), cancellationToken);
         var recipients = recipientRows
             .Select(recipient => new ReportRecipientDto(
@@ -119,7 +124,7 @@ public sealed class DatabaseReportsQueryService(
             .OrderBy(item => item.attachment.UploadedAt).ThenBy(item => item.attachment.Id)
             .Select(item => new ReportAttachmentDto(item.attachment.Id, item.attachment.OriginalFileName, item.stored.ContentType, item.stored.SizeBytes, item.attachment.UploadedAt, item.attachment.UploadedByEmployeeId))
             .ToListAsync(cancellationToken);
-        return new ReportDetailDto(report.Id, report.AuthorEmployeeId, report.Title, report.Body, report.Status, report.SubmissionNumber, report.CreatedAt, report.UpdatedAt, report.SubmittedAt, report.CompletedAt, report.RowVersion, recipients, attachments);
+        return new ReportDetailDto(report.Id, report.AuthorEmployeeId, report.Title, report.Body, report.Status, report.SubmissionNumber, report.CreatedAt, report.UpdatedAt, report.SubmittedAt, report.CompletedAt, report.RowVersion, recipients, attachments, viewerDecision);
     }
 
     private async Task<Dictionary<Guid, string>> LoadNamesAsync(IEnumerable<Guid> employeeIds, CancellationToken cancellationToken)

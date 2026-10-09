@@ -9,8 +9,10 @@ export type ProfileGender = "Female" | "Male";
 
 export interface ProfileListItem {
   employeeId: string;
+  username: string;
   displayName: string;
-  workEmail: string;
+  /** Null when the viewer isn't authorized to see this colleague's contact info (outside their department, no Employees.View). */
+  workEmail: string | null;
   department: ProfileDepartment | null;
   jobTitle: string | null;
   professionalBiography: string | null;
@@ -20,14 +22,32 @@ export interface ProfileListItem {
 
 export interface ProfileDetail {
   employeeId: string;
+  username: string;
   displayName: string;
-  workEmail: string;
+  /** Null when the viewer isn't authorized to see this colleague's contact info (outside their department, no Employees.View). */
+  workEmail: string | null;
   department: ProfileDepartment | null;
   jobTitle: string | null;
   professionalBiography: string | null;
   workPhone: string | null;
   rowVersion: string;
   gender: ProfileGender | null;
+}
+
+/**
+ * A colleague's profile as seen by any other authenticated employee at the public profile route
+ * (`/{username}`). Deliberately excludes `workEmail`, `workPhone`, and `rowVersion` — see `PublicProfileDto`
+ * on the backend.
+ */
+export interface PublicProfile {
+  employeeId: string;
+  username: string;
+  displayName: string;
+  department: ProfileDepartment | null;
+  jobTitle: string | null;
+  professionalBiography: string | null;
+  gender: ProfileGender | null;
+  hireYear: number | null;
 }
 
 export interface ProfileListResult {

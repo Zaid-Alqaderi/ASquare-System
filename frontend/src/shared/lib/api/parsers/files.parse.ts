@@ -7,7 +7,11 @@ import {
   requireNumber,
   requireString,
 } from "../guards";
-import { FILE_SCAN_STATUSES } from "../types/files.types";
+import {
+  EXTERNAL_LINK_KINDS,
+  FILE_SCAN_STATUSES,
+  VISIBILITY_CHANNELS,
+} from "../types/files.types";
 import type {
   RepositoryExternalLink,
   RepositoryExternalLinkListResult,
@@ -62,6 +66,15 @@ export function parseRepositoryFile(payload: unknown): RepositoryFile {
     rowVersion: requireGuid(record.rowVersion, "rowVersion"),
     currentVersion: parseRepositoryFileVersion(record.currentVersion),
     projectId: requireNullableGuid(record.projectId, "projectId"),
+    visibilityChannel: requireOneOf(
+      record.visibilityChannel,
+      VISIBILITY_CHANNELS,
+      "visibilityChannel",
+    ),
+    visibilityDepartmentId: requireNullableGuid(
+      record.visibilityDepartmentId,
+      "visibilityDepartmentId",
+    ),
   };
 }
 
@@ -102,6 +115,16 @@ export function parseRepositoryExternalLink(
     ),
     isArchived: requireBoolean(record.isArchived, "isArchived"),
     rowVersion: requireGuid(record.rowVersion, "rowVersion"),
+    kind: requireOneOf(record.kind, EXTERNAL_LINK_KINDS, "kind"),
+    visibilityChannel: requireOneOf(
+      record.visibilityChannel,
+      VISIBILITY_CHANNELS,
+      "visibilityChannel",
+    ),
+    visibilityDepartmentId: requireNullableGuid(
+      record.visibilityDepartmentId,
+      "visibilityDepartmentId",
+    ),
   };
 }
 

@@ -70,6 +70,98 @@ public sealed class InternalCareerOpportunitiesController(
         };
     }
 
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType(typeof(CareerOpportunityManagementDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<CareerOpportunityManagementDetailDto>> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var caller = await ResolveCallerAsync(cancellationToken);
+        if (caller is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await management.GetByIdAsync(caller, id, cancellationToken);
+        return result switch
+        {
+            CareerOpportunityGetResult.Success success => Ok(success.Opportunity),
+            CareerOpportunityGetResult.NotFound => NotFound(),
+            _ => StatusCode(StatusCodes.Status500InternalServerError),
+        };
+    }
+
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType(typeof(CareerOpportunityManagementDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CareerOpportunityManagementDetailDto>> UpdateAsync(
+        Guid id,
+        [FromBody] UpdatePublishedCareerOpportunityDocument document,
+        CancellationToken cancellationToken = default)
+    {
+        var caller = await ResolveCallerAsync(cancellationToken);
+        if (caller is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await management.UpdateAsync(caller, id, document, cancellationToken);
+        return result switch
+        {
+            CareerOpportunityUpdateResult.Success success => Ok(success.Opportunity),
+            CareerOpportunityUpdateResult.ValidationFailed failed => BadRequest(new { detail = failed.Detail }),
+            CareerOpportunityUpdateResult.NotFound => NotFound(),
+            CareerOpportunityUpdateResult.Denied => StatusCode(StatusCodes.Status403Forbidden),
+            CareerOpportunityUpdateResult.SlugConflict => Conflict(new
+            {
+                detail = "Another career opportunity already uses this slug.",
+            }),
+            CareerOpportunityUpdateResult.ConcurrencyConflict => Conflict(new
+            {
+                detail = "This opportunity was changed elsewhere. Reload and try again.",
+            }),
+            _ => StatusCode(StatusCodes.Status500InternalServerError),
+        };
+    }
+
+    [HttpPost("{id:guid}/archive")]
+    [ProducesResponseType(typeof(CareerOpportunityManagementDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CareerOpportunityManagementDetailDto>> ArchiveAsync(
+        Guid id,
+        [FromBody] ArchiveCareerOpportunityRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var caller = await ResolveCallerAsync(cancellationToken);
+        if (caller is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await management.ArchiveAsync(caller, id, request.RowVersion, cancellationToken);
+        return result switch
+        {
+            CareerOpportunityLifecycleResult.Success success => Ok(success.Opportunity),
+            CareerOpportunityLifecycleResult.NoOp noOp => Ok(noOp.Opportunity),
+            CareerOpportunityLifecycleResult.NotFound => NotFound(),
+            CareerOpportunityLifecycleResult.Denied => StatusCode(StatusCodes.Status403Forbidden),
+            CareerOpportunityLifecycleResult.ConcurrencyConflict => Conflict(new
+            {
+                detail = "This opportunity was changed elsewhere. Reload and try again.",
+            }),
+            _ => StatusCode(StatusCodes.Status500InternalServerError),
+        };
+    }
+
     private async Task<CurrentEmployeeAuthorizationContext?> ResolveCallerAsync(CancellationToken cancellationToken)
     {
         var identity = await identityAccessor.ReadAsync(cancellationToken);
@@ -89,3 +181,5 @@ public sealed class InternalCareerOpportunitiesController(
         return Guid.TryParse(values[0], out correlationId) && correlationId != Guid.Empty;
     }
 }
+
+public sealed record ArchiveCareerOpportunityRequest(Guid RowVersion);

@@ -1,4 +1,4 @@
-import { CommitteeDetailPage } from "@/features/employment-portal";
+import { CommitteeDetailPage, EmploymentPortalAccessGate } from "@/features/employment-portal";
 
 export default async function EmploymentPortalCommittee({
   params,
@@ -6,5 +6,9 @@ export default async function EmploymentPortalCommittee({
   params: Promise<{ committeeId: string }>;
 }) {
   const { committeeId } = await params;
-  return <CommitteeDetailPage committeeId={committeeId} />;
+  return (
+    <EmploymentPortalAccessGate>
+      <CommitteeDetailPage committeeId={committeeId} />
+    </EmploymentPortalAccessGate>
+  );
 }

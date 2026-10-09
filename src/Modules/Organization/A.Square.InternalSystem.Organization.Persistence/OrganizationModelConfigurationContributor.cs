@@ -57,16 +57,21 @@ public sealed class OrganizationModelConfigurationContributor : IInternalModelCo
             table.HasCheckConstraint(
                 "ck_employees_gender",
                 "gender IS NULL OR gender IN ('Female', 'Male')");
+            table.HasCheckConstraint(
+                "ck_employees_username_format",
+                "username ~ '^[a-z0-9]+(-[a-z0-9]+)*$'");
         });
         entity.HasKey(x => x.Id).HasName("pk_employees");
         entity.Property(x => x.EmployeeNumber).HasMaxLength(32).IsRequired();
         entity.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
+        entity.Property(x => x.Username).HasMaxLength(80).IsRequired();
         entity.Property(x => x.WorkEmail).HasMaxLength(320).IsRequired();
         entity.Property(x => x.NormalizedWorkEmail).HasMaxLength(320).IsRequired();
         entity.Property(x => x.Gender).HasConversion<string>().HasMaxLength(16);
         entity.Property(x => x.EmploymentStatus).HasConversion<string>().HasMaxLength(32).IsRequired();
         entity.Property(x => x.RowVersion).IsConcurrencyToken();
         entity.HasIndex(x => x.EmployeeNumber).IsUnique().HasDatabaseName("ux_employees_employee_number");
+        entity.HasIndex(x => x.Username).IsUnique().HasDatabaseName("ux_employees_username");
         entity.HasIndex(x => x.NormalizedWorkEmail).IsUnique().HasDatabaseName("ux_employees_normalized_work_email");
         entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.CreatedByEmployeeId)
             .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_employees_created_by_employee");

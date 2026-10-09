@@ -1,5 +1,6 @@
 import type { ProfileGender } from "@/shared/lib/api";
 import { Avatar } from "./Avatar";
+import { ProfileAvatarLink } from "./ProfileAvatarLink";
 
 export interface AvatarStackPerson {
   employeeId: string;
@@ -25,12 +26,13 @@ export function AvatarStack({
   return (
     <div className="flex -space-x-2">
       {visible.map((person) => (
-        <span
+        <ProfileAvatarLink
           key={person.employeeId}
+          employeeId={person.employeeId}
           className="rounded-full ring-2 ring-[var(--asquare-panel)]"
         >
           <Avatar name={person.name} employeeId={person.employeeId} gender={person.gender} />
-        </span>
+        </ProfileAvatarLink>
       ))}
       {extra > 0 && (
         <span

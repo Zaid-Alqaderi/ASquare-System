@@ -1,5 +1,9 @@
-import { EmploymentPortalPage } from "@/features/employment-portal";
+import { EmploymentPortalAccessGate, EmploymentPortalPage } from "@/features/employment-portal";
 
 export default function EmploymentPortal() {
-  return <EmploymentPortalPage />;
+  return (
+    <EmploymentPortalAccessGate>
+      <EmploymentPortalPage />
+    </EmploymentPortalAccessGate>
+  );
 }

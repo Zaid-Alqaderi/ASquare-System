@@ -1,4 +1,4 @@
-import { Panel, RelativeTime, UserAvatar } from "@/shared/components/ui";
+import { Panel, ProfileAvatarLink, RelativeTime, UserAvatar } from "@/shared/components/ui";
 import type { ProjectActivityItem } from "@/shared/lib/api";
 
 /** Last 10 SharedAudit events for this project (doc edits, member changes, ...), from the overview payload. */
@@ -12,12 +12,14 @@ export function ActivityFeed({ items }: { items: ProjectActivityItem[] }) {
           {items.map((item) => (
             <li key={item.id} className="flex items-start gap-3 px-5 py-3">
               {item.actor ? (
-                <UserAvatar
-                  name={item.actor.name}
-                  employeeId={item.actor.employeeId}
-                  size="xs"
-                  showStatus={false}
-                />
+                <ProfileAvatarLink employeeId={item.actor.employeeId}>
+                  <UserAvatar
+                    name={item.actor.name}
+                    employeeId={item.actor.employeeId}
+                    size="xs"
+                    showStatus={false}
+                  />
+                </ProfileAvatarLink>
               ) : (
                 <span
                   aria-hidden

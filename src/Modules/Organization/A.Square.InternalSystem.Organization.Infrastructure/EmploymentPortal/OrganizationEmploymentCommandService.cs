@@ -136,6 +136,7 @@ public sealed class OrganizationEmploymentCommandService(
                 }
 
                 var employeeNumber = await GenerateEmployeeNumberAsync(cancellationToken);
+                var username = await GenerateEmployeeUsernameAsync(displayName, cancellationToken);
                 var now = timeProvider.GetUtcNow();
                 var employeeId = Guid.NewGuid();
                 await using var hireTransaction = headRole is not null
@@ -148,6 +149,7 @@ public sealed class OrganizationEmploymentCommandService(
                         Id = employeeId,
                         EmployeeNumber = employeeNumber,
                         DisplayName = displayName,
+                        Username = username,
                         WorkEmail = workEmail,
                         NormalizedWorkEmail = emailKey,
                         Gender = Enum.Parse<Gender>(genderCode),
@@ -2310,6 +2312,17 @@ public sealed class OrganizationEmploymentCommandService(
 
         throw new InvalidOperationException("Could not generate a unique employee number.");
     }
+
+    /// <summary>
+    /// The public-profile-route slug (<c>app.a-square.org/{username}</c>), system-assigned from the hire's display
+    /// name via <see cref="EmployeeUsernamePolicy"/>. Immutable once set; <c>ux_employees_username</c> is the final
+    /// backstop for the rare concurrent-hire race.
+    /// </summary>
+    private Task<string> GenerateEmployeeUsernameAsync(string displayName, CancellationToken cancellationToken) =>
+        EmployeeUsernamePolicy.ResolveUniqueAsync(
+            displayName,
+            candidate => database.Set<Employee>().AsNoTracking()
+                .AnyAsync(employee => employee.Username == candidate, cancellationToken));
 
     private async Task<EmploymentPortalMutationResult> SaveCreatedAsync(
         Guid employeeId,

@@ -50,6 +50,7 @@ public sealed class IdentityPersistenceTests(PostgreSqlFixture fixture) : IAsync
             {
                 Id = employeeId,
                 EmployeeNumber = employeeId.ToString("N")[..16],
+                Username = $"test-{employeeId:N}",
                 DisplayName = "Verify User",
                 WorkEmail = email,
                 EmploymentStatus = EmploymentStatus.Active,

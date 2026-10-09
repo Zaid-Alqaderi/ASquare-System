@@ -4,6 +4,7 @@ import {
   requireArray,
   requireGuid,
   requireNullableGuid,
+  requireNullableNumber,
   requireNullableString,
   requireNumber,
   requireString,
@@ -16,6 +17,7 @@ import type {
   ProfileGender,
   ProfileListItem,
   ProfileListResult,
+  PublicProfile,
 } from "../types/profiles.types";
 
 function parseGender(value: unknown): ProfileGender | null {
@@ -55,8 +57,9 @@ export function parseProfileListItem(value: unknown): ProfileListItem {
 
   return {
     employeeId: requireGuid(value.employeeId, "employeeId"),
+    username: requireString(value.username, "username"),
     displayName: requireString(value.displayName, "displayName"),
-    workEmail: requireString(value.workEmail, "workEmail"),
+    workEmail: requireNullableString(value.workEmail, "workEmail"),
     department: parseDepartment(value.department),
     jobTitle: requireNullableString(value.jobTitle, "jobTitle"),
     professionalBiography: requireNullableString(
@@ -92,8 +95,9 @@ export function parseProfileDetail(payload: unknown): ProfileDetail {
 
   return {
     employeeId: requireGuid(payload.employeeId, "employeeId"),
+    username: requireString(payload.username, "username"),
     displayName: requireString(payload.displayName, "displayName"),
-    workEmail: requireString(payload.workEmail, "workEmail"),
+    workEmail: requireNullableString(payload.workEmail, "workEmail"),
     department: parseDepartment(payload.department),
     jobTitle: requireNullableString(payload.jobTitle, "jobTitle"),
     professionalBiography: requireNullableString(
@@ -103,6 +107,28 @@ export function parseProfileDetail(payload: unknown): ProfileDetail {
     workPhone: requireNullableString(payload.workPhone, "workPhone"),
     rowVersion: requireGuid(payload.rowVersion, "rowVersion"),
     gender: parseGender(payload.gender),
+  };
+}
+
+export function parsePublicProfile(payload: unknown): PublicProfile {
+  if (!isRecord(payload)) {
+    throw new InternalApiIntegrityError(
+      "Public profile payload was not an object.",
+    );
+  }
+
+  return {
+    employeeId: requireGuid(payload.employeeId, "employeeId"),
+    username: requireString(payload.username, "username"),
+    displayName: requireString(payload.displayName, "displayName"),
+    department: parseDepartment(payload.department),
+    jobTitle: requireNullableString(payload.jobTitle, "jobTitle"),
+    professionalBiography: requireNullableString(
+      payload.professionalBiography,
+      "professionalBiography",
+    ),
+    gender: parseGender(payload.gender),
+    hireYear: requireNullableNumber(payload.hireYear, "hireYear"),
   };
 }
 

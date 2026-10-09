@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { MdClose } from "react-icons/md";
 import { Avatar } from "@/shared/components/ui";
+import { PROFILE_HREF } from "@/features/profile/config";
 import {
   PAGE_HREFS,
   PAGE_ICONS,
@@ -152,7 +153,11 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         </nav>
         <div className="absolute bottom-5 left-4 right-4 mt-auto shrink-0 border-t border-asquare-border bg-asquare-panel pt-4 md:static">
           {name && employee ? (
-            <div className="flex items-center gap-2" data-testid="sidebar-user">
+            <Link
+              href={PROFILE_HREF}
+              className="flex items-center gap-2"
+              data-testid="sidebar-user"
+            >
               <Avatar name={name} employeeId={employee?.employeeId} />
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold">{name}</p>
@@ -160,7 +165,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                   {employee.email}
                 </p>
               </div>
-            </div>
+            </Link>
           ) : null}
         </div>
       </aside>

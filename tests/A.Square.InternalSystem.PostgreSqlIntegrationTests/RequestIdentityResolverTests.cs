@@ -89,6 +89,7 @@ public sealed class RequestIdentityResolverTests(PostgreSqlFixture fixture) : IA
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N"),
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = "Request Identity Employee",
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = status,

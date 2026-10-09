@@ -69,8 +69,44 @@ public sealed class DatabaseFilesRepositoryExternalLinkCommandService(
             return new FilesRepositoryExternalLinkCreateResult.ValidationFailed(descriptionError ?? "description is invalid.");
         }
 
+        if (document.VisibilityChannel == RepositoryFileVisibilityChannel.Department)
+        {
+            if (document.VisibilityDepartmentId is not Guid departmentId || departmentId == Guid.Empty)
+            {
+                return new FilesRepositoryExternalLinkCreateResult.ValidationFailed(
+                    "departmentId is required for the Department channel.");
+            }
+
+            var departmentExists = await database.Departments.AsNoTracking()
+                .AnyAsync(department => department.Id == departmentId, cancellationToken);
+            if (!departmentExists)
+            {
+                return new FilesRepositoryExternalLinkCreateResult.ValidationFailed("departmentId does not exist.");
+            }
+        }
+        else if (document.VisibilityDepartmentId is not null)
+        {
+            return new FilesRepositoryExternalLinkCreateResult.ValidationFailed(
+                "departmentId must not be supplied unless the visibility channel is Department.");
+        }
+
+        if (!FilesRepositoryAuthorization.CanAccessChannel(caller, document.VisibilityChannel, document.VisibilityDepartmentId))
+        {
+            return new FilesRepositoryExternalLinkCreateResult.Denied();
+        }
+
         var now = timeProvider.GetUtcNow();
-        var link = new RepositoryExternalLink(Guid.NewGuid(), displayName, url, description, caller.EmployeeId, now, Guid.NewGuid());
+        var link = new RepositoryExternalLink(
+            Guid.NewGuid(),
+            displayName,
+            url,
+            description,
+            caller.EmployeeId,
+            now,
+            Guid.NewGuid(),
+            document.Kind,
+            document.VisibilityChannel,
+            document.VisibilityDepartmentId);
         database.RepositoryExternalLinks.Add(link);
 
         var after = FilesRepositoryAuditSnapshots.BuildSafeExternalLinkSnapshot(link);

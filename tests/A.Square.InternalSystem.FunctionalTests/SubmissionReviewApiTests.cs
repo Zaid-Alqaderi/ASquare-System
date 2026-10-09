@@ -237,6 +237,47 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
     }
 
     [Fact]
+    public async Task Plain_department_employee_is_forbidden_from_service_requests()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
+        var employee = await SeedEmployeeAsync(departmentId: FoundationReferenceData.Departments.MarketingId);
+        var request = await SeedServiceRequestAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-1),
+            ServiceRequestBusinessStatuses.Submitted,
+            factory,
+            Encoding.UTF8.GetBytes("plain-employee-service-request"),
+            departmentId: FoundationReferenceData.Departments.MarketingId);
+        using var client = Client(employee).CreateClient();
+
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await client.GetAsync($"{ListRoot}/service-requests", cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await client.GetAsync($"{ListRoot}/service-requests/{request.Id}", cancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Plain_department_employee_is_forbidden_from_career_applications()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await factory.EnsureWebsiteContentSeedAsync(cancellationToken);
+        var employee = await SeedEmployeeAsync(departmentId: FoundationReferenceData.Departments.MarketingId);
+        var application = await SeedCareerApplicationAsync(
+            DateTimeOffset.UtcNow.AddMinutes(-1),
+            CareerApplicationBusinessStatuses.Submitted);
+        using var client = Client(employee).CreateClient();
+
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await client.GetAsync($"{ListRoot}/career-applications", cancellationToken)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await client.GetAsync($"{ListRoot}/career-applications/{application.Id}", cancellationToken)).StatusCode);
+    }
+
+    [Fact]
     public async Task Unrestricted_reviewer_can_narrow_service_requests_and_career_applications_by_department()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -700,6 +741,7 @@ public sealed class SubmissionReviewApiTests(InternalSystemWebApplicationFactory
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N")[..8],
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = $"Reviewer {Guid.NewGuid():N}"[..20],
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = status,

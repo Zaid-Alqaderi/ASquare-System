@@ -218,6 +218,7 @@ public sealed class IdentitySessionLifetimeTests(PostgreSqlFixture fixture) : IA
         {
             Id = employeeId,
             EmployeeNumber = employeeId.ToString("N")[..16],
+            Username = $"test-{employeeId:N}",
             DisplayName = "Session Lifetime User",
             WorkEmail = $"{employeeId:N}@a-square.org",
             EmploymentStatus = EmploymentStatus.Active,

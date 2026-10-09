@@ -19,6 +19,9 @@ public static class FilesRepositoryJsonPropertyAllowlists
         "displayName",
         "url",
         "description",
+        "kind",
+        "visibilityChannel",
+        "departmentId",
     };
 
     public static readonly HashSet<string> ExternalLinkUpdate = new(StringComparer.Ordinal)

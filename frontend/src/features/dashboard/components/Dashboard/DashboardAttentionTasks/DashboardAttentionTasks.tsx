@@ -26,7 +26,7 @@ export default function DashboardAttentionTasks({
               <th scope="col" className="px-5 py-3">
                 {task}
               </th>
-              <th scope="col" className="px-3 py-3">
+              <th scope="col" className="px-3 py-3 ">
                 {owner}
               </th>
               <th scope="col" className="px-3 py-3">

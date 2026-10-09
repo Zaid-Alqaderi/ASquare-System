@@ -18,6 +18,8 @@ import { categoryLabel, fileCategory } from "../../utils/repository-view.utils";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
 import { canManageFile } from "@/shared/lib/authorization";
+import { seededDepartmentLabel } from "@/shared/components/data-panels/departments";
+import { REPOSITORY_CONTENT } from "../../content";
 import {
   canDownload,
   describeFileError,
@@ -242,6 +244,14 @@ export function FileDetailBody({
             value={file.projectId ? (projectName ?? "Project") : "General"}
           />
           <Fact label="Content type" value={current.contentType} />
+          <Fact
+            label="Visibility"
+            value={
+              file.visibilityChannel === "Department"
+                ? `${REPOSITORY_CONTENT.visibility.channelLabel.Department} - ${seededDepartmentLabel(file.visibilityDepartmentId)}`
+                : REPOSITORY_CONTENT.visibility.channelLabel[file.visibilityChannel]
+            }
+          />
         </dl>
       </Section>
 

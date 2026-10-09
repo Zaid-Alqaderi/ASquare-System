@@ -1,5 +1,5 @@
 import { workflowTone } from "@/features/work";
-import { Avatar, Badge, DepartmentDot } from "@/shared/components/ui";
+import { Avatar, Badge, DepartmentDot, ProfileAvatarLink } from "@/shared/components/ui";
 import {
   formatInstant,
   humanize,
@@ -44,10 +44,12 @@ export default function DashboardTaskRow({
       </td>
       <td className="px-3 py-3.5">
         <div className="flex items-center gap-2 text-muted">
-          <Avatar
-            name={owner ?? DASHBOARD_CONTENT.tasks.unassigned}
-            employeeId={assignments[0]?.assigneeEmployeeId}
-          />
+          <ProfileAvatarLink employeeId={assignments[0]?.assigneeEmployeeId}>
+            <Avatar
+              name={owner ?? DASHBOARD_CONTENT.tasks.unassigned}
+              employeeId={assignments[0]?.assigneeEmployeeId}
+            />
+          </ProfileAvatarLink>
           <span className="whitespace-nowrap text-xs">
             {owner ?? DASHBOARD_CONTENT.tasks.unassigned}
             {extraOwners > 0 && ` +${extraOwners}`}

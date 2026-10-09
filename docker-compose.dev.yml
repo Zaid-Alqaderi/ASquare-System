@@ -67,6 +67,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      # Caps MSBuild's parallel build nodes so a cold full-solution rebuild doesn't
+      # spike memory enough for the Docker VM's OOM killer to SIGKILL csc (exit 137).
+      MSBUILDMAXCPUCOUNT: "1"
       FileStorage__Scanner__Provider: ClamAv
       FileStorage__Scanner__Host: clamav
       FileStorage__Scanner__Port: "3310"

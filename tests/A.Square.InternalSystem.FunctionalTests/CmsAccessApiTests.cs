@@ -469,6 +469,7 @@ public sealed class CmsAccessApiTests(InternalSystemWebApplicationFactory factor
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N")[..8],
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = ceo ? "Cms Access CEO" : "Cms Access Employee",
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = EmploymentStatus.Active,

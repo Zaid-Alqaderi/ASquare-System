@@ -7,11 +7,11 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
-import { FiUsers } from "react-icons/fi";
 import { defaultAvatarImage } from "@/shared/config/avatar-defaults.config";
 import { useEmployeeGender } from "@/shared/hooks/useEmployeeGender";
 import type { ChatConnectionStatus } from "../../lib/chat-connection";
 import { useEmployeeAvatar, useGroupPicture } from "../../hooks/useAvatarImage";
+import { FiUsers } from "react-icons/fi";
 
 /** A stable colour per person so a thread is easy to scan. Works on both themes (white text on a mid-tone). */
 function hueFor(seed: string): number {
@@ -26,6 +26,14 @@ const SIZES = {
   sm: "h-8 w-8 text-[11px]",
   md: "h-10 w-10 text-xs",
   lg: "h-14 w-14 text-base",
+} as const;
+
+/** Fixed icon sizes — % on SVGs collapses when the wrapper has no explicit box. */
+const GROUP_ICON_SIZES = {
+  xs: "h-3.5 w-3.5",
+  sm: "h-4 w-4",
+  md: "h-5 w-5",
+  lg: "h-7 w-7",
 } as const;
 
 export function ChatAvatar({
@@ -75,9 +83,7 @@ export function ChatAvatar({
         style={{ background: `hsl(${hue} 52% 40%)` }}
       >
         {!showImage && showGroupIcon && (
-          <span aria-hidden className="flex items-center justify-center">
-            <FiUsers className="h-[45%] w-[45%]" />
-          </span>
+          <FiUsers aria-hidden className={`shrink-0 ${GROUP_ICON_SIZES[size]}`} />
         )}
         {!showImage && !showGroupIcon && (
           // eslint-disable-next-line @next/next/no-img-element

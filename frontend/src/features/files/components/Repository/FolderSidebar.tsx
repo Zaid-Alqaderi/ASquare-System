@@ -7,12 +7,15 @@ import {
   FiFile,
   FiFileText,
   FiFolder,
+  FiGlobe,
   FiGrid,
   FiImage,
   FiInbox,
   FiLayers,
   FiMonitor,
+  FiShield,
   FiUser,
+  FiUsers,
 } from "react-icons/fi";
 import type {
   FolderEntry,
@@ -31,9 +34,14 @@ const FIXED_ICONS: Record<string, IconType> = {
   "type:presentation": FiMonitor,
   "type:image": FiImage,
   "type:other": FiFile,
+  "channel:General": FiGlobe,
+  "channel:AdministrationOnly": FiShield,
 };
 
-const iconFor = (id: FolderId) => FIXED_ICONS[id] ?? FiFolder;
+const iconFor = (id: FolderId) => {
+  if (id.startsWith("channel:Department:")) return FiUsers;
+  return FIXED_ICONS[id] ?? FiFolder;
+};
 
 function FolderButton({
   folder,

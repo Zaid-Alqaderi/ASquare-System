@@ -28,7 +28,7 @@ public sealed class DatabaseReportsCommandService(
         database.Reports.Add(report);
         await AuditAsync(caller.EmployeeId, report.Id, "ReportCreated", now, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
-        return new ReportMutationResult.Success(await MapDetailAsync(report, cancellationToken));
+        return new ReportMutationResult.Success(await MapDetailAsync(report, caller.EmployeeId, cancellationToken));
     }
 
     public async Task<ReportMutationResult> UpdateAsync(CurrentEmployeeAuthorizationContext caller, Guid reportId, ReportUpdateDocument document, CancellationToken cancellationToken = default)
@@ -38,11 +38,11 @@ public sealed class DatabaseReportsCommandService(
         if (report.RowVersion != document.RowVersion) return new ReportMutationResult.Conflict();
         if (report.Status is not (ReportStatuses.Draft or ReportStatuses.Returned)) return new ReportMutationResult.InvalidLifecycle("Only draft or returned reports can be edited.");
         if (!ReportsRules.TryNormalizeContent(document.Title, document.Body, out var title, out var body, out var error)) return new ReportMutationResult.ValidationFailed(error);
-        if (report.Title == title && report.Body == body) return new ReportMutationResult.Success(await MapDetailAsync(report, cancellationToken));
+        if (report.Title == title && report.Body == body) return new ReportMutationResult.Success(await MapDetailAsync(report, caller.EmployeeId, cancellationToken));
         var now = timeProvider.GetUtcNow();
         report.Edit(title, body, now);
         await AuditAsync(caller.EmployeeId, report.Id, "ReportUpdated", now, cancellationToken);
-        return await SaveAndMapAsync(report, cancellationToken);
+        return await SaveAndMapAsync(report, caller.EmployeeId, cancellationToken);
     }
 
     public async Task<ReportMutationResult> SubmitAsync(CurrentEmployeeAuthorizationContext caller, Guid reportId, Guid rowVersion, CancellationToken cancellationToken = default)
@@ -60,7 +60,7 @@ public sealed class DatabaseReportsCommandService(
         foreach (var recipient in recipients.DistinctBy(item => item.EmployeeId))
             database.ReportRecipients.Add(new ReportRecipient(Guid.NewGuid(), report.Id, submission, recipient.EmployeeId, recipient.Kind, now));
         await AuditAsync(caller.EmployeeId, report.Id, "ReportSubmitted", now, cancellationToken);
-        return await SaveAndMapAsync(report, cancellationToken);
+        return await SaveAndMapAsync(report, caller.EmployeeId, cancellationToken);
     }
 
     public async Task<ReportMutationResult> ReviewAsync(CurrentEmployeeAuthorizationContext caller, Guid reportId, ReportReviewDocument document, CancellationToken cancellationToken = default)
@@ -107,6 +107,24 @@ public sealed class DatabaseReportsCommandService(
                     action = "ReportCascadeAdvanced";
                 }
             }
+            else if (recipient.RecipientKind == ReportRecipientKinds.DepartmentHead)
+            {
+                // A plain employee's report: the HOD just approved it, so it escalates up to the CEO
+                // for final approval rather than being considered done.
+                var ceos = await ActiveEmployeesWithRoleAsync([RoleCodes.CEO], cancellationToken);
+                if (ceos.Count == 0)
+                {
+                    report.MarkApproved(now);
+                    action = "ReportApproved";
+                }
+                else
+                {
+                    var nextSubmission = report.AdvanceCascade(now);
+                    foreach (var ceo in ceos.DistinctBy(item => item.EmployeeId))
+                        database.ReportRecipients.Add(new ReportRecipient(Guid.NewGuid(), report.Id, nextSubmission, ceo.EmployeeId, ReportRecipientKinds.Ceo, now));
+                    action = "ReportCascadeAdvanced";
+                }
+            }
             else
             {
                 report.MarkApproved(now);
@@ -114,7 +132,7 @@ public sealed class DatabaseReportsCommandService(
             }
         }
         await AuditAsync(caller.EmployeeId, report.Id, action, now, cancellationToken);
-        return await SaveAndMapAsync(report, cancellationToken);
+        return await SaveAndMapAsync(report, caller.EmployeeId, cancellationToken);
     }
 
     public async Task<ReportMutationResult> AddAttachmentAsync(CurrentEmployeeAuthorizationContext caller, Guid reportId, ReportAttachmentUploadDocument document, CancellationToken cancellationToken = default)
@@ -143,7 +161,7 @@ public sealed class DatabaseReportsCommandService(
                 database.ReportAttachments.Add(new ReportAttachment(attachmentId, report.Id, storedId, validated.OriginalFileName, caller.EmployeeId, now));
                 report.Touch(now);
                 await AuditAsync(caller.EmployeeId, report.Id, "ReportAttachmentAdded", now, cancellationToken);
-                var result = await SaveAndMapAsync(report, cancellationToken);
+                var result = await SaveAndMapAsync(report, caller.EmployeeId, cancellationToken);
                 if (result is ReportMutationResult.Conflict)
                     await objectStore.DeleteIfExistsAsync(objectStore.ContainerName, blobKey, cancellationToken);
                 return result;
@@ -167,12 +185,7 @@ public sealed class DatabaseReportsCommandService(
             var administrators = await ActiveEmployeesWithRoleAsync([RoleCodes.Administration], cancellationToken);
             return administrators.Select(item => (item.EmployeeId, ReportRecipientKinds.Administration)).ToList();
         }
-        if (ReportsRules.IsHead(caller))
-        {
-            var upper = await ActiveEmployeesWithRoleAsync([RoleCodes.Administration, RoleCodes.CEO], cancellationToken);
-            return upper.Select(item => (item.EmployeeId, item.RoleCode == RoleCodes.CEO ? ReportRecipientKinds.Ceo : ReportRecipientKinds.Administration)).ToList();
-        }
-        if (ReportsRules.IsAdministration(caller) || ReportsRules.IsCommitteeMember(caller))
+        if (ReportsRules.IsHead(caller) || ReportsRules.IsAdministration(caller) || ReportsRules.IsCommitteeMember(caller))
         {
             var ceos = await ActiveEmployeesWithRoleAsync([RoleCodes.CEO], cancellationToken);
             return ceos.Select(item => (item.EmployeeId, ReportRecipientKinds.Ceo)).ToList();
@@ -239,15 +252,15 @@ public sealed class DatabaseReportsCommandService(
             .Join(database.Employees.AsNoTracking().Where(employee => employee.EmploymentStatus == EmploymentStatus.Active), item => item.EmployeeId, employee => employee.Id, (item, employee) => new ValueTuple<Guid, string>(item.EmployeeId, item.Code))
             .ToListAsync(cancellationToken);
 
-    private async Task<ReportMutationResult> SaveAndMapAsync(Report report, CancellationToken cancellationToken)
+    private async Task<ReportMutationResult> SaveAndMapAsync(Report report, Guid viewerEmployeeId, CancellationToken cancellationToken)
     {
         try { await database.SaveChangesAsync(cancellationToken); }
         catch (DbUpdateConcurrencyException) { database.ChangeTracker.Clear(); return new ReportMutationResult.Conflict(); }
-        return new ReportMutationResult.Success(await MapDetailAsync(report, cancellationToken));
+        return new ReportMutationResult.Success(await MapDetailAsync(report, viewerEmployeeId, cancellationToken));
     }
 
-    private async Task<ReportDetailDto> MapDetailAsync(Report report, CancellationToken cancellationToken) =>
-        await new DatabaseReportsQueryService(database, objectStore).MapDetailAsync(report, cancellationToken);
+    private async Task<ReportDetailDto> MapDetailAsync(Report report, Guid viewerEmployeeId, CancellationToken cancellationToken) =>
+        await new DatabaseReportsQueryService(database, objectStore).MapDetailAsync(report, viewerEmployeeId, cancellationToken);
 
     private Task AuditAsync(Guid actorId, Guid reportId, string action, DateTimeOffset now, CancellationToken cancellationToken) =>
         auditWriter.AppendAsync(new SharedAuditEventAppendRequest(Guid.NewGuid(), actorId, ReportsAuditCodes.ModuleCode, action, ReportsAuditCodes.ResourceType, reportId, SharedAuditOutcomes.Succeeded, null, null, null, now), cancellationToken);

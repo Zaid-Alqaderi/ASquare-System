@@ -66,6 +66,7 @@ internal sealed class PublishedCareerOpportunityQueries(IInternalSystemDbSession
             }
 
             items.Add(new CareerOpportunityListItemDto(
+                row.opportunity.Id,
                 row.opportunity.Title,
                 row.opportunity.Slug,
                 row.opportunity.Summary,

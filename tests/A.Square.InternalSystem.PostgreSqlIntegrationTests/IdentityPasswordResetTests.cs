@@ -210,6 +210,7 @@ public sealed class IdentityPasswordResetTests(PostgreSqlFixture fixture) : IAsy
         {
             Id = employeeId,
             EmployeeNumber = employeeId.ToString("N")[..16],
+            Username = $"test-{employeeId:N}",
             DisplayName = "Active User",
             WorkEmail = email,
             EmploymentStatus = EmploymentStatus.Active,

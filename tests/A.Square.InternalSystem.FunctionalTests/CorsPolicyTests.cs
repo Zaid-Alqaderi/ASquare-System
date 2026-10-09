@@ -173,6 +173,7 @@ public sealed class CorsPolicyTests(InternalSystemWebApplicationFactory factory)
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N"),
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = "Cors Probe CEO",
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = EmploymentStatus.Active,

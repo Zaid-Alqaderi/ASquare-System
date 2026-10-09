@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Avatar, Badge } from "@/shared/components/ui";
+import { Avatar, Badge, ProfileAvatarLink } from "@/shared/components/ui";
 import { api, describeApiError, isStaleVersionError } from "@/shared/lib/api";
 import type {
   ProfileListItem,
@@ -383,11 +383,13 @@ function AssignmentRow({
     <li className="rounded-lg border border-asquare-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Avatar
-            name={nameOf(assignment.assigneeEmployeeId)}
-            employeeId={assignment.assigneeEmployeeId}
-            size="sm"
-          />
+          <ProfileAvatarLink employeeId={assignment.assigneeEmployeeId}>
+            <Avatar
+              name={nameOf(assignment.assigneeEmployeeId)}
+              employeeId={assignment.assigneeEmployeeId}
+              size="sm"
+            />
+          </ProfileAvatarLink>
           <span className="font-semibold text-primary">
             {nameOf(assignment.assigneeEmployeeId)}
             {isMine && " (you)"}

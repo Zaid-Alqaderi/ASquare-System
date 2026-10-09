@@ -69,6 +69,11 @@ public sealed class CareerOpportunityConfiguration : IEntityTypeConfiguration<Ca
             .HasColumnName("updated_at")
             .IsRequired();
 
+        builder.Property(opportunity => opportunity.RowVersion)
+            .HasColumnName("row_version")
+            .IsConcurrencyToken()
+            .IsRequired();
+
         builder.HasOne<Department>()
             .WithMany()
             .HasForeignKey(opportunity => opportunity.DepartmentId)

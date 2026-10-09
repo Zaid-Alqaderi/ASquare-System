@@ -1,4 +1,5 @@
 using A.Square.InternalSystem.Application.Abstractions;
+using A.Square.InternalSystem.FilesRepository.Domain;
 
 namespace A.Square.InternalSystem.FilesRepository.Application;
 
@@ -13,7 +14,12 @@ public sealed record RepositoryExternalLinkDto(
     DateTimeOffset? ArchivedAt,
     Guid? ArchivedByEmployeeId,
     bool IsArchived,
-    Guid RowVersion);
+    Guid RowVersion,
+    // Plain strings on the wire (matches RepositoryFileDetailDto.VisibilityChannel) so System.Text.Json never
+    // emits the enum's numeric value.
+    string Kind,
+    string VisibilityChannel,
+    Guid? VisibilityDepartmentId);
 
 public sealed record RepositoryExternalLinkListResult(
     IReadOnlyList<RepositoryExternalLinkDto> Items,
@@ -29,7 +35,10 @@ public sealed record RepositoryExternalLinkListQuery(
 public sealed record RepositoryExternalLinkCreateDocument(
     string DisplayName,
     string Url,
-    string? Description);
+    string? Description,
+    RepositoryExternalLinkKind Kind = RepositoryExternalLinkKind.Drive,
+    RepositoryFileVisibilityChannel VisibilityChannel = RepositoryFileVisibilityChannel.General,
+    Guid? VisibilityDepartmentId = null);
 
 public sealed record RepositoryExternalLinkUpdateDocument(
     Guid RowVersion,

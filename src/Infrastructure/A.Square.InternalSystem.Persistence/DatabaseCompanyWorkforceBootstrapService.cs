@@ -213,6 +213,10 @@ public sealed class DatabaseCompanyWorkforceBootstrapService(
             .ThenBy(employee => employee.EmployeeNumber, StringComparer.Ordinal)
             .ToArray();
 
+        // Usernames assigned to other employees created earlier in this same batch — a plain DB uniqueness check
+        // alone would miss them, since newly Added-but-unsaved entities aren't visible to a fresh query.
+        var assignedUsernames = new HashSet<string>(StringComparer.Ordinal);
+
         foreach (var employee in ordered)
         {
             var existing = await database.Employees
@@ -226,7 +230,7 @@ public sealed class DatabaseCompanyWorkforceBootstrapService(
                     continue;
                 }
 
-                await CreateEmployeeGraphAsync(employee, ceoId, departments, roles, groups, cancellationToken);
+                await CreateEmployeeGraphAsync(employee, ceoId, departments, roles, groups, assignedUsernames, cancellationToken);
                 created++;
                 continue;
             }
@@ -276,6 +280,7 @@ public sealed class DatabaseCompanyWorkforceBootstrapService(
         IReadOnlyDictionary<string, Department> departments,
         IReadOnlyDictionary<string, Role> roles,
         IReadOnlyDictionary<string, OrganizationalGroup> groups,
+        HashSet<string> assignedUsernames,
         CancellationToken cancellationToken)
     {
         var now = DateTimeOffset.UtcNow;
@@ -286,11 +291,19 @@ public sealed class DatabaseCompanyWorkforceBootstrapService(
             throw new InvalidOperationException($"Invalid employment status '{employee.EmploymentStatus}'.");
         }
 
+        async Task<bool> IsUsernameTakenAsync(string candidate) =>
+            assignedUsernames.Contains(candidate) || await database.Employees.AsNoTracking()
+                .AnyAsync(candidateEmployee => candidateEmployee.Username == candidate, cancellationToken);
+
+        var username = await EmployeeUsernamePolicy.ResolveUniqueAsync(employee.DisplayName, IsUsernameTakenAsync);
+        assignedUsernames.Add(username);
+
         database.Employees.Add(new Employee
         {
             Id = employee.EmployeeId,
             EmployeeNumber = employee.EmployeeNumber,
             DisplayName = employee.DisplayName,
+            Username = username,
             WorkEmail = employee.WorkEmail,
             NormalizedWorkEmail = employee.NormalizedWorkEmail,
             Gender = Gender.Male,

@@ -46,4 +46,19 @@ public static class ProfileAuthorization
         caller.EmployeeId == targetEmployeeId ||
         IsCeo(caller) ||
         caller.HasPermission(PermissionCodes.Profiles.EditAny);
+
+    /// <summary>
+    /// Work email/phone are contact info, not public directory data: visible to the employee themselves, the CEO,
+    /// anyone with Employees.View or Profiles.EditAny, or a colleague in that same department. Everyone else sees
+    /// name/department/job title only (see <c>ProfileListItemDto</c>/<c>ProfileDetailDto</c>).
+    /// </summary>
+    public static bool CanViewContactInfo(
+        CurrentEmployeeAuthorizationContext caller,
+        Guid targetEmployeeId,
+        Guid? targetDepartmentId) =>
+        caller.EmployeeId == targetEmployeeId ||
+        IsCeo(caller) ||
+        caller.HasPermission(PermissionCodes.Profiles.EditAny) ||
+        caller.HasPermission(PermissionCodes.Employees.View) ||
+        (targetDepartmentId is not null && caller.ActiveDepartmentId == targetDepartmentId);
 }

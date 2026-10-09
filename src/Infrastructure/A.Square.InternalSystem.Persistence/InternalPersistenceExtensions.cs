@@ -6,6 +6,7 @@ using A.Square.InternalSystem.EmploymentPortal.Application;
 using A.Square.InternalSystem.FilesRepository.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
 using A.Square.InternalSystem.FileStorage.Application;
+using A.Square.InternalSystem.Leave.Application;
 using A.Square.InternalSystem.MeetingDetails.Application;
 using A.Square.InternalSystem.Notes.Application;
 using A.Square.InternalSystem.Organization.Application;
@@ -100,6 +101,9 @@ public static class InternalPersistenceExtensions
         services.AddScoped<ICompanyWorkforceBootstrapService, DatabaseCompanyWorkforceBootstrapService>();
         services.AddScoped<ICompanyIdentityLinkBootstrapService, DatabaseCompanyIdentityLinkBootstrapService>();
         services.AddScoped<IDevelopmentSampleDataService, DatabaseDevelopmentSampleDataService>();
+        services.AddScoped<ILeaveQueryService, DatabaseLeaveQueryService>();
+        services.AddScoped<ILeaveCommandService, DatabaseLeaveCommandService>();
+        services.AddScoped<ILeaveAvailabilityQueryService, DatabaseLeaveAvailabilityQueryService>();
         services.AddHealthChecks()
             .AddDbContextCheck<InternalSystemDbContext>(
                 "internal_database",

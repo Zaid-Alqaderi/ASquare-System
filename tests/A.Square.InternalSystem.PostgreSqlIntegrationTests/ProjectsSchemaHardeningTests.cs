@@ -122,6 +122,7 @@ public sealed class ProjectsSchemaHardeningTests(PostgreSqlFixture fixture) : IA
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N"),
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = "Projects schema employee",
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = EmploymentStatus.Active,

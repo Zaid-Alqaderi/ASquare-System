@@ -28,3 +28,8 @@ export const employeeDisplayName = (employee: CurrentEmployee | null) =>
   employee
     ? `${employee.firstName} ${employee.lastName}`.trim() || employee.email
     : null;
+
+/** Forget the cached answer, e.g. on sign-out so the next sign-in doesn't see the previous account's identity. */
+export function invalidateCurrentEmployee() {
+  inFlight = null;
+}

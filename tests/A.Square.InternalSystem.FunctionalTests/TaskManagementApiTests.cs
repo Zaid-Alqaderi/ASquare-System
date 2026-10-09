@@ -1174,6 +1174,7 @@ public sealed class TaskManagementApiTests(InternalSystemWebApplicationFactory f
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N")[..8],
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = displayName,
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = status,

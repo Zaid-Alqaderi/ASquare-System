@@ -1,5 +1,6 @@
 using System.Text.Json;
 using A.Square.InternalSystem.FilesRepository.Application;
+using A.Square.InternalSystem.FilesRepository.Domain;
 
 namespace A.Square.InternalSystem.FilesRepository.Api;
 
@@ -111,9 +112,80 @@ internal static class FilesRepositoryBodyJsonParser
             return false;
         }
 
-        document = new RepositoryExternalLinkCreateDocument(displayName, url, description);
+        var kind = RepositoryExternalLinkKind.Drive;
+        if (root.TryGetProperty("kind", out var kindElement))
+        {
+            if (kindElement.ValueKind != JsonValueKind.String ||
+                !TryParseLinkKind(kindElement.GetString(), out kind))
+            {
+                error = "kind must be one of Drive, Video, Reel or Other when supplied.";
+                return false;
+            }
+        }
+
+        if (!TryReadVisibility(root, out var visibilityChannel, out var departmentId, out error))
+        {
+            return false;
+        }
+
+        document = new RepositoryExternalLinkCreateDocument(displayName, url, description, kind, visibilityChannel, departmentId);
         return true;
     }
+
+    private static bool TryReadVisibility(
+        JsonElement root,
+        out RepositoryFileVisibilityChannel visibilityChannel,
+        out Guid? departmentId,
+        out string? error)
+    {
+        visibilityChannel = RepositoryFileVisibilityChannel.General;
+        departmentId = null;
+        error = null;
+
+        if (root.TryGetProperty("visibilityChannel", out var channelElement))
+        {
+            if (channelElement.ValueKind != JsonValueKind.String ||
+                !TryParseVisibilityChannel(channelElement.GetString(), out visibilityChannel))
+            {
+                error = "visibilityChannel must be one of General, Department or AdministrationOnly when supplied.";
+                return false;
+            }
+        }
+
+        if (root.TryGetProperty("departmentId", out var departmentElement) &&
+            departmentElement.ValueKind != JsonValueKind.Null)
+        {
+            if (departmentElement.ValueKind != JsonValueKind.String ||
+                !Guid.TryParse(departmentElement.GetString(), out var parsed) ||
+                parsed == Guid.Empty)
+            {
+                error = "departmentId must be a non-empty UUID string when supplied.";
+                return false;
+            }
+
+            departmentId = parsed;
+        }
+
+        if (visibilityChannel == RepositoryFileVisibilityChannel.Department && departmentId is null)
+        {
+            error = "departmentId is required when visibilityChannel is Department.";
+            return false;
+        }
+
+        if (visibilityChannel != RepositoryFileVisibilityChannel.Department && departmentId is not null)
+        {
+            error = "departmentId must not be supplied unless visibilityChannel is Department.";
+            return false;
+        }
+
+        return true;
+    }
+
+    internal static bool TryParseVisibilityChannel(string? value, out RepositoryFileVisibilityChannel channel) =>
+        Enum.TryParse(value, ignoreCase: false, out channel) && Enum.IsDefined(channel);
+
+    private static bool TryParseLinkKind(string? value, out RepositoryExternalLinkKind kind) =>
+        Enum.TryParse(value, ignoreCase: false, out kind) && Enum.IsDefined(kind);
 
     public static bool TryParseExternalLinkUpdate(
         JsonElement root,

@@ -318,6 +318,7 @@ public sealed class SharedAuditFoundationTests(PostgreSqlFixture fixture) : IAsy
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N"),
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = "Audit Actor",
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = EmploymentStatus.Active,

@@ -3,10 +3,17 @@
 import { useEffect, useState } from "react";
 import { api, type ProfileGender } from "@/shared/lib/api";
 
-const cache = new Map<string, ProfileGender | null>();
-const inflight = new Map<string, Promise<ProfileGender | null>>();
+interface EmployeeDirectorySlice {
+  gender: ProfileGender | null;
+  username: string | null;
+}
 
-function load(employeeId: string): Promise<ProfileGender | null> {
+const cache = new Map<string, EmployeeDirectorySlice>();
+const inflight = new Map<string, Promise<EmployeeDirectorySlice>>();
+
+const EMPTY_SLICE: EmployeeDirectorySlice = { gender: null, username: null };
+
+function load(employeeId: string): Promise<EmployeeDirectorySlice> {
   const cached = cache.get(employeeId);
   if (cached !== undefined) return Promise.resolve(cached);
 
@@ -15,15 +22,43 @@ function load(employeeId: string): Promise<ProfileGender | null> {
 
   const promise = api.profiles
     .byId(employeeId)
-    .then((profile) => profile?.gender ?? null)
-    .catch(() => null)
-    .then((gender) => {
-      cache.set(employeeId, gender);
+    .then((profile): EmployeeDirectorySlice =>
+      profile
+        ? { gender: profile.gender, username: profile.username }
+        : EMPTY_SLICE,
+    )
+    .catch(() => EMPTY_SLICE)
+    .then((slice) => {
+      cache.set(employeeId, slice);
       inflight.delete(employeeId);
-      return gender;
+      return slice;
     });
   inflight.set(employeeId, promise);
   return promise;
+}
+
+function useEmployeeDirectorySlice(
+  employeeId: string | null | undefined,
+): EmployeeDirectorySlice {
+  const [slice, setSlice] = useState<EmployeeDirectorySlice>(
+    employeeId ? cache.get(employeeId) ?? EMPTY_SLICE : EMPTY_SLICE,
+  );
+
+  useEffect(() => {
+    if (!employeeId) {
+      setSlice(EMPTY_SLICE);
+      return;
+    }
+    let active = true;
+    void load(employeeId).then((value) => {
+      if (active) setSlice(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, [employeeId]);
+
+  return slice;
 }
 
 /**
@@ -31,24 +66,19 @@ function load(employeeId: string): Promise<ProfileGender | null> {
  * recorded. Lets avatar components pick the right default illustration even when the caller's own data (a task
  * assignee, a calendar attendee, ...) does not carry gender itself.
  */
-export function useEmployeeGender(employeeId: string | null | undefined): ProfileGender | null {
-  const [gender, setGender] = useState<ProfileGender | null>(
-    employeeId ? cache.get(employeeId) ?? null : null,
-  );
+export function useEmployeeGender(
+  employeeId: string | null | undefined,
+): ProfileGender | null {
+  return useEmployeeDirectorySlice(employeeId).gender;
+}
 
-  useEffect(() => {
-    if (!employeeId) {
-      setGender(null);
-      return;
-    }
-    let active = true;
-    void load(employeeId).then((value) => {
-      if (active) setGender(value);
-    });
-    return () => {
-      active = false;
-    };
-  }, [employeeId]);
-
-  return gender;
+/**
+ * An employee's public profile username, fetched once per id and cached in memory (shares the cache with
+ * `useEmployeeGender`, so looking up both for the same avatar costs one network call, not two); null while
+ * unknown or loading. Used to make display-only avatars link to `/{username}`.
+ */
+export function useEmployeeUsername(
+  employeeId: string | null | undefined,
+): string | null {
+  return useEmployeeDirectorySlice(employeeId).username;
 }

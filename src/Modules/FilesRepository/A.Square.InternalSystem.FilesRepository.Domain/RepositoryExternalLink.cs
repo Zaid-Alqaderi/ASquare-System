@@ -19,7 +19,10 @@ public sealed class RepositoryExternalLink : IOptimisticallyConcurrent
         string? description,
         Guid ownerEmployeeId,
         DateTimeOffset createdAt,
-        Guid rowVersion)
+        Guid rowVersion,
+        RepositoryExternalLinkKind kind = RepositoryExternalLinkKind.Drive,
+        RepositoryFileVisibilityChannel visibilityChannel = RepositoryFileVisibilityChannel.General,
+        Guid? visibilityDepartmentId = null)
     {
         if (id == Guid.Empty)
         {
@@ -36,6 +39,8 @@ public sealed class RepositoryExternalLink : IOptimisticallyConcurrent
             throw new ArgumentException("A row version is required.", nameof(rowVersion));
         }
 
+        ValidateVisibility(visibilityChannel, visibilityDepartmentId);
+
         Id = id;
         DisplayName = displayName;
         Url = url;
@@ -44,6 +49,28 @@ public sealed class RepositoryExternalLink : IOptimisticallyConcurrent
         CreatedAt = createdAt;
         UpdatedAt = createdAt;
         RowVersion = rowVersion;
+        Kind = kind;
+        VisibilityChannel = visibilityChannel;
+        VisibilityDepartmentId = visibilityDepartmentId;
+    }
+
+    private static void ValidateVisibility(RepositoryFileVisibilityChannel channel, Guid? departmentId)
+    {
+        if (channel == RepositoryFileVisibilityChannel.Department)
+        {
+            if (departmentId is null || departmentId == Guid.Empty)
+            {
+                throw new ArgumentException(
+                    "A department id is required when the visibility channel is Department.",
+                    nameof(departmentId));
+            }
+        }
+        else if (departmentId is not null)
+        {
+            throw new ArgumentException(
+                "A department id must not be supplied unless the visibility channel is Department.",
+                nameof(departmentId));
+        }
     }
 
     public Guid Id { get; private set; }
@@ -65,6 +92,15 @@ public sealed class RepositoryExternalLink : IOptimisticallyConcurrent
     public Guid? ArchivedByEmployeeId { get; private set; }
 
     public Guid RowVersion { get; set; }
+
+    /// <summary>The kind of content this link points to (D-049). Set at creation and immutable afterwards.</summary>
+    public RepositoryExternalLinkKind Kind { get; private set; } = RepositoryExternalLinkKind.Drive;
+
+    /// <summary>The audience channel (D-049). Set at creation and immutable afterwards.</summary>
+    public RepositoryFileVisibilityChannel VisibilityChannel { get; private set; } = RepositoryFileVisibilityChannel.General;
+
+    /// <summary>Required and non-null only when <see cref="VisibilityChannel"/> is Department.</summary>
+    public Guid? VisibilityDepartmentId { get; private set; }
 
     public bool IsArchived => ArchivedAt is not null;
 

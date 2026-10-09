@@ -4,6 +4,8 @@ import { FiDownload, FiFolder, FiInbox } from "react-icons/fi";
 import { Badge, RelativeTime } from "@/shared/components/ui";
 import type { RepositoryFile } from "@/shared/lib/api";
 import { formatBytes } from "@/shared/components/data-panels/format";
+import { seededDepartmentLabel } from "@/shared/components/data-panels/departments";
+import { REPOSITORY_CONTENT } from "../../content";
 import { projectLabel } from "../../utils/repository-view.utils";
 import { FileTypeIcon } from "./FileTypeIcon";
 import {
@@ -36,6 +38,13 @@ export function FileLocation({
       <span className="truncate">
         {file.projectId ? projectLabel(file.projectId, projectNames) : "General"}
       </span>
+      {file.visibilityChannel !== "General" && (
+        <Badge tone="slate">
+          {file.visibilityChannel === "Department"
+            ? seededDepartmentLabel(file.visibilityDepartmentId)
+            : REPOSITORY_CONTENT.visibility.channelLabel.AdministrationOnly}
+        </Badge>
+      )}
     </span>
   );
 }

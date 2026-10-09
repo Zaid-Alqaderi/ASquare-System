@@ -313,8 +313,8 @@ function ConversationRow({
     (p) => p.employeeId !== myEmployeeId,
   );
   const hasGroupPicture = isGroup && Boolean(conversation.pictureUpdatedAt);
-  // Direct chats: the other person. Groups without a custom picture: a member's real PFP (not letter initials).
-  const faceEmployeeId = hasGroupPicture
+  // Direct chats: the other person. Groups: custom picture when set, otherwise FiUsers (no member PFP).
+  const faceEmployeeId = isGroup
     ? undefined
     : (other?.employeeId ?? conversation.participants[0]?.employeeId);
   const unread = conversation.unreadCount;
@@ -339,7 +339,7 @@ function ConversationRow({
         <ChatAvatar
           name={title}
           seed={isGroup ? conversation.id : faceEmployeeId}
-          group={hasGroupPicture}
+          group={isGroup}
           employeeId={faceEmployeeId}
           groupPicture={
             hasGroupPicture
@@ -404,7 +404,7 @@ function ConversationRow({
               <span
                 data-testid="chat-unread-badge"
                 aria-label={`${unread} unread`}
-                className={`grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[10px] font-bold ${conversation.isMuted ? "bg-asquare-muted text-muted" : "bg-asquare-primary text-on-primary"} ${badgeFade}`}
+                className={`grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[10px] font-bold d ${conversation.isMuted ? "bg-asquare-muted text-muted" : "bg-asquare-primary text-on-primary"} ${badgeFade}`}
               >
                 {unread > 99 ? "99+" : unread}
               </span>
@@ -465,10 +465,9 @@ function DesktopNotificationsToggle() {
     }
   };
 
-  const label =
-    preference.error
-      ? "Chat notification preference could not be saved; try again"
-      : permission === "denied"
+  const label = preference.error
+    ? "Chat notification preference could not be saved; try again"
+    : permission === "denied"
       ? "Desktop notifications are blocked in your browser's site settings"
       : enabled
         ? "Turn off desktop notifications"

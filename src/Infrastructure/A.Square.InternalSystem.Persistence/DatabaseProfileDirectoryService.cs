@@ -40,6 +40,7 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
         var items = directoryRows
             .Select(row => new ProfileListItemDto(
                 row.EmployeeId,
+                row.Username,
                 row.DisplayName,
                 row.WorkEmail,
                 row.DepartmentId == null
@@ -67,6 +68,7 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
 
         return new ProfileDetailDto(
             row.EmployeeId,
+            row.Username,
             row.DisplayName,
             row.WorkEmail,
             row.DepartmentId == null
@@ -77,6 +79,30 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
             row.WorkPhone,
             row.RowVersion,
             row.Gender?.ToString());
+    }
+
+    public async Task<PublicProfileDto?> GetPublicByUsernameAsync(string username, CancellationToken cancellationToken = default)
+    {
+        var row = await BuildDirectoryQuery(departmentId: null, search: null)
+            .Where(item => item.Username == username)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        return new PublicProfileDto(
+            row.EmployeeId,
+            row.Username,
+            row.DisplayName,
+            row.DepartmentId == null
+                ? null
+                : new ProfileDepartmentDto(row.DepartmentId.Value, row.DepartmentCode!, row.DepartmentDisplayName!),
+            row.JobTitle,
+            row.ProfessionalBiography,
+            row.Gender?.ToString(),
+            row.HiredAt.Year);
     }
 
     public Task<bool> IsActiveEmployeeAsync(Guid employeeId, CancellationToken cancellationToken = default) =>
@@ -109,6 +135,7 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
             select new DirectoryRow
             {
                 EmployeeId = employee.Id,
+                Username = employee.Username,
                 DisplayName = employee.DisplayName,
                 WorkEmail = employee.WorkEmail,
                 DepartmentId = department != null ? department.Id : null,
@@ -119,6 +146,7 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
                 WorkPhone = profile.WorkPhone,
                 RowVersion = profile.RowVersion,
                 Gender = employee.Gender,
+                HiredAt = employee.HiredAt,
             };
 
         if (departmentId is not null)
@@ -138,6 +166,7 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
     private sealed class DirectoryRow
     {
         public Guid EmployeeId { get; init; }
+        public string Username { get; init; } = string.Empty;
         public string DisplayName { get; init; } = string.Empty;
         public string WorkEmail { get; init; } = string.Empty;
         public Guid? DepartmentId { get; init; }
@@ -148,5 +177,6 @@ public sealed class DatabaseProfileDirectoryService(InternalSystemDbContext data
         public string? WorkPhone { get; init; }
         public Guid RowVersion { get; init; }
         public Gender? Gender { get; init; }
+        public DateTimeOffset HiredAt { get; init; }
     }
 }

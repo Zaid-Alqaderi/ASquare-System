@@ -1,4 +1,4 @@
-import type { RepositoryFile } from "@/shared/lib/api";
+import type { RepositoryExternalLink, RepositoryFile } from "@/shared/lib/api";
 
 export type FileCategory =
   | "document"
@@ -58,7 +58,10 @@ export type FolderId =
   | "attention"
   | "archived"
   | `project:${string}`
-  | `type:${FileCategory}`;
+  | `type:${FileCategory}`
+  | "channel:General"
+  | "channel:AdministrationOnly"
+  | `channel:Department:${string}`;
 
 export interface FolderEntry {
   id: FolderId;
@@ -68,7 +71,7 @@ export interface FolderEntry {
 }
 
 export interface FolderSection {
-  key: "library" | "projects" | "types" | "status";
+  key: "library" | "channels" | "projects" | "types" | "status";
   label: string;
   folders: FolderEntry[];
 }
@@ -76,6 +79,9 @@ export interface FolderSection {
 export interface FolderContext {
   currentEmployeeId: string | null;
   projectNames: Readonly<Record<string, string>>;
+  /** Department visibility channels the caller may use (D-049); UI gating only, the backend re-checks every rule. */
+  departmentChannels: readonly { id: string; label: string }[];
+  canViewAdministrationOnly: boolean;
 }
 
 export const needsAttention = (file: RepositoryFile) =>
@@ -95,9 +101,12 @@ export function buildFolders(
 ): FolderSection[] {
   const projectCounts = new Map<string, number>();
   const categoryCounts = new Map<FileCategory, number>();
+  const departmentChannelCounts = new Map<string, number>();
   let mine = 0;
   let general = 0;
   let attention = 0;
+  let channelGeneral = 0;
+  let channelAdministrationOnly = 0;
 
   for (const file of files) {
     if (context.currentEmployeeId && file.ownerEmployeeId === context.currentEmployeeId) mine += 1;
@@ -109,6 +118,17 @@ export function buildFolders(
     const category = fileCategory(file);
     categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1);
     if (needsAttention(file)) attention += 1;
+
+    if (file.visibilityChannel === "General") {
+      channelGeneral += 1;
+    } else if (file.visibilityChannel === "AdministrationOnly") {
+      channelAdministrationOnly += 1;
+    } else if (file.visibilityChannel === "Department" && file.visibilityDepartmentId) {
+      departmentChannelCounts.set(
+        file.visibilityDepartmentId,
+        (departmentChannelCounts.get(file.visibilityDepartmentId) ?? 0) + 1,
+      );
+    }
   }
 
   const projects: FolderEntry[] = [...projectCounts.entries()]
@@ -122,6 +142,24 @@ export function buildFolders(
   const categories: FileCategory[] = [...FILE_CATEGORIES];
   if (categoryCounts.has("other")) categories.push("other");
 
+  const channelFolders: FolderEntry[] = [
+    { id: "channel:General", label: "Company-wide", count: channelGeneral },
+    ...context.departmentChannels.map((department) => ({
+      id: `channel:Department:${department.id}` as FolderId,
+      label: department.label,
+      count: departmentChannelCounts.get(department.id) ?? 0,
+    })),
+    ...(context.canViewAdministrationOnly
+      ? [
+          {
+            id: "channel:AdministrationOnly" as FolderId,
+            label: "Administration Only",
+            count: channelAdministrationOnly,
+          },
+        ]
+      : []),
+  ];
+
   return [
     {
       key: "library",
@@ -132,6 +170,7 @@ export function buildFolders(
         { id: "general", label: "General", count: general },
       ],
     },
+    { key: "channels", label: "Channels", folders: channelFolders },
     { key: "projects", label: "Projects", folders: projects },
     {
       key: "types",
@@ -172,19 +211,63 @@ export function filterByFolder(
     const projectId = folder.slice("project:".length);
     return files.filter((file) => file.projectId === projectId);
   }
+  if (folder.startsWith("channel:")) {
+    return files.filter((file) => matchesChannelFolder(file, folder));
+  }
   const category = folder.slice("type:".length) as FileCategory;
   return files.filter((file) => fileCategory(file) === category);
+}
+
+/** Whether a file/link's visibility channel matches a `channel:*` folder id. */
+function matchesChannelFolder(
+  item: Pick<RepositoryFile, "visibilityChannel" | "visibilityDepartmentId">,
+  folder: FolderId,
+): boolean {
+  if (folder === "channel:General") return item.visibilityChannel === "General";
+  if (folder === "channel:AdministrationOnly") {
+    return item.visibilityChannel === "AdministrationOnly";
+  }
+  if (folder.startsWith("channel:Department:")) {
+    const departmentId = folder.slice("channel:Department:".length);
+    return (
+      item.visibilityChannel === "Department" &&
+      item.visibilityDepartmentId === departmentId
+    );
+  }
+  return false;
+}
+
+/**
+ * External links have no folder concept of their own; only the Channels facet applies to them (every other
+ * folder - My uploads, By type, a specific project - is file-specific and leaves the link list untouched).
+ */
+export function filterLinksByFolder(
+  links: readonly RepositoryExternalLink[],
+  folder: FolderId,
+): RepositoryExternalLink[] {
+  if (!folder.startsWith("channel:")) return [...links];
+  return links.filter((link) => matchesChannelFolder(link, folder));
 }
 
 export function folderTrail(
   folder: FolderId,
   projectNames: Readonly<Record<string, string>>,
+  departmentChannels: readonly { id: string; label: string }[] = [],
 ): string[] {
   if (folder.startsWith("project:")) {
     return ["Projects", projectLabel(folder.slice("project:".length), projectNames)];
   }
   if (folder.startsWith("type:")) {
     return ["By type", categoryLabel[folder.slice("type:".length) as FileCategory]];
+  }
+  if (folder === "channel:General") return ["Channels", "Company-wide"];
+  if (folder === "channel:AdministrationOnly") return ["Channels", "Administration Only"];
+  if (folder.startsWith("channel:Department:")) {
+    const departmentId = folder.slice("channel:Department:".length);
+    const label =
+      departmentChannels.find((department) => department.id === departmentId)?.label ??
+      "Department";
+    return ["Channels", label];
   }
   const labels: Record<string, string> = {
     all: "All files",

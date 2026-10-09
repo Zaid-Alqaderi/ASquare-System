@@ -2,6 +2,7 @@ using A.Square.InternalSystem.Calendar.Domain;
 using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.FilesRepository.Domain;
 using A.Square.InternalSystem.FileStorage.Domain;
+using A.Square.InternalSystem.Leave.Domain;
 using A.Square.InternalSystem.MeetingDetails.Domain;
 using A.Square.InternalSystem.Notes.Domain;
 using A.Square.InternalSystem.Organization.Domain;
@@ -61,6 +62,8 @@ public sealed class InternalSystemDbContext(
     public DbSet<VendorContact> VendorContacts => Set<VendorContact>();
     public DbSet<VendorServiceOffering> VendorServiceOfferings => Set<VendorServiceOffering>();
     public DbSet<VendorLink> VendorLinks => Set<VendorLink>();
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+    public DbSet<LeaveApprovalStep> LeaveApprovalSteps => Set<LeaveApprovalStep>();
     public DbSet<TaskItem> TaskItems => Set<TaskItem>();
     public DbSet<TaskAssignment> TaskAssignments => Set<TaskAssignment>();
     public DbSet<TaskAssignmentStatusHistory> TaskAssignmentStatusHistories => Set<TaskAssignmentStatusHistory>();

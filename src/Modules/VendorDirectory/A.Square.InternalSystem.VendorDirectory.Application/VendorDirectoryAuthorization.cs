@@ -20,7 +20,8 @@ public static class VendorDirectoryAuthorization
 
     /// <summary>
     /// The three departmental vendor directories (one per HoD). CEO and Administration may switch between all of
-    /// them; a Head of Department (or that department's employees) only ever sees their own.
+    /// them; a Head of Department only ever sees their own. A plain employee (not the HOD) has no access at all,
+    /// unless explicitly granted via a Vendors permission code.
     /// </summary>
     public static readonly IReadOnlyList<VendorDepartmentDto> ManagedDepartments =
     [
@@ -45,9 +46,6 @@ public static class VendorDirectoryAuthorization
         caller.OrganizationalGroups.Any(group =>
             string.Equals(group.GroupCode, AdministrationCommitteeGroupCode, StringComparison.Ordinal));
 
-    public static bool IsDepartmentEmployee(CurrentEmployeeAuthorizationContext caller, Guid departmentId) =>
-        caller.ActiveDepartmentId == departmentId;
-
     public static bool IsDepartmentHead(CurrentEmployeeAuthorizationContext caller, Guid departmentId) =>
         caller.Roles.Any(role =>
             string.Equals(role.RoleCode, RoleCodes.HeadOfDepartment, StringComparison.Ordinal) &&
@@ -64,9 +62,7 @@ public static class VendorDirectoryAuthorization
 
     private static bool HasBaselineView(CurrentEmployeeAuthorizationContext caller, Guid departmentId) =>
         string.Equals(caller.EmploymentStatus, "Active", StringComparison.Ordinal) &&
-        (HasOverallAccess(caller) ||
-         IsDepartmentEmployee(caller, departmentId) ||
-         IsDepartmentHead(caller, departmentId));
+        (HasOverallAccess(caller) || IsDepartmentHead(caller, departmentId));
 
     public static bool CanView(CurrentEmployeeAuthorizationContext caller, Guid departmentId) =>
         HasBaselineView(caller, departmentId) || HasPermissionBasedView(caller);

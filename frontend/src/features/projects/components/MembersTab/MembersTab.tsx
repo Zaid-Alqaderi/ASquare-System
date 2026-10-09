@@ -4,7 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { FiSearch } from "react-icons/fi";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { useEmployeeDirectory } from "@/shared/components/data-panels/useEmployeeDirectory";
-import { Avatar, Badge, UserAvatar } from "@/shared/components/ui";
+import { Avatar, Badge, ProfileAvatarLink, UserAvatar } from "@/shared/components/ui";
+import {
+  todayDateString,
+  useLeaveUnavailableIds,
+} from "@/shared/hooks/useLeaveAvailability";
 import type { ProjectMemberRole, ProjectMemberSummary } from "@/shared/lib/api";
 import { PROJECT_MEMBER_ROLES } from "@/shared/lib/api/types/projects.types";
 import { PROJECT_MEMBER_ROLE_LABEL } from "../../config";
@@ -26,14 +30,20 @@ function AddMemberControl({
   const [employeeId, setEmployeeId] = useState("");
   const [search, setSearch] = useState("");
   const [role, setRole] = useState<ProjectMemberRole>("Member");
+  const unavailableIds = useLeaveUnavailableIds(
+    directory.people.map((person) => person.employeeId),
+    todayDateString(),
+  );
 
   const candidates = useMemo(() => {
     const needle = search.trim().toLowerCase();
+    const unavailable = new Set(unavailableIds);
     return directory.people
       .filter((person) => !existingEmployeeIds.has(person.employeeId))
+      .filter((person) => !unavailable.has(person.employeeId))
       .filter((person) => !needle || person.displayName.toLowerCase().includes(needle))
       .sort((a, b) => a.displayName.localeCompare(b.displayName));
-  }, [directory.people, existingEmployeeIds, search]);
+  }, [directory.people, existingEmployeeIds, search, unavailableIds]);
   const selectedPerson = directory.people.find((person) => person.employeeId === employeeId) ?? null;
 
   if (!open) {
@@ -184,12 +194,14 @@ export function MembersTab({
               className="flex items-center justify-between gap-3 px-4 py-3 text-xs"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <UserAvatar
-                  name={member.name}
-                  employeeId={member.employeeId}
-                  size="sm"
-                  showStatus={false}
-                />
+                <ProfileAvatarLink employeeId={member.employeeId}>
+                  <UserAvatar
+                    name={member.name}
+                    employeeId={member.employeeId}
+                    size="sm"
+                    showStatus={false}
+                  />
+                </ProfileAvatarLink>
                 <span className="truncate font-medium text-primary">{member.name}</span>
               </div>
               <div className="flex shrink-0 items-center gap-3">

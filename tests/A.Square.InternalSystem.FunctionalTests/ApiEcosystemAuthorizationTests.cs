@@ -95,6 +95,7 @@ public sealed class ApiEcosystemAuthorizationTests(InternalSystemWebApplicationF
         {
             Id = Guid.NewGuid(),
             EmployeeNumber = Guid.NewGuid().ToString("N")[..16],
+            Username = $"test-{Guid.NewGuid():N}",
             DisplayName = $"API Ecosystem {roleCode}",
             WorkEmail = $"{Guid.NewGuid():N}@example.test",
             EmploymentStatus = status,

@@ -54,8 +54,11 @@ public sealed class IdentityDevelopmentRoleAccountsSeeder(
         await provisioner.EnsureAsync(CreateAccount(
             EmployeeId, "DEV-ROLE-EMPLOYEE", "Development Employee", employee,
             RoleCodes.Employee, "46000000-0000-0000-0000-0000000000E1",
-            "45000000-0000-0000-0000-0000000000E1", "47000000-0000-0000-0000-0000000000E1"),
-            overwriteExisting: resync, cancellationToken);
+            "45000000-0000-0000-0000-0000000000E1", "47000000-0000-0000-0000-0000000000E1") with
+        {
+            DepartmentMembershipId = Guid.Parse("48000000-0000-0000-0000-0000000000E1"),
+            DepartmentId = WellKnownDepartmentIds.ItSolutions,
+        }, overwriteExisting: resync, cancellationToken);
 
         await provisioner.EnsureAsync(CreateAccount(
             HeadId, "DEV-ROLE-MARKETING-HEAD", "Development Marketing Head", head,

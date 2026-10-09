@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.FilesRepository.Application;
+using A.Square.InternalSystem.FilesRepository.Domain;
 using A.Square.InternalSystem.FilesRepository.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -21,6 +22,8 @@ public static class FilesRepositoryModuleExtensions
         "displayName",
         "description",
         "projectId",
+        "visibilityChannel",
+        "departmentId",
     };
 
     private static readonly HashSet<string> ReplaceFormFields = new(StringComparer.Ordinal)
@@ -177,6 +180,42 @@ public static class FilesRepositoryModuleExtensions
             }
         }
 
+        var visibilityChannel = RepositoryFileVisibilityChannel.General;
+        if (form.TryGetValue("visibilityChannel", out var visibilityChannelValue))
+        {
+            var raw = visibilityChannelValue.ToString();
+            if (!string.IsNullOrWhiteSpace(raw) &&
+                !FilesRepositoryBodyJsonParser.TryParseVisibilityChannel(raw, out visibilityChannel))
+            {
+                return Results.BadRequest(new { detail = "visibilityChannel must be one of General, Department or AdministrationOnly." });
+            }
+        }
+
+        Guid? visibilityDepartmentId = null;
+        if (form.TryGetValue("departmentId", out var departmentIdValue))
+        {
+            var raw = departmentIdValue.ToString();
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                if (!Guid.TryParse(raw, out var parsedDepartmentId) || parsedDepartmentId == Guid.Empty)
+                {
+                    return Results.BadRequest(new { detail = "departmentId must be a non-empty UUID." });
+                }
+
+                visibilityDepartmentId = parsedDepartmentId;
+            }
+        }
+
+        if (visibilityChannel == RepositoryFileVisibilityChannel.Department && visibilityDepartmentId is null)
+        {
+            return Results.BadRequest(new { detail = "departmentId is required when visibilityChannel is Department." });
+        }
+
+        if (visibilityChannel != RepositoryFileVisibilityChannel.Department && visibilityDepartmentId is not null)
+        {
+            return Results.BadRequest(new { detail = "departmentId must not be supplied unless visibilityChannel is Department." });
+        }
+
         await using var stream = file.OpenReadStream();
         var document = new RepositoryFileUploadDocument(
             form.TryGetValue("displayName", out var displayName) ? displayName.ToString() : null,
@@ -185,7 +224,9 @@ public static class FilesRepositoryModuleExtensions
             file.ContentType,
             file.Length,
             stream,
-            projectId);
+            projectId,
+            visibilityChannel,
+            visibilityDepartmentId);
 
         var correlationId = ReadOrCreateCorrelationId(request);
         var result = await commands.UploadAsync(caller.Context!, document, correlationId, cancellationToken);

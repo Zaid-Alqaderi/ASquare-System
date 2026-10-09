@@ -167,6 +167,12 @@ export const filesApi = {
     if (input.projectId?.trim()) {
       form.append("projectId", input.projectId.trim());
     }
+    if (input.visibilityChannel) {
+      form.append("visibilityChannel", input.visibilityChannel);
+    }
+    if (input.visibilityDepartmentId?.trim()) {
+      form.append("departmentId", input.visibilityDepartmentId.trim());
+    }
     return parseRepositoryFile(
       await requestInternalJson(API_PATHS.files.upload, {
         method: "POST",
@@ -283,6 +289,13 @@ export const filesApi = {
             displayName: input.displayName.trim(),
             url: input.url.trim(),
             description: input.description?.trim() || null,
+            ...(input.kind ? { kind: input.kind } : {}),
+            ...(input.visibilityChannel
+              ? { visibilityChannel: input.visibilityChannel }
+              : {}),
+            ...(input.visibilityDepartmentId?.trim()
+              ? { departmentId: input.visibilityDepartmentId.trim() }
+              : {}),
           }),
           signal,
         }),

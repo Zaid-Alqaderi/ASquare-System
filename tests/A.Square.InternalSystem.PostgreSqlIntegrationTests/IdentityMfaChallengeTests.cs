@@ -466,6 +466,7 @@ public sealed class IdentityMfaChallengeTests(PostgreSqlFixture fixture) : IAsyn
         {
             Id = employeeId,
             EmployeeNumber = employeeId.ToString("N")[..16],
+            Username = $"test-{employeeId:N}",
             DisplayName = "Challenge User",
             WorkEmail = email,
             EmploymentStatus = EmploymentStatus.Active,

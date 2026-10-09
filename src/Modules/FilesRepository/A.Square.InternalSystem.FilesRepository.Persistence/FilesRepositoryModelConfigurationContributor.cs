@@ -39,11 +39,19 @@ public sealed class FilesRepositoryModelConfigurationContributor : IInternalMode
                 AND (archived_at IS NULL OR archived_at >= created_at)
                 AND (archived_at IS NULL OR updated_at >= archived_at)
                 """);
+            table.HasCheckConstraint(
+                "ck_repository_files_visibility_department_pair",
+                """
+                (visibility_channel = 'Department' AND visibility_department_id IS NOT NULL)
+                OR
+                (visibility_channel <> 'Department' AND visibility_department_id IS NULL)
+                """);
         });
         entity.HasKey(file => file.Id).HasName("pk_repository_files");
         entity.Property(file => file.DisplayName).HasMaxLength(255).IsRequired();
         entity.Property(file => file.Description).HasMaxLength(4000);
         entity.Property(file => file.RowVersion).IsConcurrencyToken().IsRequired();
+        entity.Property(file => file.VisibilityChannel).HasConversion<string>().HasMaxLength(32).IsRequired();
         entity.Ignore(file => file.IsArchived);
         entity.Ignore(file => file.Versions);
         entity.HasOne(file => file.CurrentVersion)
@@ -58,6 +66,8 @@ public sealed class FilesRepositoryModelConfigurationContributor : IInternalMode
             .HasDatabaseName("ix_repository_files_owner_archived_at");
         entity.HasIndex(file => file.ArchivedByEmployeeId)
             .HasDatabaseName("ix_repository_files_archived_by_employee_id");
+        entity.HasIndex(file => new { file.VisibilityChannel, file.VisibilityDepartmentId })
+            .HasDatabaseName("ix_repository_files_visibility_channel_department_id");
     }
 
     private static void ConfigureVersions(EntityTypeBuilder<RepositoryFileVersion> entity)
@@ -145,12 +155,21 @@ public sealed class FilesRepositoryModelConfigurationContributor : IInternalMode
                 AND (archived_at IS NULL OR archived_at >= created_at)
                 AND (archived_at IS NULL OR updated_at >= archived_at)
                 """);
+            table.HasCheckConstraint(
+                "ck_repository_external_links_visibility_department_pair",
+                """
+                (visibility_channel = 'Department' AND visibility_department_id IS NOT NULL)
+                OR
+                (visibility_channel <> 'Department' AND visibility_department_id IS NULL)
+                """);
         });
         entity.HasKey(link => link.Id).HasName("pk_repository_external_links");
         entity.Property(link => link.DisplayName).HasMaxLength(255).IsRequired();
         entity.Property(link => link.Url).HasMaxLength(2048).IsRequired();
         entity.Property(link => link.Description).HasMaxLength(4000);
         entity.Property(link => link.RowVersion).IsConcurrencyToken().IsRequired();
+        entity.Property(link => link.Kind).HasConversion<string>().HasMaxLength(16).IsRequired();
+        entity.Property(link => link.VisibilityChannel).HasConversion<string>().HasMaxLength(32).IsRequired();
         entity.Ignore(link => link.IsArchived);
         entity.HasIndex(link => new { link.ArchivedAt, link.UpdatedAt })
             .HasDatabaseName("ix_repository_external_links_archived_at_updated_at");
@@ -158,5 +177,7 @@ public sealed class FilesRepositoryModelConfigurationContributor : IInternalMode
             .HasDatabaseName("ix_repository_external_links_owner_archived_at");
         entity.HasIndex(link => link.ArchivedByEmployeeId)
             .HasDatabaseName("ix_repository_external_links_archived_by_employee_id");
+        entity.HasIndex(link => new { link.VisibilityChannel, link.VisibilityDepartmentId })
+            .HasDatabaseName("ix_repository_external_links_visibility_channel_department_id");
     }
 }

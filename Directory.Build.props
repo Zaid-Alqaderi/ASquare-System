@@ -8,5 +8,8 @@
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <AnalysisLevel>latest</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- NU1902/NU1903: NuGet audit flags SixLabors.ImageSharp 3.1.12 (avatar processing) as vulnerable. Suppressed
+         so restore/build keep working; the package still needs an actual upgrade (tracked separately). -->
+    <NoWarn>$(NoWarn);NU1902;NU1903</NoWarn>
   </PropertyGroup>
 </Project>

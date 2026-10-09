@@ -255,6 +255,7 @@ public sealed class CompleteMfaChallengeTests(InternalSystemWebApplicationFactor
         {
             Id = employeeId,
             EmployeeNumber = employeeId.ToString("N")[..16],
+            Username = $"test-{employeeId:N}",
             DisplayName = "Challenge User",
             WorkEmail = email,
             EmploymentStatus = EmploymentStatus.Active,

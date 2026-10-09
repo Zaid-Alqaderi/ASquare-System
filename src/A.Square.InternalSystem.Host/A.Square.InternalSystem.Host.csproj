@@ -38,6 +38,8 @@
     <ProjectReference Include="..\Modules\Website\Cms\A.Square.InternalSystem.Website.Cms.Infrastructure\A.Square.InternalSystem.Website.Cms.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Api\A.Square.InternalSystem.Website.Submissions.Api.csproj" />
     <ProjectReference Include="..\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Infrastructure\A.Square.InternalSystem.Website.Submissions.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Leave\A.Square.InternalSystem.Leave.Api\A.Square.InternalSystem.Leave.Api.csproj" />
+    <ProjectReference Include="..\Modules\Leave\A.Square.InternalSystem.Leave.Infrastructure\A.Square.InternalSystem.Leave.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />

@@ -1,3 +1,4 @@
+using A.Square.InternalSystem.Domain.Abstractions;
 using A.Square.InternalSystem.Domain.Abstractions.Authorization;
 using A.Square.InternalSystem.Identity.Application;
 using A.Square.InternalSystem.Identity.Application.Ports;
@@ -25,6 +26,7 @@ public sealed class IdentityEmployeeSeeder(
 
     private static readonly Guid A2mbyRoleAssignmentId = Guid.Parse("46000000-0000-0000-0000-000000000001");
     private static readonly Guid A2mbyIdentityLinkId = Guid.Parse("45000000-0000-0000-0000-000000000001");
+    private static readonly Guid A2mbyDepartmentMembershipId = Guid.Parse("48000000-0000-0000-0000-000000000001");
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
@@ -36,7 +38,9 @@ public sealed class IdentityEmployeeSeeder(
                 A2mbyEmail,
                 RoleCodes.Employee,
                 A2mbyRoleAssignmentId,
-                "Development seed"),
+                "Development seed",
+                DepartmentMembershipId: A2mbyDepartmentMembershipId,
+                DepartmentId: WellKnownDepartmentIds.ItSolutions),
             cancellationToken);
         await organization.EnsureIdentityLinkAsync(
             new EnsureIdentityLinkRequest(

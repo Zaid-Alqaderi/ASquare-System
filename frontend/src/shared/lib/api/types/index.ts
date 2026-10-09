@@ -15,3 +15,4 @@ export * from "./vendors.types";
 export * from "./careers.types";
 export * from "./reports.types";
 export * from "./notes.types";
+export * from "./leave.types";

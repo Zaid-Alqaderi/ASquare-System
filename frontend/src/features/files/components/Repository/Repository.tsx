@@ -6,6 +6,12 @@ import { api } from "@/shared/lib/api";
 import type { RepositoryFile } from "@/shared/lib/api";
 import { Notice } from "@/shared/components/data-panels/Notice";
 import { useEmployeeDirectory } from "@/shared/components/data-panels/useEmployeeDirectory";
+import { SEEDED_DEPARTMENTS } from "@/shared/components/data-panels/departments";
+import { useEffectivePermissions } from "@/shared/hooks/useEffectivePermissions";
+import {
+  canUseAdministrationOnlyChannel,
+  canUseDepartmentChannel,
+} from "@/shared/lib/authorization";
 import { REPOSITORY_CONTENT } from "../../content";
 import {
   FILE_MAX_PAGES,
@@ -15,6 +21,7 @@ import {
 import {
   buildFolders,
   filterByFolder,
+  filterLinksByFolder,
   folderTrail,
   searchFiles,
   sortFiles,
@@ -39,6 +46,7 @@ function emptyKeyFor(folder: FolderId, searching: boolean): EmptyKey {
   if (searching) return "search";
   if (folder.startsWith("project:")) return "project";
   if (folder.startsWith("type:")) return "type";
+  if (folder.startsWith("channel:")) return "channel";
   return folder as EmptyKey;
 }
 
@@ -78,6 +86,15 @@ function StatTile({
 
 export default function Repository() {
   const directory = useEmployeeDirectory();
+  const permissions = useEffectivePermissions();
+  const departmentChannels = useMemo(
+    () =>
+      SEEDED_DEPARTMENTS.filter((department) =>
+        canUseDepartmentChannel(permissions, department.id),
+      ),
+    [permissions],
+  );
+  const canViewAdministrationOnly = canUseAdministrationOnlyChannel(permissions);
   const [folder, setFolder] = useState<FolderId>("all");
   const [archivedRequested, setArchivedRequested] = useState(false);
   const [search, setSearch] = useState("");
@@ -113,10 +130,15 @@ export default function Repository() {
     () =>
       buildFolders(
         files ?? [],
-        { currentEmployeeId: me, projectNames },
+        {
+          currentEmployeeId: me,
+          projectNames,
+          departmentChannels,
+          canViewAdministrationOnly,
+        },
         archivedFiles?.length ?? null,
       ),
-    [files, archivedFiles, me, projectNames],
+    [files, archivedFiles, me, projectNames, departmentChannels, canViewAdministrationOnly],
   );
 
   const counts = useMemo(() => {
@@ -216,7 +238,11 @@ export default function Repository() {
       </section>
 
       <ExternalLinksPanel
-        links={externalLinks.links}
+        links={
+          externalLinks.links
+            ? filterLinksByFolder(externalLinks.links, folder)
+            : null
+        }
         loading={externalLinks.loading}
         error={externalLinks.error}
         nameOf={directory.nameOf}
@@ -235,7 +261,7 @@ export default function Repository() {
 
         <div className="min-w-0 space-y-4">
           <FilesToolbar
-            trail={folderTrail(folder, projectNames)}
+            trail={folderTrail(folder, projectNames, departmentChannels)}
             shown={visible ? visible.length : null}
             search={search}
             onSearch={setSearch}
@@ -375,6 +401,18 @@ export default function Repository() {
 
       {uploading && (
         <UploadFileDialog
+          defaultVisibilityChannel={
+            folder === "channel:AdministrationOnly"
+              ? "AdministrationOnly"
+              : folder.startsWith("channel:Department:")
+                ? "Department"
+                : "General"
+          }
+          defaultVisibilityDepartmentId={
+            folder.startsWith("channel:Department:")
+              ? folder.slice("channel:Department:".length)
+              : null
+          }
           onClose={() => setUploading(false)}
           onUploaded={(created, message) => {
             setUploading(false);

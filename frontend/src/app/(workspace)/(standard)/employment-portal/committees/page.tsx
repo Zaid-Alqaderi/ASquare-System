@@ -1,5 +1,9 @@
-import { CommitteesPage } from "@/features/employment-portal";
+import { CommitteesPage, EmploymentPortalAccessGate } from "@/features/employment-portal";
 
 export default function EmploymentPortalCommittees() {
-  return <CommitteesPage />;
+  return (
+    <EmploymentPortalAccessGate>
+      <CommitteesPage />
+    </EmploymentPortalAccessGate>
+  );
 }

@@ -46,6 +46,7 @@ public sealed class DatabaseFilesRepositoryQueryService(
         var visible = files
             .Where(file =>
                 FilesRepositoryAuthorization.CanViewProjectLinkedFile(file, canViewProject) &&
+                FilesRepositoryAuthorization.CanAccessChannel(caller, file) &&
                 FilesRepositoryAuthorization.MatchesListArchiveRule(caller, file, query.IncludeArchived))
             .ToArray();
 

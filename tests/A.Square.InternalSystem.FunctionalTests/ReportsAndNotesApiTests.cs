@@ -205,7 +205,7 @@ public sealed class ReportsAndNotesApiTests(InternalSystemWebApplicationFactory 
         await using var scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<InternalSystemDbContext>();
         var now = DateTimeOffset.UtcNow;
-        var employee = new Employee { Id = Guid.NewGuid(), EmployeeNumber = Guid.NewGuid().ToString("N")[..8], DisplayName = displayName, WorkEmail = $"{Guid.NewGuid():N}@example.test", EmploymentStatus = EmploymentStatus.Active, HiredAt = now, ActivatedAt = now, CreatedAt = now, UpdatedAt = now, RowVersion = Guid.NewGuid() };
+        var employee = new Employee { Id = Guid.NewGuid(), EmployeeNumber = Guid.NewGuid().ToString("N")[..8], Username = $"test-{Guid.NewGuid():N}", DisplayName = displayName, WorkEmail = $"{Guid.NewGuid():N}@example.test", EmploymentStatus = EmploymentStatus.Active, HiredAt = now, ActivatedAt = now, CreatedAt = now, UpdatedAt = now, RowVersion = Guid.NewGuid() };
         database.Employees.Add(employee);
         if (departmentId is Guid department) database.EmployeeDepartmentMemberships.Add(new EmployeeDepartmentMembership { Id = Guid.NewGuid(), EmployeeId = employee.Id, DepartmentId = department, StartedAt = now, AssignedByEmployeeId = employee.Id, CreatedAt = now });
         if (roleId is Guid role)

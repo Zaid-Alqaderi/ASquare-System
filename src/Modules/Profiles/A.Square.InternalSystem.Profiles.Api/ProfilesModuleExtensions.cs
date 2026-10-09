@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text.Json;
 using A.Square.InternalSystem.Application.Abstractions;
 using A.Square.InternalSystem.Profiles.Application;
@@ -25,6 +26,10 @@ public static class ProfilesModuleExtensions
         group.MapGet(string.Empty, ListProfilesAsync);
         group.MapGet("/me", GetMeAsync);
         group.MapGet("/me/activity", GetMyActivityAsync);
+        // Any authenticated employee may look up a colleague's public-safe profile by username (still requires
+        // login — see AuthenticatedInternalUser above). Distinct from GetByIdAsync, which returns the richer
+        // ProfileDetailDto (WorkEmail/WorkPhone included) used by self/cross-edit flows.
+        group.MapGet("/by-username/{username}", GetByUsernameAsync);
         group.MapGet("/{employeeId:guid}", GetByIdAsync);
         group.MapPatch("/me", PatchMeAsync);
         group.MapPatch("/{employeeId:guid}", PatchByIdAsync);
@@ -71,7 +76,8 @@ public static class ProfilesModuleExtensions
         var result = await directory.ListAsync(
             new ProfileListQuery(effectivePage, effectivePageSize, departmentId, normalizedSearch),
             cancellationToken);
-        return Results.Ok(result);
+        var redacted = result with { Items = result.Items.Select(item => RedactContactInfo(item, caller.Context!)).ToArray() };
+        return Results.Ok(redacted);
     }
 
     private static async Task<IResult> GetMeAsync(
@@ -136,6 +142,23 @@ public static class ProfilesModuleExtensions
         }
 
         var profile = await directory.GetActiveAsync(employeeId, cancellationToken);
+        return profile is null ? Results.NotFound() : Results.Ok(RedactContactInfo(profile, caller.Context!));
+    }
+
+    private static async Task<IResult> GetByUsernameAsync(
+        string username,
+        IExternalRequestIdentityAccessor identityAccessor,
+        ICurrentEmployeeContextResolver employeeResolver,
+        IProfileDirectoryService directory,
+        CancellationToken cancellationToken)
+    {
+        var caller = await ResolveActiveCallerAsync(identityAccessor, employeeResolver, cancellationToken);
+        if (caller.Failure is not null)
+        {
+            return caller.Failure;
+        }
+
+        var profile = await directory.GetPublicByUsernameAsync(username, cancellationToken);
         return profile is null ? Results.NotFound() : Results.Ok(profile);
     }
 
@@ -298,6 +321,16 @@ public static class ProfilesModuleExtensions
             _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
         };
     }
+
+    private static ProfileListItemDto RedactContactInfo(ProfileListItemDto item, CurrentEmployeeAuthorizationContext caller) =>
+        ProfileAuthorization.CanViewContactInfo(caller, item.EmployeeId, item.Department?.Id)
+            ? item
+            : item with { WorkEmail = null, WorkPhone = null };
+
+    private static ProfileDetailDto RedactContactInfo(ProfileDetailDto profile, CurrentEmployeeAuthorizationContext caller) =>
+        ProfileAuthorization.CanViewContactInfo(caller, profile.EmployeeId, profile.Department?.Id)
+            ? profile
+            : profile with { WorkEmail = null, WorkPhone = null };
 
     private static async Task<CallerResolution> ResolveActiveCallerAsync(
         IExternalRequestIdentityAccessor identityAccessor,

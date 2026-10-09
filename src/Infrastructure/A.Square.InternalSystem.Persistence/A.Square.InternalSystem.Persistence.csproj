@@ -68,5 +68,8 @@
     <ProjectReference Include="..\..\Modules\Website\Content\A.Square.InternalSystem.Website.Content.Persistence\A.Square.InternalSystem.Website.Content.Persistence.csproj" />
     <ProjectReference Include="..\..\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Application\A.Square.InternalSystem.Website.Submissions.Application.csproj" />
     <ProjectReference Include="..\..\Modules\Website\Submissions\A.Square.InternalSystem.Website.Submissions.Persistence\A.Square.InternalSystem.Website.Submissions.Persistence.csproj" />
+    <ProjectReference Include="..\..\Modules\Leave\A.Square.InternalSystem.Leave.Domain\A.Square.InternalSystem.Leave.Domain.csproj" />
+    <ProjectReference Include="..\..\Modules\Leave\A.Square.InternalSystem.Leave.Application\A.Square.InternalSystem.Leave.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\Leave\A.Square.InternalSystem.Leave.Persistence\A.Square.InternalSystem.Leave.Persistence.csproj" />
   </ItemGroup>
 </Project>

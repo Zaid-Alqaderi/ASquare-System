@@ -15,7 +15,9 @@ public sealed class RepositoryFile : IOptimisticallyConcurrent
         Guid ownerEmployeeId,
         Guid currentVersionId,
         DateTimeOffset createdAt,
-        Guid rowVersion)
+        Guid rowVersion,
+        RepositoryFileVisibilityChannel visibilityChannel = RepositoryFileVisibilityChannel.General,
+        Guid? visibilityDepartmentId = null)
     {
         if (id == Guid.Empty)
         {
@@ -37,6 +39,8 @@ public sealed class RepositoryFile : IOptimisticallyConcurrent
             throw new ArgumentException("A row version is required.", nameof(rowVersion));
         }
 
+        ValidateVisibility(visibilityChannel, visibilityDepartmentId);
+
         Id = id;
         DisplayName = displayName;
         Description = description;
@@ -45,7 +49,28 @@ public sealed class RepositoryFile : IOptimisticallyConcurrent
         CreatedAt = createdAt;
         UpdatedAt = createdAt;
         RowVersion = rowVersion;
+        VisibilityChannel = visibilityChannel;
+        VisibilityDepartmentId = visibilityDepartmentId;
         Versions = [];
+    }
+
+    private static void ValidateVisibility(RepositoryFileVisibilityChannel channel, Guid? departmentId)
+    {
+        if (channel == RepositoryFileVisibilityChannel.Department)
+        {
+            if (departmentId is null || departmentId == Guid.Empty)
+            {
+                throw new ArgumentException(
+                    "A department id is required when the visibility channel is Department.",
+                    nameof(departmentId));
+            }
+        }
+        else if (departmentId is not null)
+        {
+            throw new ArgumentException(
+                "A department id must not be supplied unless the visibility channel is Department.",
+                nameof(departmentId));
+        }
     }
 
     public Guid Id { get; private set; }
@@ -70,6 +95,12 @@ public sealed class RepositoryFile : IOptimisticallyConcurrent
 
     /// <summary>The project the file is attached to (<c>projects.id</c>); null for files outside any project.</summary>
     public Guid? ProjectId { get; set; }
+
+    /// <summary>The audience channel (D-049). Set at upload and immutable afterwards.</summary>
+    public RepositoryFileVisibilityChannel VisibilityChannel { get; private set; } = RepositoryFileVisibilityChannel.General;
+
+    /// <summary>Required and non-null only when <see cref="VisibilityChannel"/> is Department.</summary>
+    public Guid? VisibilityDepartmentId { get; private set; }
 
     public List<RepositoryFileVersion> Versions { get; private set; } = null!;
 

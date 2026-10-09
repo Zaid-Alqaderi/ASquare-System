@@ -82,6 +82,26 @@ public sealed class DatabaseFilesRepositoryCommandService(
             }
         }
 
+        if (document.VisibilityChannel == RepositoryFileVisibilityChannel.Department)
+        {
+            if (document.VisibilityDepartmentId is not Guid departmentId || departmentId == Guid.Empty)
+            {
+                return new FilesRepositoryUploadResult.ValidationFailed("departmentId is required for the Department channel.");
+            }
+
+            var departmentExists = await database.Departments.AsNoTracking()
+                .AnyAsync(department => department.Id == departmentId, cancellationToken);
+            if (!departmentExists)
+            {
+                return new FilesRepositoryUploadResult.NotFound();
+            }
+        }
+
+        if (!FilesRepositoryAuthorization.CanAccessChannel(caller, document.VisibilityChannel, document.VisibilityDepartmentId))
+        {
+            return new FilesRepositoryUploadResult.Denied();
+        }
+
         var (validated, error, tooLarge) = await FilesRepositoryContentValidator.ValidateUploadAsync(
             document.OriginalFileName,
             document.ContentType,
@@ -124,6 +144,8 @@ public sealed class DatabaseFilesRepositoryCommandService(
                     storedObjectId,
                     blobKey,
                     document.ProjectId,
+                    document.VisibilityChannel,
+                    document.VisibilityDepartmentId,
                     now,
                     cancellationToken);
             }
@@ -583,6 +605,8 @@ public sealed class DatabaseFilesRepositoryCommandService(
         Guid storedObjectId,
         string blobKey,
         Guid? projectId,
+        RepositoryFileVisibilityChannel visibilityChannel,
+        Guid? visibilityDepartmentId,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -611,7 +635,9 @@ public sealed class DatabaseFilesRepositoryCommandService(
             ownerEmployeeId,
             versionId,
             now,
-            Guid.NewGuid())
+            Guid.NewGuid(),
+            visibilityChannel,
+            visibilityDepartmentId)
         {
             ProjectId = projectId,
         };

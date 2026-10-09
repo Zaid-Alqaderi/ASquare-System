@@ -1,5 +1,9 @@
-import { PermissionMatrixPage } from "@/features/employment-portal";
+import { EmploymentPortalAccessGate, PermissionMatrixPage } from "@/features/employment-portal";
 
 export default function EmploymentPortalPermissions() {
-  return <PermissionMatrixPage />;
+  return (
+    <EmploymentPortalAccessGate>
+      <PermissionMatrixPage />
+    </EmploymentPortalAccessGate>
+  );
 }

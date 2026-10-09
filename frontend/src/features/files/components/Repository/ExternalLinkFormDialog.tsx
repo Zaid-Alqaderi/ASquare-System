@@ -5,6 +5,14 @@ import { api, describeApiError } from "@/shared/lib/api";
 import type { RepositoryExternalLink } from "@/shared/lib/api";
 import { Modal } from "@/shared/components/data-panels/Modal";
 import { Notice } from "@/shared/components/data-panels/Notice";
+import { seededDepartmentLabel } from "@/shared/components/data-panels/departments";
+import {
+  EXTERNAL_LINK_KINDS,
+  type ExternalLinkKind,
+  type VisibilityChannel,
+} from "@/shared/lib/api/types/files.types";
+import { REPOSITORY_CONTENT } from "../../content";
+import { VisibilityChannelFields } from "./VisibilityChannelFields";
 
 const inputClass =
   "mt-1.5 w-full rounded-lg border border-asquare-input bg-asquare-panel p-2.5 text-xs text-primary outline-none transition-colors duration-200 focus:border-asquare-primary";
@@ -22,11 +30,26 @@ export function ExternalLinkFormDialog({
   const [displayName, setDisplayName] = useState(editing?.displayName ?? "");
   const [url, setUrl] = useState(editing?.url ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
+  const [kind, setKind] = useState<ExternalLinkKind>(editing?.kind ?? "Drive");
+  const [visibilityChannel, setVisibilityChannel] = useState<VisibilityChannel>(
+    editing?.visibilityChannel ?? "General",
+  );
+  const [visibilityDepartmentId, setVisibilityDepartmentId] = useState<
+    string | null
+  >(editing?.visibilityDepartmentId ?? null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (
+      !editing &&
+      visibilityChannel === "Department" &&
+      !visibilityDepartmentId
+    ) {
+      setError("Select a department for the Department channel.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -37,7 +60,14 @@ export function ExternalLinkFormDialog({
             url,
             description,
           })
-        : await api.files.links.create({ displayName, url, description });
+        : await api.files.links.create({
+            displayName,
+            url,
+            description,
+            kind,
+            visibilityChannel,
+            visibilityDepartmentId,
+          });
       onSaved(saved, editing ? "Link updated." : "Link added.");
     } catch (caught) {
       setError(describeApiError(caught, "The link could not be saved."));
@@ -84,6 +114,42 @@ export function ExternalLinkFormDialog({
             className={inputClass}
           />
         </label>
+
+        {editing ? (
+          <p className="text-subtle">
+            {REPOSITORY_CONTENT.linkKind.options[editing.kind]} ·{" "}
+            {REPOSITORY_CONTENT.visibility.channelLabel[editing.visibilityChannel]}
+            {editing.visibilityChannel === "Department" &&
+              editing.visibilityDepartmentId &&
+              ` (${seededDepartmentLabel(editing.visibilityDepartmentId)})`}
+            {" - set at creation and cannot be changed."}
+          </p>
+        ) : (
+          <>
+            <label className="block font-medium text-primary">
+              {REPOSITORY_CONTENT.linkKind.label}
+              <select
+                value={kind}
+                onChange={(event) => setKind(event.target.value as ExternalLinkKind)}
+                className={inputClass}
+              >
+                {EXTERNAL_LINK_KINDS.map((option) => (
+                  <option key={option} value={option}>
+                    {REPOSITORY_CONTENT.linkKind.options[option]}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <VisibilityChannelFields
+              channel={visibilityChannel}
+              departmentId={visibilityDepartmentId}
+              onChannelChange={setVisibilityChannel}
+              onDepartmentChange={setVisibilityDepartmentId}
+              disabled={saving}
+            />
+          </>
+        )}
 
         {error && <Notice tone="error">{error}</Notice>}
 
